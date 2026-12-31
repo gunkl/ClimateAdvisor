@@ -150,7 +150,7 @@ def test_backtest_uses_tomorrows_record_only_when_known_at_the_anchor() -> None:
 
 # ------------------------------------------------------------------ v3 (the other primary engine) follows the same rule
 def _v3_curve(today, tomorrow):
-    from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+    from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 
     now = datetime(2026, 11, 6, 8, 0)
     forecast = [{"datetime": (now + timedelta(hours=h)).isoformat(), "temperature": 50.0} for h in range(1, 49)]

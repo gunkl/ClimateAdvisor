@@ -339,7 +339,7 @@ class TestBriefingStalenessOnCutoffDrift:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(

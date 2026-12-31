@@ -18,7 +18,6 @@ from custom_components.climate_advisor.automation import _in_sleep_window, selec
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY
 from custom_components.climate_advisor.const import CONFIG_METADATA
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.dashboard_api import build_settings_extra
 from custom_components.climate_advisor.early_start import (
     SOURCE_WAKE,
@@ -32,6 +31,7 @@ from custom_components.climate_advisor.early_start import (
 )
 from custom_components.climate_advisor.early_start_live import EarlyStartLive
 from custom_components.climate_advisor.schedule_times import coming_wake_up
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.test_start_early_live import DAYS, Zone
 

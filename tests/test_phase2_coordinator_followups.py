@@ -14,6 +14,8 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+from custom_components.climate_advisor import target_band
+
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
 
@@ -39,7 +41,7 @@ NOW = datetime(2026, 10, 10, 14, 0)
 
 def _band(hold: bool, mode: str = "home"):
     stamps = [datetime(2026, 10, 10, h) for h in (12, 13, 14, 15, 16)] + [datetime(2026, 10, 11, 14)]
-    out = _coord_mod()._compute_target_band_schedule(stamps, CFG, mode, NOW, restore_hold=hold)
+    out = target_band._compute_target_band_schedule(stamps, CFG, mode, NOW, restore_hold=hold)
     return {r["ts"][:13]: (r["lower"], r["upper"]) for r in out}
 
 

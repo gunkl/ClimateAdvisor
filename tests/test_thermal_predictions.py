@@ -26,7 +26,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 
 # ---------------------------------------------------------------------------
 # Shared helpers

@@ -19,6 +19,9 @@ from . import prediction_engines
 from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
 from .const import ENGINE_EMITTER, THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 from .engine_inputs import decide, decide_sync
+from .indoor_prediction import _solar_factor
+from .outdoor_curve import _build_future_forecast_outdoor
+from .target_band import _band_entry_at
 
 if TYPE_CHECKING:
     import asyncio
@@ -221,8 +224,6 @@ class ZoneHost:
 
     def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
         """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
-        from .coordinator import _build_future_forecast_outdoor
-
         return _build_future_forecast_outdoor(self.weather.hourly, classification)
 
     def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
@@ -435,8 +436,6 @@ class ZoneHost:
 
     def sun_strength(self, local_hour: int) -> float:
         """How strongly the sun warms the house at this hour (0 to 1), with the delay learned for it."""
-        from .coordinator import _solar_factor
-
         return _solar_factor(local_hour, getattr(self._c, "_solar_phase_offset", THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT))
 
     # ---- learning from the history ----
@@ -565,8 +564,6 @@ class ZoneHost:
 
     def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
         """The hour of a chart band that is in force at ``now``."""
-        from .coordinator import _band_entry_at
-
         return _band_entry_at(band, now)
 
     def close_learning_windows(self, why: str) -> None:

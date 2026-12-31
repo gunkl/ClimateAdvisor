@@ -12,7 +12,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 from tools.sim_harness import surfaces
 
 HOT, MILD = 90.0, 78.0

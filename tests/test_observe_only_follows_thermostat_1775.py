@@ -17,7 +17,7 @@ from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor import v4_shadow
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
 from custom_components.climate_advisor.chart_live import ChartLive
-from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 from custom_components.climate_advisor.v4_live import V4Live
 from tests.test_heat_cool_override import (
     _NOW_BASE,

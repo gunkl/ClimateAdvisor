@@ -755,15 +755,15 @@ def _db(n_obs=40):
 
 
 def test_production_coordinator_helper_imports_headless_and_predicts():
-    coord = pb.load_coordinator()
-    assert callable(coord._build_predicted_indoor_future) and callable(coord._compute_day_hvac_modes)
+    v3_mod = pb.load_v3()
+    assert callable(v3_mod._build_predicted_indoor_future) and callable(v3_mod._compute_day_hvac_modes)
     rows = make_rows(5)
     idx = pb.ChartIndex(rows, UTC, [])
     anchor = datetime(2026, 3, 5, 12, tzinfo=UTC)
     hourly = [50.0] * 26
     model = pb.V3Models(_db(), "asof").for_week(datetime(2026, 3, 9, tzinfo=UTC))[0]
     out = pb.v3_curve(
-        coord,
+        v3_mod,
         idx=idx,
         anchor=anchor,
         hourly=hourly,

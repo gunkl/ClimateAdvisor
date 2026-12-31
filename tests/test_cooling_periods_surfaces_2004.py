@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import chart_data, window_advice_live
+from custom_components.climate_advisor import chart_data, window_advice_live, zone_part
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.automation import AutomationEngine, active_thresholds_for
 from custom_components.climate_advisor.briefing import generate_briefing
@@ -180,7 +180,7 @@ def _window_plan(monkeypatch, config: dict, day_type: str = "warm") -> dict:
     times = [(SIX + timedelta(hours=i)).isoformat() for i in range(len(OUTDOOR))]
     curve = [{"ts": t, "temp": v} for t, v in zip(times, INDOOR, strict=True)]
     outdoor = [{"ts": t, "temp": v} for t, v in zip(times, OUTDOOR, strict=True)]
-    monkeypatch.setattr(coord_mod, "_build_future_forecast_outdoor", lambda *_a: outdoor)
+    monkeypatch.setattr(zone_part, "_build_future_forecast_outdoor", lambda *_a: outdoor)
     coord = MagicMock()
     coord.config = config
     coord._thermal_model = {}

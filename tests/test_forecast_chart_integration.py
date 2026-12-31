@@ -39,6 +39,8 @@ import types
 from datetime import date, datetime, time, timedelta
 from unittest.mock import MagicMock, patch
 
+from custom_components.climate_advisor import chart_live, indoor_prediction, outdoor_curve
+
 # ── HA module stubs (must happen before importing climate_advisor) ──────────
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -303,7 +305,7 @@ class TestDayModesWiringAffectsRegimeValue:
         # Reverted wiring: _compute_day_hvac_modes() called with the un-extended
         # self.weather.hourly (48h real only), exactly as the Verification
         # agent's mutation test did.
-        real_compute_day_hvac_modes = coord_mod._compute_day_hvac_modes
+        real_compute_day_hvac_modes = indoor_prediction._compute_day_hvac_modes
         coord2 = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
 
         def _reverted(hourly_forecast, now, classification=None):
@@ -313,7 +315,7 @@ class TestDayModesWiringAffectsRegimeValue:
         with (
             now_p2,
             as_local_p2,
-            patch.object(coord_mod, "_compute_day_hvac_modes", side_effect=_reverted),
+            patch.object(chart_live, "_compute_day_hvac_modes", side_effect=_reverted),
         ):
             result_reverted = coord2.chart.get_chart_data("7d")
         reverted_modes = _hvac_modes_for_date(result_reverted, target_date)
@@ -404,7 +406,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            result_a = coord_mod._build_predicted_indoor_future(
+            result_a = indoor_prediction._build_predicted_indoor_future(
                 hourly,
                 config,
                 _NOW,
@@ -415,7 +417,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
             )
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            result_b = coord_mod._build_predicted_indoor_future(
+            result_b = indoor_prediction._build_predicted_indoor_future(
                 hourly,
                 config,
                 _NOW,
@@ -445,10 +447,10 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            curve_without = coord_mod._build_future_forecast_outdoor(coord_without.weather.hourly, classification)
+            curve_without = outdoor_curve._build_future_forecast_outdoor(coord_without.weather.hourly, classification)
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            curve_with = coord_mod._build_future_forecast_outdoor(coord_with.weather.hourly, classification)
+            curve_with = outdoor_curve._build_future_forecast_outdoor(coord_with.weather.hourly, classification)
 
         assert curve_without == curve_with
 

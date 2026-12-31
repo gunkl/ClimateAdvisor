@@ -41,12 +41,12 @@ from custom_components.climate_advisor.comfort_periods import (  # noqa: E402
     saved_config,
     stored_periods,
 )
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.dashboard_api import build_settings_extra  # noqa: E402
 from custom_components.climate_advisor.diagnostics import _config_for_diagnostics  # noqa: E402
 from custom_components.climate_advisor.entity_health import run_entity_health_sweep  # noqa: E402
 from custom_components.climate_advisor.invariant_watchdog import PromiseConfig  # noqa: E402
 from custom_components.climate_advisor.operation_timeline import build_timeline  # noqa: E402
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
 from tests.helpers.part_files import zone_files  # noqa: E402
@@ -400,7 +400,7 @@ SAVED_READS = {
     "coordinator.py:__init__": "startup log line",
     "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
     "briefing_live.py:build_text": "the briefing's summary; its steps show the periods",
-    "coordinator.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
+    "indoor_prediction.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
     "coordinator.py:_classify_kwargs": "the day type is about the whole day",
     "coordinator.py:async_restore_state": "the day type again, after a restart",
     "window_advice_live.py:compute_plan": "the base temperatures; each hour reads its own",

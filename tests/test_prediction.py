@@ -7,22 +7,25 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import indoor_prediction, target_band
 from custom_components.climate_advisor.const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
     VACATION_SETBACK_EXTRA,
 )
-from custom_components.climate_advisor.coordinator import (
-    ClimateAdvisorCoordinator,
-    _build_future_forecast_outdoor,
-    _build_outdoor_curve,
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.forecast_source import current_hour_temp
+from custom_components.climate_advisor.indoor_prediction import (
     _build_predicted_indoor_future,
     _compute_thermal_factors,
-    _cosine_outdoor_curve,
     _find_ceiling_breach_time,
 )
-from custom_components.climate_advisor.forecast_source import current_hour_temp
+from custom_components.climate_advisor.outdoor_curve import (
+    _build_future_forecast_outdoor,
+    _build_outdoor_curve,
+    _cosine_outdoor_curve,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers shared by TestHourlyForecastOutdoorPrediction
@@ -311,11 +314,11 @@ class TestBandScheduleComputedOnce:
 
         # Non-historical path (no before_ts) exercises both the ODE prediction curve
         # and the displayed target_band — the two call sites this issue deduplicates.
-        original = coord_mod._compute_target_band_schedule
+        original = target_band._compute_target_band_schedule
         wrapped = MagicMock(side_effect=original)
 
         with (
-            patch.object(coord_mod, "_compute_target_band_schedule", wrapped),
+            patch.object(indoor_prediction, "_compute_target_band_schedule", wrapped),
             # Issue #558: today+tomorrow both hot now makes _compute_pre_cool_trigger_time()'s
             # wake-time fallback branch reachable (previously short-circuited before any
             # datetime comparison since setback_modifier=0.0 skipped pre-cool entirely) —
@@ -522,21 +525,21 @@ class TestOutdoorConditionalDiff:
     """Tests for _outdoor_conditional_diff — smooth bucket transitions."""
 
     def test_cold_zone_returns_cold_diff(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         assert _outdoor_conditional_diff(50.0, tf) == pytest.approx(15.0)
         assert _outdoor_conditional_diff(58.0, tf) == pytest.approx(15.0)
 
     def test_warm_zone_returns_warm_diff(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         assert _outdoor_conditional_diff(72.0, tf) == pytest.approx(0.0)
         assert _outdoor_conditional_diff(80.0, tf) == pytest.approx(0.0)
 
     def test_cold_mild_midpoint_is_halfway(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 16.0, "mild_diff": 8.0, "warm_diff": 0.0}
         # Midpoint 60°F = halfway between 58 and 62
@@ -544,7 +547,7 @@ class TestOutdoorConditionalDiff:
         assert mid == pytest.approx(12.0, abs=0.1)
 
     def test_mild_warm_midpoint_is_halfway(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 2.0}
         # Midpoint 70°F = halfway between 68 and 72
@@ -552,7 +555,7 @@ class TestOutdoorConditionalDiff:
         assert mid == pytest.approx(5.0, abs=0.1)
 
     def test_no_jump_crossing_cold_mild_boundary(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         d59 = _outdoor_conditional_diff(59.0, tf)

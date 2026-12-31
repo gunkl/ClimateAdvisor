@@ -20,7 +20,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import chart_data
+from custom_components.climate_advisor import chart_data, indoor_prediction
 from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
 
 if "homeassistant" not in sys.modules:
@@ -83,7 +83,6 @@ class TestComputeDayHvacModesExtraction:
         classification exactly as before."""
         from unittest.mock import MagicMock
 
-        mod = _mod()
         classification = MagicMock()
         classification.hvac_mode = "off"
         now = datetime(2026, 7, 13, 12, 0, tzinfo=None)
@@ -91,32 +90,29 @@ class TestComputeDayHvacModesExtraction:
         # dt_util.as_local() is a MagicMock in this stub environment and breaks date()
         # comparisons — same fix CLAUDE.md documents for _build_predicted_indoor_future().
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
-            day_modes = mod._compute_day_hvac_modes(self._hourly_forecast(), now, classification)
+            day_modes = indoor_prediction._compute_day_hvac_modes(self._hourly_forecast(), now, classification)
 
         assert day_modes[date(2026, 7, 13)] == "off"  # overridden by classification, not the 70F max
         assert day_modes[date(2026, 7, 14)] == "cool"  # 92F max >= THRESHOLD_HOT
 
     def test_no_classification_uses_pure_threshold_classification(self) -> None:
-        mod = _mod()
         now = datetime(2026, 7, 13, 12, 0, tzinfo=None)
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
-            day_modes = mod._compute_day_hvac_modes(self._hourly_forecast(), now, None)
+            day_modes = indoor_prediction._compute_day_hvac_modes(self._hourly_forecast(), now, None)
         # No override -> today's own max (70F, in the "off" band per THRESHOLD_WARM/MILD)
         assert day_modes[date(2026, 7, 13)] == "off"
         assert day_modes[date(2026, 7, 14)] == "cool"
 
     def test_no_valid_entries_returns_empty_dict(self) -> None:
-        mod = _mod()
         now = datetime(2026, 7, 13, 12, 0, tzinfo=None)
-        assert mod._compute_day_hvac_modes([], now, None) == {}
-        assert mod._compute_day_hvac_modes(None, now, None) == {}
+        assert indoor_prediction._compute_day_hvac_modes([], now, None) == {}
+        assert indoor_prediction._compute_day_hvac_modes(None, now, None) == {}
 
     def test_build_predicted_indoor_future_still_returns_empty_on_no_valid_entries(self) -> None:
         """_build_predicted_indoor_future() must still short-circuit to [] the same way
         it did before the extraction, when _compute_day_hvac_modes() returns {}."""
-        mod = _mod()
         now = datetime(2026, 7, 13, 12, 0, tzinfo=None)
-        result = mod._build_predicted_indoor_future(
+        result = indoor_prediction._build_predicted_indoor_future(
             [{"datetime": "not-a-timestamp", "temperature": 70.0}],
             _BASE_CONFIG,
             now,

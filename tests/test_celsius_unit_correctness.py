@@ -78,7 +78,7 @@ class TestThermalBucketBoundaries:
     """C2/C3: THERMAL_COLD_BUCKET_LIMIT_F / THERMAL_MILD_BUCKET_LIMIT_F used in buckets."""
 
     def _run_factors(self, entries):
-        from custom_components.climate_advisor.coordinator import _compute_thermal_factors
+        from custom_components.climate_advisor.indoor_prediction import _compute_thermal_factors
 
         return _compute_thermal_factors(entries)
 
@@ -126,7 +126,7 @@ class TestThermalInterpolation:
 
     def test_interpolation_midpoint_cold_to_mild(self):
         """At the cold/mild bucket boundary, returns midpoint of cold and mild diffs."""
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         factors = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         # At outdoor = THERMAL_COLD_BUCKET_LIMIT_F:
@@ -137,7 +137,7 @@ class TestThermalInterpolation:
 
     def test_interpolation_midpoint_mild_to_warm(self):
         """At the mild/warm bucket boundary, returns midpoint of mild and warm diffs."""
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         factors = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         # At outdoor = THERMAL_MILD_BUCKET_LIMIT_F:
@@ -148,7 +148,7 @@ class TestThermalInterpolation:
 
     def test_below_cold_lo_returns_cold(self):
         """outdoor below lower interpolation bound → returns cold_diff exactly."""
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         factors = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         cold_lo = THERMAL_COLD_BUCKET_LIMIT_F - THERMAL_BUCKET_INTERP_HALF_F
@@ -156,7 +156,7 @@ class TestThermalInterpolation:
 
     def test_above_mild_hi_returns_warm(self):
         """outdoor above upper interpolation bound → returns warm_diff exactly."""
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         factors = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         mild_hi = THERMAL_MILD_BUCKET_LIMIT_F + THERMAL_BUCKET_INTERP_HALF_F
@@ -164,7 +164,7 @@ class TestThermalInterpolation:
 
     def test_pure_mild_zone(self):
         """outdoor in the flat mild zone → returns mild_diff exactly."""
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         factors = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         # 64°F: above _cold_hi (62°F) and below _mild_lo (68°F)

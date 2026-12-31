@@ -19,9 +19,9 @@ from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, Arriva
 from custom_components.climate_advisor.automation import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
 from custom_components.climate_advisor.const import HEATING_SYSTEM_OPTIONS
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.early_start import ARRIVAL_LEAD_BY_SYSTEM, arrival_lead_minutes
 from custom_components.climate_advisor.linked_zones_live import follow_arrival
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.early_start_plant import Home, simulate
 from tests.test_start_early_live import CONFIG, _day

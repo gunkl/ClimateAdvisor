@@ -266,7 +266,7 @@ class TestTheThermostatIsTold:
 
 class TestSurfaces:
     def test_chart_band_is_clamped(self):
-        from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+        from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 
         now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
         config = {**_OK, "vacation_heat": 50.0, "vacation_cool": 90.0, "safety_heat": 55.0, "safety_cool": 86.0}

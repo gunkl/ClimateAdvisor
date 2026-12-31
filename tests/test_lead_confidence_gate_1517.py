@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import chart_data, window_advice_live
+from custom_components.climate_advisor import chart_data, window_advice_live, zone_part
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.classification_fsm import (
     ClassificationFsmEvent,
@@ -234,7 +234,7 @@ class TestCoordinatorPassesTheDecisionsConfidence:
         part._stabilize_cutoff_reason = lambda plan: plan
         with (
             patch.object(window_advice_live, "compute_nat_vent_plan", return_value={}) as plan,
-            patch.object(coord_mod, "_build_future_forecast_outdoor", return_value=[]),
+            patch.object(zone_part, "_build_future_forecast_outdoor", return_value=[]),
         ):
             part.compute_plan()
         assert plan.call_args.kwargs["confidence_k_passive"] == "low"

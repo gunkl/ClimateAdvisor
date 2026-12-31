@@ -16,9 +16,9 @@ from custom_components.climate_advisor import night_replay, v4_shadow
 from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor import schedule_times as st
 from custom_components.climate_advisor.automation import _in_sleep_window, pre_cool_waking_date
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.invariant_watchdog import PromiseConfig
 from custom_components.climate_advisor.prediction_accuracy import _sleep_boundaries
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 
 TZ = ZoneInfo("America/Los_Angeles")
 ENTITY = "schedule.awake"

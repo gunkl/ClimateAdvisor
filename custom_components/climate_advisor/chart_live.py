@@ -70,8 +70,10 @@ from .humidity_sources import (
     indoor_role_for,
     resolve_humidity,
 )
+from .indoor_prediction import _build_predicted_indoor_future, _compute_day_hvac_modes
 from .indoor_temp import IndoorTempReading, read_indoor_sensors_f
 from .learning_exclusion import row_field
+from .outdoor_curve import _build_extended_hourly_forecast, _build_future_forecast_outdoor
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import ca_swap_epochs
 from .remote_offset import RemoteOffsetState
@@ -230,26 +232,18 @@ class ChartHost(ForecastHost):
 
     def extended_forecast(self, now: datetime, unit: str) -> list[dict[str, Any]]:
         """The hourly forecast, continued with hours made from the daily highs and lows. For display only."""
-        from .coordinator import _build_extended_hourly_forecast
-
         return _build_extended_hourly_forecast(self.weather.hourly, self.weather.daily, now, unit)
 
     def outdoor_ahead(self, forecast: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The outdoor line ahead; today's high and low stand in for an empty forecast."""
-        from .coordinator import _build_future_forecast_outdoor
-
         return _build_future_forecast_outdoor(forecast, classification=self._c._current_classification)
 
     def day_modes_in(self, forecast: list[dict[str, Any]], now: datetime) -> dict[date, str]:
         """Heat, cool or off for each day of ``forecast``."""
-        from .coordinator import _compute_day_hvac_modes
-
         return _compute_day_hvac_modes(forecast, now, self._c._current_classification)
 
     def predict_indoor(self, forecast: list[dict[str, Any]], now: datetime, **inputs: Any) -> list[dict[str, Any]]:
         """The first model's (v3) indoor line over ``forecast``."""
-        from .coordinator import _build_predicted_indoor_future
-
         return _build_predicted_indoor_future(forecast, self._c.config, now, **inputs)
 
     def ventilation_forecast(self, now: datetime) -> VentilationForecast | None:

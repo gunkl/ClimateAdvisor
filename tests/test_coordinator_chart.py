@@ -33,6 +33,7 @@ if "homeassistant" not in sys.modules:
 
 from datetime import UTC
 
+from custom_components.climate_advisor import indoor_prediction, target_band
 from custom_components.climate_advisor.const import (  # noqa: E402
     TEMP_SOURCE_CLIMATE_FALLBACK,
 )
@@ -293,8 +294,7 @@ class TestPredIndoorIntegration:
         physics is active and the ODE is not stuck at the seed value.
         """
 
-        coord_mod = _get_coordinator_module()
-        _build = coord_mod._build_predicted_indoor_future
+        _build = indoor_prediction._build_predicted_indoor_future
 
         hourly_forecast = [{"datetime": "2026-05-13T15:00:00+00:00", "temperature": 72.0 + i * 0.1} for i in range(10)]
         config = {
@@ -407,8 +407,7 @@ class TestBandScheduleReuse:
         """Passing an explicit (fabricated) band_schedule must be reflected in the
         ODE curve's target-band-derived behavior — proving the parameter is
         actually wired in, not silently ignored."""
-        coord_mod = _get_coordinator_module()
-        _build = coord_mod._build_predicted_indoor_future
+        _build = indoor_prediction._build_predicted_indoor_future
 
         hourly_forecast = [{"datetime": "2026-05-13T15:00:00+00:00", "temperature": 72.0}]
         config = {"comfort_heat": 68, "comfort_cool": 76, "setback_heat": 60, "setback_cool": 80}
@@ -520,7 +519,7 @@ class TestSingleChokePointBandConsolidation:
     def _capture_old_internal_band(self, coord_mod, **build_kwargs) -> dict:
         """Invoke the OLD internal-fallback path (band_schedule omitted) and capture the
         band _compute_target_band_schedule() actually computed inside it, keyed by ts."""
-        original = coord_mod._compute_target_band_schedule
+        original = target_band._compute_target_band_schedule
         captured: list = []
 
         def _spy(*args, **kwargs):
@@ -528,8 +527,8 @@ class TestSingleChokePointBandConsolidation:
             captured.append(result)
             return result
 
-        with patch.object(coord_mod, "_compute_target_band_schedule", side_effect=_spy):
-            coord_mod._build_predicted_indoor_future(**build_kwargs)
+        with patch.object(indoor_prediction, "_compute_target_band_schedule", side_effect=_spy):
+            indoor_prediction._build_predicted_indoor_future(**build_kwargs)
 
         assert captured, "internal fallback must have called _compute_target_band_schedule()"
         return {b["ts"]: b for b in captured[-1]}

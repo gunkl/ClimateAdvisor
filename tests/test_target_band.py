@@ -20,7 +20,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule  # noqa: E402
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers

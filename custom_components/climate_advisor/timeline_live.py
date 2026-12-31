@@ -40,6 +40,7 @@ from .const import (
     PLAN_DAYS_AHEAD,
 )
 from .forecast_source import daily_entry_date, first_non_none
+from .indoor_prediction import _build_predicted_indoor_future
 from .operation_timeline import (
     TIMELINE_OUTLOOK_MAX_HOURS,
     TIMELINE_TRIGGER_EVENTS,
@@ -129,8 +130,6 @@ class TimelineHost(ForecastHost):
 
     def v3_path_with(self, now: datetime, **inputs: Any) -> list[dict[str, Any]]:
         """The first model's predicted indoor curve for a plan that is being tried out."""
-        from .coordinator import _build_predicted_indoor_future
-
         return _build_predicted_indoor_future(self._c.weather.hourly, self._c.config, now, **inputs)
 
     def ventilation_forecast(self, now: datetime) -> vent_input.VentilationForecast | None:

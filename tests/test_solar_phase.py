@@ -33,7 +33,7 @@ if "homeassistant" not in sys.modules:
 # which is the correct TDD starting state.
 from homeassistant.util import dt as dt_util  # noqa: E402
 
-from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
+from custom_components.climate_advisor import indoor_prediction
 from custom_components.climate_advisor.classifier import (  # noqa: E402
     ForecastSnapshot,
     classify_day,
@@ -88,8 +88,8 @@ try:
 except ImportError:
     THERMAL_SOLAR_PHASE_OFFSET_MIN = _MISSING  # type: ignore[assignment]
 
-_solar_factor = _coord_mod._solar_factor
-_simulate_indoor_physics_v3 = _coord_mod._simulate_indoor_physics_v3
+_solar_factor = indoor_prediction._solar_factor
+_simulate_indoor_physics_v3 = indoor_prediction._simulate_indoor_physics_v3
 
 _estimate_solar_phase_offset = history_fits.estimate_solar_phase_offset
 

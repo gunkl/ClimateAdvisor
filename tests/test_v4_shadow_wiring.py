@@ -363,16 +363,16 @@ def test_live_setpoints_are_both_band_edges_like_the_backtest(fake: FakePredicto
     coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     # a cold day: classification says heat -> heat setpoint = band floor, no cool setpoint
-    from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor import v4_live
 
-    original = coord_mod._compute_day_hvac_modes
-    coord_mod._compute_day_hvac_modes = lambda *_a, **_k: {  # type: ignore[assignment]
+    original = v4_live._compute_day_hvac_modes
+    v4_live._compute_day_hvac_modes = lambda *_a, **_k: {  # type: ignore[assignment]
         (scheduler.now() + timedelta(days=d)).date(): m for d, m in ((0, "heat"), (1, "cool"), (2, "off"))
     }
     try:
         _cycle(coord, scheduler)
     finally:
-        coord_mod._compute_day_hvac_modes = original  # type: ignore[assignment]
+        v4_live._compute_day_hvac_modes = original  # type: ignore[assignment]
     inputs = fake.predict_calls[0]["inputs"]
     today = scheduler.now().date()
     todays = [i for i in inputs if i.ts.date() == today]

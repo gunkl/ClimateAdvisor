@@ -16,7 +16,6 @@ docstring for the Issue #190 background this all traces back to).
 
 from __future__ import annotations
 
-import importlib
 import sys
 from datetime import UTC, date, datetime, time, timedelta
 from unittest.mock import patch
@@ -30,13 +29,10 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
+from custom_components.climate_advisor import indoor_prediction, outdoor_curve
 from tests.helpers.date_boundary_fixtures import DATE_BOUNDARY_CASES  # noqa: E402
 
 pytestmark = pytest.mark.tz_sensitive
-
-
-def _get_coordinator_module():
-    return importlib.import_module("custom_components.climate_advisor.coordinator")
 
 
 def _hourly_entry(dt_str: str, temp: float) -> dict:
@@ -101,7 +97,6 @@ def _classification(**overrides):
 
 class TestSynthesizeHourlyDay:
     def test_exact_24_entry_output(self):
-        coord_mod = _get_coordinator_module()
         day_date = date(2026, 6, 10)
         high, low = 85.0, 60.0
 
@@ -109,9 +104,9 @@ class TestSynthesizeHourlyDay:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._synthesize_hourly_day(high, low, day_date)
+            result = outdoor_curve._synthesize_hourly_day(high, low, day_date)
 
-        expected_cosine = coord_mod._cosine_outdoor_curve(high, low)
+        expected_cosine = outdoor_curve._cosine_outdoor_curve(high, low)
         assert len(result) == 24
         for h, entry in enumerate(result):
             expected_dt = datetime.combine(day_date, time(hour=h))
@@ -123,7 +118,6 @@ class TestSynthesizeHourlyDay:
         build via now-relative .replace()/timedelta arithmetic — the whole point of
         extracting this into a day_date-parametrized function (Issue #906) is that
         it works for an arbitrary future day_date, not just today/tomorrow."""
-        coord_mod = _get_coordinator_module()
         far_future_date = date(2027, 9, 1)
 
         captured: list[datetime] = []
@@ -136,7 +130,7 @@ class TestSynthesizeHourlyDay:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=_capture_as_local,
         ):
-            result = coord_mod._synthesize_hourly_day(80.0, 55.0, far_future_date)
+            result = outdoor_curve._synthesize_hourly_day(80.0, 55.0, far_future_date)
 
         assert len(result) == 24
         assert len(captured) == 24
@@ -150,13 +144,12 @@ class TestSynthesizeHourlyDay:
         """Every hazard case: 24 synthetic entries must all land on day_date, and
         hour h must land on wall-clock hour h — DST/year/month/leap-day arithmetic
         must never shift the date or hour."""
-        coord_mod = _get_coordinator_module()
 
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=_as_local_stub(case),
         ):
-            result = coord_mod._synthesize_hourly_day(80.0, 55.0, case.now.date())
+            result = outdoor_curve._synthesize_hourly_day(80.0, 55.0, case.now.date())
 
         assert len(result) == 24
         for h, entry in enumerate(result):
@@ -185,7 +178,6 @@ class TestSynthesizeHourlyDay:
         `midnight_local + timedelta(hours=h)` makes this test's call-count
         assertion fail immediately (1 call instead of 24) -- confirmed by hand,
         then reverted back to the correct per-hour implementation."""
-        coord_mod = _get_coordinator_module()
         tz = ZoneInfo("America/Los_Angeles")
         day_date = date(2026, 3, 8)  # actual US spring-forward date
 
@@ -201,7 +193,7 @@ class TestSynthesizeHourlyDay:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=_real_as_local,
         ):
-            result = coord_mod._synthesize_hourly_day(80.0, 55.0, day_date)
+            result = outdoor_curve._synthesize_hourly_day(80.0, 55.0, day_date)
 
         assert len(result) == 24
         assert len(calls) == 24, (
@@ -249,19 +241,18 @@ class TestPredictedIndoorFutureFallbackParity:
         return synthetic
 
     def test_new_combination_matches_old_replace_formula(self):
-        coord_mod = _get_coordinator_module()
         high, low = 85.0, 60.0
         now_local = datetime(2026, 6, 10, 14, 0, 0)  # naive; mid-afternoon, non-DST-hazard date
 
-        cosine = coord_mod._cosine_outdoor_curve(high, low)
+        cosine = outdoor_curve._cosine_outdoor_curve(high, low)
         expected = self._old_formula(cosine, now_local)
 
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            today_entries = coord_mod._synthesize_hourly_day(high, low, now_local.date())
-            tomorrow_entries = coord_mod._synthesize_hourly_day(high, low, now_local.date() + timedelta(days=1))
+            today_entries = outdoor_curve._synthesize_hourly_day(high, low, now_local.date())
+            tomorrow_entries = outdoor_curve._synthesize_hourly_day(high, low, now_local.date() + timedelta(days=1))
 
         actual = []
         for today_entry, tomorrow_entry in zip(today_entries, tomorrow_entries, strict=True):
@@ -273,7 +264,6 @@ class TestPredictedIndoorFutureFallbackParity:
     def test_build_predicted_indoor_future_fallback_still_produces_output(self):
         """End-to-end smoke test: the fallback path still runs successfully and
         produces a non-empty predicted-indoor curve after the refactor."""
-        coord_mod = _get_coordinator_module()
         config = {"comfort_heat": 68, "comfort_cool": 76, "setback_heat": 60, "setback_cool": 80}
         classification = _classification(today_high=85.0, today_low=60.0, hvac_mode="cool")
         now_local = datetime(2026, 6, 10, 14, 0, 0)
@@ -288,7 +278,7 @@ class TestPredictedIndoorFutureFallbackParity:
                 return_value=now_local,
             ),
         ):
-            result = coord_mod._build_predicted_indoor_future(
+            result = indoor_prediction._build_predicted_indoor_future(
                 hourly_forecast=None,
                 config=config,
                 now=now_local,
@@ -328,7 +318,6 @@ class TestBuildExtendedHourlyForecast:
         return entries
 
     def test_extends_with_correct_synthetic_count_and_dates(self):
-        coord_mod = _get_coordinator_module()
         hourly = self._real_48h_forecast()
         daily = self._daily_6day_forecast()
 
@@ -336,7 +325,7 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         # 48 real hours cover June 1 + June 2 (last real local date = June 2).
         # Daily forecast covers June 1-6 → June 3, 4, 5, 6 are beyond → 4 synthetic days * 24h.
@@ -357,7 +346,6 @@ class TestBuildExtendedHourlyForecast:
         assert parsed == sorted(parsed)
 
     def test_celsius_unit_conversion_matches_hand_computed_fahrenheit(self):
-        coord_mod = _get_coordinator_module()
         from custom_components.climate_advisor.temperature import to_fahrenheit
 
         hourly = self._real_48h_forecast()
@@ -372,7 +360,7 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "celsius")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "celsius")
 
         synthetic = [e for e in result if e.get("synthetic")]
         assert synthetic, "Expected synthetic entries for 2026-06-03"
@@ -386,7 +374,6 @@ class TestBuildExtendedHourlyForecast:
     def test_empty_hourly_forecast_anchors_to_now(self):
         """No real hourly data at all — extension anchors to `now`'s local date
         rather than synthesizing already-past daily-forecast days."""
-        coord_mod = _get_coordinator_module()
         daily = self._daily_6day_forecast()  # 2026-06-01 .. 2026-06-06
         now = datetime(2026, 6, 3, 8, 0, 0)  # local "today" = June 3
 
@@ -394,7 +381,7 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(None, daily, now, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(None, daily, now, "fahrenheit")
 
         synthetic_dates = {datetime.fromisoformat(e["datetime"]).date() for e in result if e.get("synthetic")}
         # June 1 and June 2 are in the past relative to `now` — excluded.
@@ -403,17 +390,15 @@ class TestBuildExtendedHourlyForecast:
         assert synthetic_dates == {date(2026, 6, 3), date(2026, 6, 4), date(2026, 6, 5), date(2026, 6, 6)}
 
     def test_daily_forecast_none_is_noop(self):
-        coord_mod = _get_coordinator_module()
         hourly = self._real_48h_forecast()
 
-        result = coord_mod._build_extended_hourly_forecast(hourly, None, self._NOW, "fahrenheit")
+        result = outdoor_curve._build_extended_hourly_forecast(hourly, None, self._NOW, "fahrenheit")
         assert result == hourly
 
     def test_daily_forecast_empty_is_noop(self):
-        coord_mod = _get_coordinator_module()
         hourly = self._real_48h_forecast()
 
-        result = coord_mod._build_extended_hourly_forecast(hourly, [], self._NOW, "fahrenheit")
+        result = outdoor_curve._build_extended_hourly_forecast(hourly, [], self._NOW, "fahrenheit")
         assert result == hourly
 
     def test_hourly_spaced_daily_forecast_triggers_spacing_guard(self):
@@ -421,7 +406,6 @@ class TestBuildExtendedHourlyForecast:
         day-spaced — simulate it with hourly-spaced entries and confirm the
         function fails safe (returns the real list unchanged) instead of
         fabricating bad synthetic days."""
-        coord_mod = _get_coordinator_module()
         hourly = self._real_48h_forecast()
         # "daily_forecast" that's actually hourly-spaced (median gap ~1h << 20h guard).
         hourly_spaced_daily = [
@@ -433,12 +417,11 @@ class TestBuildExtendedHourlyForecast:
             for i in range(10)
         ]
 
-        result = coord_mod._build_extended_hourly_forecast(hourly, hourly_spaced_daily, self._NOW, "fahrenheit")
+        result = outdoor_curve._build_extended_hourly_forecast(hourly, hourly_spaced_daily, self._NOW, "fahrenheit")
         assert result == hourly
         assert not any(e.get("synthetic") for e in result)
 
     def test_hourly_already_covers_every_daily_day_yields_zero_synthetic(self):
-        coord_mod = _get_coordinator_module()
         # Real hourly forecast spans 6 full days — matches every daily-forecast day.
         entries = []
         for i in range(6 * 24):
@@ -450,13 +433,12 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(entries, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(entries, daily, self._NOW, "fahrenheit")
 
         assert not any(e.get("synthetic") for e in result)
         assert len(result) == len(entries)
 
     def test_does_not_mutate_input_lists(self):
-        coord_mod = _get_coordinator_module()
         hourly = self._real_48h_forecast()
         daily = self._daily_6day_forecast()
         hourly_copy = [dict(e) for e in hourly]
@@ -466,7 +448,7 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         assert hourly == hourly_copy
         assert daily == daily_copy
@@ -481,7 +463,6 @@ class TestBuildExtendedHourlyForecast:
         entry, Fix 2 (partial-day seam fill) also synthesizes its remaining hours —
         so synthetic entries may land on `real_day` too, not only the fully-beyond
         target day. The full target day must always be entirely synthetic (24h)."""
-        coord_mod = _get_coordinator_module()
 
         # One real hourly entry, on the day before the daily-forecast's target day,
         # so last_real_local_date < daily entry's date and it counts as "beyond".
@@ -498,7 +479,7 @@ class TestBuildExtendedHourlyForecast:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=_as_local_stub(case),
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, case.now, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, case.now, "fahrenheit")
 
         synthetic = [e for e in result if e.get("synthetic")]
         assert synthetic, f"{case.label}: expected synthetic entries for the beyond-horizon day"
@@ -542,7 +523,6 @@ class TestBuildExtendedHourlyForecastCrashSafety:
         (real-world case) mixed with aware synthetic entries (always aware via
         dt_util.as_local()) must not raise TypeError at sort time, and must
         produce correct chronological order."""
-        coord_mod = _get_coordinator_module()
 
         naive_hourly = [
             _hourly_entry((datetime(2026, 6, 1, 0, 0, 0) + timedelta(hours=i)).isoformat(), 70.0) for i in range(48)
@@ -564,7 +544,7 @@ class TestBuildExtendedHourlyForecastCrashSafety:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x if x.tzinfo else x.replace(tzinfo=UTC),
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         assert result, "expected non-empty merged result"
         parsed = [
@@ -574,7 +554,6 @@ class TestBuildExtendedHourlyForecastCrashSafety:
         assert parsed == sorted(parsed), "merged result must be in chronological order"
 
     def test_entry_with_missing_datetime_field_is_dropped_not_crashed_on(self):
-        coord_mod = _get_coordinator_module()
         hourly = [
             _hourly_entry((datetime(2026, 6, 1, 0, 0, 0) + timedelta(hours=i)).isoformat(), 70.0) for i in range(48)
         ]
@@ -587,7 +566,7 @@ class TestBuildExtendedHourlyForecastCrashSafety:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x if x.tzinfo else x.replace(tzinfo=UTC),
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         # Must not raise, and the two corrupt entries must not appear in the output.
         assert not any(e.get("temperature") == 72.0 and "datetime" not in e for e in result)
@@ -609,7 +588,6 @@ class TestBuildExtendedHourlyForecastPartialDaySeamFill:
         matching daily-forecast entry exists for that same date -> hours 11-23
         must be filled with synthetic entries, immediately following the last
         real hour with no gap."""
-        coord_mod = _get_coordinator_module()
         boundary_day = date(2026, 6, 1)
 
         hourly = [
@@ -624,7 +602,7 @@ class TestBuildExtendedHourlyForecastPartialDaySeamFill:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         boundary_day_entries = sorted(
             (e for e in result if datetime.fromisoformat(e["datetime"]).date() == boundary_day),
@@ -641,7 +619,6 @@ class TestBuildExtendedHourlyForecastPartialDaySeamFill:
     def test_no_partial_fill_without_matching_daily_entry_for_boundary_day(self):
         """No daily-forecast entry for the exact boundary date -> no partial
         fill is fabricated for it (no high/low to extrapolate from)."""
-        coord_mod = _get_coordinator_module()
         boundary_day = date(2026, 6, 1)
 
         hourly = [_hourly_entry((datetime.combine(boundary_day, time(hour=h))).isoformat(), 70.0) for h in range(11)]
@@ -655,7 +632,7 @@ class TestBuildExtendedHourlyForecastPartialDaySeamFill:
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=lambda x: x,
         ):
-            result = coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+            result = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
 
         boundary_day_hours = {
             datetime.fromisoformat(e["datetime"]).hour
@@ -681,14 +658,13 @@ class TestComputeDayHvacModesBoundary:
 
     @pytest.mark.parametrize("case", DATE_BOUNDARY_CASES, ids=lambda c: c.label)
     def test_hourly_entry_grouped_under_correct_local_date(self, case):
-        coord_mod = _get_coordinator_module()
         hourly = [_hourly_entry(case.hourly_entry_utc.isoformat(), 72.0)]
 
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.as_local",
             side_effect=_as_local_stub(case),
         ):
-            result = coord_mod._compute_day_hvac_modes(hourly, case.now, classification=None)
+            result = indoor_prediction._compute_day_hvac_modes(hourly, case.now, classification=None)
 
         assert case.hourly_expected_local_date in result, (
             f"{case.label}: expected day {case.hourly_expected_local_date} in {sorted(result)}"

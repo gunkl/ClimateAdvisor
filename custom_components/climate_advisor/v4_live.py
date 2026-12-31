@@ -43,9 +43,10 @@ from .const import (
     WORKER_TIMEOUT_V4_FIT_S,
     WORKER_TIMEOUT_V4_NIGHT_REPLAY_S,
 )
+from .indoor_prediction import _compute_day_hvac_modes
 from .indoor_temp import main_sensor_remote
 from .prediction_accuracy import build_chart_v4, load_backtest
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, sleep_plan, sleep_window_times
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, _parse_time, schedule_time, sleep_plan, sleep_window_times
 from .temperature import UNIT_SYMBOL, display_delta, display_temp, format_temp_delta
 from .time_utils import aware_tz, restored_attempt_age
 from .v4_archive import V4Archive, V4ModelStore
@@ -139,14 +140,10 @@ class ForecastHost(ZoneHost):
 
     def time_of(self, text: str) -> time:
         """A time of day in the settings or in a plan ("06:30")."""
-        from .coordinator import _parse_time
-
         return _parse_time(text)
 
     def day_modes(self, now: datetime, c: DayClassification | None) -> dict[date, str]:
         """Heat, cool or off for each day of the hourly forecast; today's from ``c``."""
-        from .coordinator import _compute_day_hvac_modes
-
         return _compute_day_hvac_modes(self._c.weather.hourly, now, c)
 
     def later_day_plans(self, now: datetime) -> list[dict[str, Any] | None]:

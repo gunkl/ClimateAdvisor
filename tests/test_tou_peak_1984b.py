@@ -426,7 +426,7 @@ def test_the_chart_band_follows_the_period():
     from datetime import UTC  # noqa: PLC0415
     from types import SimpleNamespace  # noqa: PLC0415
 
-    from custom_components.climate_advisor.coordinator import _compute_target_band_schedule  # noqa: PLC0415
+    from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: PLC0415
 
     day = datetime(2025, 6, 15, tzinfo=UTC)
     cfg = {**_CFG, "sleep_heat": 66.0, "sleep_cool": 78.0, "wake_time": "07:00", "sleep_time": "22:00"}

@@ -406,7 +406,7 @@ class TestCoordinatorSurfaces:
     def test_predicted_curve_does_not_cool_a_heat_only_zone(self):
         from unittest.mock import patch
 
-        from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+        from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 
         now = datetime(2026, 7, 15, 8, 0)
         forecast = [{"datetime": (now + timedelta(hours=h)).isoformat(), "temperature": 95.0} for h in range(1, 13)]

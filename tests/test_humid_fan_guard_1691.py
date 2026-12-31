@@ -446,7 +446,6 @@ class TestReviewFixes:
 
     def test_next_automation_promises_no_fan_start_while_humid(self):
         """B4: the natural-ventilation prediction scan is skipped while the live verdict blocks."""
-        from custom_components.climate_advisor import coordinator as coord_mod
         from custom_components.climate_advisor import window_advice_live, zone_part
 
         for outdoor_dp, scanned in ((67.0, False), (50.0, True)):
@@ -466,7 +465,7 @@ class TestReviewFixes:
                     "decide_sync",
                     lambda _c, fn, *a, **k: fn(*a, **{x: v for x, v in k.items() if x != "facts_at"}),
                 ),
-                patch.object(coord_mod, "_build_future_forecast_outdoor", lambda *_a: []),
+                patch.object(zone_part, "_build_future_forecast_outdoor", lambda *_a: []),
                 patch.object(
                     window_advice_live, "find_temperature_crossing", lambda *a, _c=calls, **k: _c.append(1) or "at"
                 ),

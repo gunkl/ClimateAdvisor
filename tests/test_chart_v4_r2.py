@@ -22,7 +22,10 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-from custom_components.climate_advisor import v4_shadow  # noqa: E402
+from custom_components.climate_advisor import (
+    chart_live,
+    v4_shadow,  # noqa: E402
+)
 from custom_components.climate_advisor.const import V4_BACKTEST_FILE  # noqa: E402
 from custom_components.climate_advisor.storage_paths import resolve_entry_scoped_path  # noqa: E402
 from custom_components.climate_advisor.v4_archive import V4Archive, slot_key  # noqa: E402
@@ -241,7 +244,6 @@ class TestV4Block:
         assert eng["primary_state"] == "ready" and eng["fallback"] is False and eng["text"] == ""
 
     def test_schedule_estimate_is_supplied_only_while_the_primary_is_learning(self, tmp_path, monkeypatch):
-        mod = _get_coordinator_module()
         calls = []
 
         def fake_build(forecast, config, now, **kw):
@@ -249,7 +251,7 @@ class TestV4Block:
             return [{"ts": (now + timedelta(hours=1)).isoformat(), "temp": 69.0}]
 
         coord = _coord(tmp_path, model=None, archive=_archive_with(tmp_path), last_future=None)
-        monkeypatch.setattr(mod, "_build_predicted_indoor_future", fake_build)
+        monkeypatch.setattr(chart_live, "_build_predicted_indoor_future", fake_build)
         out = _chart(coord)
         # the extra call has NO thermal model: the engine-agnostic schedule path, never another engine
         assert (

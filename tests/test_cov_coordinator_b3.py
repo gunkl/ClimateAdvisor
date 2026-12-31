@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from custom_components.climate_advisor import chart_data
+from custom_components.climate_advisor import chart_data, outdoor_curve, schedule_times, target_band
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -21,7 +21,6 @@ if "homeassistant" not in sys.modules:
 
 from homeassistant.util import dt as dt_util  # noqa: E402
 
-from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
 from custom_components.climate_advisor.forecast_source import daily_entry_date, unexpired_hourly_forecast  # noqa: E402
 
 # Issue #1982: hourly forecast moments are placed on the household's calendar (Home Assistant's zone) and the chart
@@ -86,7 +85,7 @@ class TestExtendedHourlyForecast:
     def test_too_few_daily_entries_keeps_real_only(self):
         hourly = _hourly(self._NOW, 3) + [{"temperature": 1}, {"datetime": "bad", "temperature": 1}]
         daily = [{"temperature": 60}, {"datetime": "bad"}, _daily(date(2026, 1, 3), 60, 40)]
-        out = _coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+        out = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
         assert out == hourly[:3]
 
     def test_days_without_high_low_are_skipped(self):
@@ -97,7 +96,7 @@ class TestExtendedHourlyForecast:
             _daily(date(2026, 1, 3), 61, None),
             _daily(date(2026, 1, 4), 62, 40),
         ]
-        out = _coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+        out = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
         synthetic = [e for e in out if e.get("synthetic")]
         assert len(synthetic) == 24
         assert all(e["datetime"].startswith("2026-01-04") for e in synthetic)
@@ -106,7 +105,7 @@ class TestExtendedHourlyForecast:
     def test_hourly_ending_at_23h_needs_no_partial_fill(self):
         hourly = _hourly(self._NOW, 24)  # Jan 1, 00:00 .. 23:00
         daily = [_daily(date(2026, 1, 1), 60, 40), _daily(date(2026, 1, 2), 62, 41)]
-        out = _coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+        out = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
         synthetic = [e for e in out if e.get("synthetic")]
         assert len(synthetic) == 24
         assert {e["datetime"][:10] for e in synthetic} == {"2026-01-02"}
@@ -115,7 +114,7 @@ class TestExtendedHourlyForecast:
         hourly = _hourly(self._NOW, 48)
         daily = [_daily(date(2026, 1, 1), 60, 40), _daily(date(2026, 1, 2), 60, 40)]
         hourly[-1] = {**hourly[-1], "datetime": _local(2026, 1, 2, 23).isoformat()}
-        out = _coord_mod._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
+        out = outdoor_curve._build_extended_hourly_forecast(hourly, daily, self._NOW, "fahrenheit")
         assert out == hourly
 
 
@@ -147,10 +146,10 @@ class TestParseTime:
     def test_good_and_bad_times(self, caplog):
         from datetime import time
 
-        assert _coord_mod._parse_time("06:30") == time(6, 30)
+        assert schedule_times._parse_time("06:30") == time(6, 30)
         with caplog.at_level("WARNING", logger="custom_components.climate_advisor.coordinator"):
-            assert _coord_mod._parse_time("7") == time(6, 0)
-            assert _coord_mod._parse_time(None) == time(6, 0)
+            assert schedule_times._parse_time("7") == time(6, 0)
+            assert schedule_times._parse_time(None) == time(6, 0)
         assert caplog.text.count("defaulting to 06:00") == 2
 
 
@@ -164,4 +163,4 @@ class TestBandEntryAt:
             {"ts": "2026-01-02T11:00:00", "lower": 4},
             {"ts": "2026-01-02T13:00:00", "lower": 5},
         ]
-        assert _coord_mod._band_entry_at(schedule, now)["lower"] == 4
+        assert target_band._band_entry_at(schedule, now)["lower"] == 4

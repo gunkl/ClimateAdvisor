@@ -348,7 +348,7 @@ class TestVacationReachesTheThermostat:
         assert 59.0 not in written  # not the old away - 3
 
     def test_chart_band(self):
-        from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+        from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 
         now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
         rows = _compute_target_band_schedule(

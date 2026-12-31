@@ -18,11 +18,11 @@ from custom_components.climate_advisor.automation import select_comfort_band
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, LIVE_KEY, saved_config, stored_periods
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.dashboard_api import build_settings_extra
 from custom_components.climate_advisor.early_start import STATE_BLOCKED, STATE_PLANNED, STATE_RUNNING
 from custom_components.climate_advisor.early_start_live import EarlyStartLive
 from custom_components.climate_advisor.operation_timeline import StepKind
+from custom_components.climate_advisor.target_band import _compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 

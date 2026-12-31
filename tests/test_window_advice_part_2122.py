@@ -63,7 +63,7 @@ def scan(zone, monkeypatch) -> list:
     calls: list = []
     monkeypatch.setattr(wal, "find_temperature_crossing", lambda _i, _o, fn, after: calls.append((fn, after)))
     monkeypatch.setattr("custom_components.climate_advisor.zone_part.decide_sync", lambda _c, fn, *a, **k: fn(*a, **k))
-    monkeypatch.setattr("custom_components.climate_advisor.coordinator._build_future_forecast_outdoor", lambda *_a: [])
+    monkeypatch.setattr("custom_components.climate_advisor.zone_part._build_future_forecast_outdoor", lambda *_a: [])
     return calls
 
 

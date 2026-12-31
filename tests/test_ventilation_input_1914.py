@@ -43,8 +43,8 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     THERMAL_OBS_CAP,
     THERMAL_OBS_KIND_CAPS,
 )
-from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future  # noqa: E402
 from custom_components.climate_advisor.entity_health import ENTITY_HEALTH_REGISTRY  # noqa: E402
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
 from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402

@@ -585,9 +585,10 @@ def daily_schedule_fires_at(coordinator: Any, etype: str, now: datetime) -> bool
     if coordinator is None or etype not in _DAILY_SCHEDULE:
         return False
     from custom_components.climate_advisor import coordinator as coordinator_module  # noqa: PLC0415
+    from custom_components.climate_advisor import schedule_times  # noqa: PLC0415
 
     key, default = _DAILY_SCHEDULE[etype]
-    at = coordinator_module._parse_time(coordinator.config.get(key, default))
+    at = schedule_times._parse_time(coordinator.config.get(key, default))
     local = coordinator_module.dt_util.as_local(now)
     return (local.hour, local.minute) == (at.hour, at.minute)
 

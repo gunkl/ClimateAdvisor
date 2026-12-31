@@ -12,10 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.coordinator import (
-    _build_predicted_indoor_future,
-    _simulate_indoor_physics,
-)
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future, _simulate_indoor_physics
 
 # Reuse the helpers from test_prediction.py
 _PRED_CONFIG = {

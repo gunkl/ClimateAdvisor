@@ -14,6 +14,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from custom_components.climate_advisor import outdoor_curve
+
 _TZ = timezone(timedelta(hours=-8))
 _NOW = datetime(2026, 11, 4, 17, 0, tzinfo=_TZ)
 _WEATHER = "weather.forecast_home"
@@ -96,7 +98,7 @@ class TestConsumersUseTheKeptForecast:
         _refresh(coord)
         classification = MagicMock(today_high=90.0, today_low=30.0)
         with patch.object(mod.dt_util, "now", return_value=_NOW):
-            curve = mod._build_future_forecast_outdoor(coord.weather.hourly, classification)
+            curve = outdoor_curve._build_future_forecast_outdoor(coord.weather.hourly, classification)
         assert curve[0]["temp"] == 51.0  # the forecast's own value at now, not a 30-90 cosine day
         assert len(curve) == 48
 

@@ -835,7 +835,7 @@ class TestLeadInBlowerIsNeverAdopted:
                     thermostat_blower_phase=blower_phase,
                 )
             )
-            assert engine._natural_vent_active is adopted
+            assert engine.natural_vent.active is adopted
 
 
 class TestAFanIsNeverInferredToBeARun:
@@ -856,7 +856,7 @@ class TestAFanIsNeverInferredToBeARun:
         if ca_fan == "fan":
             coord.automation_engine.fan_owner.active = True
         elif ca_fan == "nat_vent":
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
         with patch("custom_components.climate_advisor.coordinator.async_call_later"):
             _fire(coord, _t(60), (mode, "idle"), (mode, "fan"))  # fan "on" on a sunny afternoon / evening
             for minute in range(65, 125, 5):  # an hour of fan, the room moving the mode's way all along

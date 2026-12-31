@@ -11,6 +11,7 @@
       "heat_or_cool.py",
       "hvac_command_result.py",
       "indoor_temp.py",
+      "natural_ventilation.py",
       "pre_cool.py",
       "radiator_stop.py",
       "record_text.py",

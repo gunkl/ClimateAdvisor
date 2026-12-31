@@ -68,7 +68,7 @@ def _open(engine: AutomationEngine, at: datetime = _NIGHT) -> None:
 def _tick_temp(engine: AutomationEngine, indoor: float, outdoor: float, at: datetime) -> None:
     engine._test_state.attributes["current_temperature"] = indoor
     with _at(at):
-        _run(engine.nat_vent_temperature_check(indoor, outdoor=outdoor))
+        _run(engine.natural_vent.nat_vent_temperature_check(indoor, outdoor=outdoor))
 
 
 def _start_row(events) -> dict:
@@ -162,7 +162,7 @@ class TestNightStartIdle:
         engine = _engine(indoor=67.1)
         events = _events(engine)
         _open(engine)
-        assert engine._natural_vent_active is True, "the window-cooling session is ready"
+        assert engine.natural_vent.active is True, "the window-cooling session is ready"
         assert engine.fan_owner.active is False, "the fan waits for the on-point (68 F) -- no 5-minute run at 67.1 F"
         assert engine._test_state.state == "off", "rule 3: heat off with the window open"
         assert engine.fan_owner.owns_hvac() is True, "the session holds the thermostat as after a cycle-off"
@@ -175,7 +175,7 @@ class TestNightStartIdle:
         engine = _engine(indoor=68.4)
         events = _events(engine)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is True
         assert "fan_starts_at" not in _start_row(events)
 
@@ -183,7 +183,7 @@ class TestNightStartIdle:
         engine = _engine(indoor=71.0, outdoor=62.0)
         events = _events(engine)
         _open(engine, at=_DAY)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is True, (
             "day start unchanged (below the day on-point of 72 F the fan still runs)"
         )
@@ -192,7 +192,7 @@ class TestNightStartIdle:
     def test_blower_mode_idle_start_holds_the_thermostat_off(self):
         engine = _engine(indoor=67.1, fan_mode=FAN_MODE_HVAC)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is False
         assert engine._test_state.state == "off"
 
@@ -200,21 +200,21 @@ class TestNightStartIdle:
         engine = _engine(indoor=67.1)
         engine.dry_run = True
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine.fan_owner.active is False
 
     def test_occupant_fan_override_starts_nothing(self):
         engine = _engine(indoor=67.1)
         engine.fan_owner.override_active = True
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 class TestIdleSessionLifecycle:
     def _idle(self) -> AutomationEngine:
         engine = _engine(indoor=67.1)
         _open(engine)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is False
+        assert engine.natural_vent.active is True and engine.fan_owner.active is False
         return engine
 
     def test_fan_holds_below_the_on_point(self):
@@ -226,7 +226,7 @@ class TestIdleSessionLifecycle:
         engine = self._idle()
         events = _events(engine)
         _tick_temp(engine, 68.0, 56.0, _NIGHT + timedelta(minutes=20))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is True
         assert any(n == "nat_vent_fan_on" for n, _ in events)
 
@@ -235,7 +235,7 @@ class TestIdleSessionLifecycle:
         _tick_temp(engine, 64.9, 52.0, _NIGHT + timedelta(hours=4))
         # the hard exit is sustain-confirmed (90 s): a second reading past it ends the session
         _tick_temp(engine, 64.8, 52.0, _NIGHT + timedelta(hours=4, minutes=5))
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine.fan_owner.active is False
 
     def test_window_close_ends_an_idle_session_and_restores_heat(self):
@@ -243,7 +243,7 @@ class TestIdleSessionLifecycle:
         engine._sensor_check_callback = lambda: False
         with _at(_NIGHT + timedelta(minutes=30)):
             _run(engine.handle_all_doors_windows_closed())
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._test_state.state == "heat"
 
     def test_morning_band_ends_the_idle_session_at_the_day_floor(self):
@@ -251,7 +251,7 @@ class TestIdleSessionLifecycle:
         wake = datetime(2026, 10, 13, 7, 30, 0, tzinfo=UTC)
         _tick_temp(engine, 66.4, 52.0, wake)
         _tick_temp(engine, 66.4, 52.0, wake + timedelta(minutes=5))
-        assert engine._natural_vent_active is False, "66.4 F is under the day floor (68 F) once the night ends"
+        assert engine.natural_vent.active is False, "66.4 F is under the day floor (68 F) once the night ends"
 
 
 def test_session_idle_is_not_an_activate_fan_result():
@@ -278,7 +278,7 @@ def _paused_night_engine(indoor: float = 67.1) -> AutomationEngine:
 
 def _tick_check(engine: AutomationEngine, at: datetime = _NIGHT) -> None:
     with _at(at), patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat):
-        _run(engine.check_natural_vent_conditions())
+        _run(engine.natural_vent.check_natural_vent_conditions())
 
 
 def _grace_recheck(engine: AutomationEngine, at: datetime = _NIGHT) -> None:
@@ -292,14 +292,14 @@ class TestEveryStartSiteStartsIdle:
         engine._test_state.state = "off"
         events = _events(engine)
         _tick_check(engine)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is False
+        assert engine.natural_vent.active is True and engine.fan_owner.active is False
         assert _start_row(events)["fan_starts_at"] == pytest.approx(68.0)
 
     def test_paused_reactivation_starts_idle(self):
         engine = _paused_night_engine()
         events = _events(engine)
         _tick_check(engine)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is False
+        assert engine.natural_vent.active is True and engine.fan_owner.active is False
         assert engine._paused_by_door is False, "the session took the window over"
         rows = [d for n, d in events if n == "nat_vent_reactivated_while_paused"]
         assert rows and rows[-1]["fan_starts_at"] == pytest.approx(68.0)
@@ -308,7 +308,7 @@ class TestEveryStartSiteStartsIdle:
         engine = _paused_night_engine()
         events = _events(engine)
         _grace_recheck(engine)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is False
+        assert engine.natural_vent.active is True and engine.fan_owner.active is False
         assert _start_row(events)["fan_starts_at"] == pytest.approx(68.0)
 
 
@@ -327,7 +327,7 @@ class TestRunningFanIsNeverAnIdleStart:
         engine = _engine(indoor=67.1)
         engine.fan_owner.active = True
         with _at(_NIGHT):
-            result = _run(engine._start_nat_vent_fan(reason="test", start_idle=True))
+            result = _run(engine.natural_vent.start_nat_vent_fan(reason="test", start_idle=True))
         assert result is FanCommandResult.ALREADY_IN_STATE
 
 
@@ -336,7 +336,7 @@ class TestOneRefusalList:
         engine = _engine(indoor=67.1)
         engine._fireplace_lock = True
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True and engine._test_state.state == "off"
 
     def test_take_over_check_and_idle_path_read_the_same_list(self):
@@ -344,7 +344,9 @@ class TestOneRefusalList:
         engine.fan_owner._fan_readback_gave_up = True
         assert engine.fan_owner.fan_start_runtime_refusal() == "fan switch ignored the on-command"
         with _at(_NIGHT):
-            assert _run(engine._start_nat_vent_fan(reason="t", start_idle=True)) is FanCommandResult.SUPPRESSED
+            assert (
+                _run(engine.natural_vent.start_nat_vent_fan(reason="t", start_idle=True)) is FanCommandResult.SUPPRESSED
+            )
             assert _run(engine.fan_owner.activate(reason="t")) is FanCommandResult.SUPPRESSED
 
     def test_blind_indoor_is_a_take_over_refusal_too(self):
@@ -361,7 +363,7 @@ class TestNoIdleSessionWhileTheBedtimeAdviceHolds:
         engine._bedtime_advice_provider = lambda _now: True
         events = _events(engine)
         _open(engine)
-        assert engine._natural_vent_active is False, "no 'window cooling ready' while the advice says close"
+        assert engine.natural_vent.active is False, "no 'window cooling ready' while the advice says close"
         assert engine.fan_owner.active is False
         assert engine._paused_by_door is True and engine._test_state.state == "off", "rule 3"
         assert not any(d.get("result") == "natural_ventilation" for n, d in events if n == "sensor_opened")
@@ -370,13 +372,13 @@ class TestNoIdleSessionWhileTheBedtimeAdviceHolds:
         engine = _engine(indoor=68.6)
         engine._bedtime_advice_provider = lambda _now: True
         _open(engine)
-        assert engine._natural_vent_active is False and engine.fan_owner.active is False
+        assert engine.natural_vent.active is False and engine.fan_owner.active is False
 
     def test_without_the_advice_the_same_night_starts_idle(self):
         engine = _engine(indoor=67.1)
         engine._bedtime_advice_provider = lambda _now: False
         _open(engine)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is False
+        assert engine.natural_vent.active is True and engine.fan_owner.active is False
 
 
 class TestHardExitKeepsRuleThree:
@@ -385,7 +387,7 @@ class TestHardExitKeepsRuleThree:
         _open(engine)
         _tick_temp(engine, 64.9, 52.0, _NIGHT + timedelta(hours=4))
         _tick_temp(engine, 64.8, 52.0, _NIGHT + timedelta(hours=4, minutes=5))
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._test_state.state == "off", "window still open: no heat into it (rule 3)"
         assert engine._paused_by_door is True
         engine._sensor_check_callback = lambda: False
@@ -480,7 +482,7 @@ class TestDayStartAtTheOffPointStartsIdle1879:
         engine = self._hot_tomorrow(_engine(indoor=70.0, outdoor=62.0))
         events = _events(engine)
         _open(engine, at=_DAY)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is False, "no fan blip at the cycle-off point"
         with _at(_DAY):
             assert _start_row(events)["fan_starts_at"] == pytest.approx(72.0)
@@ -488,7 +490,7 @@ class TestDayStartAtTheOffPointStartsIdle1879:
     def test_window_open_by_day_just_above_the_off_point_runs_the_fan_as_before(self):
         engine = self._hot_tomorrow(_engine(indoor=70.4, outdoor=62.0))
         _open(engine, at=_DAY)
-        assert engine._natural_vent_active is True and engine.fan_owner.active is True
+        assert engine.natural_vent.active is True and engine.fan_owner.active is True
 
     def test_day_idle_session_turns_the_fan_on_at_the_on_point(self):
         engine = self._hot_tomorrow(_engine(indoor=70.0, outdoor=62.0))

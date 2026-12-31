@@ -140,7 +140,7 @@ def _make_thermostat_coord_stub(**ae_overrides):
     ae.handle_manual_override = MagicMock()
     ae.clear_manual_override = MagicMock()
     ae.fan_owner.handle_fan_manual_override = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.override_active = False
     for k, v in ae_overrides.items():
         setattr(ae, k, v)
@@ -192,7 +192,7 @@ def _make_restore_coord_stub(ae_mock=None):
 
     # Automation engine — real mock with explicit grace fields
     ae = ae_mock if ae_mock is not None else MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.override_active = False
     coord.automation_engine = ae
 
@@ -288,7 +288,7 @@ class TestGraceRestartNoReschedule:
         # We use a real future timestamp so old code would compute remaining > 0.
         future_ts = datetime(2099, 1, 1, 0, 0, 0, tzinfo=UTC).isoformat()
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
         ae._reschedule_grace_timer = MagicMock()
         ae.clear_manual_override = MagicMock()
@@ -326,7 +326,7 @@ class TestGraceRestartNoReschedule:
         """
         past_ts = datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC).isoformat()
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
         ae._reschedule_grace_timer = MagicMock()
         ae.clear_manual_override = MagicMock()

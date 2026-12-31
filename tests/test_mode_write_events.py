@@ -475,7 +475,7 @@ class TestHoldEpisodes:
     def test_lapsed_when_the_selector_stops_holding_without_a_switch_or_recovery(self):
         engine, clock = self._held()
         clock.advance(minutes=5)
-        engine._natural_vent_active = True  # nat-vent now owns the HVAC: the selector steps aside
+        engine.natural_vent.active = True  # nat-vent now owns the HVAC: the selector steps aside
         _apply(engine, clock, "mild", 67.0)
         h = engine.heat_or_cool.comfort_holds[0]
         assert h["end_reason"] == "lapsed"

@@ -61,8 +61,8 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord.day_record._session_mode = None
 
     ae = MagicMock()
-    ae._natural_vent_active = True
-    ae._nat_vent_soft_start = False
+    ae.natural_vent.active = True
+    ae.natural_vent.soft_start = False
     ae.fan_owner.active = True
     ae.fan_owner.override_active = False
     ae._manual_override_active = False
@@ -134,7 +134,7 @@ class TestNatVentDashboardTargetSleepWindow:
             "wake_time": "07:00",
         }
         coord = _make_nat_vent_coord_stub(config=config)
-        coord.automation_engine._natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
 
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
             state = coord.debug.state()
@@ -176,7 +176,7 @@ class TestComputeNatVentCyclingBand:
 
     def test_none_when_inactive(self):
         coord = _make_nat_vent_coord_stub(config=self._config())
-        coord.automation_engine._natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
             band = coord.target_band.nat_vent_cycling_band()
         assert band == {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}

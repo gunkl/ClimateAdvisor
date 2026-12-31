@@ -72,7 +72,7 @@ class _House:
                 on_since=None,
                 rate_limited_until=None,
             ),
-            _natural_vent_active=False,
+            natural_vent=MagicMock(active=False),
             _grace_active=False,
         )
         self.engine.config = self.c.config
@@ -323,9 +323,9 @@ def test_what_keeps_the_window_cooling_fan_off_is_named(house, change, expected)
     ae = h.engine
     house_now = {"indoor": 76.0, "band": SimpleNamespace(on=74.0), "hold": False, "smoke": False, "humid": False}
     house_now |= {"outdoor": 65.0} | change
-    ae._natural_vent_active, ae._fireplace_lock = True, False
+    ae.natural_vent.active, ae._fireplace_lock = True, False
     ae._get_indoor_temp_f = lambda: house_now["indoor"]
-    ae._nat_vent_band_now = lambda: house_now["band"]
+    ae.natural_vent.nat_vent_band_now = lambda: house_now["band"]
     ae.fan_owner.off_hold_active = lambda: house_now["hold"]
     ae.outdoor_air_blocked = lambda: house_now["smoke"]
     ae.humid_air_verdict = lambda: SimpleNamespace(blocks=house_now["humid"])

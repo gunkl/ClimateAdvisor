@@ -40,7 +40,7 @@ def _arrive_held_by_whf(day, indoor=None):
     engine = _engine_for(day, FAN_MODE_WHOLE_HOUSE)
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
     engine._test_state.state = "off"
@@ -55,7 +55,7 @@ def _arrive_held_by_blower(day, indoor=None):
     engine = _engine_for(day, FAN_MODE_HVAC)
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
     engine._test_state.state = "off"

@@ -202,7 +202,7 @@ def _run_check(engine: AutomationEngine, now: datetime = _NOW) -> None:
         patch(f"{_DT_PATH}.parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
         patch(f"{_DT_PATH}.as_local", side_effect=lambda x: x),
     ):
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
 
 class TestSkippedEvaluationIsLogged:
@@ -224,7 +224,7 @@ class TestSkippedEvaluationIsLogged:
         assert "indoor=67.5" in msg
         assert "outdoor=59.4" in msg
         # No decision side effects: nat-vent stayed off and nothing was commanded.
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         engine.hass.services.async_call.assert_not_called()
 
     def test_first_occurrence_is_info_then_repeat_is_debug(self, caplog):
@@ -268,7 +268,7 @@ class TestSkippedEvaluationIsLogged:
         assert "Nat-vent evaluation not engaged" in msgs[0]
         assert "outdoor_not_cooler_than_indoor" in msgs[0]
         assert "outdoor_above_threshold" in msgs[0]
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 class TestNotEngagedNamesTheFsmBlocker:
@@ -291,7 +291,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         assert "fsm_declined" not in msgs[0]
         assert "trigger=fan_off" in msgs[0]
         assert "ends=21:45" in msgs[0]
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_fan_override_is_named(self, caplog):
         engine = _make_engine(indoor_f=72.0)
@@ -351,7 +351,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         text = hold[0].getMessage()
         assert text.startswith("Nat-vent not re-entered:")
         assert "indoor=" in text and "comfort_cool=" in text and "grace_remaining_min=" in text
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_paused_with_unavailable_temperature_is_logged(self, caplog):
         engine = _make_engine()

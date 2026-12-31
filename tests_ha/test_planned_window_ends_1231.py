@@ -79,5 +79,5 @@ async def test_window_left_open_past_close_ends_the_planned_period(make_house, m
     assert engine._nat_vent_cutoff_already_reached is True, "the already-reached plan reached the engine"
     assert not engine._is_within_planned_window_period(), "the period ended at the close, not at 'now + 1 h'"
     assert house.sensor("automation_status").state != "windows open (as planned)"
-    assert engine._paused_by_door or engine._natural_vent_active, "the open-window pause (or nat-vent) applies"
+    assert engine._paused_by_door or engine.natural_vent.active, "the open-window pause (or nat-vent) applies"
     assert house.thermostat.action not in ("cooling", "heating"), "no heat/cool into the open window"

@@ -44,14 +44,14 @@ def _session(clock, *, mode: str, lag: bool, drop_off: bool = False):
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock, hvac=True)
     engine.fan_owner.pre_fan_hvac_mode = mode  # the thermostat the nat-vent / fan session suppressed
     engine.fan_owner.active = True
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.on_since = clock.now()
     return plant, engine
 
 
 async def _caller(engine, which: str) -> None:
     if which == "nat_vent_exit_window_closed":
-        await engine._exit_nat_vent(reason="all windows closed")
+        await engine.natural_vent.exit_nat_vent(reason="all windows closed")
     elif which == "reconcile_no_warrant":
         await engine.fan_owner.deactivate(reason="reconcile — fan running without CA warrant", emit_event=False)
     elif which == "plain_default_stop":

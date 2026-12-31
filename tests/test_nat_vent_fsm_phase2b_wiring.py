@@ -111,19 +111,19 @@ class TestSite1DoorWindowOpenEntry:
     def test_authoritative_activates_when_gate_clears(self):
         # outdoor 60 well below indoor 72 -> decide_nat_vent_gate() clears easily.
         engine = self._run(authoritative=True, outdoor=60.0, indoor=72.0)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     def test_legacy_activates_when_gate_clears(self):
         engine = self._run(authoritative=False, outdoor=60.0, indoor=72.0)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     def test_authoritative_and_legacy_agree_when_gate_fails(self):
         # outdoor(75) > indoor(72) -> directional guard fails both ways -> pause.
         for authoritative in (True, False):
             engine = self._run(authoritative=authoritative, outdoor=75.0, indoor=72.0)
-            assert engine._natural_vent_active is False, f"authoritative={authoritative}"
+            assert engine.natural_vent.active is False, f"authoritative={authoritative}"
             assert engine._paused_by_door is True, f"authoritative={authoritative}"
 
     def test_authoritative_uses_zero_hysteresis_matching_legacy(self):
@@ -138,7 +138,7 @@ class TestSite1DoorWindowOpenEntry:
         need), which keeps this test about hysteresis only."""
         for authoritative in (True, False):
             engine = self._run(authoritative=authoritative, outdoor=71.5, indoor=72.0)
-            assert engine._natural_vent_active is True, (
+            assert engine.natural_vent.active is True, (
                 f"authoritative={authoritative}: hysteresis must be 0.0 at this call site"
             )
 
@@ -157,8 +157,8 @@ class TestSite1DoorWindowOpenEntry:
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
 
     def test_authoritative_keeps_in_flight_soft_start_session_running(self):
@@ -177,13 +177,13 @@ class TestSite1DoorWindowOpenEntry:
             authoritative=True,
         )
         engine._occupancy_mode = "away"
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 60.0  # favorable for free cooling
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True, (
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True, (
             "in-flight soft-start session must not be silently promoted to full-gate"
         )
         assert engine._paused_by_door is False
@@ -197,8 +197,8 @@ class TestSite1DoorWindowOpenEntry:
 class TestSite2IdleOpenReentry:
     def _arm_idle_open(self, engine: AutomationEngine, *, outdoor: float) -> None:
         engine._paused_by_door = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._grace_active = False
         engine._sensor_check_callback = lambda: True
         engine._last_outdoor_temp = outdoor
@@ -208,9 +208,9 @@ class TestSite2IdleOpenReentry:
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0, authoritative=authoritative)
             self._arm_idle_open(engine, outdoor=68.0)
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
-            assert engine._nat_vent_soft_start is False, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
+            assert engine.natural_vent.soft_start is False, f"authoritative={authoritative}"
 
     def test_authoritative_soft_start_reactivates_when_full_gate_not_cleared(self):
         for authoritative in (True, False):
@@ -218,9 +218,9 @@ class TestSite2IdleOpenReentry:
             self._arm_idle_open(engine, outdoor=76.0)  # parity, past peak below
             engine.inputs.today_peak = 90.0
             engine.inputs.today_sample_count = 5
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
-            assert engine._nat_vent_soft_start is True, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
+            assert engine.natural_vent.soft_start is True, f"authoritative={authoritative}"
 
     def test_authoritative_respects_soft_start_disabled_config(self):
         """CONF_NAT_VENT_SOFT_START_ENABLED has no FSM-side field -- the FSM's pure
@@ -238,16 +238,16 @@ class TestSite2IdleOpenReentry:
         self._arm_idle_open(engine, outdoor=76.0)
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
-        asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
     def test_authoritative_and_legacy_agree_when_neither_gate_clears(self):
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0, authoritative=authoritative)
             self._arm_idle_open(engine, outdoor=80.0)  # outdoor far above indoor
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is False, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is False, f"authoritative={authoritative}"
 
     def test_authoritative_now_respects_lockout(self):
         """Issue #696 (supersedes the pre-fix test this replaces, which was named
@@ -267,10 +267,10 @@ class TestSite2IdleOpenReentry:
             self._arm_idle_open(engine, outdoor=58.6)
             engine._paused_by_door = True
             engine._paused_with_hvac_already_off = True
-            engine._nat_vent_outdoor_exit_time = _NOW - timedelta(seconds=5)  # well within the 300s lockout
+            engine.natural_vent.outdoor_exit_time = _NOW - timedelta(seconds=5)  # well within the 300s lockout
             with patch(_DT_NOW_PATH, return_value=_NOW):
-                asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is False, (
+                asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is False, (
                 f"authoritative={authoritative}: idle-open re-entry must be blocked by the "
                 "reactivation lockout within its window (Issue #696)"
             )
@@ -297,10 +297,10 @@ class TestSite2IdleOpenReentry:
             self._arm_idle_open(engine, outdoor=58.6)
             engine._paused_by_door = True
             engine._paused_with_hvac_already_off = True
-            engine._nat_vent_outdoor_exit_time = _NOW - timedelta(seconds=400)  # past the 300s lockout
+            engine.natural_vent.outdoor_exit_time = _NOW - timedelta(seconds=400)  # past the 300s lockout
             with patch(_DT_NOW_PATH, return_value=_NOW):
-                asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
+                asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
             assert engine._paused_by_door is True, (
                 f"authoritative={authoritative}: _paused_by_door must survive the FSM apply"
             )
@@ -315,17 +315,17 @@ class TestSite3PausedReactivation:
     def _arm_paused(self, engine: AutomationEngine, *, outdoor: float, exit_time: datetime | None = None) -> None:
         engine._paused_by_door = True
         engine._paused_with_hvac_already_off = False  # -> _actively_paused True, reaches site 3
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._last_outdoor_temp = outdoor
-        engine._nat_vent_outdoor_exit_time = exit_time
+        engine.natural_vent.outdoor_exit_time = exit_time
 
     def test_authoritative_full_gate_reactivates_while_paused(self):
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0, authoritative=authoritative)
             self._arm_paused(engine, outdoor=68.0)
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
             assert engine._paused_by_door is False, f"authoritative={authoritative}"
 
     def test_authoritative_soft_start_reactivates_while_paused(self):
@@ -334,9 +334,9 @@ class TestSite3PausedReactivation:
             self._arm_paused(engine, outdoor=76.0)
             engine.inputs.today_peak = 90.0
             engine.inputs.today_sample_count = 5
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
-            assert engine._nat_vent_soft_start is True, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
+            assert engine.natural_vent.soft_start is True, f"authoritative={authoritative}"
             assert engine._paused_by_door is False, f"authoritative={authoritative}"
 
     def test_authoritative_lockout_blocks_reactivation(self):
@@ -348,8 +348,8 @@ class TestSite3PausedReactivation:
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=69.0, authoritative=authoritative)
             self._arm_paused(engine, outdoor=58.6, exit_time=_NOW - timedelta(seconds=5))
             with patch(_DT_NOW_PATH, return_value=_NOW):
-                asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is False, f"authoritative={authoritative}"
+                asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is False, f"authoritative={authoritative}"
             assert engine._paused_by_door is True, f"authoritative={authoritative}"
 
     def test_authoritative_lockout_expires_and_reactivates(self):
@@ -361,16 +361,16 @@ class TestSite3PausedReactivation:
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=71.0, authoritative=authoritative)
             self._arm_paused(engine, outdoor=58.6, exit_time=_NOW - timedelta(seconds=301))
             with patch(_DT_NOW_PATH, return_value=_NOW):
-                asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
+                asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
             assert engine._paused_by_door is False, f"authoritative={authoritative}"
 
     def test_authoritative_and_legacy_agree_when_gate_fails(self):
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0, authoritative=authoritative)
             self._arm_paused(engine, outdoor=80.0)
-            asyncio.run(engine.check_natural_vent_conditions())
-            assert engine._natural_vent_active is False, f"authoritative={authoritative}"
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+            assert engine.natural_vent.active is False, f"authoritative={authoritative}"
             assert engine._paused_by_door is True, f"authoritative={authoritative}"
 
 
@@ -397,14 +397,14 @@ class TestSite4ReconcileFanOnStartup:
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, authoritative=authoritative)
             self._run_reconcile(engine, indoor=72.0, outdoor=68.0)
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
 
     def test_authoritative_turns_off_when_gate_fails(self):
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, authoritative=authoritative)
-            engine._exit_nat_vent = AsyncMock()
+            engine.natural_vent.exit_nat_vent = AsyncMock()
             self._run_reconcile(engine, indoor=72.0, outdoor=80.0)
-            engine._exit_nat_vent.assert_awaited()
+            engine.natural_vent.exit_nat_vent.assert_awaited()
 
     def test_authoritative_never_adopts_via_soft_start_at_this_site(self):
         """Like handle_door_window_open(), this call site has never modeled
@@ -413,10 +413,10 @@ class TestSite4ReconcileFanOnStartup:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, authoritative=True)
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
-        engine._exit_nat_vent = AsyncMock()
+        engine.natural_vent.exit_nat_vent = AsyncMock()
         self._run_reconcile(engine, indoor=76.0, outdoor=76.0)  # parity only -> soft-start territory
-        assert engine._natural_vent_active is False
-        engine._exit_nat_vent.assert_awaited()
+        assert engine.natural_vent.active is False
+        engine.natural_vent.exit_nat_vent.assert_awaited()
 
     def test_authoritative_honors_reactivation_lockout(self):
         """Issue #790: this call site previously hardcoded paused_by_door=False into
@@ -431,11 +431,11 @@ class TestSite4ReconcileFanOnStartup:
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, authoritative=authoritative)
             engine._paused_by_door = True
-            engine._nat_vent_outdoor_exit_time = _NOW - timedelta(seconds=5)
-            engine._exit_nat_vent = AsyncMock()
+            engine.natural_vent.outdoor_exit_time = _NOW - timedelta(seconds=5)
+            engine.natural_vent.exit_nat_vent = AsyncMock()
             with patch(_DT_NOW_PATH, return_value=_NOW):
                 self._run_reconcile(engine, indoor=72.0, outdoor=68.0)
-            assert engine._natural_vent_active is False, f"authoritative={authoritative}"
+            assert engine.natural_vent.active is False, f"authoritative={authoritative}"
 
     def test_authoritative_adopts_once_lockout_elapses(self):
         """Companion to the lockout-honoring test above: once the lockout window has
@@ -444,10 +444,10 @@ class TestSite4ReconcileFanOnStartup:
         for authoritative in (True, False):
             engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, authoritative=authoritative)
             engine._paused_by_door = True
-            engine._nat_vent_outdoor_exit_time = _NOW - timedelta(seconds=301)  # just past the 300s default
+            engine.natural_vent.outdoor_exit_time = _NOW - timedelta(seconds=301)  # just past the 300s default
             with patch(_DT_NOW_PATH, return_value=_NOW):
                 self._run_reconcile(engine, indoor=72.0, outdoor=68.0)
-            assert engine._natural_vent_active is True, f"authoritative={authoritative}"
+            assert engine.natural_vent.active is True, f"authoritative={authoritative}"
 
 
 @pytest.fixture(autouse=True)

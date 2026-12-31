@@ -53,7 +53,7 @@ class _Engine:
             off_hold_active=lambda: self.hold,
             hvac_fan_restriction_block_reason=lambda: self.restriction,
         )
-        self._natural_vent_active = False
+        self.natural_vent = SimpleNamespace(active=False)
         self.window_cooling = SimpleNamespace(session_active=False)
         self.hold = False
         self.humid = False

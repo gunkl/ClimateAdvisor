@@ -153,7 +153,7 @@ class TestDetailAttributes:
         ]
         coord.status.contact_details.return_value = details
         coord.automation_engine.is_paused_by_door = True
-        coord.automation_engine.natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
 
         attrs = sensors["contact_status"].extra_state_attributes
 

@@ -183,7 +183,7 @@ def test_whole_house_fan_session_is_not_overwritten_on_arrival(day):
     engine = _engine_for(day, FAN_MODE_WHOLE_HOUSE)
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
     engine._test_state.state = "off"
@@ -199,7 +199,7 @@ def test_blower_ventilation_with_a_window_open_stays_off_on_arrival(day):
     engine = _engine_for(day, FAN_MODE_HVAC)
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
     engine._test_state.state = "off"
@@ -288,7 +288,7 @@ def _ventilating(day: str, *, sensor_open: bool):
     engine._last_outdoor_temp = 65.0
     engine._sensor_check_callback = lambda: sensor_open
     engine._sensor_debounce_pending_callback = lambda: False
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.on_since = engine._clock.now - timedelta(minutes=20)
     engine.fan_owner.pre_fan_hvac_mode = expected_mode
@@ -303,8 +303,8 @@ def test_nat_vent_exit_with_the_house_sealed_writes_the_comfort_edge(day):
     expected_mode, expected_temp, _ = _COMFORT[day]
     engine = _ventilating(day, sensor_open=False)
     mark = len(engine.hass.services.async_call.call_args_list)
-    _run_at(engine, lambda: engine._exit_nat_vent(reason="outdoor warmed past the threshold"))
-    assert engine._natural_vent_active is False, "precondition: the session ended"
+    _run_at(engine, lambda: engine.natural_vent.exit_nat_vent(reason="outdoor warmed past the threshold"))
+    assert engine.natural_vent.active is False, "precondition: the session ended"
     assert (expected_mode, expected_temp) in _setpoints(engine, mark)
     assert engine._grace_active is True
 
@@ -382,8 +382,8 @@ def test_nat_vent_comfort_floor_exit_arms_the_floor_on_every_day_type(day):
         setattr(c, attr, value)
     engine._current_classification = c
     with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
-        asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is False, "precondition: the comfort-floor exit ran"
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is False, "precondition: the comfort-floor exit ran"
     heat_writes = [
         call
         for call in engine.hass.services.async_call.call_args_list
@@ -438,8 +438,8 @@ def test_whole_house_fan_comfort_floor_exit_writes_one_mode_on_off_days(day):
         setattr(c, attr, False)
     engine._current_classification = c
     with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
-        asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is False, "precondition: the comfort-floor exit ran"
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is False, "precondition: the comfort-floor exit ran"
     modes = [w[1].get("hvac_mode") for w in _writes(engine)]
     if day == "warm":
         # Issue #1541 (owner decision): the floor-margin reading no longer arms heat on a warm day; cool stays armed

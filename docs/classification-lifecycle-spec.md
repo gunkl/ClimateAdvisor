@@ -20,7 +20,7 @@
 
 **Does NOT cover:**
 - `desired_state.decide_scheduled_band_gate()`'s own internal logic (occupancy/override/paused/nat-vent defer priority) — pre-existing, unchanged by this phase, already covered by `test_desired_state.py`.
-- The 3 `DEFER_*` branches' real side-effecting bodies (`handle_occupancy_vacation()`, `handle_occupancy_away()`, forcing HVAC off, `_apply_nat_vent_hvac_state()`) — these stay in the `automation.py` shell on both the legacy and FSM-authoritative paths; only the DECISION of which branch to take is what `decide_scheduled_band_gate()` (unchanged) already owned before this phase.
+- The 3 `DEFER_*` branches' real side-effecting bodies (`handle_occupancy_vacation()`, `handle_occupancy_away()`, forcing HVAC off, `natural_vent.apply_nat_vent_hvac_state()`) — these stay in the `automation.py` shell on both the legacy and FSM-authoritative paths; only the DECISION of which branch to take is what `decide_scheduled_band_gate()` (unchanged) already owned before this phase.
 - Nat-vent's own session lifecycle — owned by `nat-vent-lifecycle-spec.md`. This spec only documents the one cross-lifecycle read (`natural_vent_active` as a plain boolean input to both the gate and the ceiling guard).
 - Fan/WHF's own lifecycle — owned by `fan-lifecycle-spec.md`. This spec only documents the `whf_owns_hvac`/`fan_mode` reads needed to replicate `apply_classification()`'s DEFER_NAT_VENT short-circuit (Issue #392 Fix 1b).
 

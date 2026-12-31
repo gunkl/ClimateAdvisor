@@ -126,7 +126,7 @@ async def _ordinary_ca_start(house, fan: str) -> None:
     assert len(_ca_starts(house, fan)) == starts_before + 1, "precondition: an ordinary CA nat-vent start must run"
     assert _fan_on(house, fan)
     engine = house.coordinator.automation_engine
-    assert engine.fan_owner.active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
 
 
 async def _wait_until_start_age(house, fan: str, seconds: float) -> None:
@@ -275,14 +275,14 @@ async def test_r2_applied_reactivation_ended_by_ca_then_unrelated_start_off_gets
 
     assert len(_ca_starts(house, fan)) == 2, "precondition: the grace-expiry reactivation was applied"
     assert _fan_on(house, fan)
-    assert engine.fan_owner.active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
 
     # CA itself ends that session when the window closes (past the toggle floor): no occupant off is ever seen
     await _steps(house, _FLOOR_S + 30)
     await house.close_contact("window")
     await _steps(house, 90)
     assert not _fan_on(house, fan), "precondition: CA stopped the fan itself"
-    assert not engine.fan_owner.active and not engine._natural_vent_active
+    assert not engine.fan_owner.active and not engine.natural_vent.active
 
     await _steps(house, 600)
     await _ordinary_ca_start(house, fan)
@@ -426,7 +426,7 @@ async def _manual_no_timer_fan_on_then_default_grace_expires(house, fan: str) ->
             break
         await house.advance(seconds=10)
     assert not engine._grace_active, "precondition: the default grace expired"
-    assert _fan_on(house, fan) and engine.fan_owner.active and engine._natural_vent_active, "CA kept the running fan"
+    assert _fan_on(house, fan) and engine.fan_owner.active and engine.natural_vent.active, "CA kept the running fan"
     assert engine.fan_owner.fan_manual_origin_unclosed is True
 
 
@@ -732,6 +732,6 @@ async def test_a3_active_pause_hold_refuses_the_start_then_the_deferred_restart_
             break
         await house.advance(seconds=10)
     assert len(_ca_starts(house, fan)) == 1, "the paused-branch reactivation started the fan after the hold"
-    assert _fan_on(house, fan) and engine.fan_owner.active and engine._natural_vent_active
+    assert _fan_on(house, fan) and engine.fan_owner.active and engine.natural_vent.active
     assert engine._paused_by_door is False, "the pause cleared when the session took over"
     assert house.thermostat.mode == "off", "and the thermostat stays Off while it ventilates"

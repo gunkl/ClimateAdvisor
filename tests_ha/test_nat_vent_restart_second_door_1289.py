@@ -42,13 +42,13 @@ async def _cooled_to_floor_with_window_a_open(make_house):
     await house.advance(minutes=6)
     await house.open("window")
     await house.advance(seconds=DEB + 60)
-    assert engine._natural_vent_active and house.fan.is_on, "precondition: window A started free cooling"
+    assert engine.natural_vent.active and house.fan.is_on, "precondition: window A started free cooling"
     house.set_indoor(66.0)  # below the comfort floor: the session ends
     for _ in range(60):
         await house.advance(seconds=30)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
-    assert not engine._natural_vent_active and not house.fan.is_on, "precondition: the floor exit stopped the fan"
+    assert not engine.natural_vent.active and not house.fan.is_on, "precondition: the floor exit stopped the fan"
     assert engine._paused_by_door and engine._paused_with_hvac_already_off, (
         "precondition: window A keeps the idle pause, so the restart goes through the idle-open gate"
     )
@@ -64,9 +64,9 @@ async def test_free_cooling_restarts_for_window_a_while_door_b_is_inside_its_del
     house.set_indoor(77.0)  # the house warms again; outdoor is still far cooler
     for _ in range(RESTART_BUDGET_S // 30):
         await house.advance(seconds=30)
-        if engine._natural_vent_active:
+        if engine.natural_vent.active:
             break
-    assert engine._natural_vent_active and house.fan.is_on, (
+    assert engine.natural_vent.active and house.fan.is_on, (
         "free cooling did not restart for window A (open past its delay)"
         + (" while door B was inside its delay" if door_b else "")
     )
@@ -74,7 +74,7 @@ async def test_free_cooling_restarts_for_window_a_while_door_b_is_inside_its_del
     if door_b:
         await house.close_contact("door")  # closes before its delay: door B never counted as open
         await house.advance(minutes=2)
-        assert engine._natural_vent_active and house.fan.is_on, "door B closing must not stop window A's session"
+        assert engine.natural_vent.active and house.fan.is_on, "door B closing must not stop window A's session"
 
 
 async def test_dark_window_a_never_starts_the_fan_while_door_b_is_inside_its_delay(make_house) -> None:
@@ -90,7 +90,7 @@ async def test_dark_window_a_never_starts_the_fan_while_door_b_is_inside_its_del
     house.set_indoor(77.0)
     for _ in range((DEB - 120) // 30):  # stop before door B's own delay ends (then door B legitimately counts)
         await house.advance(seconds=30)
-        assert not house.fan.is_on and not engine._natural_vent_active, (
+        assert not house.fan.is_on and not engine.natural_vent.active, (
             "a dark window plus a door inside its delay started the fan"
         )
     assert house.thermostat.mode == "off", "rule 3: HVAC armed while window A (dark, last open) holds the pause"
@@ -127,13 +127,13 @@ async def test_dark_window_never_starts_the_fan_when_the_occupants_grace_expires
     await house.advance(minutes=6)
     await house.open("window")
     await house.advance(seconds=DEB + 60)
-    assert engine._natural_vent_active, "precondition: window A started free cooling"
+    assert engine.natural_vent.active, "precondition: window A started free cooling"
     house.set_indoor(66.0)
     for _ in range(60):
         await house.advance(seconds=30)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
-    assert not engine._natural_vent_active and engine._paused_by_door, "precondition: window A holds the pause"
+    assert not engine.natural_vent.active and engine._paused_by_door, "precondition: window A holds the pause"
 
     await house.occupant_sets_thermostat(mode="cool")
     await house.advance(seconds=CONFIRM + 60)
@@ -145,7 +145,7 @@ async def test_dark_window_never_starts_the_fan_when_the_occupants_grace_expires
     for _ in range((GRACE + 600) // 30):  # through the grace's end and the re-check that follows
         house.set_indoor(74.0)  # warm (below the blower's ceiling), outdoor far cooler: only the sensor gate fails
         await house.advance(seconds=30)
-        assert not _fan_running(house) and not engine._natural_vent_active, (
+        assert not _fan_running(house) and not engine.natural_vent.active, (
             f"a dark window started the fan (grace={engine._grace_active}, paused={engine._paused_by_door})"
         )
     assert not engine._grace_active, "precondition: the grace expired inside the loop"
@@ -160,7 +160,7 @@ async def test_dark_window_never_starts_the_fan_when_the_occupants_grace_expires
         for _ in range(8):
             house.set_indoor(74.0)
             await house.advance(seconds=30)
-            assert not _fan_running(house) and not engine._natural_vent_active, (
+            assert not _fan_running(house) and not engine.natural_vent.active, (
                 f"door B (inside its delay) plus dark window A started the fan (paused={engine._paused_by_door})"
             )
         await house.close_contact("door")

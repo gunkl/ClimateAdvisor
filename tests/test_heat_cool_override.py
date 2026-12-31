@@ -135,7 +135,7 @@ def _make_coordinator_stub(
     ae._temp_command_time = None
     ae.fan_owner.command_time = None  # no recent fan command by default
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     # Bug A / C / D / P3 — explicit values (not truthy MagicMock defaults)
     ae._last_commanded_hvac_mode = last_commanded_hvac_mode
     ae._last_commanded_hvac_time = last_commanded_hvac_time

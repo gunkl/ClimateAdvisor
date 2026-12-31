@@ -110,7 +110,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 - **The host stands beside the part**, as a subclass of `EngineHost`, and holds only what this part asks. What several
   parts ask belongs in `EngineHost`.
 - **A part never writes what somebody else owns.** The owner gets a method that says what happens for the home
-  (`adopt_nat_vent_session`), and the host calls it. Nobody else writes a part's state:
+  (`natural_vent.adopt_nat_vent_session`), and the host calls it. Nobody else writes a part's state:
   `tests/test_engine_parts_static.py` checks both.
 - **A part that decides has `decision_facts()`** and passes it to its host. `engine_inputs.decide()` asks the object it
   calls for it; without it the facts of that call are silently dropped. `tests/test_engine_state_ownership_static.py`
@@ -127,6 +127,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | `steering` | `setpoint_steering.py` | What is added to the comfort target on its way to the thermostat: another room's reading, humid overcool; which thermostat steers; the adjustments in force |
 | `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
 | `window_cooling` | `window_cooling.py` | Window cooling (the economizer): when it starts and ends, its phase, the fan it runs for it |
+| `natural_vent` | `natural_ventilation.py` | Natural ventilation: when a session starts and ends, what it remembers of one, what the thermostat gets at each end |
 
 ## One-way and two-way doors
 

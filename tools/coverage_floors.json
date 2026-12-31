@@ -135,6 +135,7 @@
     "nat_vent_lifecycle.py": 100.0,
     "nat_vent_plan.py": 96.2,
     "nat_vent_reactivation_lockout.py": 100.0,
+    "natural_ventilation.py": 95.0,
     "night_replay.py": 99.7,
     "night_strategy.py": 99.8,
     "number.py": 100.0,

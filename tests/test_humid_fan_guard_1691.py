@@ -20,10 +20,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    NAT_VENT_START_PREDICTION,
-    NAT_VENT_START_WINDOW_OPEN,
-)
+from custom_components.climate_advisor.automation import NAT_VENT_START_WINDOW_OPEN
 from custom_components.climate_advisor.const import (
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
     CONF_FAN_MODE,
@@ -45,6 +42,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
     decide_nat_vent_start_veto,
 )
 from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
+from custom_components.climate_advisor.natural_ventilation import NAT_VENT_START_PREDICTION
 from tests.test_fan_control import _PATCH_CALL_LATER, _make_automation_engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,23 +134,23 @@ def _engine(fan_mode: str = FAN_MODE_WHOLE_HOUSE, *, indoor_dp: float | None, ou
 class TestStartChain:
     def test_window_open_full_gate_vetoed_on_humid_air(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.INACTIVE
         assert result.veto is not None and result.veto.reason == HUMID_AIR
 
     def test_window_open_starts_on_dry_air(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=50.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_unknown_humidity_starts(self):
         engine, _ = _engine(indoor_dp=None, outdoor_dp=None)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_guard_off_starts(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=67.0, **{CONF_HUMID_AIR_GUARD_ENABLED: False})
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_soft_start_is_vetoed_too(self):
@@ -165,7 +163,9 @@ class TestStartChain:
                 patch.object(nat_vent_fsm, "decide_nat_vent_gate", return_value=False),
                 patch.object(nat_vent_fsm, "decide_nat_vent_soft_start_gate", return_value=True),
             ):
-                result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+                result = engine.natural_vent.nat_vent_start_decision(
+                    NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0
+                )
             if expected is None:
                 assert result.to_state == NatVentLifecycleState.ACTIVE_SOFT_START
             else:
@@ -178,7 +178,9 @@ class TestStartChain:
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
         engine._humid_skip_reported = True
         at = datetime.now(UTC) + timedelta(hours=1)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at)
+        result = engine.natural_vent.nat_vent_start_decision(
+            NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at
+        )
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
         assert events == [] and engine._humid_skip_reported is True  # neither reports nor clears the spell
 
@@ -204,9 +206,9 @@ class TestReporting:
 
     def test_start_chain_refusal_reports_through_the_dedup(self):
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
-        engine._report_nat_vent_start_veto(result.veto, entity_id="binary_sensor.w")
-        engine._log_nat_vent_not_engaged(
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        engine.natural_vent.report_nat_vent_start_veto(result.veto, entity_id="binary_sensor.w")
+        engine.natural_vent.log_nat_vent_not_engaged(
             result.to_state,
             indoor=76.0,
             outdoor=70.0,
@@ -389,7 +391,7 @@ class TestReviewFixes:
         assert engine._humid_air_blocks_fan_start(starter="economizer") is True
         engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
         assert engine._humid_air_blocks_fan_start(starter="economizer") is False
-        engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert engine._humid_skip_reported is True  # decisions never clear it
         engine.note_humid_spell_over()
         engine._inputs.outdoor_humidity = _rh(70.0, 67.0)

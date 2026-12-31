@@ -96,7 +96,7 @@ def _make_automation_engine_stub() -> AutomationEngine:
     ae._manual_override_mode = None
     ae._manual_override_source = None
     ae._manual_override_time = None
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
     ae.clear_manual_override = MagicMock()
@@ -168,7 +168,7 @@ def _make_stuck_grace_coord_stub(
     }
 
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
     ae._override_confirm_pending = False  # Issue #1216: nothing awaiting confirmation

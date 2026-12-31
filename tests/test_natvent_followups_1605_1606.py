@@ -39,8 +39,8 @@ def test_deferred_fan_off_at_the_comfort_floor_starts_no_grace_and_writes_no_res
     engine = _ventilating(day, fan, sensor_open=False)
     engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
     mark = len(engine.hass.services.async_call.call_args_list)
-    _run_at(engine, engine.check_natural_vent_conditions)
-    assert engine._natural_vent_active is True and engine.fan_owner.active is True, (
+    _run_at(engine, engine.natural_vent.check_natural_vent_conditions)
+    assert engine.natural_vent.active is True and engine.fan_owner.active is True, (
         "precondition: the fan-off was deferred"
     )
     assert engine._grace_active is False, "an automation grace started while the session is still live"
@@ -57,11 +57,11 @@ def test_deferred_fan_off_at_the_comfort_floor_starts_no_grace_and_writes_no_res
 def test_after_the_floor_the_retry_ends_the_session_and_restores_once(day, fan):
     engine = _ventilating(day, fan, sensor_open=False)
     engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
-    _run_at(engine, engine.check_natural_vent_conditions)
+    _run_at(engine, engine.natural_vent.check_natural_vent_conditions)
     engine._clock.advance(minutes=5)
     mark = len(engine.hass.services.async_call.call_args_list)
-    _run_at(engine, engine.check_natural_vent_conditions)
-    assert engine._natural_vent_active is False
+    _run_at(engine, engine.natural_vent.check_natural_vent_conditions)
+    assert engine.natural_vent.active is False
     assert engine._grace_active is True
     assert ("heat", 68.0) in _setpoints(engine, mark)
     modes = [w[1].get("hvac_mode") for w in _writes(engine, mark)]
@@ -74,9 +74,9 @@ def test_repeat_deferral_is_not_reported_twice(fan):
     """RATE_LIMITED_DUP (a retry still blocked) writes no second row, like every other exit."""
     engine = _ventilating("warm", fan, sensor_open=False)
     engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
-    _run_at(engine, engine.check_natural_vent_conditions)
+    _run_at(engine, engine.natural_vent.check_natural_vent_conditions)
     engine._clock.advance(seconds=30)
-    _run_at(engine, engine.check_natural_vent_conditions)
+    _run_at(engine, engine.natural_vent.check_natural_vent_conditions)
     assert len(_floor_rows(engine)) == 1
     assert engine._grace_active is False
 
@@ -98,7 +98,9 @@ def _recheck(day, fan, path):
         engine._paused_by_door = True
         engine._pre_pause_mode = None
         engine._test_state.state = "off"
-    handler = engine.check_natural_vent_conditions if path == "reeval" else engine._re_pause_for_open_sensor
+    handler = (
+        engine.natural_vent.check_natural_vent_conditions if path == "reeval" else engine._re_pause_for_open_sensor
+    )
     with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, handler)
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]

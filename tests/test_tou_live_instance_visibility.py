@@ -83,7 +83,7 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     coord._last_outdoor_temp = 65.0
     ae = MagicMock()
     ae.is_paused_by_door = False
-    ae.natural_vent_active = False
+    ae.natural_vent.active = False
     ae._grace_active = False
     ae._manual_override_active = False
     ae._override_confirm_pending = False

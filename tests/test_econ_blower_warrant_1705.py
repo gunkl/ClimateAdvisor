@@ -155,13 +155,13 @@ class TestMinRuntimeCycleOffLeavesATakenOverFan:
         _thermostat(engine)
         engine.fan_owner.active = True
         engine.fan_owner.min_runtime_active = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         asyncio.run(engine.fan_owner._cycle_off())
 
         assert _fan_mode_calls(engine) == []
         assert engine.fan_owner.active is True
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_nothing_took_it_cycle_off_stops_the_fan(self):
         """Control: the cycle's own run is stopped at its end, as before."""
@@ -193,7 +193,7 @@ class TestReconcileStopEndsTheEconomizerSession:
         # The toggle floor deferred the stop: the fan still runs, so the session stays recorded (the #1390 retry
         # re-runs the reconcile when the floor lets the command land).
         engine = _engine_in_cool_down(FAN_MODE_HVAC)
-        engine._exit_nat_vent = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.natural_vent.exit_nat_vent = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
         engine.fan_owner._arm_deferred_reconcile_retry = MagicMock()
 
         _reconcile(engine, fan_running=True)

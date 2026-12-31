@@ -16,8 +16,8 @@ from tests.test_nat_vent_fsm_phase2b_wiring import _make_engine
 
 def _open_window(engine, *, mode: str, action: str, outdoor: float) -> None:
     engine._paused_by_door = False
-    engine._natural_vent_active = False
-    engine._nat_vent_soft_start = False
+    engine.natural_vent.active = False
+    engine.natural_vent.soft_start = False
     engine._grace_active = False
     engine._sensor_check_callback = lambda: True
     engine._last_outdoor_temp = outdoor
@@ -29,15 +29,15 @@ def _open_window(engine, *, mode: str, action: str, outdoor: float) -> None:
 def test_ac_cooling_into_an_open_window_hands_over_to_free_cooling() -> None:
     engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=76.0)
     _open_window(engine, mode="cool", action="cooling", outdoor=68.0)
-    asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is True
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is True
 
 
 def test_idle_ac_still_hands_over_as_before() -> None:
     engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=76.0)
     _open_window(engine, mode="cool", action="idle", outdoor=68.0)
-    asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is True
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is True
 
 
 def test_occupant_override_keeps_the_ac_running() -> None:
@@ -45,16 +45,16 @@ def test_occupant_override_keeps_the_ac_running() -> None:
     engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=76.0)
     _open_window(engine, mode="cool", action="cooling", outdoor=68.0)
     engine._manual_override_active = True
-    asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is False
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is False
 
 
 def test_heat_mirror_furnace_below_the_floor_is_not_cooled_by_the_fan() -> None:
     """A furnace calling with the room below the comfort floor: the re-check runs, the floor refuses free cooling."""
     engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=66.0)
     _open_window(engine, mode="heat", action="heating", outdoor=55.0)
-    asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is False
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is False
 
 
 def test_heat_mirror_furnace_running_into_an_open_window_above_the_floor_hands_over() -> None:
@@ -62,5 +62,5 @@ def test_heat_mirror_furnace_running_into_an_open_window_above_the_floor_hands_o
     AC, the furnace no longer blocks the free-cooling start (rule 3: no heat into an open window)."""
     engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0)
     _open_window(engine, mode="heat", action="heating", outdoor=62.0)
-    asyncio.run(engine.check_natural_vent_conditions())
-    assert engine._natural_vent_active is True
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+    assert engine.natural_vent.active is True

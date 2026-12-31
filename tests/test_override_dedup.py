@@ -172,7 +172,7 @@ def _make_thermostat_coordinator_stub(
     ae.fan_owner.command_time = None  # no recent fan command by default
     ae._hvac_command_time = None  # no recent hvac command by default
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
     ae.fan_owner.handle_fan_manual_override = MagicMock()

@@ -159,7 +159,7 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord.predictions.thermal_model = None
     ae._manual_override_active = False
     ae._manual_override_mode = None
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._ceiling_threshold = MagicMock(return_value=78.0)
     coord.automation_engine = ae
 

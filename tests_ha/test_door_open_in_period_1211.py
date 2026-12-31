@@ -59,7 +59,7 @@ async def test_window_in_period_starts_natvent_from_the_handler(make_house) -> N
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
 
-    assert engine._natural_vent_active, "the handler itself must start nat-vent (no refresh ran)"
+    assert engine.natural_vent.active, "the handler itself must start nat-vent (no refresh ran)"
     assert house.fan.is_on, "the whole-house fan must be running"
     assert engine._paused_by_door is False
     assert house.thermostat.action not in ("cooling", "heating"), "rule 2: fan and HVAC never together"
@@ -71,7 +71,7 @@ async def test_positive_control_with_refresh_allowed_natvent_also_starts(make_ho
     house, engine = await _house_in_period(make_house, suppress_refresh=False)
     await house.open("window")
     await house.advance(minutes=3)
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
     assert house.fan.is_on
 
 
@@ -87,7 +87,7 @@ async def test_window_on_a_windows_day_with_gate_refusing_pauses_in_the_handler(
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
 
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert house.fan.is_on is False
     assert engine._paused_by_door, "the handler must record the pause itself (O8b)"
     assert house.thermostat.mode == "off"
@@ -104,7 +104,7 @@ async def test_manual_override_still_prevents_the_start(make_house) -> None:
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
 
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert engine._paused_by_door is False
     assert house.thermostat.mode == "cool"
 

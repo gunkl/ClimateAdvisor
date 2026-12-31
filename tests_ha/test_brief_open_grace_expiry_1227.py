@@ -69,11 +69,11 @@ async def test_brief_open_while_grace_expires_changes_nothing(make_house):
     await house.open("window")
     await house.advance(seconds=60)  # the grace expires ~30 s in
     assert not engine._grace_active
-    assert not engine._paused_by_door and not engine._natural_vent_active
+    assert not engine._paused_by_door and not engine.natural_vent.active
     await house.close_contact("window")
     await house.advance(minutes=12)
     assert (house.thermostat.mode, house.thermostat.fan_mode) == pre
-    assert not engine._paused_by_door and not engine._natural_vent_active
+    assert not engine._paused_by_door and not engine.natural_vent.active
     assert not [w for w in _writes(house, since) if w[2] in ("set_hvac_mode", "set_fan_mode", "turn_on", "turn_off")]
     assert not [n for n in sent if n[0] in ("hvac_paused", "door_window_pause", "grace_expired_repause")], sent
 
@@ -83,4 +83,4 @@ async def test_open_past_the_delay_still_starts_or_pauses(make_house):
     house, engine, _sent = await _grace_expiring_in_open(make_house)
     await house.open("window")
     await house.advance(seconds=DEB + 60)
-    assert engine._natural_vent_active or engine._paused_by_door
+    assert engine.natural_vent.active or engine._paused_by_door

@@ -187,7 +187,7 @@ def _make_restore_coord_stub():
     coord.config = {"climate_entity": "climate.test", "comfort_heat": 70, "comfort_cool": 75}
 
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.override_active = False
     coord.automation_engine = ae
 

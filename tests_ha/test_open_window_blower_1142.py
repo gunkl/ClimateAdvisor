@@ -59,7 +59,7 @@ async def _ventilating(make_house, *, away: bool = False):
         house.away_marker = len(house.calls)  # the away setback itself is written above; judge what follows
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: the open window started natural ventilation"
+    assert engine.natural_vent.active, "precondition: the open window started natural ventilation"
     assert house.thermostat.fan_mode == "on", "precondition: Climate Advisor is running the blower"
     return house, engine
 
@@ -84,11 +84,11 @@ async def test_blower_ventilation_while_away_never_writes_cool_below_the_setback
     assert house.thermostat.mode == "off"
     session_marker = len(house.calls)  # ventilation is running: from here on nothing may arm heat or cool
     await house.advance(minutes=40)  # through the 30-minute cycle, whose away redirect used to re-arm the setback
-    if engine._natural_vent_active:
+    if engine.natural_vent.active:
         assert house.thermostat.mode == "off", f"away setback armed through the open window: {house.thermostat.mode}"
         assert house.thermostat.action not in ("cooling", "heating")
     armed = [c for c in _ca_climate_writes(house, since=session_marker) if c.data.get("hvac_mode") in ("cool", "heat")]
-    assert not armed or not engine._natural_vent_active, (
+    assert not armed or not engine.natural_vent.active, (
         f"heat/cool written during ventilation: {[(str(c.at), c.data) for c in armed]}"
     )
 
@@ -98,9 +98,9 @@ async def test_outdoor_rise_exit_with_window_open_leaves_thermostat_off_and_clos
     house.set_outdoor(80.0, high_f=82.0, low_f=62.0)
     for _ in range(90):  # CA polls the outdoor temperature every 30 minutes; the exit then needs its 90 s sustain
         await house.advance(minutes=1)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
-    assert engine._natural_vent_active is False, "precondition: the outdoor-rise exit ran"
+    assert engine.natural_vent.active is False, "precondition: the outdoor-rise exit ran"
     assert engine._paused_by_door is True, "precondition: the window pause is recorded"
     assert house.thermostat.mode == "off", (
         f"armed with the window open at the moment ventilation ended: {house.thermostat.mode}"
@@ -149,7 +149,7 @@ async def test_soft_start_evening_gets_no_hvac_paused_message(make_house) -> Non
     engine._notify = _spy
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 180)
-    assert engine._natural_vent_active, "precondition: the soft start ran"
+    assert engine.natural_vent.active, "precondition: the soft start ran"
     paused = [m for t, m in sent if t == "door_window_pause"]
     assert not paused, f"false 'HVAC paused' message before the fan started: {paused}"
 

@@ -141,7 +141,7 @@ def _make_hvac_coord(
 
     ae = MagicMock()
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     coord.automation_engine = ae
 
     # Learning stub
@@ -404,7 +404,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         ae._hvac_command_pending = False
         ae._manual_override_active = False
         ae.fan_owner.active = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
         ae.fan_owner.command_pending = False
         ae._temp_command_pending = False

@@ -27,7 +27,7 @@ def day():
     coord.config = {"climate_entity": "climate.main"}
     coord.sources.router = None
     coord.automation_engine.fan_owner.active = False
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     coord.observations.start_hvac = AsyncMock()
     part = drl.DayRecordLive(coord)
     part.record = DailyRecord(date="2026-11-20", day_type="cold", trend_direction="stable")

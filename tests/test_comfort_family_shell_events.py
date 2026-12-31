@@ -73,7 +73,7 @@ def _make_engine(*, indoor_temp: float, current_mode: str = "cool", **cfg) -> Au
         config=config,
     )
     engine._manual_override_active = False
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine.fan_owner.active = False
     engine.fan_owner.override_active = False
     engine.inputs.thermal = {}

@@ -473,7 +473,7 @@ def _find_duplicate_gate_pairs() -> dict[frozenset[str], list[str]]:
 _ACKNOWLEDGED_DUPLICATE_GATES: dict[frozenset[str], tuple[str, str]] = {
     frozenset(
         {
-            "automation.py:AutomationEngine.nat_vent_temperature_check",
+            "natural_ventilation.py:NaturalVentilation.nat_vent_temperature_check",
             "fan_owner.py:FanOwner.activate",
             "fan_thermostat_decision.py:decide_fan_thermostat_check",
             "nat_vent_exit.py:decide_nat_vent_exit",

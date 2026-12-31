@@ -108,7 +108,7 @@ def _make_mock_engine() -> MagicMock:
     ae = MagicMock(spec=AutomationEngine)
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._grace_active = False
     ae.fan_owner.command_pending = False
     ae._hvac_command_pending = False
@@ -353,7 +353,7 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         engine.fan_owner.remote_timer_hours = 4.0
 
         with caplog.at_level(logging.INFO):
-            asyncio.run(engine.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
+            asyncio.run(engine.natural_vent.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
 
         assert any("cycle-off suppressed by active RF remote timer" in r.message for r in caplog.records)
 
@@ -366,7 +366,7 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         engine.fan_owner.remote_timer_hours = None
 
         with caplog.at_level(logging.DEBUG):
-            asyncio.run(engine.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
+            asyncio.run(engine.natural_vent.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
 
         assert not any("cycle-off suppressed by active RF remote timer" in r.message for r in caplog.records)
 

@@ -74,16 +74,14 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     "_override_confirm_pending": frozenset({"_apply_override_grace_fsm_state"}),
     # Issue #594/#660: door/window's 2-flag derivation (Issue #709 removed
     # _grace_active from this method's derivation — see its own docstring).
-    # _paused_by_door is legitimately co-owned by nat-vent's apply method too
-    # (see module docstring above).
-    "_paused_by_door": frozenset({"_apply_door_window_fsm_state", "_apply_nat_vent_fsm_state"}),
+    # Natural ventilation tells the engine what its session means for the pause (set_door_pause()).
+    "_paused_by_door": frozenset({"_apply_door_window_fsm_state"}),
     "_paused_with_hvac_already_off": frozenset({"_apply_door_window_fsm_state"}),
-    # Issue #411/#647: nat-vent's own lifecycle flags.
-    "_natural_vent_active": frozenset({"_apply_nat_vent_fsm_state"}),
-    "_nat_vent_soft_start": frozenset({"_apply_nat_vent_fsm_state"}),
+    # Issue #411/#647: nat-vent's own lifecycle flags (its "active" stands with the fan's below).
+    "soft_start": frozenset({"_apply_nat_vent_fsm_state"}),
     # Issue #1225 item 3: the once-per-session close-windows notice is re-armed on the session-START edge, which only
-    # this method sees (it is the single writer of _natural_vent_active); it is a notice flag, not lifecycle state.
-    "_close_windows_advised": frozenset({"_apply_nat_vent_fsm_state"}),
+    # this method sees (it is the single writer of natural_vent.active); it is a notice flag, not lifecycle state.
+    "close_windows_advised": frozenset({"_apply_nat_vent_fsm_state"}),
     # Not currently written by any _apply_*_fsm_state() method — real writers are
     # handle_manual_override()/clear_manual_override()/_confirm_override(), none of
     # which are apply-method-shaped. Listed with an empty owner set so this test
@@ -94,7 +92,8 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     # only ever None-cleared here (see _apply_fan_fsm_state()'s own docstring) — the
     # string value it's set TO on suppression entry remains a payload write owned by
     # the real _suppress_hvac_for_whf() caller.
-    "active": frozenset({"_apply_fan_fsm_state"}),
+    # "active" is one name for two owners' flags: fan_owner.active and natural_vent.active, each on its own class.
+    "active": frozenset({"_apply_fan_fsm_state", "_apply_nat_vent_fsm_state"}),
     "override_active": frozenset({"_apply_fan_fsm_state"}),
     "min_runtime_active": frozenset({"_apply_fan_fsm_state"}),
     "pre_fan_hvac_mode": frozenset({"_apply_fan_fsm_state"}),

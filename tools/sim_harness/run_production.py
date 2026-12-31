@@ -1186,7 +1186,7 @@ def _dispatch_event(
         # Used by nat_vent_thermostat_cycling pending scenario to assert cycling behavior.
         indoor_temp = float(event.get("indoor_temp", event.get("indoor_f", 70.0)))
         _inject_indoor_temp(fake_hass, climate_entity, indoor_temp)
-        run_coro(engine.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp))
+        run_coro(engine.natural_vent.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp))
 
     elif etype == "external_fan_state_change":
         # Issue #482: models a genuinely external actor changing the configured WHF
@@ -1308,7 +1308,7 @@ def _dispatch_event(
         engine._paused_with_hvac_already_off = False
         engine._paused_entity = None
         engine._paused_since = None
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # Issue #1513 (test-infrastructure change): the observe-only WHF notice flags are not persisted, so a real
         # restart's new engine starts with both False and notifies again for a fan still running on a sealed house,
         # which opens a fresh P9/P2 notice span after the journal reset. Keeping the old engine's True here modelled a
@@ -1500,11 +1500,11 @@ def _handle_temp_update(
         and indoor_f is not None
         and (_to_entity_unit(fake_hass, float(indoor_f)) != old_indoor)
     ):
-        if engine._natural_vent_active:
-            run_coro(engine.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
-        if engine.fan_owner.active or engine._natural_vent_active:
+        if engine.natural_vent.active:
+            run_coro(engine.natural_vent.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
+        if engine.fan_owner.active or engine.natural_vent.active:
             run_coro(
-                engine.fan_thermostat_check(
+                engine.natural_vent.fan_thermostat_check(
                     indoor=engine._get_indoor_temp_f(),
                     outdoor=engine._last_outdoor_temp,
                     trigger="tick",
@@ -1522,7 +1522,7 @@ def _handle_temp_update(
 
     # Production: coordinator calls check_natural_vent_conditions() on each update.
     # This is the correct re-evaluation entry point for temperature changes.
-    run_coro(engine.check_natural_vent_conditions())
+    run_coro(engine.natural_vent.check_natural_vent_conditions())
 
     # Issue #236 (ceiling-D): the ODE ceiling guard lives inside apply_classification,
     # which production re-runs every coordinator cycle. The harness models classification

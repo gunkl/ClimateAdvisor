@@ -192,7 +192,7 @@ class TestAutomationStatus:
             ({"natural_vent_active": True}, "nat_vent", "nat-vent"),
         ]:
             engine = _make_automation_engine(**kwargs)
-            engine._nat_vent_soft_start = False  # a bare MagicMock attribute would read as truthy
+            engine.natural_vent.soft_start = False  # a bare MagicMock attribute would read as truthy
             status = _compute_automation_status(True, engine)
             assert status == text and code_of(status) == code, (kwargs, status)
         disabled = _compute_automation_status(False, _make_automation_engine())

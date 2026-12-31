@@ -143,7 +143,7 @@ def _make_coordinator_for_whf_status(
     ae.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE}
     ae.fan_owner.active = fan_active
     ae.fan_owner.override_active = fan_override_active
-    ae._natural_vent_active = natural_vent_active
+    ae.natural_vent.active = natural_vent_active
     coord.automation_engine = ae
 
     coord.fan.physical_state = MagicMock(return_value=physical_state)
@@ -175,7 +175,7 @@ def _make_coordinator_for_hvac_fan_status(
     ae.config = {CONF_FAN_MODE: FAN_MODE_HVAC}
     ae.fan_owner.active = fan_active
     ae.fan_owner.override_active = fan_override_active
-    ae._natural_vent_active = natural_vent_active
+    ae.natural_vent.active = natural_vent_active
     coord.automation_engine = ae
 
     coord.fan.is_recent_command = MagicMock(return_value=recent_fan_command)

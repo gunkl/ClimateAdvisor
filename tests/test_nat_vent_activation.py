@@ -43,8 +43,8 @@ from custom_components.climate_advisor.nat_vent_exit import NatVentExitReason
 
 
 def _arm_sustained_exit(engine: AutomationEngine, reason: NatVentExitReason, now: datetime) -> None:
-    engine._nat_vent_exit_candidate_reason = reason
-    engine._nat_vent_exit_candidate_since = now - timedelta(hours=1)
+    engine.natural_vent._nat_vent_exit_candidate_reason = reason
+    engine.natural_vent._nat_vent_exit_candidate_since = now - timedelta(hours=1)
 
 
 # Patch dt_util.now so isoformat() calls inside the engine always work
@@ -183,7 +183,7 @@ class TestDirectionalGuardOnOpen:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         # No natural_ventilation event should have fired
         nat_vent_events = [e for e in events if e[0] == "sensor_opened" and e[1].get("result") == "natural_ventilation"]
         assert not nat_vent_events
@@ -199,7 +199,7 @@ class TestDirectionalGuardOnOpen:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_outdoor_just_above_indoor_enters_pause(self):
         """outdoor 74.1F > indoor 74.0F (barely above) → paused."""
@@ -209,7 +209,7 @@ class TestDirectionalGuardOnOpen:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 # ---------------------------------------------------------------------------
@@ -231,7 +231,7 @@ class TestComfortFloorGuardOnOpen:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_indoor_below_floor_blocks_nat_vent(self):
         """indoor 69F < comfort_heat 70F with outdoor 65F → paused."""
@@ -241,7 +241,7 @@ class TestComfortFloorGuardOnOpen:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 # ---------------------------------------------------------------------------
@@ -269,7 +269,7 @@ class TestNatVentActivation:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         nat_events = [e for e in events if e[0] == "sensor_opened" and e[1].get("result") == "natural_ventilation"]
         assert len(nat_events) == 1
@@ -285,7 +285,7 @@ class TestNatVentActivation:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_outdoor_near_threshold_still_activates(self):
         """outdoor 74F < indoor 78F; threshold 81F — outdoor just inside ceiling → nat_vent.
@@ -298,7 +298,7 @@ class TestNatVentActivation:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_outdoor_at_threshold_does_not_activate(self):
         """outdoor 75F == threshold (72+3) but also >= indoor 75F → paused (directional guard wins)."""
@@ -308,7 +308,7 @@ class TestNatVentActivation:
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         # outdoor(75) >= indoor(75) → directional guard blocks
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
 
@@ -331,7 +331,7 @@ class TestNatVentOutdoorRiseExit:
         wired callback (openings.any_open) would report here.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=74.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 74.5  # just above indoor
         engine._sensor_check_callback = lambda: True  # window that started nat-vent is still open
@@ -342,11 +342,11 @@ class TestNatVentOutdoorRiseExit:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
-        assert engine._nat_vent_outdoor_exit_time is not None
+        assert engine.natural_vent.outdoor_exit_time is not None
         # Write-shape divergence fix (found while scoping #637 Step 3): _exit_nat_vent()'s
         # sensor-still-open branch used to write only _paused_by_door/_pre_pause_mode —
         # now writes the same field set _pause_for_door_window() does. climate_state
@@ -372,7 +372,7 @@ class TestNatVentOutdoorRiseExit:
         so the exit fires immediately rather than waiting for a subsequent check to catch it.
         """
         engine = _make_engine(indoor_f=74.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 74.0
         engine.fan_owner.deactivate = AsyncMock()
@@ -383,16 +383,16 @@ class TestNatVentOutdoorRiseExit:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, "nat vent must exit when outdoor == indoor (Issue #690)"
+        assert engine.natural_vent.active is False, "nat vent must exit when outdoor == indoor (Issue #690)"
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
         assert len(rise_events) == 1, "nat_vent_outdoor_rise_exit must fire on equal temps (Issue #690)"
 
     def test_outdoor_rise_exit_fires_before_threshold_exit(self):
         """outdoor 74.5F >= indoor 74.0F but still below threshold 75F — directional exit fires first."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=74.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 74.5  # above indoor, still below threshold(75)
 
@@ -402,9 +402,9 @@ class TestNatVentOutdoorRiseExit:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         # Directional exit event, not threshold exit
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
         assert len(rise_events) == 1
@@ -421,7 +421,7 @@ class TestNatVentOutdoorRiseExit:
         this structurally impossible rather than a per-callsite convention.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=74.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 74.5  # just above indoor -> outdoor-rise exit
         engine._sensor_check_callback = lambda: True  # monitored sensor still open
@@ -430,12 +430,12 @@ class TestNatVentOutdoorRiseExit:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Never both True — and never restoring an active HVAC mode while paused.
-        assert not (engine._natural_vent_active and engine._paused_by_door)
+        assert not (engine.natural_vent.active and engine._paused_by_door)
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         # Issue #1225 item 5: the exit's Off-hold wrote Off, so no restore mode is recorded even though the
         # mocked state (_make_engine) still reads "cool".
         assert engine._pre_pause_mode is None
@@ -453,20 +453,20 @@ class TestReactivationLockout:
         """Re-activation attempt 10s after exit → still within lockout; stays paused."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0  # outdoor well below indoor and threshold — would normally activate
 
         exit_time = datetime(2026, 4, 20, 20, 0, 0)
-        engine._nat_vent_outdoor_exit_time = exit_time
+        engine.natural_vent.outdoor_exit_time = exit_time
 
         # Simulate check 10s after exit — within 300s lockout
         check_time = exit_time + timedelta(seconds=10)
         with patch(_DT_NOW_PATH, return_value=check_time):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Should still be paused, not nat_vent
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_reactivation_allowed_after_lockout(self):
         """Re-activation attempt 301s after exit → lockout expired; re-activates if conditions met.
@@ -476,19 +476,19 @@ class TestReactivationLockout:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # outdoor 68F: below indoor(76) by more than hysteresis(1F), below threshold(79)
         engine._last_outdoor_temp = 68.0
 
         exit_time = datetime(2026, 4, 20, 20, 0, 0)
-        engine._nat_vent_outdoor_exit_time = exit_time
+        engine.natural_vent.outdoor_exit_time = exit_time
 
         # Simulate check 301s after exit — lockout expired
         check_time = exit_time + timedelta(seconds=NAT_VENT_REACTIVATION_LOCKOUT_S + 1)
         with patch(_DT_NOW_PATH, return_value=check_time):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     def test_lockout_boundary_exactly_300s_still_blocked(self):
@@ -499,19 +499,19 @@ class TestReactivationLockout:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
         exit_time = datetime(2026, 4, 20, 20, 0, 0)
-        engine._nat_vent_outdoor_exit_time = exit_time
+        engine.natural_vent.outdoor_exit_time = exit_time
 
         check_time = exit_time + timedelta(seconds=NAT_VENT_REACTIVATION_LOCKOUT_S)
         with patch(_DT_NOW_PATH, return_value=check_time):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # elapsed == lockout_s is NOT < lockout_s, so re-activation should proceed if conditions met
         # The condition is elapsed < lockout_s — at exactly 300s, elapsed == 300, not < 300 → allowed
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 class TestReactivationFsmDispatch:
@@ -528,11 +528,11 @@ class TestReactivationFsmDispatch:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._doorwindow_fsm_authoritative = True
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
         with patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch:
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         mock_dispatch.assert_called_once()
         assert mock_dispatch.call_args.kwargs["kind"] == DoorWindowFsmEventKind.PAUSED_NAT_VENT_REACTIVATED
@@ -541,12 +541,12 @@ class TestReactivationFsmDispatch:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._doorwindow_fsm_authoritative = True
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
 
@@ -560,11 +560,11 @@ class TestReactivationFsmDispatch:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._doorwindow_fsm_authoritative = True
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
         with patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch:
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         mock_dispatch.assert_called_once()
         assert mock_dispatch.call_args.kwargs["kind"] == DoorWindowFsmEventKind.PAUSED_NAT_VENT_REACTIVATED
@@ -584,17 +584,17 @@ class TestReactivationFsmDispatch:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._doorwindow_fsm_authoritative = True
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
         with (
             patch("custom_components.climate_advisor.nat_vent_fsm.decide_nat_vent_gate", return_value=False),
             patch("custom_components.climate_advisor.nat_vent_fsm.decide_nat_vent_soft_start_gate", return_value=True),
         ):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
 
 
@@ -614,11 +614,11 @@ class TestReactivationLockoutLoadBearing:
         this call path, same class of fix as the sibling test above."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
 
         exit_time = datetime(2026, 4, 20, 20, 0, 0)
-        engine._nat_vent_outdoor_exit_time = exit_time
+        engine.natural_vent.outdoor_exit_time = exit_time
         check_time = exit_time + timedelta(seconds=10)  # well within the real 300s lockout
 
         with (
@@ -628,9 +628,9 @@ class TestReactivationLockoutLoadBearing:
                 return_value=False,
             ),
         ):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "forcing is_reactivation_locked_out() to always return False should let reactivation "
             "proceed even 10s after an outdoor-warm exit — the real lockout function is load-bearing"
         )
@@ -654,46 +654,46 @@ class TestReactivationHysteresis:
         # At outdoor = indoor - 1.0: condition is False (not strictly less)
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # outdoor exactly at boundary: 76.0 - 1.0 = 75.0 — but also equals threshold(79), so < threshold holds
         # Use indoor=76.0, outdoor=74.9 → outdoor < 75.0 = 76.0 - 1.0 → True; below threshold(79)? 74.9 < 79 → True
         engine._last_outdoor_temp = 74.9
 
         # No lockout
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_outdoor_above_hysteresis_boundary_stays_paused(self):
         """outdoor = indoor - 0.5F — within hysteresis gap → stays paused."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # outdoor 75.5F: indoor(76) - hysteresis(1) = 75.0; outdoor(75.5) > 75.0 → hysteresis not satisfied
         engine._last_outdoor_temp = 75.5
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Hysteresis gap not cleared → stays paused
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_outdoor_equal_to_indoor_minus_hysteresis_stays_paused(self):
         """outdoor == indoor - 1.0 exactly — strict < condition means this stays paused."""
         # Condition: outdoor < indoor - hysteresis  →  75.0 < 76.0 - 1.0 = 75.0  →  False
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 75.0  # exactly at boundary — condition is strict <, so stays paused
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_no_hysteresis_needed_without_prior_outdoor_exit(self):
         """Without a prior outdoor-warm exit, re-activation from pause only needs outdoor < indoor - hysteresis.
@@ -705,13 +705,13 @@ class TestReactivationHysteresis:
         # HVAC-fan archetype) does not block this pure hysteresis test.
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0  # well below indoor - hysteresis
-        engine._nat_vent_outdoor_exit_time = None  # no prior outdoor-warm exit
+        engine.natural_vent.outdoor_exit_time = None  # no prior outdoor-warm exit
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 # ---------------------------------------------------------------------------
@@ -772,7 +772,7 @@ class TestFanTurnedOffClearsNatVent:
         engine._fan_start_blind = lambda: False
 
         # Simulate a nat-vent session that was running
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.on_since = "2026-06-28T07:39:00"
         engine.fan_owner.override_active = False
@@ -782,7 +782,7 @@ class TestFanTurnedOffClearsNatVent:
             engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto")
 
         # Both nat-vent and fan tracking must be cleared
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "on_fan_turned_off must clear _natural_vent_active so coordinator "
             "does not treat the session as still running after the fan stops"
         )
@@ -820,7 +820,7 @@ class TestFullNatVentCycle:
         # the (now real) fan command stamps its toggle time from the clock: keep every step on one fake clock
         with patch(_DT_NOW_PATH, return_value=datetime(2026, 4, 20, 18, 0, 0)):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
         # Step 2: 20:00 — outdoor rises to 74.5F above indoor 74.0F → directional exit
@@ -829,8 +829,8 @@ class TestFullNatVentCycle:
         exit_time = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, exit_time)
         with patch(_DT_NOW_PATH, return_value=exit_time):
-            asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is False
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
         assert len(rise_events) == 1
@@ -840,16 +840,16 @@ class TestFullNatVentCycle:
         _set_engine_indoor(engine, 74.0)
         check_time_early = exit_time + timedelta(seconds=10)
         with patch(_DT_NOW_PATH, return_value=check_time_early):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
         # Step 4: 21:00 — lockout expired; outdoor 68F < indoor(74) - hysteresis(1) = 73; below threshold → re-activates
         engine._last_outdoor_temp = 68.0
         check_time_late = exit_time + timedelta(seconds=NAT_VENT_REACTIVATION_LOCKOUT_S + 1)
         with patch(_DT_NOW_PATH, return_value=check_time_late):
-            asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is True
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
 
@@ -875,7 +875,7 @@ class TestForecastRisingOutdoorSkip:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=2.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         # Forecast: 1 hour ahead is 76F (above threshold 75F = 72 + 3)
         engine.inputs.hourly_forecast = [
@@ -889,7 +889,7 @@ class TestForecastRisingOutdoorSkip:
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         # Should NOT activate nat vent
-        assert not engine._natural_vent_active
+        assert not engine.natural_vent.active
         # Should emit forecast_skip event
         skip_events = [e for e in events if e[0] == "nat_vent_forecast_skip"]
         assert skip_events
@@ -903,7 +903,7 @@ class TestForecastRisingOutdoorSkip:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         # Forecast: 1 hour ahead is 74F (below threshold 75F)
         engine.inputs.hourly_forecast = [
@@ -916,7 +916,7 @@ class TestForecastRisingOutdoorSkip:
         with patch(_DT_NOW_PATH, return_value=now_aware):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         assert any(e[0] == "sensor_opened" and e[1].get("result") == "natural_ventilation" for e in events)
 
     def test_no_hourly_forecast_falls_back_to_phase1(self):
@@ -927,7 +927,7 @@ class TestForecastRisingOutdoorSkip:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         events: list[tuple] = []
@@ -937,7 +937,7 @@ class TestForecastRisingOutdoorSkip:
         with patch(_DT_NOW_PATH, return_value=now_aware):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
 
 
 # ---------------------------------------------------------------------------
@@ -958,7 +958,7 @@ class TestThermalFloorImminentSkip:
         """
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=69.5)
         engine._last_outdoor_temp = 60.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "medium", "k_passive": -0.3}
@@ -967,7 +967,7 @@ class TestThermalFloorImminentSkip:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert not engine._natural_vent_active
+        assert not engine.natural_vent.active
         assert any(e[0] == "nat_vent_floor_imminent_skip" for e in events)
         skip_event = next(e for e in events if e[0] == "nat_vent_floor_imminent_skip")
         assert skip_event[1]["time_to_floor_hr"] < MIN_VIABLE_NAT_VENT_HOURS
@@ -985,7 +985,7 @@ class TestThermalFloorImminentSkip:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "medium", "k_passive": -0.1}
@@ -994,13 +994,13 @@ class TestThermalFloorImminentSkip:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
 
     def test_low_confidence_fallback_to_phase1(self):
         """Confidence 'low' -> thermal guard skipped -> nat vent activates regardless."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=70.5)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {"confidence": "low", "k_passive": -0.3}
@@ -1009,7 +1009,7 @@ class TestThermalFloorImminentSkip:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         assert not any(e[0] == "nat_vent_floor_imminent_skip" for e in events)
 
     def test_no_thermal_model_fallback_to_phase1(self):
@@ -1020,7 +1020,7 @@ class TestThermalFloorImminentSkip:
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=3.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = []
         engine.inputs.thermal = {}
@@ -1029,7 +1029,7 @@ class TestThermalFloorImminentSkip:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
 
 
 # ---------------------------------------------------------------------------
@@ -1072,7 +1072,7 @@ class TestIssue641ExitReactivationFlipFlop:
             comfort_heat=comfort_heat, comfort_cool=comfort_cool, nat_vent_delta=nat_vent_delta, indoor_f=indoor_f
         )
         engine._last_outdoor_temp = outdoor_f
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine.fan_owner.override_active = False
         engine._occupancy_mode = occupancy_mode
@@ -1106,16 +1106,16 @@ class TestIssue641ExitReactivationFlipFlop:
 
         _arm_sustained_exit(engine, NatVentExitReason.AWAY_CEILING, now)
         with patch(_DT_NOW_PATH, return_value=now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Sanity: this really is the away-ceiling exit.
         assert any(e[0] == "nat_vent_away_ceiling_exit" for e in events)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         # Issue #1142 D8: this engine's monitored sensor is still open, so (like the outdoor-rise exit) the exit
         # records the window pause instead of letting the restore send `cool` into the open window. (With every
         # sensor closed AWAY_CEILING still never pauses -- see class docstring.)
         assert engine._paused_by_door is True
-        assert engine._nat_vent_outdoor_exit_time == now, (
+        assert engine.natural_vent.outdoor_exit_time == now, (
             "Issue #641: away-ceiling exit must arm the reactivation lockout "
             "(_nat_vent_outdoor_exit_time) directly — without this, nothing stops the "
             "very next tick's idle-open reactivation gate from reactivating immediately"
@@ -1126,9 +1126,9 @@ class TestIssue641ExitReactivationFlipFlop:
         # same clock tick — before the fix this reactivated every single time.
         events.clear()
         with patch(_DT_NOW_PATH, return_value=now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "reactivation must be blocked by the lockout immediately after an away-ceiling exit"
         )
         assert not events, "the idle-open reactivation gate must not fire while locked out"
@@ -1145,8 +1145,8 @@ class TestIssue641ExitReactivationFlipFlop:
         exit_time = datetime(2026, 8, 15, 6, 36, 0)
         _arm_sustained_exit(engine, NatVentExitReason.AWAY_CEILING, exit_time)
         with patch(_DT_NOW_PATH, return_value=exit_time):
-            asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is False
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is False
 
         # Indoor recovers below the away ceiling (comfort_cool=74) by the time the
         # lockout expires, so the reactivation isn't itself blocked by anything except
@@ -1154,9 +1154,9 @@ class TestIssue641ExitReactivationFlipFlop:
         _set_engine_indoor(engine, 71.0)
         late = exit_time + timedelta(seconds=NAT_VENT_REACTIVATION_LOCKOUT_S + 1)
         with patch(_DT_NOW_PATH, return_value=late):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     def test_ceiling_threshold_exit_pauses_and_arms_lockout(self):
@@ -1188,11 +1188,11 @@ class TestIssue641ExitReactivationFlipFlop:
 
         _arm_sustained_exit(engine, NatVentExitReason.CEILING_THRESHOLD, now)
         with patch(_DT_NOW_PATH, return_value=now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
-        assert engine._nat_vent_outdoor_exit_time == now, (
+        assert engine.natural_vent.outdoor_exit_time == now, (
             "Issue #641: ceiling-threshold exit must arm the same reactivation lockout as "
             "away-ceiling and outdoor-rise — outdoor hovering near the threshold can "
             "flip-flop identically without it"
@@ -1228,7 +1228,7 @@ class TestNatVentExitEqualTemps:
         at equality, no cooling benefit remains, so both call sites now exit.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 72.0  # equal to indoor
@@ -1240,10 +1240,10 @@ class TestNatVentExitEqualTemps:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Equal temps → no cooling benefit remains → exit (Issue #690)
-        assert engine._natural_vent_active is False, "nat vent must exit when outdoor == indoor (Issue #690)"
+        assert engine.natural_vent.active is False, "nat vent must exit when outdoor == indoor (Issue #690)"
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
         assert len(rise_events) == 1, "nat_vent_outdoor_rise_exit must fire on equal temps (Issue #690)"
 
@@ -1253,7 +1253,7 @@ class TestNatVentExitEqualTemps:
         This must still exit after the fix — strictly greater means reversed airflow.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 73.0  # strictly above indoor
@@ -1265,9 +1265,9 @@ class TestNatVentExitEqualTemps:
         _now = datetime(2026, 4, 20, 20, 0, 0)
         _arm_sustained_exit(engine, NatVentExitReason.OUTDOOR_RISE, _now)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "nat vent must exit when outdoor strictly > indoor (reversed airflow)"
         )
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
@@ -1279,7 +1279,7 @@ class TestNatVentExitEqualTemps:
         Outdoor cooler than indoor — airflow is beneficial.  Must not exit.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=72.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 71.0  # strictly below indoor
@@ -1289,9 +1289,9 @@ class TestNatVentExitEqualTemps:
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
         with patch(_DT_NOW_PATH, return_value=datetime(2026, 4, 20, 20, 0, 0)):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "nat vent must stay active when outdoor < indoor (beneficial airflow)"
         )
         rise_events = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
@@ -1635,17 +1635,17 @@ class TestNatVentAcAssist:
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # outdoor 68F: below indoor(76) - hysteresis(1) = 75; below threshold(75+3=78)
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
         # Stub _apply_comfort_band so we can assert it is NOT called (ceiling gate blocks first)
         engine._apply_comfort_band = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "FAN_MODE_HVAC: indoor (76) > ceiling_threshold (comfort_cool=75, no savings "
             "margin) must block reactivation — compressor should take over"
         )
@@ -1661,17 +1661,17 @@ class TestNatVentAcAssist:
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=74.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
         engine._apply_comfort_band = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Issue #1142 D7: reactivation proceeds, but the "AC assist" band is gone -- the blower ventilates with the
         # thermostat Off (no heat/cool with a window open); the occupant is asked to close the windows if it warms.
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         engine._apply_comfort_band.assert_not_called()
 
     # ------------------------------------------------------------------
@@ -1695,13 +1695,13 @@ class TestNatVentAcAssist:
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=True, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         hvac_calls = [
             c
             for c in engine.hass.services.async_call.call_args_list
@@ -1732,7 +1732,7 @@ class TestNatVentAcAssist:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         # Savings mode: no HVAC write of any kind from this call path — neither a
         # cool call (ceiling disarmed, unchanged) nor a heat call (Issue #843).
         temp_calls = [
@@ -1760,16 +1760,16 @@ class TestNatVentAcAssist:
 
         engine = _make_hvac_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, aggressive_savings=False, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
         # Stub _apply_comfort_band -- must NOT be called by the whole-house fan path
         engine._apply_comfort_band = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         engine._apply_comfort_band.assert_not_called()
 
     # ------------------------------------------------------------------
@@ -1785,17 +1785,17 @@ class TestNatVentAcAssist:
         so the home doesn't drop below comfort_heat.
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=76.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         # Stub _apply_nat_vent_hvac_state to assert it is called
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
         # Stub _apply_comfort_band to catch any leaked classification call
         engine._apply_comfort_band = AsyncMock()
 
         classification = _make_classification(day_type="warm", hvac_mode="off")
         asyncio.run(engine.apply_classification(classification))
 
-        engine._apply_nat_vent_hvac_state.assert_called_once()
+        engine.natural_vent.apply_nat_vent_hvac_state.assert_called_once()
 
     # ------------------------------------------------------------------
     # Test 6: handle_all_doors_windows_closed, warm/mild day (hvac_mode="off")
@@ -1822,7 +1822,7 @@ class TestNatVentAcAssist:
         automation grace period (5 min by default) instead of instantly.
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=76.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         # Classification with hvac_mode="off" = warm/mild day
         engine._current_classification = _make_classification(day_type="warm", hvac_mode="off")
@@ -1834,7 +1834,7 @@ class TestNatVentAcAssist:
 
         asyncio.run(engine.handle_all_doors_windows_closed())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         engine.fan_owner.deactivate.assert_called_once()
         call_kwargs = engine.fan_owner.deactivate.call_args[1]
         assert call_kwargs.get("restore_hvac", True) is True, (
@@ -1861,7 +1861,7 @@ class TestNatVentAcAssist:
         of the nat-vent exit path that leads into it.
         """
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=76.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._paused_by_door = False
         engine._current_classification = _make_classification(day_type="hot", hvac_mode="cool")
 
@@ -1870,7 +1870,7 @@ class TestNatVentAcAssist:
 
         asyncio.run(engine.handle_all_doors_windows_closed())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         engine.fan_owner.deactivate.assert_called_once()
         call_kwargs = engine.fan_owner.deactivate.call_args[1]
         assert call_kwargs.get("restore_hvac", True) is True
@@ -1906,7 +1906,7 @@ class TestNatVentSleepWindowBand:
 
     def test_sleep_window_writes_no_band_during_ventilation(self):
         engine = self._make_sleep_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._apply_comfort_band = AsyncMock()
         classification = _make_classification(day_type="warm", hvac_mode="off")
         with patch(_DT_NOW_PATH, return_value=self._NOW):
@@ -1915,7 +1915,7 @@ class TestNatVentSleepWindowBand:
 
     def test_awake_window_writes_no_band_during_ventilation(self):
         engine = _make_hvac_engine(fan_mode="hvac_fan", aggressive_savings=False, indoor_f=74.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._apply_comfort_band = AsyncMock()
         classification = _make_classification(day_type="warm", hvac_mode="off")
         asyncio.run(engine.apply_classification(classification))
@@ -1923,7 +1923,7 @@ class TestNatVentSleepWindowBand:
 
     def test_no_ac_assist_event_is_emitted_any_more(self):
         engine = self._make_sleep_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         emitted: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda et, pl: emitted.append((et, pl))
         classification = _make_classification(day_type="warm", hvac_mode="off")
@@ -1969,7 +1969,7 @@ def _make_sleep_ceiling_engine(
     # else: no sleep_time/wake_time → _in_sleep_window() returns False
 
     # Nat-vent is active and running at entry
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.override_active = False
 
@@ -2004,19 +2004,19 @@ class TestNatVentSleepCeilingExit:
         engine._async_save_state = AsyncMock()
         # outdoor must satisfy the outdoor-rise guard too; set it well below indoor
         engine._last_outdoor_temp = 62.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
         emitted: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_PATH, return_value=_SLEEP_NOW):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # _deactivate_fan must NOT be called — Priority 0 is gone
         engine.fan_owner.deactivate.assert_not_called()
 
         # _natural_vent_active must remain True — session continues cycling
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "_natural_vent_active must remain True; Priority 0 exit has been removed"
         )
 
@@ -2045,17 +2045,17 @@ class TestNatVentSleepCeilingExit:
         engine._async_save_state = AsyncMock()
         # outdoor must satisfy the outdoor-rise guard too; set it well below indoor
         engine._last_outdoor_temp = 62.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         # Sleep-ceiling exit is NOT applicable outside sleep window
         # Comfort-floor exit also does not fire (indoor=71 > comfort_heat=68)
         engine.fan_owner.deactivate.assert_not_called()
 
         # _natural_vent_active must remain True (fan still running)
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "_natural_vent_active must remain True outside sleep window when comfort is maintained"
         )
 
@@ -2090,13 +2090,13 @@ class TestCeilingGateArchetypeAllFourSites:
         """FAN_MODE_HVAC: paused by door, indoor > ceiling -> reactivation blocked."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0  # well below indoor, would otherwise reactivate
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "FAN_MODE_HVAC: indoor (76) > ceiling (74) must block paused-by-door reactivation"
         )
 
@@ -2105,13 +2105,13 @@ class TestCeilingGateArchetypeAllFourSites:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         engine._paused_by_door = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "FAN_MODE_WHOLE_HOUSE: ceiling must not block paused-by-door reactivation as long as outdoor < indoor"
         )
 
@@ -2121,13 +2121,13 @@ class TestCeilingGateArchetypeAllFourSites:
         """FAN_MODE_HVAC: grace active, indoor > ceiling -> reactivation blocked."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = True
         engine._last_outdoor_temp = 68.0
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "FAN_MODE_HVAC: indoor (76) > ceiling (74) must block grace re-entry reactivation"
         )
 
@@ -2136,13 +2136,13 @@ class TestCeilingGateArchetypeAllFourSites:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=76.0)
         engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = True
         engine._last_outdoor_temp = 68.0
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "FAN_MODE_WHOLE_HOUSE: ceiling must not block grace re-entry as long as outdoor < indoor"
         )
 
@@ -2164,7 +2164,7 @@ class TestCeilingGateArchetypeAllFourSites:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=71.0)
         engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = False
         engine._sensor_check_callback = lambda: True
         engine._last_outdoor_temp = 65.0
@@ -2173,9 +2173,9 @@ class TestCeilingGateArchetypeAllFourSites:
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         fan_events = [e for e in events if e[0] == "sensor_opened" and e[1].get("entity") == "natural_vent_reeval"]
         assert fan_events, f"expected natural_vent_reeval re-evaluation event; got: {events}"
         # The reason lives on the fan_activated call, not this event's payload — inspect
@@ -2210,7 +2210,7 @@ class TestIssue504DebounceGatesIdleOpen:
         (sensor hasn't settled) — must NOT reactivate nat-vent."""
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = False
         engine._sensor_check_callback = lambda: True
         engine._sensor_debounce_pending_callback = lambda: True
@@ -2218,9 +2218,9 @@ class TestIssue504DebounceGatesIdleOpen:
         engine.hass.states.get.return_value.state = "off"
         engine.fan_owner.activate = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         engine.fan_owner.activate.assert_not_awaited()
 
     def test_idle_open_reactivates_once_debounce_resolved(self):
@@ -2228,7 +2228,7 @@ class TestIssue504DebounceGatesIdleOpen:
         idle_open must still reactivate, preserving Issue #244's original scenario."""
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = False
         engine._sensor_check_callback = lambda: True
         engine._sensor_debounce_pending_callback = lambda: False
@@ -2236,9 +2236,9 @@ class TestIssue504DebounceGatesIdleOpen:
         engine.hass.states.get.return_value.state = "off"
         engine.fan_owner.activate = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         engine.fan_owner.activate.assert_awaited()
 
     def test_idle_open_reactivates_when_debounce_callback_unset(self):
@@ -2246,7 +2246,7 @@ class TestIssue504DebounceGatesIdleOpen:
         must default to 'not pending' so pre-#504 idle_open behavior is unchanged."""
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0, indoor_f=72.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._grace_active = False
         engine._sensor_check_callback = lambda: True
         assert engine._sensor_debounce_pending_callback is None
@@ -2254,9 +2254,9 @@ class TestIssue504DebounceGatesIdleOpen:
         engine.hass.states.get.return_value.state = "off"
         engine.fan_owner.activate = AsyncMock()
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         engine.fan_owner.activate.assert_awaited()
 
     def test_site3_door_open_hvac_fan_blocked_past_ceiling(self):
@@ -2266,7 +2266,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "FAN_MODE_HVAC: indoor (76) > ceiling (74) must block activation on sensor open"
         )
         assert engine._paused_by_door is True
@@ -2279,7 +2279,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "FAN_MODE_WHOLE_HOUSE: ceiling must not block activation as long as outdoor < indoor"
         )
 
@@ -2303,7 +2303,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "FAN_MODE_HVAC: indoor (76) > ceiling (74) must block reactivation at _re_pause_for_open_sensor()"
         )
 
@@ -2325,7 +2325,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "FAN_MODE_WHOLE_HOUSE: ceiling must not block reactivation as long as outdoor < indoor"
         )
 
@@ -2343,7 +2343,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "aggressive_savings should widen the ceiling by CEILING_ESCALATION_SAVINGS_MARGIN_F "
             "(2.0F), allowing reactivation at indoor=76 with comfort_cool=74"
         )
@@ -2356,7 +2356,7 @@ class TestIssue504DebounceGatesIdleOpen:
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "indoor (77) exceeds even the widened ceiling (74+2=76) -- must still block"
         )
 
@@ -2371,7 +2371,7 @@ def _temperature_gate(engine, **kwargs) -> bool:
     deleted -- it had no production caller left; the nat-vent FSM asks this same pure gate)."""
     from custom_components.climate_advisor.nat_vent_gate import decide_nat_vent_gate  # noqa: PLC0415
 
-    return decide_nat_vent_gate(engine._nat_vent_gate_inputs(**kwargs))
+    return decide_nat_vent_gate(engine.natural_vent._nat_vent_gate_inputs(**kwargs))
 
 
 class TestNatVentMayReactivateDirect:
@@ -2512,7 +2512,7 @@ class TestIssue392ExactReproduction:
         # Sensor opens: outdoor(72) < indoor(75), indoor > comfort_heat(70), outdoor < threshold(77)
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
-        assert engine._natural_vent_active is True, (
+        assert engine.natural_vent.active is True, (
             "WHF must activate: outdoor(72) < indoor(75), well within direction-only gate "
             "despite indoor(75) > comfort_cool(74)"
         )
@@ -2537,7 +2537,7 @@ class TestIssue392ExactReproduction:
         engine._last_outdoor_temp = 72.0
 
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
         fan_calls_after_activate = len(
             [c for c in engine.hass.services.async_call.call_args_list if c[0][0] == "fan" and c[0][1] == "turn_on"]
@@ -2547,7 +2547,7 @@ class TestIssue392ExactReproduction:
         # grace-expiry re-evaluation) must be a no-op — nat-vent is already active and
         # nothing about outdoor/indoor direction has changed.
         engine._grace_active = False
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
         fan_calls_after_recheck = len(
             [c for c in engine.hass.services.async_call.call_args_list if c[0][0] == "fan" and c[0][1] == "turn_on"]
@@ -2556,7 +2556,7 @@ class TestIssue392ExactReproduction:
             "Re-check under unchanged conditions must not re-issue a redundant fan.turn_on call "
             "(idempotency guard, Fix 1c)"
         )
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 # ---------------------------------------------------------------------------
@@ -2708,7 +2708,7 @@ class TestDecisionLockConcurrency:
         async def _run_both():
             await asyncio.gather(
                 engine.handle_door_window_open("binary_sensor.front_door"),
-                engine.check_natural_vent_conditions(),
+                engine.natural_vent.check_natural_vent_conditions(),
             )
 
         asyncio.run(_run_both())
@@ -2818,7 +2818,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         # comfort_heat=70, comfort_cool=74 -> midpoint 72, hysteresis 1.0 -> on_threshold=73
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config.pop(CONF_FAN_MODE)  # the no-fan install (a session can still exist from restored state)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = False  # natural resting state with no fan device configured
         engine._last_outdoor_temp = 60.0  # well below indoor -> outdoor-warm guard doesn't skip
         engine._async_save_state = AsyncMock()
@@ -2827,7 +2827,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
 
         assert engine.fan_owner.active is False, "no fan device configured -- _activate_fan() must stay a no-op"
         event_names = [e[0] for e in emitted]
@@ -2840,7 +2840,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         # comfort_heat=70, comfort_cool=74 -> midpoint 72, hysteresis 1.0 -> off_threshold=71
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config.pop(CONF_FAN_MODE)  # the no-fan install (a session can still exist from restored state)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         # Edge state: _fan_active=True with fan_mode disabled shouldn't occur naturally
         # (fan_mode disabled means _activate_fan() never sets it), but guards the branch
         # entry condition (`if self._fan_active and current_temp <= off_threshold`) directly.
@@ -2851,7 +2851,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.nat_vent_temperature_check(71.0, outdoor=None))  # <= off_threshold
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(71.0, outdoor=None))  # <= off_threshold
 
         assert engine.fan_owner.active is False, "no fan device configured -- stale _fan_active is cleared"
         event_names = [e[0] for e in emitted]
@@ -2868,7 +2868,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = False
         engine._last_outdoor_temp = 60.0
         engine._async_save_state = AsyncMock()
@@ -2878,7 +2878,7 @@ class TestNoSpuriousFanCyclingEventWhenNoFanConfigured:
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(73.0, outdoor=60.0))  # >= on_threshold
 
         assert engine.fan_owner.active is True, "a real fan device must actually activate"
         event_names = [e[0] for e in emitted]
@@ -2909,7 +2909,7 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
-        engine._natural_vent_active = True  # stale — no logged reactivation event caused this
+        engine.natural_vent.active = True  # stale — no logged reactivation event caused this
         engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=False)  # every window/door closed
         engine._async_save_state = AsyncMock()
@@ -2917,10 +2917,10 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
             # indoor >= on_threshold (72), outdoor well below indoor -- conditions that
             # would otherwise cycle the fan straight back on.
-            asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(73.0, outdoor=60.0))
 
         assert engine.fan_owner.active is False, "the WHF must never activate with sensors closed"
-        assert engine._natural_vent_active is False, "the stale session must be force-closed, not left open"
+        assert engine.natural_vent.active is False, "the stale session must be force-closed, not left open"
 
     def test_hvac_fan_mode_reactivation_unaffected_by_sensor_state(self):
         """FAN_MODE_HVAC has no separate physical-exterior-airflow requirement (it's the
@@ -2928,16 +2928,16 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         completely unaffected by monitored-sensor state, matching pre-#561 behavior."""
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config["fan_mode"] = "hvac_fan"
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=False)  # irrelevant for this archetype
         engine._async_save_state = AsyncMock()
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(73.0, outdoor=60.0))
 
         assert engine.fan_owner.active is True, "FAN_MODE_HVAC reactivation must not be gated on sensor state"
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_legitimate_open_window_session_still_cycles_normally(self):
         """REGRESSION GUARD: a genuine open-window WHF session must still cycle the fan
@@ -2945,16 +2945,16 @@ class TestNatVentSessionForceClosedWhenSensorsClosed:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config["fan_mode"] = "whole_house_fan"
         engine.config["fan_entity"] = "fan.whole_house"
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = False
         engine._sensor_check_callback = MagicMock(return_value=True)  # a window is genuinely open
         engine._async_save_state = AsyncMock()
 
         with patch(_DT_NOW_PATH, return_value=_AWAKE_NOW):
-            asyncio.run(engine.nat_vent_temperature_check(73.0, outdoor=60.0))
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(73.0, outdoor=60.0))
 
         assert engine.fan_owner.active is True
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 class TestBlockerFRaceAcrossAllGraduatedSubsystems:
@@ -2984,8 +2984,8 @@ class TestBlockerFRaceAcrossAllGraduatedSubsystems:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, nat_vent_delta=3.0)
         engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         engine._paused_by_door = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._grace_active = False
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 68.0
@@ -2999,9 +2999,9 @@ class TestBlockerFRaceAcrossAllGraduatedSubsystems:
             return FanCommandResult.OVERRIDDEN
 
         engine.fan_owner.activate = AsyncMock(side_effect=_activate_fan_races_override)
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "the pre-await ACTIVE_FULL_GATE decision must not be applied once "
             "_activate_fan() reports the command was overridden mid-activation"
         )

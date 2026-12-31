@@ -182,7 +182,7 @@ class _Rig:
 
         ae._manual_change_protected = types.MethodType(AutomationEngine._manual_change_protected, ae)
         ae._paused_by_door = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae._hvac_write_record = None
         ae._hvac_cmd_fail_announced = None
         ae._hvac_cmd_fail_mode = None
@@ -352,7 +352,7 @@ class TestStallShell:
     def test_nat_vent_tolerated_deviation_is_quiet(self):
         r = _rig(hysteresis=3.0)
         try:
-            r.ae._natural_vent_active = True
+            r.ae.natural_vent.active = True
             _run_half_hours(r, 6, 66.0, heat=68.0)  # 2 F below: > margin but inside nat-vent tolerance
             assert r.events == []
         finally:
@@ -672,7 +672,7 @@ class TestStallHonoursTheThermostatSwing:
     def test_nat_vent_exclusion_keeps_its_own_name(self, caplog):
         r = _rig(hysteresis=3.0, mode="heat")
         try:
-            r.ae._natural_vent_active = True
+            r.ae.natural_vent.active = True
             with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.comfort_stall_live"):
                 r.tick(0, 66.8)  # inside both tolerances: nat-vent is the reported reason
             msgs = [m for m in caplog.messages if "Comfort stall check skipped" in m]

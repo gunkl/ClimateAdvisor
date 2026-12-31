@@ -280,7 +280,7 @@ def test_a_flag_set_without_a_decision_still_blocks_scheduling():
 
 def _fire(coord, now):
     coord.automation_engine = MagicMock()
-    coord.automation_engine.natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     coord.automation_engine.handle_pre_cool = AsyncMock(return_value="applied: 76.0")
     coord.readings.indoor_temp = MagicMock(return_value=77.0)
     coord.async_refresh = AsyncMock()

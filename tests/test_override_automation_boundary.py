@@ -145,7 +145,7 @@ def _make_thermostat_coord_stub(
     ae._manual_override_active = False
     ae.fan_owner.override_active = False
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._override_confirm_pending = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
@@ -254,7 +254,7 @@ class TestNatVentExitNoFalseOverride:
             fan_command_pending=True,  # deactivate_fan() set this
             paused_by_door=True,
         )
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
 
         # Thermostat changes: fan_only → cool (HVAC restoring after fan deactivation)
         event = _make_event("fan_only", "cool")
@@ -271,7 +271,7 @@ class TestNatVentExitNoFalseOverride:
             paused_by_door=True,
             classification=classification,
         )
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
 
         # State change: fan_only → cool (user's thermostat coming back to cool after fan off)
         event = _make_event("fan_only", "cool")

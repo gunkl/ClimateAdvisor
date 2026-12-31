@@ -320,12 +320,12 @@ def test_blind_fan_stops_after_thirty_real_minutes(monkeypatch, caplog, fan_mode
     for _ in range(5):
         clk.advance(300)
         rig.blind()
-    rig.engine._exit_nat_vent.assert_not_awaited()
+    rig.engine.natural_vent.exit_nat_vent.assert_not_awaited()
     clk.advance(300)
     rig.blind()
-    rig.engine._exit_nat_vent.assert_awaited_once()
+    rig.engine.natural_vent.exit_nat_vent.assert_awaited_once()
     assert clk.now == true_stop
-    assert rig.engine._exit_nat_vent.await_args.kwargs["event_payload"]["minutes_blind"] == 30
+    assert rig.engine.natural_vent.exit_nat_vent.await_args.kwargs["event_payload"]["minutes_blind"] == 30
 
 
 def test_blind_fan_recovery_reports_real_minutes(monkeypatch):

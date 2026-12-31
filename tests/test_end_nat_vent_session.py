@@ -38,6 +38,7 @@ from custom_components.climate_advisor.const import (
 )
 
 _AUTOMATION_PY = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "automation.py"
+_VENT_PY = _AUTOMATION_PY.with_name("natural_ventilation.py")
 
 
 def _consume_coroutine(coro):
@@ -87,13 +88,13 @@ class TestEndNatVentSessionClearsOnRealResults:
     )
     def test_clears_both_flags(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
 
-        engine._end_nat_vent_session(result)
+        engine.natural_vent.end_nat_vent_session(result)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
 
 class TestEndNatVentSessionPreservesOnRateLimit:
@@ -107,13 +108,13 @@ class TestEndNatVentSessionPreservesOnRateLimit:
     )
     def test_leaves_both_flags_set(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
 
-        engine._end_nat_vent_session(result)
+        engine.natural_vent.end_nat_vent_session(result)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
 
     @pytest.mark.parametrize(
         "result",
@@ -123,25 +124,26 @@ class TestEndNatVentSessionPreservesOnRateLimit:
         # A rate-limited result should never itself flip the flags on — only ever
         # decide whether to clear an already-True state.
         engine = _make_engine()
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
 
-        engine._end_nat_vent_session(result)
+        engine.natural_vent.end_nat_vent_session(result)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
 
 class TestEndNatVentSessionIsSoleWriter:
     """Issue #931 1b: a grep-based guard against a *future* call site reintroducing
     the raw hand-written assignment pattern this fix just consolidated. A code-review
     read-through won't reliably catch a 10th hand-rolled copy; this test fails the
-    moment a second raw assignment appears anywhere in automation.py.
+    moment a second raw assignment appears in natural_ventilation.py (nothing outside may write the flag,
+    test_engine_parts_static.py).
 
-    Exactly 3 raw ``self._natural_vent_active = False`` assignments are expected to
+    Exactly 3 raw ``self.active = False`` assignments are expected to
     remain, and no more:
 
-    1. Inside ``_end_nat_vent_session()`` itself — the sole writer this fix creates.
+    1. Inside ``end_nat_vent_session()`` itself — the sole writer this fix creates.
     2. The fan-reconcile "no fan running" site — clears the flag to match reality
        when no fan command is in flight to race with (not this bug's shape at all;
        see the Issue #931 plan's inventory table).
@@ -151,29 +153,29 @@ class TestEndNatVentSessionIsSoleWriter:
        result the way the other 8 (now-migrated) sites were.
     """
 
-    _RAW_ASSIGNMENT = re.compile(r"^\s*self\._(?:engine\._)?natural_vent_active = False\s*$", re.MULTILINE)
-    #: sites 2 and 3 live with the fan's owner and ask the host, whose one line writes the flag
+    _RAW_ASSIGNMENT = re.compile(r"^\s*self\.active = False\s*$", re.MULTILINE)
+    #: sites 2 and 3 live with the fan's owner and ask the host, which calls the one-line method here
     _HOST_CALL = re.compile(r"^\s*self\.host\.forget_nat_vent_session\(\)\s*$", re.MULTILINE)
 
     def test_exactly_three_raw_assignments_remain(self) -> None:
-        source = _AUTOMATION_PY.read_text(encoding="utf-8")
+        source = _VENT_PY.read_text(encoding="utf-8")
         raw = self._RAW_ASSIGNMENT.findall(source)
-        assert len(raw) == 2, "the sole writer and the fan owner's host"
+        assert len(raw) == 2, "the sole writer and forget_nat_vent_session()"
         owner = _AUTOMATION_PY.with_name("fan_owner.py").read_text(encoding="utf-8")
         matches = raw[:1] + self._HOST_CALL.findall(owner)
         assert len(matches) == 3, (
-            "Expected exactly 3 raw 'self._natural_vent_active = False' assignments "
+            "Expected exactly 3 raw 'self.active = False' assignments "
             f"(sole writer + 2 excluded sites), found {len(matches)}. A new call site "
-            "must route through _end_nat_vent_session() instead of hand-writing this "
+            "must route through end_nat_vent_session() instead of hand-writing this "
             "assignment — see Issue #931."
         )
 
     def test_sole_writer_method_contains_one_of_them(self) -> None:
-        source = _AUTOMATION_PY.read_text(encoding="utf-8")
-        method_start = source.index("def _end_nat_vent_session(")
+        source = _VENT_PY.read_text(encoding="utf-8")
+        method_start = source.index("def end_nat_vent_session(")
         # Bound the slice at the start of the next same-indentation method definition
         # (rather than a fixed character count) so this stays correct regardless of how
-        # long _end_nat_vent_session()'s own docstring/body grows.
+        # long end_nat_vent_session()'s own docstring/body grows.
         next_method = re.search(r"\n    (?:async )?def ", source[method_start + 1 :])
         method_end = method_start + 1 + next_method.start() if next_method else len(source)
         method_body = source[method_start:method_end]

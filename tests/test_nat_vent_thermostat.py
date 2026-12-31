@@ -122,7 +122,7 @@ def _simulate_nat_vent_temperature_check(
                     "on_threshold": on_threshold,
                 })
     """
-    if not ae._natural_vent_active:
+    if not ae.natural_vent.active:
         return
 
     comfort_heat = float(ae.config.get("comfort_heat", 70))
@@ -158,7 +158,7 @@ def _compute_fan_status_extended(ae: AutomationEngine, hass_states_get=None) -> 
     if ae.fan_owner.active:
         return "active"
     # NEW: nat-vent session active but fan cycling-off
-    if getattr(ae, "_natural_vent_active", False) and not ae.fan_owner.active:
+    if getattr(ae.natural_vent, "active", False) and not ae.fan_owner.active:
         return "nat-vent (session active, fan idle)"
     return "inactive"
 
@@ -187,7 +187,7 @@ class TestNatVentTemperatureCheck:
         Occupant: fan pauses cycling to avoid overcooling below 70°F.
         """
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
         ae._deactivate_fan_called_with_restore = None
@@ -203,7 +203,7 @@ class TestNatVentTemperatureCheck:
     def test_fan_cycles_off_below_off_threshold(self):
         """Fan turns off when indoor drops below off_threshold (69°F < 70°F)."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
 
@@ -216,7 +216,7 @@ class TestNatVentTemperatureCheck:
     def test_fan_does_not_cycle_off_above_off_threshold(self):
         """Fan stays on when indoor is between thresholds (71°F > 70°F off threshold)."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
 
@@ -233,7 +233,7 @@ class TestNatVentTemperatureCheck:
         Occupant: home has warmed back up; fan resumes free cooling.
         """
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = False
         ae._last_outdoor_temp = 65.0  # outdoor < indoor=72
 
@@ -251,7 +251,7 @@ class TestNatVentTemperatureCheck:
         Occupant: running the fan with warm outdoor air would heat the home.
         """
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = False
         ae._last_outdoor_temp = 73.0  # outdoor >= indoor=72 — gate fails
 
@@ -264,7 +264,7 @@ class TestNatVentTemperatureCheck:
     def test_fan_does_not_cycle_on_when_fan_already_active(self):
         """No duplicate activation when fan is already running."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True  # already running
         ae._last_outdoor_temp = 65.0
 
@@ -277,7 +277,7 @@ class TestNatVentTemperatureCheck:
     def test_no_cycling_when_nat_vent_not_active(self):
         """nat_vent_temperature_check is a no-op when nat-vent session is not active."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
 
@@ -295,7 +295,7 @@ class TestNatVentTemperatureCheck:
         warms up again — the session only ends on a hard exit (floor breach, etc).
         """
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
 
@@ -304,12 +304,12 @@ class TestNatVentTemperatureCheck:
 
         # Fan off, but session still active
         assert ae.fan_owner.active is False
-        assert ae._natural_vent_active is True
+        assert ae.natural_vent.active is True
 
     def test_full_cycle_off_then_on(self):
         """Fan cycles off then on in sequence — full midpoint hysteresis loop."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae._last_outdoor_temp = 65.0
 
@@ -344,7 +344,7 @@ class TestNatVentFanStatusNewValue:
         even when the fan is temporarily off between cycles.
         """
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
 
@@ -354,7 +354,7 @@ class TestNatVentFanStatusNewValue:
     def test_fan_status_active_when_fan_running_in_nat_vent(self):
         """When nat-vent session active AND fan running, status is 'active'."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = True
         ae.fan_owner.override_active = False
 
@@ -364,7 +364,7 @@ class TestNatVentFanStatusNewValue:
     def test_fan_status_inactive_when_no_session(self):
         """When no nat-vent session and fan is off, status is 'inactive'."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
 
@@ -374,7 +374,7 @@ class TestNatVentFanStatusNewValue:
     def test_fan_status_disabled_when_fan_mode_disabled(self):
         """'disabled' returned when fan_mode=disabled regardless of session state."""
         ae = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_DISABLED})
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
 
@@ -519,7 +519,7 @@ def _make_sleep_engine(
             CONF_FAN_MODE: FAN_MODE_HVAC,
         }
     )
-    ae._natural_vent_active = True
+    ae.natural_vent.active = True
     ae.fan_owner.active = fan_active
     ae.fan_owner.override_active = False
     ae._last_outdoor_temp = outdoor_f
@@ -553,7 +553,7 @@ class TestNatVentSleepWindowCycling:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.deactivate.assert_called_once()
         call_kwargs = ae.fan_owner.deactivate.call_args[1]
@@ -561,7 +561,7 @@ class TestNatVentSleepWindowCycling:
             f"Sleep-window cycling off must pass restore_hvac=False; got: {call_kwargs}"
         )
         # Session stays alive — only the fan is paused
-        assert ae._natural_vent_active is True
+        assert ae.natural_vent.active is True
         event_names = [e[0] for e in emitted]
         assert "nat_vent_fan_off" in event_names, f"Expected nat_vent_fan_off; got: {event_names}"
 
@@ -577,7 +577,7 @@ class TestNatVentSleepWindowCycling:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(66.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(66.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.deactivate.assert_not_called()
         ae.fan_owner.activate.assert_not_called()
@@ -601,7 +601,7 @@ class TestNatVentSleepWindowCycling:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.activate.assert_called_once()
         event_names = [e[0] for e in emitted]
@@ -621,7 +621,7 @@ class TestNatVentSleepWindowCycling:
 
         # Patch _in_sleep_window to return False (daytime)
         with patch(_IN_SLEEP_WINDOW_PATH, return_value=False):
-            asyncio.run(ae.nat_vent_temperature_check(70.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(70.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.deactivate.assert_called_once()
         # Verify the nat_vent_fan_off event carries the daytime target (71°F), not sleep target (66°F)
@@ -649,10 +649,10 @@ class TestNatVentSleepWindowCycling:
         # unrelated cycling-off branch instead of the hard-exit branch it's testing.
         from custom_components.climate_advisor.nat_vent_exit import NatVentExitReason
 
-        ae._nat_vent_exit_candidate_reason = NatVentExitReason.COMFORT_FLOOR
-        ae._nat_vent_exit_candidate_since = _SLEEP_NOW_THERMO - timedelta(hours=1)
+        ae.natural_vent._nat_vent_exit_candidate_reason = NatVentExitReason.COMFORT_FLOOR
+        ae.natural_vent._nat_vent_exit_candidate_since = _SLEEP_NOW_THERMO - timedelta(hours=1)
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(64.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(64.0, outdoor=ae._last_outdoor_temp))
 
         # Hard exit fires — session ends, HVAC is restored. Issue #411: this now routes
         # through _exit_nat_vent(), which relies on _deactivate_fan()'s restore_hvac=True
@@ -668,7 +668,7 @@ class TestNatVentSleepWindowCycling:
         reason = call_kwargs.get("reason", "")
         assert "64.0" in reason, f"reason must state the actual indoor temp; got: {reason!r}"
         assert "sleep" in reason.lower(), f"reason must identify the sleep-window context; got: {reason!r}"
-        assert ae._natural_vent_active is False, "Hard floor exit must end the nat-vent session"
+        assert ae.natural_vent.active is False, "Hard floor exit must end the nat-vent session"
         floor_exit_events = [e for e in emitted if e[0] == "nat_vent_comfort_floor_exit"]
         assert floor_exit_events, f"Expected nat_vent_comfort_floor_exit; got: {emitted}"
         assert "fan_device" in floor_exit_events[0][1], "Issue #402: exit events must identify the fan mechanism"
@@ -696,18 +696,18 @@ class TestNatVentReactivationFloorSleepAware:
         default 1.0: (68+74)/2-1 = 70.0."""
         ae = _make_automation_engine({"comfort_heat": 68.0, "sleep_heat": 64.0})
         with patch(_IN_SLEEP_WINDOW_PATH, return_value=False):
-            assert ae._nat_vent_reactivation_floor() == 70.0
+            assert ae.natural_vent.nat_vent_reactivation_floor() == 70.0
 
     def test_returns_sleep_heat_inside_sleep_window(self):
         ae = _make_automation_engine({"comfort_heat": 68.0, "sleep_heat": 64.0})
         with patch(_IN_SLEEP_WINDOW_PATH, return_value=True):
-            assert ae._nat_vent_reactivation_floor() == 64.0
+            assert ae.natural_vent.nat_vent_reactivation_floor() == 64.0
 
     def test_falls_back_to_comfort_heat_if_sleep_heat_unset(self):
         ae = _make_automation_engine({"comfort_heat": 68.0})
         ae.config.pop("sleep_heat", None)
         with patch(_IN_SLEEP_WINDOW_PATH, return_value=True):
-            assert ae._nat_vent_reactivation_floor() == 68.0
+            assert ae.natural_vent.nat_vent_reactivation_floor() == 68.0
 
 
 class TestReconcileFanOnStartupSleepAwareFloor:
@@ -735,9 +735,9 @@ class TestReconcileFanOnStartupSleepAwareFloor:
             }
         )
         ae.fan_owner.active = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
-        ae._exit_nat_vent = AsyncMock()
+        ae.natural_vent.exit_nat_vent = AsyncMock()
         ae.fan_owner.start_fan_thermo_backstop = MagicMock()
         ae._record_action = MagicMock()
         return ae
@@ -759,9 +759,9 @@ class TestReconcileFanOnStartupSleepAwareFloor:
                 )
             )
 
-        ae._exit_nat_vent.assert_not_called()
+        ae.natural_vent.exit_nat_vent.assert_not_called()
         assert ae.fan_owner.active is True
-        assert ae._natural_vent_active is True
+        assert ae.natural_vent.active is True
 
     def test_indoor_between_sleep_floor_and_daytime_floor_is_ineligible_in_daytime(self):
         """Same indoor=67F reading during the daytime must still be ineligible (comfort_heat applies)."""
@@ -776,7 +776,7 @@ class TestReconcileFanOnStartupSleepAwareFloor:
                 )
             )
 
-        ae._exit_nat_vent.assert_called_once()
+        ae.natural_vent.exit_nat_vent.assert_called_once()
 
     def test_turn_off_branch_routes_through_exit_nat_vent_with_specific_event(self):
         """The turn-off branch must emit nat_vent_reconcile_exit and call _exit_nat_vent(),
@@ -798,7 +798,7 @@ class TestReconcileFanOnStartupSleepAwareFloor:
         assert ae.fan_owner.active is True, (
             "_fan_active must be True before _exit_nat_vent() so its internal deactivate is not a no-op"
         )
-        ae._exit_nat_vent.assert_called_once()
+        ae.natural_vent.exit_nat_vent.assert_called_once()
         event_names = [e[0] for e in emitted]
         assert "nat_vent_reconcile_exit" in event_names, f"Expected nat_vent_reconcile_exit event; got: {event_names}"
 
@@ -836,10 +836,10 @@ class TestReconcileFanOnStartupSleepAwareFloor:
                 )
             )
 
-        ae._exit_nat_vent.assert_not_called()
+        ae.natural_vent.exit_nat_vent.assert_not_called()
         ae._emit_event_callback.assert_not_called()
         assert ae.fan_owner.active is True
-        assert ae._natural_vent_active is False
+        assert ae.natural_vent.active is False
 
     def test_hvac_thermostat_schedule_blower_is_observed_not_adopted(self):
         """Issue #1103: same daytime-ineligible reading and no open sensor, but the live thermostat
@@ -864,9 +864,9 @@ class TestReconcileFanOnStartupSleepAwareFloor:
                 )
             )
 
-        ae._exit_nat_vent.assert_not_called()
+        ae.natural_vent.exit_nat_vent.assert_not_called()
         assert ae.fan_owner.active is False
-        assert ae._natural_vent_active is False
+        assert ae.natural_vent.active is False
         assert ae._grace_active is False
         assert [e[0] for e in emitted] == ["fan_observed_started"], emitted
 
@@ -893,7 +893,7 @@ class TestReconcileFanOnStartupSleepAwareFloor:
                 )
             )
 
-        ae._exit_nat_vent.assert_called_once()
+        ae.natural_vent.exit_nat_vent.assert_called_once()
         event_names = [e[0] for e in emitted]
         assert "nat_vent_reconcile_exit" in event_names, f"Expected nat_vent_reconcile_exit event; got: {event_names}"
 
@@ -922,7 +922,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.deactivate.assert_called_once()
         assert "nat_vent_fan_off" not in [e[0] for e in emitted], (
@@ -939,7 +939,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
 
         off_events = [e for e in emitted if e[0] == "nat_vent_fan_off"]
         assert len(off_events) == 1, f"Expected exactly one nat_vent_fan_off event; got: {emitted}"
@@ -956,7 +956,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(65.0, outdoor=ae._last_outdoor_temp))
 
         off_events = [e for e in emitted if e[0] == "nat_vent_fan_off"]
         assert len(off_events) == 1
@@ -970,7 +970,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
 
         ae.fan_owner.activate.assert_called_once()
         assert "nat_vent_fan_on" not in [e[0] for e in emitted], (
@@ -986,7 +986,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
 
         on_events = [e for e in emitted if e[0] == "nat_vent_fan_on"]
         assert len(on_events) == 1, f"Expected exactly one nat_vent_fan_on event; got: {emitted}"
@@ -1002,7 +1002,7 @@ class TestNatVentCyclingEmissionGating:
         ae._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         with patch(_DT_NOW_THERMO_PATH, return_value=_SLEEP_NOW_THERMO):
-            asyncio.run(ae.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
+            asyncio.run(ae.natural_vent.nat_vent_temperature_check(67.0, outdoor=ae._last_outdoor_temp))
 
         on_events = [e for e in emitted if e[0] == "nat_vent_fan_on"]
         assert len(on_events) == 1

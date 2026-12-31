@@ -681,7 +681,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = _make_automation_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._sensor_check_callback = lambda: True  # monitored sensor still open
         engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         engine.hass.states.get = MagicMock(return_value=MagicMock(state=hvac_mode) if hvac_mode is not None else None)
@@ -693,7 +693,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         (the mocked state still reads "cool"; a lagging real thermostat must not replay it on close)."""
         engine = self._make_engine_exiting_nat_vent(hvac_mode="cool")
 
-        asyncio.run(engine._exit_nat_vent(reason="test exit"))
+        asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         assert engine._paused_by_door is True
         assert engine._paused_entity == "nat-vent-exit"
@@ -702,7 +702,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
     def test_idle_pause_when_hvac_off(self):
         engine = self._make_engine_exiting_nat_vent(hvac_mode="off")
 
-        asyncio.run(engine._exit_nat_vent(reason="test exit"))
+        asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         assert engine._paused_by_door is True
         assert engine._paused_with_hvac_already_off is True
@@ -715,7 +715,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         engine = self._make_engine_exiting_nat_vent(hvac_mode="cool")
 
         with patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch:
-            asyncio.run(engine._exit_nat_vent(reason="test exit"))
+            asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         mock_dispatch.assert_called_once()
         assert mock_dispatch.call_args.kwargs["kind"] == DoorWindowFsmEventKind.NAT_VENT_EXITED_SENSOR_STILL_OPEN
@@ -881,10 +881,10 @@ class TestApplyNatVentFsmState:
 
     def _make_engine(self) -> AutomationEngine:
         engine = object.__new__(AutomationEngine)
-        engine._natural_vent_active = None
-        engine._nat_vent_soft_start = None
+        engine.natural_vent.active = None
+        engine.natural_vent.soft_start = None
         engine._paused_by_door = None
-        engine._nat_vent_outdoor_exit_time = "SENTINEL_UNTOUCHED"
+        engine.natural_vent.outdoor_exit_time = "SENTINEL_UNTOUCHED"
         return engine
 
     def test_active_full_gate_sets_active_only(self):
@@ -893,10 +893,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is False
 
     def test_active_soft_start_sets_active_and_soft_start(self):
@@ -905,10 +905,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_SOFT_START)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_SOFT_START)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
 
     def test_inactive_clears_all_three_flags(self):
@@ -917,10 +917,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is False
 
     def test_paused_reactivation_lockout_sets_paused_only(self):
@@ -929,10 +929,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is True
 
     def test_outdoor_exit_time_untouched_by_any_state(self):
@@ -945,8 +945,8 @@ class TestApplyNatVentFsmState:
 
         for state in NatVentLifecycleState:
             engine = self._make_engine()
-            engine._apply_nat_vent_fsm_state(state)
-            assert engine._nat_vent_outdoor_exit_time == "SENTINEL_UNTOUCHED"
+            engine.natural_vent._apply_nat_vent_fsm_state(state)
+            assert engine.natural_vent.outdoor_exit_time == "SENTINEL_UNTOUCHED"
 
 
 class TestGracePeriodDuration:
@@ -1774,7 +1774,7 @@ class TestRePauseForOpenSensorFsmAuthoritative:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
         assert engine._paused_since is None
@@ -2008,7 +2008,7 @@ class TestApplyClassificationPausedGuard:
         # Explicitly set other boolean flags to avoid MagicMock truthiness traps.
         engine._manual_override_active = False
         engine._override_confirm_pending = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
 
         state = MagicMock()
@@ -2070,7 +2070,7 @@ class TestApplyClassificationPausedGuard:
         engine._paused_by_door = False
         engine._manual_override_active = False
         engine._override_confirm_pending = False
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
 
         # Thermostat in heat_cool with capabilities so _apply_comfort_band can run

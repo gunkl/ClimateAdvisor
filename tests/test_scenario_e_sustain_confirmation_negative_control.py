@@ -47,7 +47,7 @@ for _p in (str(REPO_ROOT), str(TOOLS)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
+from custom_components.climate_advisor.natural_ventilation import NaturalVentilation  # noqa: E402
 from tools.sim_harness.run_production import run_production_scenario  # noqa: E402
 
 _SCENARIO_PATH = (
@@ -82,7 +82,7 @@ def test_negative_control_without_sustain_confirmation_the_noise_commits_the_exi
     """
     scenario = _load_scenario()
 
-    with patch.object(AutomationEngine, "_confirm_nat_vent_exit_candidate", return_value=True):
+    with patch.object(NaturalVentilation, "_confirm_nat_vent_exit_candidate", return_value=True):
         result = run_production_scenario(scenario)
 
     assert result.engine_state.get("_natural_vent_active") is False, (

@@ -619,7 +619,7 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord.cycles._collect = lambda closed: None
     coord.automation_engine.fan_owner.active = False
     coord.automation_engine.fan_owner.override_active = False
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
 
     def st(sp, action):
         return SimpleNamespace(

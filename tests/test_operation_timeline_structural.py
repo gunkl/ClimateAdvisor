@@ -174,6 +174,10 @@ _ONE_READ = {
     ("debug_live.py", "performance"),  # the cost of one plan build (CPU milliseconds), never the plan
     ("occupancy_live.py", "replan_day"),  # a change of who is home builds the plan again
     ("v4_live.py", "later_day_plans"),
+    (
+        "v4_live.py",
+        "tomorrow_plan",
+    ),  # ``tomorrow_classified``: worked out from the day's classification, never the plan
 }
 
 
@@ -253,9 +257,11 @@ def test_briefing_and_api_reach_the_timeline_only_through_the_surface_module_or_
 _CHART_READERS = {"_plan_spans", "_windows_planned", "surface_timeline"}
 
 
-# The prediction engines' inputs ask for tomorrow's day type and window period, worked out from the day's
-# classification (``TimelineLive.tomorrow_classified``), never the plan.
-_CLASSIFICATION_READERS = {"_tomorrow_window_plan"}
+def test_the_predictions_ask_the_timeline_only_for_tomorrows_classification() -> None:
+    tree = _tree(_PKG / "v4_live.py")
+    host = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ForecastHost")
+    method = next(n for n in host.body if isinstance(n, ast.FunctionDef) and n.name == "tomorrow_plan")
+    assert [ast.unparse(s) for s in method.body[1:]] == ["return self._c.timeline.tomorrow_classified()"]
 
 
 def test_coordinator_mentions_the_timeline_only_in_its_build_wiring() -> None:
@@ -264,7 +270,7 @@ def test_coordinator_mentions_the_timeline_only_in_its_build_wiring() -> None:
         if not where or where == ["ClimateAdvisorCoordinator"]:
             continue  # module-level import; the class's list of parts
         method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-        if method in _WIRING or method in _CLASSIFICATION_READERS:
+        if method in _WIRING:
             continue
         stray.append(f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}")
     assert stray == [], "coordinator code outside the timeline wiring references it:\n" + "\n".join(stray)

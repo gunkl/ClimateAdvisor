@@ -161,7 +161,8 @@ def _break_pre_cool_target():
     # not affect the others' already-resolved module-global binding.
     with (
         patch("custom_components.climate_advisor.automation.compute_pre_cool_target", _broken),
-        patch("custom_components.climate_advisor.coordinator.compute_pre_cool_target", _broken),
+        patch("custom_components.climate_advisor.target_band_live.compute_pre_cool_target", _broken),
+        patch("custom_components.climate_advisor.indoor_prediction.compute_pre_cool_target", _broken),
         patch("custom_components.climate_advisor.pre_cool_live.compute_pre_cool_target", _broken),
         patch("custom_components.climate_advisor.pre_cool.compute_pre_cool_target", _broken),
     ):

@@ -253,11 +253,11 @@ class TestChartMachineryNonRegressionGuardrail:
         weather_state.attributes = {"temperature": 65.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
         coord.weather.hourly = []
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        target_band_live = importlib.import_module("custom_components.climate_advisor.target_band_live")
         predictions_live = importlib.import_module("custom_components.climate_advisor.predictions_live")
         with (
             patch.object(predictions_live, "_build_predicted_indoor_future") as mock_ode,
-            patch.object(mod, "compute_target_band_schedule") as mock_band,
+            patch.object(target_band_live, "compute_target_band_schedule") as mock_band,
         ):
             coord.readings.refresh_outdoor_temp()
             mock_ode.assert_not_called()

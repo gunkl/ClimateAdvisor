@@ -74,7 +74,7 @@ Occupancy / wakeup (Issue #240 — production emits these directly now):
   occupancy_setback            → setback_applied  (away/vacation)
     P3 payload: {mode, floor, ceiling, occupancy}.  Previously had target_f;
     now carries both edges.  Away and vacation always use active="ceiling"
-    (see select_comfort_band in automation.py), so target_temp = ceiling.
+    (see select_comfort_band in comfort_band.py), so target_temp = ceiling.
     §8 note: same rationale as bedtime_setback above — payload-shape migration,
     outcome label unchanged.
   occupancy_comfort_restored   → comfort_restored (home return)

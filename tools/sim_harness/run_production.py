@@ -652,7 +652,7 @@ class FakeHassSession:
         state = self.fake_hass.states.get(self.climate_entity)
         action = state.attributes.get("hvac_action") if state is not None else None
         if isinstance(action, str) and action:
-            self.engine.note_heating_state(action.lower() == "heating", self.scheduler.now())
+            self.engine.radiator.note_heating_state(action.lower() == "heating", self.scheduler.now())
 
     def feed(self, event: dict) -> None:
         """Dispatch one event to its production entry point (step 2), then settle (step 3)."""

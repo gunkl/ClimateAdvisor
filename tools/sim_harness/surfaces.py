@@ -393,7 +393,7 @@ def read_briefing(session: Any) -> Shown | None:
     if c is None or c.hvac_mode not in ("heat", "cool") or _in_sleep_window(now, cfg):
         return None
     engine = getattr(coord, "automation_engine", None)
-    if engine is not None and engine.stop_early_active(now) is True:
+    if engine is not None and engine.radiator.stop_early_active(now) is True:
         return None
     # The coordinator's own briefing builder (the one the morning send and the drift regeneration use),
     # not a re-assembled generate_briefing() call: the reader must see what the occupant is sent.

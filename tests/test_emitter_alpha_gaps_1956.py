@@ -155,7 +155,9 @@ def test_a_real_setpoint_change_still_cuts(frozen_now):
 # ── gap 2: the status payload's coast_adjusted ──────────────────────────────────────────────────────────────────
 def test_status_payload_coast_adjusted_in_the_display_unit():
     view = {"reason": "overshoot", "lowered_by_f": 1.0, "until": "2026-01-13T14:45:00+00:00", "heat_f": 67.0}
-    coord = SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))
+    coord = SimpleNamespace(
+        automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=lambda: view))
+    )
     assert api._coast_adjusted_payload(coord, "fahrenheit") == {
         "reason": "overshoot",
         "lowered_by": 1.0,
@@ -164,7 +166,9 @@ def test_status_payload_coast_adjusted_in_the_display_unit():
     assert api._coast_adjusted_payload(coord, "celsius")["lowered_by"] == pytest.approx(0.6)
     view["lowered_by_f"] = None
     assert api._coast_adjusted_payload(coord, "celsius")["lowered_by"] is None
-    idle = SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: None))
+    idle = SimpleNamespace(
+        automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=lambda: None))
+    )
     assert api._coast_adjusted_payload(idle, "fahrenheit") is None
 
 

@@ -117,7 +117,7 @@ The run starts with a cold emitter (`e = 0`) unless the room is being held: when
 
 **Stop early before bedtime.** On a zone whose primary is the Radiator / underfloor model (stepper with the emitter fields), the heating setpoint is lowered a coast BEFORE the scheduled bedtime: the room keeps rising from the radiators' stored heat, so it is as warm at bedtime as it would have been and the boiler runs less. Existing machinery is reused, nothing new is scheduled:
 
-- *When:* the coordinator's existing 5-minute check (`_async_five_minute_check`, the one that opens the time-of-use bank on time) first calls `AutomationEngine.maybe_stop_heating_early`; it is a cheap no-op outside the 90 minutes before `sleep_time`.
+- *When:* the coordinator's existing 5-minute check (`_async_five_minute_check`, the one that opens the time-of-use bank on time) first calls `RadiatorStop.maybe_stop_heating_early`; it is a cheap no-op outside the 90 minutes before `sleep_time`.
 - *What:* it arms the SAME sleep band `handle_bedtime` arms (`select_comfort_band(in_sleep_window=True)` through `_apply_comfort_band`, the same reason text), and sets `_stop_early_until` = the bedtime. Until then `stop_early_active` is true and `apply_classification` and every reader of the armed band (`resolve_active_band(stopped_early=...)`, `_resolved_comfort_band`, the status thresholds) see the sleep band, so the 30-minute cycle does not put the comfort setpoint back. The bedtime handler itself is untouched: at `sleep_time` it finds the band armed and writes the same value.
 - *How early:* `thermal_lead_time.emitter_stop_early_minutes`. The house is taken as holding the comfort floor with the emitter giving, on average, what the house loses; one thermostat on-phase (from the swing, `swing_heat_f` or 1.5 F, under the floor back to it with the heating on) charges the emitter above that average, and the coast (`stepper.coast`: whole 15-minute steps the room keeps rising) from that state is the answer, **at most 90 minutes**. The stop happens at the first 5-minute check at or after `bedtime - coast`. Measured (38 F outside, 70 F, swing 1 F): `tau_e` 0.5 / 1 / 2 / 3 h give 30 / 45 / 75 / 90 minutes; the real-Home-Assistant house (fitted `tau_e` about 1.4 h) stops 60 minutes early.
 - *Never when comfort would be missed:* 0 minutes (no early stop) when the room is already more than the swing under the comfort floor, or when, with the emitter only at its average (no charge: the worst case), stepping the stop forward to bedtime with the forecast outdoor temperature drops the room more than the swing under the floor before then (a fall part way shortens the early stop to the steps before it).
@@ -167,7 +167,7 @@ actions (overshoot limiter, bedtime early stop at 0.75 of the coast; a later cha
   than 10 % or changes the stop offset at all starts `k` again. Early stop: EWMA (rate 0.2) of |drop residual| over the
   clean `ca_early_stop` runs; the fraction is 0.75, or 0.5 once 5 events were measured and the EWMA is above 0.25 F.
 - **Interface for the alpha actions.** `EmitterLive.record_ca_stop(t, reason, *, drop_at=None,
-  predicted_at_drop_f=None)` (or `AutomationEngine.record_ca_stop`, same arguments, for writers in the engine) when
+  predicted_at_drop_f=None)` (or `RadiatorStop.record_ca_stop`, same arguments, for writers in the engine) when
   Climate Advisor writes its own lowered setpoint; `EmitterLive.overshoot_k()` (1.0 until learned, and on a
   forced-air zone) and `EmitterLive.early_stop_fraction()` (0.75 / 0.5).
 - **Storage** (owner decision: no new file). The emitter model file (`EmitterModelStore`) gains `runs` (the last 300
@@ -184,7 +184,7 @@ actions (overshoot limiter, bedtime early stop at 0.75 of the coast; a later cha
 
 A per-zone setting, `emitter_overshoot_control` (Configure -> Advanced, "Radiant overshoot control, alpha", **off by default**, an early test feature). It acts only on a zone whose Heating system is radiators or underfloor, whatever its primary engine, and only through the one setpoint path. With it off, or on a forced-air zone, nothing changes: no write, no event, no output differs (pinned in `tests/test_emitter_alpha_1956.py` and `limiter_off_by_default_1956`).
 
-**The overshoot limiter** (`emitter_limiter.py`, pure; driven by `AutomationEngine.overshoot_limit_check` from the coordinator's 5-minute check, after the early-stop check):
+**The overshoot limiter** (`emitter_limiter.py`, pure; driven by `RadiatorStop.overshoot_limit_check` from the coordinator's 5-minute check, after the early-stop check):
 
 - *Prediction:* the coordinator advances the stored emitter filter state (`EmitterModelStore.emitter_f` / `mass_f`, at most 60 minutes old) to now with the heating minutes since (`emitter_limiter.live_emitter_f`, the model's own first-order lag) and asks `predictor_emitter.coast` (through `prediction_engines.emitter_coast_from_state`) for the peak if the heating stopped now.
 - *Start:* in a heat-mode thermostat that reports heating, after the minimum run (radiators 10 min, underfloor 15 min), when `mean5 + k * (peak - mean5) >= target + 0.5 F`. `mean5` is the 5-minute mean of the readings; `k` is the learned overshoot correction (`EmitterLive.overshoot_k()`, 1.0 until learned, clamped 0.5-1.5).

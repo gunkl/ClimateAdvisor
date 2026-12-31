@@ -524,7 +524,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.predictions.control_house_stepper
         # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
-        self.automation_engine.set_emitter_alpha_hooks(
+        self.automation_engine.radiator.set_emitter_alpha_hooks(
             el.EmitterAlphaHooks(
                 coast=self.emitter.coast_now,
                 k=self.emitter.overshoot_k,
@@ -994,7 +994,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             engine = getattr(self, "automation_engine", None)
             if bedtime_changed and engine is not None:
-                outcome = engine.reconcile_stop_early(dt_util.now())
+                outcome = engine.radiator.reconcile_stop_early(dt_util.now())
                 if outcome == "restarted":
                     decided.append("the early turn-down had started and is re-evaluated against the new bedtime")
                 elif outcome == "kept":

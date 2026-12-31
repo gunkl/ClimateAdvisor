@@ -218,7 +218,7 @@ class TimeOfUseLive(ZonePart):
                     if self.host.occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
                     else 0.0
                 ),
-                stopped_early=ae is not None and ae.stop_early_active(now) is True,
+                stopped_early=ae is not None and ae.radiator.stop_early_active(now) is True,
                 tou_peak=peak,
                 # The hold the engine arms now (#1985): a "When away" Off hold reads as its own line, not this one
                 safety_hold=self.host.safety_hold_now(now),

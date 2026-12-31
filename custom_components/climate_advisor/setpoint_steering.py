@@ -283,12 +283,12 @@ class SetpointSteeringHost(EngineHost):
     def limiter_for_write(
         self, target_f: float, mode: str, remote_f: float, *, skip_setpoint_sanity_check: bool
     ) -> float:
-        return self._engine._limiter_for_write(
+        return self._engine.radiator.limiter_for_write(
             target_f, mode, remote_f, skip_setpoint_sanity_check=skip_setpoint_sanity_check
         )
 
     def end_limiter(self, reason: str) -> None:
-        self._engine._end_limiter(reason)
+        self._engine.radiator.end_limiter(reason)
 
 
 class SetpointSteering(EnginePart):

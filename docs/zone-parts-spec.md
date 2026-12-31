@@ -145,6 +145,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Changes at the thermostat: a person's or Climate Advisor's own, and the grace that has nothing left to protect | `manual_changes` |
 | Overnight pre-cool: whether and when tonight | `pre_cool` |
 | What is added to the comfort target on its way to the thermostat: another room's reading, humid overcool | `steering` (engine part) |
+| Radiators and underfloor heating: when their heating stops early, and the heating runs of the last hours | `radiator` (engine part) |
 | Doors and windows: what they read, the delay after opening, what happens then | `openings` |
 | Who is home: the switches, their one-minute confirmation, the delay after leaving | `occupancy` |
 | The last outdoor reading and its history, Activity, the occupancy mode itself | in the coordinator |

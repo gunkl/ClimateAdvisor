@@ -584,14 +584,14 @@ def test_the_engine_records_climate_advisors_own_stop() -> None:
     from custom_components.climate_advisor.automation import AutomationEngine
 
     eng = object.__new__(AutomationEngine)
-    assert eng.ca_stop_mark() is None
-    eng.record_ca_stop(T0, "bogus")
-    assert eng.ca_stop_mark() is None
-    eng.record_ca_stop(float("nan"), "ca_limiter")
-    assert eng.ca_stop_mark() is None
+    assert eng.radiator.ca_stop_mark() is None
+    eng.radiator.record_ca_stop(T0, "bogus")
+    assert eng.radiator.ca_stop_mark() is None
+    eng.radiator.record_ca_stop(float("nan"), "ca_limiter")
+    assert eng.radiator.ca_stop_mark() is None
     when = datetime(2026, 12, 19, 21, 30, tzinfo=UTC)
-    eng.record_ca_stop(when, "ca_early_stop", drop_at=when + timedelta(minutes=45), predicted_at_drop_f=67.8)
-    mark = eng.ca_stop_mark()
+    eng.radiator.record_ca_stop(when, "ca_early_stop", drop_at=when + timedelta(minutes=45), predicted_at_drop_f=67.8)
+    mark = eng.radiator.ca_stop_mark()
     assert mark == {
         "t": when.timestamp(),
         "reason": "ca_early_stop",
@@ -599,9 +599,9 @@ def test_the_engine_records_climate_advisors_own_stop() -> None:
         "pred_f": 67.8,
     }
     mark["t"] = 0
-    assert eng.ca_stop_mark()["t"] == when.timestamp()  # a copy
-    eng.record_ca_stop(T0, "ca_limiter", predicted_at_drop_f=float("inf"))
-    assert eng.ca_stop_mark() == {"t": T0, "reason": "ca_limiter", "drop_at": None, "pred_f": None}
+    assert eng.radiator.ca_stop_mark()["t"] == when.timestamp()  # a copy
+    eng.radiator.record_ca_stop(T0, "ca_limiter", predicted_at_drop_f=float("inf"))
+    assert eng.radiator.ca_stop_mark() == {"t": T0, "reason": "ca_limiter", "drop_at": None, "pred_f": None}
 
 
 # ------------------------------------------------------------------------------------------------ coordinator wiring
@@ -642,7 +642,7 @@ class _Rig:
             _natural_vent_active=False,
             _manual_override_active=False,
             _override_confirm_pending=False,
-            ca_stop_mark=lambda: self.mark,
+            radiator=SimpleNamespace(ca_stop_mark=lambda: self.mark),
             steering=SimpleNamespace(overcool_adjustment_echo=lambda _sp: False),
         )
         c.openings.any_open = lambda: False
@@ -748,10 +748,10 @@ class TestCoordinatorWiring:
 
     def test_record_ca_stop_is_forwarded_and_failures_are_contained(self, rig: _Rig) -> None:
         seen: list = []
-        rig.c.automation_engine.record_ca_stop = lambda *a, **k: seen.append((a, k))
+        rig.c.automation_engine.radiator.record_ca_stop = lambda *a, **k: seen.append((a, k))
         rig.c.emitter.record_ca_stop(T0, "ca_limiter")
         assert seen == [((T0, "ca_limiter"), {"drop_at": None, "predicted_at_drop_f": None})]
-        rig.c.automation_engine.record_ca_stop = MagicMock(side_effect=RuntimeError("boom"))
+        rig.c.automation_engine.radiator.record_ca_stop = MagicMock(side_effect=RuntimeError("boom"))
         rig.c.emitter.record_ca_stop(T0, "ca_limiter")  # never raises
         rig.c.automation_engine = None
         rig.c.emitter.record_ca_stop(T0, "ca_limiter")

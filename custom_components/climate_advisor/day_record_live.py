@@ -701,7 +701,7 @@ class DayRecordLive(ZonePart):
         if ae is not None and actions:
             zone = ae.zone_hvac_action() if self.host.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
-                ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
+                ae.radiator.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
     def note_equipment_running(self, hvac_mode: str, hvac_action: str) -> None:
         """Mention a heat_cool thermostat, and stamp when heating, cooling and the fan were last seen running."""

@@ -106,7 +106,7 @@ async def test_recent_heating_alone_refuses_the_start(make_house) -> None:
     ae = house.coordinator.automation_engine
     from homeassistant.util import dt as dt_util
 
-    assert ae.heating_minutes_in_window(dt_util.now()) >= 10, "precondition: the house was heated"
+    assert ae.radiator.heating_minutes_in_window(dt_util.now()) >= 10, "precondition: the house was heated"
     await house.open("window")
     await _steps(house, 120)
     assert not _ca_fan_starts(house), "Climate Advisor vented a house it had just heated"

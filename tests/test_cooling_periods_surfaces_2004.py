@@ -91,12 +91,12 @@ def test_the_check_still_reports_a_wrong_cooling_limit(monkeypatch, unit):
 
 def test_the_check_still_reports_a_display_that_ignores_the_period(monkeypatch):
     """Status showing the normal 76 °F while the period's 73 °F is held is reported."""
-    from custom_components.climate_advisor import automation
+    from custom_components.climate_advisor import current_hold
 
     def stale(coordinator, now=None):
         return {"heat": 68.0, "cool": SAVED_COOL, "context": "comfort", "provisional": False}
 
-    for module in (automation, coord_mod):
+    for module in (current_hold, coord_mod):
         if hasattr(module, "active_thresholds_for"):
             monkeypatch.setattr(module, "active_thresholds_for", stale)
     import custom_components.climate_advisor.api as api

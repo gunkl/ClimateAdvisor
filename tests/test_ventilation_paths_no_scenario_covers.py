@@ -308,6 +308,7 @@ def test_away_too_warm_with_the_window_shut_waits_for_the_five_minute_rule(monke
     house = House(monkeypatch, fan_mode="hvac_fan", nat_vent_reactivation_lockout_s=1200)
     _blower_session(house)
     house.forget()
+    house.engine._comfort_mode_family = "heating"
     _too_warm_while_away(house, check)
     getattr(house, check)()
     (row,) = house.payloads("nat_vent_away_ceiling_exit")
@@ -320,6 +321,7 @@ def test_away_too_warm_with_the_window_shut_waits_for_the_five_minute_rule(monke
     assert (MAIN, "set_fan_mode") in house.sent
     assert house.engine.natural_vent_active is False
     assert "fan_mode_change" not in house.payloads("nat_vent_away_ceiling_exit")[1]
+    assert house.engine._comfort_mode_family == "cooling"
     house.window = True
     _starts_again_only_after_the_wait(house)
 
@@ -567,7 +569,11 @@ def test_an_unreadable_indoor_temperature_never_stops_the_occupants_fan(monkeypa
     assert house.engine.indoor_blind_info is None, "nothing runs, so there is nothing to show"
 
 
-def test_a_short_outage_is_reported_as_short(monkeypatch):
+@pytest.mark.parametrize(
+    ("looks", "then", "minutes", "at_least", "when"),
+    [(1, 40, 0, True, "short"), (3, 40, 10, True, "at_least"), (3, 5, 15, False, "about")],
+)
+def test_the_length_of_an_outage_is_reported_as_far_as_it_was_seen(monkeypatch, looks, then, minutes, at_least, when):
     house = House(monkeypatch)
     house.ventilating()
     told: list[Any] = []
@@ -576,14 +582,48 @@ def test_a_short_outage_is_reported_as_short(monkeypatch):
         told.append(message)
 
     house.engine._notify = tell
-    house.run(house.engine.indoor_blind_check(None))
-    house.now += timedelta(minutes=40)  # nothing looked in the meantime
+    for look in range(looks):
+        house.now += timedelta(minutes=5 if look else 0)
+        house.run(house.engine.indoor_blind_check(None))
+    house.now += timedelta(minutes=then)
 
     async def reads_again() -> None:
         house.engine.note_indoor_available(74.0)
 
     house.run(reads_again())
     (row,) = house.payloads("fan_blind_recovered")
-    assert (row["minutes_blind"], row["lower_bound"], row["stopped"], row["fan_running"]) == (0, True, False, True)
+    assert (row["minutes_blind"], row["lower_bound"], row["stopped"], row["fan_running"]) == (
+        minutes,
+        at_least,
+        False,
+        True,
+    )
     assert isinstance(told[-1], Msg)
-    assert told[-1].params["when"] == "short"
+    assert told[-1].params["when"] == when
+
+
+def test_observe_only_does_not_claim_to_have_stopped_a_blind_fan(monkeypatch):
+    house = House(monkeypatch)
+    house.ventilating()
+    told: list[Any] = []
+
+    async def tell(_message: Any, title: Any, _kind: str, **_kw: Any) -> None:
+        told.append(title.key)
+
+    house.engine._notify = tell
+    house.engine.dry_run = True
+    for _ in range(8):
+        house.run(house.engine.indoor_blind_check(None))
+        house.now += timedelta(minutes=5)
+    assert house.sent == [] and house.payloads("fan_blind_stopped") == []
+    assert told == ["notify.title.blind_alert"]
+    assert house.engine.natural_vent_active is True
+    house.engine.dry_run = False
+    house.engine._request_refresh_callback = refresh = MagicMock()
+    house.run(house.engine.indoor_blind_check(None))
+    assert house.sent == [FAN_OFF] and house.engine.natural_vent_active is False
+    (row,) = house.payloads("fan_blind_stopped")
+    assert row["minutes_blind"] == 40
+    assert told[1:] == ["notify.title.blind_stopped"]
+    assert house.engine.indoor_blind_info is None
+    refresh.assert_called_once_with()  # the fan card drops its note at once

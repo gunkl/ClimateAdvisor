@@ -33,7 +33,10 @@ def _fire_guard(*, dry_run: bool):
     events: list[tuple[str, dict]] = []
     engine._emit_event_callback = lambda n, d: events.append((n, d))
     curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
-    with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+    with (
+        patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+    ):
         mock_dt.now.return_value = _NOW
         asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
     return engine, events

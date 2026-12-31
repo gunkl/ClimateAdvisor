@@ -81,6 +81,8 @@ class _Engine:
         self.commands.append((entity, on))
         if self.accept:
             state = self.hass.states.get(entity)
+            if state is None:
+                return False  # no fan modes to choose from
             state.attributes["fan_mode"] = "on" if on else "auto"
         return self.accept
 
@@ -376,7 +378,7 @@ def test_away_test_runs_fifteen_minutes_and_is_measured(co, clock, caplog):
     assert co.automation_engine.commands[-1] == (TSTAT, False)
     assert co.automation_engine.flags == [True, False]
     assert len(co.automation_engine.runs) == 1
-    assert live.store.off_pending is None
+    assert live.store.off_pending == TSTAT  # until the off has settled
     assert co.events[-1] == ("blower_trial_ended", {"context": "heating|closed|longer", "why": "finished"})
     results = live.store.results["heating|closed|longer"]
     assert len(results) == 1 and results[0].source == bl.SOURCE_TRIAL and results[0].improvement_f > 0.5
@@ -475,13 +477,14 @@ def test_the_person_changing_the_blower_releases_the_test(co, clock, caplog):
     live = bbl.BlowerBalanceLive(co)
     _step(live, co)
     co.hass.states.data[TSTAT].attributes["fan_mode"] = "auto"
-    _step(live, co, "thermostat")  # inside the echo window: still the test's
+    _step(live, co, "thermostat")  # may still be the reading from before the test: still the test's
     assert live.trial is not None
-    clock.advance(1)
+    clock.advance(5)
     _step(live, co, "thermostat")
     assert live.trial is None
     assert co.automation_engine.commands == [(TSTAT, True)]  # never stopped by Climate Advisor
     assert live.store.off_pending is None
+    assert co.events[-1] == ("blower_trial_ended", {"context": "heating|closed|longer", "why": "released"})
     assert "Blower test released" in caplog.text
 
 
@@ -515,8 +518,10 @@ def test_a_refused_off_is_owed_and_retried(co, clock, caplog):
     assert live.store.off_pending == TSTAT
     co.automation_engine.accept = True
     _step(live, co)
-    assert live.store.off_pending is None
     assert "owed blower-off is sent" in caplog.text
+    clock.advance(5)
+    _step(live, co)
+    assert live.store.off_pending is None
 
 
 def test_owed_off_after_a_restart(co, clock, caplog):
@@ -532,7 +537,7 @@ def test_owed_off_after_a_restart(co, clock, caplog):
     _step(live, co)
     assert live.store.off_pending is None  # the blower is not on: nothing to send
     assert co.automation_engine.commands == []
-    assert "no longer needed" in caplog.text
+    assert "blower-off has settled" in caplog.text
 
 
 def test_a_failing_step_is_logged_never_raised(co, clock, caplog, monkeypatch):
@@ -582,8 +587,8 @@ def test_noop_paths(co, clock):
     live = bbl.BlowerBalanceLive(co)
     assert asyncio.run(live._check_run(T0, TSTAT, False, bl.OCC_AWAY)) is False
     assert asyncio.run(live._end_run(T0, "x")) is False
-    live._finish(T0, sent_off=True)
-    assert asyncio.run(live._retry_off()) is False
+    live._finish(T0, owed=False)
+    assert asyncio.run(live._settle_off(T0)) is False
     live.cancel_timers()
     assert co.automation_engine.flags == []
 
@@ -596,7 +601,7 @@ def test_the_thermostat_disappearing_mid_test(co, clock):
     co.automation_engine.thermostat = None
     _step(live, co)
     assert live.trial is None
-    assert co.automation_engine.commands == [(TSTAT, True)]  # nothing read on: nothing to stop
+    assert live.store.off_pending == TSTAT  # settled once the thermostat is back
 
 
 def test_sleep_hours_with_a_broken_schedule_count_as_awake(co, clock, monkeypatch):

@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "Blower test ended",
   "activity.blower_balance_started": "Blower on by itself to even out the rooms",
   "activity.blower_balance_ended": "Blower balancing ended",
+  "activity.blower_run_released": "The blower was changed outside Climate Advisor: Climate Advisor leaves it alone",
+  "activity.blower_off_unconfirmed": "The thermostat's fan still reads on after Climate Advisor turned the blower off: check its fan setting",
   "activity.heat_source_hold_held": "{other} stays off while {source} is not responding",
   "activity.heat_source_hold_released": "{other} took over from {source}, which is not responding{why, select, low { (room {room}, below {limit})} high { (room {room}, above {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} is responding again and has its job back",

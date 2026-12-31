@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "송풍기 테스트 종료",
   "activity.blower_balance_started": "방 온도를 고르게 하려고 송풍기만 작동",
   "activity.blower_balance_ended": "송풍기 균형 운전 종료",
+  "activity.blower_run_released": "송풍기가 Climate Advisor 외부에서 변경되었습니다: Climate Advisor는 건드리지 않습니다",
+  "activity.blower_off_unconfirmed": "Climate Advisor가 송풍기를 껐는데도 온도조절기의 팬이 켜짐으로 표시됩니다: 팬 설정을 확인하세요",
   "activity.heat_source_hold_held": "{source}이(가) 응답하지 않는 동안 {other}은(는) 꺼진 채 유지",
   "activity.heat_source_hold_released": "응답하지 않는 {source} 대신 {other}이(가) 이어받음{why, select, low { (실내 {room}, {limit} 미만)} high { (실내 {room}, {limit} 초과)} other {}}",
   "activity.heat_source_hold_back": "{source}이(가) 다시 응답하여 원래 역할로 돌아옴",

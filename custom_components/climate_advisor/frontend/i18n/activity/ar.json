@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "انتهى اختبار مروحة النفخ",
   "activity.blower_balance_started": "تشغيل مروحة النفخ وحدها لموازنة حرارة الغرف",
   "activity.blower_balance_ended": "انتهت موازنة الغرف بمروحة النفخ",
+  "activity.blower_run_released": "تم تغيير مروحة النفخ من خارج Climate Advisor: لا يلمسها Climate Advisor",
+  "activity.blower_off_unconfirmed": "ما زالت مروحة منظم الحرارة تظهر قيد التشغيل بعد أن أوقفها Climate Advisor: تحقق من إعدادها",
   "activity.heat_source_hold_held": "يبقى {other} متوقفًا ما دام {source} لا يستجيب",
   "activity.heat_source_hold_released": "تولى {other} العمل بدل {source} الذي لا يستجيب{why, select, low { (الغرفة {room}، دون {limit})} high { (الغرفة {room}، فوق {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} يستجيب من جديد واستعاد مهمته",

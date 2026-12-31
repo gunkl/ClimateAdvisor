@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from .automation import ComfortBand, CurrentHold, hold_sentence_msg, resolve_active_band
+from .blower_handoff import ECHO_S, BlowerHandoff, OffStep
 from .comfort_periods import comfort_setting
 from .const import (
     CONF_FAN_MODE,
@@ -84,6 +85,7 @@ class FireplaceLive(ZonePart):
     def __init__(self, coordinator: ClimateAdvisorCoordinator) -> None:
         super().__init__(coordinator)
         self._session = FireplaceSession()  # saved under STATE_KEY; mirrored into the engine
+        self._handoff = BlowerHandoff()  # whose blower it is, and the blower-off still owed
         self._circ_refused_at: datetime | None = None
         self._cancels: list[Callable[[], None]] = []
 
@@ -226,6 +228,7 @@ class FireplaceLive(ZonePart):
     def restore_session(self, state: Mapping[str, Any]) -> None:
         """Take over the saved session. Called by ``async_restore_state`` at its own place, see ``load``."""
         self._session = FireplaceSession.from_state(state.get(STATE_KEY))
+        self._handoff = BlowerHandoff.restored()
         if self._entity() is None:
             self._reset()  # the fireplace was removed from the options: nothing else to restore
         elif self._session.blower_on and not self._blower_enabled():
@@ -534,6 +537,8 @@ class FireplaceLive(ZonePart):
         elif self._session.blower_off_pending:
             trigger = "thermostat"
         else:
+            if self._session.blower_on:
+                self._handoff.taken_over(self._blower_live_on(), dt_util.now())  # only noted; the tick acts on it
             return  # a thermostat update with no blower-off owed
         await self._async_update(trigger)
 
@@ -776,7 +781,10 @@ class FireplaceLive(ZonePart):
         if session.blower_declined or session.blower_off_pending:
             return False  # theirs; or Climate Advisor's own off is still to be sent (retried first, every step)
         live = self._blower_live_on()
-        settled = session.blower_changed_at is None or seconds_since(session.blower_changed_at, now=now) >= 120
+        settled = session.blower_changed_at is None or seconds_since(session.blower_changed_at, now=now) >= ECHO_S
+        self._handoff.taken_over(live, now)  # notes the first reading of the blower running
+        # until then "not running" is the reading from before Climate Advisor's own command
+        settled = settled and (self._handoff.seen_on or not session.blower_on)
         if live is not None and settled and live != session.blower_on:
             # the occupant (or the thermostat's own schedule) changed the blower: theirs until the fire ends
             session.blower_declined = True
@@ -797,17 +805,32 @@ class FireplaceLive(ZonePart):
         return await self._set_blower(want, now, gap=gap)
 
     async def _retry_blower_off(self, now: datetime) -> bool:
-        """Send the blower-off that Climate Advisor's circulation still owes. True when the pending off cleared."""
+        """The blower-off Climate Advisor's circulation owes, until the thermostat confirms it (``BlowerHandoff``).
+        True when anything changed."""
         session = self._session
-        off = self.host.engine.fireplace_blower_reads_off()
-        if off is None:
-            return False  # the thermostat is not loaded yet: the next step (tick, or the thermostat appearing) retries
-        if not off and not await self.host.decide(self.host.engine.command_fireplace_circulation, False, retry=True):
+        off = self.host.engine.fireplace_blower_reads_off()  # None: the thermostat is not loaded yet, asked again later
+        step = self._handoff.off_step(None if off is None else not off, now)
+        if step is OffStep.WAIT:
             return False
+        if step is OffStep.SEND:
+            if not await self.host.decide(self.host.engine.command_fireplace_circulation, False, retry=True):
+                return False
+            self._handoff.off_sent(now)
+            _LOGGER.info("Fireplace circulation: the owed blower-off is sent (time %d)", self._handoff.sends)
+            if self._handoff.sends == 1:
+                self.host.emit_event("fireplace_circulation_stopped", {"zone": self.host.title, "gap_f": None})
+            return True
         session.blower_off_pending = False
-        _LOGGER.info("Fireplace circulation: the pending blower-off is done (%s)", "already off" if off else "sent")
-        if not off:
-            self.host.emit_event("fireplace_circulation_stopped", {"zone": self.host.title, "gap_f": None})
+        if step is OffStep.DONE:
+            _LOGGER.info("Fireplace circulation: the blower-off has settled")
+            return True
+        _LOGGER.warning(
+            "Fireplace circulation: the thermostat still reads its fan on after %d blower-offs; left as it is",
+            self._handoff.sends,
+        )
+        self.host.emit_event(
+            "fireplace_circulation_stopped", {"zone": self.host.title, "gap_f": None, "why": "off_unconfirmed"}
+        )
         return True
 
     async def _set_blower(self, on: bool, now: datetime, *, gap: float | None = None) -> bool:
@@ -819,12 +842,17 @@ class FireplaceLive(ZonePart):
         self._circ_refused_at = None
         session.set_blower(on, now)
         self._push_engine()
-        if not on and not sent:
-            # The circulation is over but the off could not be sent (the thermostat is not loaded yet, offers no usable
-            # fan mode, or observe-only): keep it pending and retry it on every step until it is sent.
+        if on:
+            self._handoff = BlowerHandoff(started=now)
+            self._handoff.taken_over(self._blower_live_on(), now)  # a thermostat that reports at once
+        else:
+            # Owed until the thermostat confirms it; also when it could not be sent (the thermostat is not loaded yet,
+            # offers no usable fan mode, or observe-only): every step looks again.
             session.blower_off_pending = True
-            _LOGGER.info("Fireplace circulation ended; the blower-off could not be sent yet and is retried")
-            return True
+            if not sent:
+                _LOGGER.info("Fireplace circulation ended; the blower-off could not be sent yet and is retried")
+                return True
+            self._handoff.off_sent(now)
         _payload = {"zone": self.host.title, "gap_f": round(gap, 1) if gap is not None else None}
         if on:
             self.host.emit_event("fireplace_circulation_started", _payload)

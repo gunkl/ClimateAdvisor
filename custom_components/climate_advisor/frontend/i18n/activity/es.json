@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "Terminó la prueba del ventilador",
   "activity.blower_balance_started": "Ventilador encendido solo para igualar las habitaciones",
   "activity.blower_balance_ended": "Terminó el equilibrado con el ventilador",
+  "activity.blower_run_released": "El ventilador se cambió fuera de Climate Advisor: Climate Advisor no lo toca",
+  "activity.blower_off_unconfirmed": "El ventilador del termostato sigue apareciendo encendido después de que Climate Advisor lo apagara: revisa su ajuste",
   "activity.heat_source_hold_held": "{other} sigue apagado mientras {source} no responde",
   "activity.heat_source_hold_released": "{other} tomó el relevo de {source}, que no responde{why, select, low { (habitación a {room}, por debajo de {limit})} high { (habitación a {room}, por encima de {limit})} other {}}",
   "activity.heat_source_hold_back": "{source} vuelve a responder y recupera su función",

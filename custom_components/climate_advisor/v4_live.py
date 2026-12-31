@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.util import dt as dt_util
 
-from . import i18n, log_capture, v4_shadow
+from . import heater_power, i18n, log_capture, v4_shadow
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .automation import band_resolver_for
@@ -90,6 +90,15 @@ class ForecastHost(ZoneHost):
     @property
     def chart_log(self) -> ChartStateLog:
         return self._c.chart.history
+
+    def at_current_power(self, model: Any) -> Any:
+        """A stored model (dict) at the power this zone's electric heater runs at now (Issue #2149). The one place a
+        learned heating gain is scaled: every forecast, rate and lead time reads a model that came through here. The
+        very same object for a model that was not learned in watts, so in every zone without a power sensor."""
+        ref = heater_power.reference_w(model)
+        if ref is None:
+            return model
+        return heater_power.rebased(model, self._c.chart.heater_watts(ref), v4_shadow.heat_gain_bounds())
 
     def chart_ca_swaps(
         self, raw_log: Sequence[dict[str, Any]], start: float, end: float, *, now: datetime, historical: bool
@@ -276,9 +285,9 @@ class V4Live(ZonePart):
 
     @property
     def model(self) -> dict[str, Any] | None:
-        """The fitted model, or None before the first fit."""
+        """The fitted model at the heater's power now (``ForecastHost.at_current_power``); None before the first fit."""
         model = getattr(self.store, "v4_model", None)
-        return model if isinstance(model, dict) else None
+        return self.host.at_current_power(model) if isinstance(model, dict) else None
 
     @property
     def night_record(self) -> dict[str, Any] | None:
@@ -954,8 +963,7 @@ class V4Live(ZonePart):
         state, archive or chart extras: the shadow cycle still owns those, so nothing is advanced twice. A failure
         leaves ``control_future`` unset, which the caller reads as "nothing computed this cycle"."""
         self.control_future = None
-        state = self.store
-        model_dict = state.v4_model if state is not None else None
+        model_dict = self.model
         if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
             return
         started = _perf_counter()
@@ -1175,6 +1183,7 @@ class V4Live(ZonePart):
                     self.start_fit(DISPLAY_FIT_REASON)
         started = _perf_counter()
         now = dt_util.now()
+        model_dict = self.host.at_current_power(model_dict)  # Issue #2149: every forecast below
         sleep_node, sleep_time, wake_time = self.sleep_node(model_dict)
         archive.set_ca_source(
             model_dict.get("primary"),

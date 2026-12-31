@@ -34,7 +34,7 @@ The wizard asks for these, in order. Each setting is explained in the Configure 
 | **Thermostat** `climate_entity` | The thermostat this zone controls. Each thermostat can belong to only one zone. | None (required) | A `climate` entity |
 | **Temperature Unit** `temp_unit` | The unit for every temperature you see and type in Climate Advisor. Changing it needs a reload; Climate Advisor prompts you. Your settings are kept and shown in the new unit. | Fahrenheit | Fahrenheit (°F), Celsius (°C) |
 | **Heating system** `heating_system` | What heats your home (asked on the first setup screen, and shown under Equipment in the dashboard Settings panel and under Core in the integration's Configure dialog; the same setting): forced air, radiators, underfloor heating, or a single room heater ([one heater without ducts](#one-heater-without-ducts-issue-2009)). For all but forced air, Climate Advisor learns a model of your system in the background and shows how it compares in the Debug tab, and the Radiator / underfloor model becomes available as the prediction engine (see Prediction engine below). Nothing switches to it automatically: the zone keeps using the Standard model (v4) until you choose it. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
-| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
+| **Heating Output, alpha** `heating_output_entity` | Early test feature (Issue #1987), for a boiler or heat pump that adjusts its power: a number from 0 to 100 that says how hard the heating works. Or the power sensor of an electric heater's smart plug (Issue #2149). See [Heating output](#heating-output-alpha-issue-1987). | Blank: heating counts as full power | A `number`, `input_number` or `sensor` |
 | **Notification Service** `notify_service` | Where push notifications go, for example `notify.mobile_app_yourphone`. | `notify.notify` | A notify service, written `notify.<name>` |
 | **Extra thermostat** `second_climate_entity` | A second thermostat that heats or cools the same space, for example a heat-pump split next to a boiler with radiators (Issue #1546). Climate Advisor then adds a **Heat source** selector to the zone. Clearing it removes the selector. Adding or removing it asks for a reload. A thermostat can belong to only one zone, as either thermostat. | None | A `climate` entity, other than the Thermostat |
 | **Extra heating system** `second_heating_system` | What the extra thermostat heats with. Shown once an extra thermostat is saved. The Heating system above stays the main thermostat's. | Forced air | Forced air, Radiators, Underfloor, Single room heater |
@@ -63,11 +63,12 @@ Choose **Single room heater** as the Heating system when one heater without duct
 A modulating boiler or an inverter heat pump can run for hours at a third of its power. The thermostat only says
 "heating", so Climate Advisor counts that as full power and learns a heater that is far too weak. If your equipment
 reports how hard it works (often called modulation level, compressor load or relative power), choose that entity as
-**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports watts or a
-frequency, make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
-Leave the setting blank for heating that is simply on or off.
+**Heating Output**. It must read 0 to 100, where 100 is the most the equipment can give; if yours reports a frequency,
+make a template sensor that turns it into a percentage ([example](#thermostat-that-does-not-report-heating)).
+Leave the setting blank for heating that is simply on or off. For an electric heater with more than one setting, choose
+its power sensor: see [the next section](#electric-heater-with-a-power-sensor-alpha-issue-2149).
 
-What changes:
+What changes with a value from 0 to 100:
 
 - The Standard model (v4) and the Radiator / underfloor model count heating time by the real output in their nightly
   learning. In simulated modulating homes this cut the error in the heating the house is thought to need from about 40
@@ -88,6 +89,34 @@ Why it is an early test feature:
   its usual output, not its full power.
 - A forced-air home held at one temperature day and night gives little to learn from: the output and the room hardly
   move. The learned house can then be well off. A night setback helps a lot.
+
+### Electric heater with a power sensor, alpha (Issue #2149)
+
+A room heater on a smart plug often has a medium and a high setting. The thermostat only says "heating" for both. If the
+plug measures power, choose its power sensor (in W or kW) as **Heating Output**. Climate Advisor recognises it by its unit.
+
+- You enter no wattage. Climate Advisor finds the heater's usual power in its own recorded heating, whatever the heater's
+  size, and again every night. A changed setting or another heater needs nothing from you.
+- Heating is learned per watt, so days on medium and days on high teach the same house.
+- Forecasts, pre-heating and the heating rates use the setting the heater runs at now, or ran at last. A new setting
+  counts within about 15 minutes; a short spike does not count. The planned overnight strategy follows at its
+  next refresh.
+- While the sensor cannot be read, heating time is left out of the learning, never counted as full power. While the
+  thermostat heats but the heater draws next to nothing (its own thermostat cut out), that time counts as no heat.
+- Heating recorded before you chose the sensor has no watts and is left out, so allow about a week of heating. Until then
+  the rates learned before stay in use.
+- The [Heating demand](#heating-demand-issue-1987) sensor is a share of the highest setting you really use.
+- The older v3 rates are not scaled. They describe the heater as it usually ran.
+- It applies to the main thermostat. An extra thermostat's heating counts as the usual power. Costs do not use the sensor.
+
+Good for heaters that turn all their electricity into heat: an electric radiator, a panel, fan, oil-filled or infrared
+heater, electric floor heating. **Not for** a heat pump or air conditioner, whose heat per watt changes with the weather,
+and not for a gas, oil or pellet heater, whose fan or pump uses about the same power however hard it burns. For those use a
+value from 0 to 100 as above, or leave the setting blank.
+
+The sensor must measure only this heater. A heater that always runs at one setting gains little from it, except when you
+replace it. In simulated homes with a heater turned from medium to high that day, the forecast one hour ahead was wrong by
+0.1 °F instead of 1.6 °F (0.07 °C instead of 0.9 °C).
 
 ### Thermostat that does not report heating
 
@@ -441,7 +470,7 @@ Up to 10 extra temperature sensors for this zone, one per room ("Office", "Kids'
 | **Blower Balancing Start** `blower_balance_start_spread_f` | How far the rooms must be from their targets, on average, before a blower balancing run starts. | 2 °F (1.1 °C) | 0.5 to 10 °F (about 0.3 to 5.6 °C) |
 | **Blower Tests While Home** `blower_trials_when_home` | Also allow the blower test runs while people are home, for homes that are rarely empty. Turn it on if someone is usually home, to learn faster; the Rooms card says so while this season's learning is unfinished. Off: tests run only while the home is away. | Off | On, Off |
 
-**Blower learning (from 1.0.41).** With **Blower Balancing Learning** on, Climate Advisor learns whether running the furnace blower on its own (no heating or cooling) evens out the rooms. It learns from every time the blower runs on its own, such as the thermostat's own fan after a heating or cooling run, Fan Minimum Runtime or your own automations, and subtracts how much the rooms would have evened out anyway. It also runs **blower tests**: about 10 minutes after the home empties, while heating and cooling are idle, it turns the blower on for 15 minutes, then back to auto (at most one an hour and 6 a day, only when the rooms are at least 1 °F apart). With **Blower Tests While Home** on, tests also run while people are home (at most 3 a day, only when the rooms are at least 2 °F apart, never during the sleep schedule). A test never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable or HVAC Fan Restriction would keep the blower off, and it stops early when heating or cooling starts, a fire is lit or someone comes home. If you change the blower during a test, Climate Advisor leaves it as you set it. Test minutes count toward Fan Minimum Runtime. The results, per situation (heating or cooling season, a door or window open, and how long since heating or cooling ran), show on the dashboard's Rooms card and in the `blower_balance` attribute of the zone's Fan Status sensor: "helps" after 5 runs that evened the rooms by 0.5 °F or more on average, "doesn't help" after 5 runs that did not, "not known yet" before that. Details: [rooms-spec](rooms-spec.md#step-4-blower-learning-as-built-in-1041).
+**Blower learning (from 1.0.41).** With **Blower Balancing Learning** on, Climate Advisor learns whether running the furnace blower on its own (no heating or cooling) evens out the rooms. It learns from every time the blower runs on its own, such as the thermostat's own fan after a heating or cooling run, Fan Minimum Runtime or your own automations, and subtracts how much the rooms would have evened out anyway. It also runs **blower tests**: about 10 minutes after the home empties, while heating and cooling are idle, it turns the blower on for 15 minutes, then back to auto (at most one an hour and 6 a day, only when the rooms are at least 1 °F apart). With **Blower Tests While Home** on, tests also run while people are home (at most 3 a day, only when the rooms are at least 2 °F apart, never during the sleep schedule). A test never runs in observe-only, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable or HVAC Fan Restriction would keep the blower off, and it stops early when heating or cooling starts, a fire is lit or someone comes home. If you change the blower during a test, Climate Advisor leaves it as you set it. If you turn the fan on within a few minutes after a test or run ended, it may be turned off once: turn it on again and it stays on. Test minutes count toward Fan Minimum Runtime. The results, per situation (heating or cooling season, a door or window open, and how long since heating or cooling ran), show on the dashboard's Rooms card and in the `blower_balance` attribute of the zone's Fan Status sensor: "helps" after 5 runs that evened the rooms by 0.5 °F or more on average, "doesn't help" after 5 runs that did not, "not known yet" before that. Details: [rooms-spec](rooms-spec.md#step-4-blower-learning-as-built-in-1041).
 
 **Blower balancing runs (from 1.0.43).** With **Blower Balancing Runs** and **Blower Balancing Learning** on, while someone is home, Climate Advisor runs the furnace blower on its own when the rooms are at least **Blower Balancing Start** away from their targets and the learning says the blower helps in the current situation. The blower runs until the rooms are within 1 °F (or half the start, if that is smaller), for at most 30 minutes, then Climate Advisor waits at least 30 minutes before another run. It needs heating and cooling idle (and the thermostat's own after-run fan finished), and never runs in observe-only, while away, while the fireplace burns, or when the Humid-Air Guard, Outdoor Air Not Suitable, HVAC Fan Restriction or your fan override keeps the blower off. Runs can happen during the sleep schedule. It stops early when heating or cooling starts, a fire is lit or everyone leaves. If you change the blower during a run, Climate Advisor leaves it as you set it. Run minutes count toward Fan Minimum Runtime and feed the learning. The entity **Blower would help balance** (`binary_sensor.<zone>_blower_would_help_balance`) is on whenever Climate Advisor would run the blower for this, even with Blower Balancing Runs off, so you can use it in your own automations; it is unavailable while Blower Balancing Learning is off. Details: [rooms-spec](rooms-spec.md#step-5-blower-balancing-runs-as-built-in-1043).
 

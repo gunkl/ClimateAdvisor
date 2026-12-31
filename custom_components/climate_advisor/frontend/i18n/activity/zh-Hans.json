@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "风机测试已结束",
   "activity.blower_balance_started": "风机单独运行，使各房间温度更均匀",
   "activity.blower_balance_ended": "风机平衡运行已结束",
+  "activity.blower_run_released": "风机在 Climate Advisor 之外被更改：Climate Advisor 不再操作它",
+  "activity.blower_off_unconfirmed": "Climate Advisor 关闭风机后，温控器的风扇仍显示为开启：请检查其风扇设置",
   "activity.heat_source_hold_held": "{source} 无响应期间，{other} 保持关闭",
   "activity.heat_source_hold_released": "{other} 接管了无响应的 {source}{why, select, low {（室温 {room}，低于 {limit}）} high {（室温 {room}，高于 {limit}）} other {}}",
   "activity.heat_source_hold_back": "{source} 已恢复响应，重新承担其工作",

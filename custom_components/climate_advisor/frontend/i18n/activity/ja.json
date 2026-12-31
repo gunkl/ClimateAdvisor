@@ -610,6 +610,8 @@
   "activity.blower_trial_ended": "送風ファンのテストを終了しました",
   "activity.blower_balance_started": "部屋の温度差をそろえるため送風ファンだけを運転",
   "activity.blower_balance_ended": "送風ファンによるバランス運転を終了",
+  "activity.blower_run_released": "送風ファンがClimate Advisor以外から変更されました：Climate Advisorは操作しません",
+  "activity.blower_off_unconfirmed": "Climate Advisorが送風ファンを止めた後も、サーモスタットのファンがオンのままです：ファンの設定を確認してください",
   "activity.heat_source_hold_held": "{source} が応答しない間、{other} は停止のまま",
   "activity.heat_source_hold_released": "応答しない {source} から {other} が引き継ぎました{why, select, low {（室温 {room}、{limit} 未満）} high {（室温 {room}、{limit} 超）} other {}}",
   "activity.heat_source_hold_back": "{source} が再び応答し、役割に戻りました",

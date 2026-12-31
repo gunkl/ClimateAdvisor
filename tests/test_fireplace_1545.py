@@ -836,7 +836,9 @@ def test_a_blower_off_that_cannot_be_sent_is_kept_and_sent_when_the_thermostat_i
     assert f.fan_modes() == ["on"] and session.blower_off_pending and not session.blower_on
     assert session.to_state()["blower_off_pending"] is True  # survives a restart
     _thermostat(f, 70, "heat", fan_mode="on")  # back, still circulating: the owed off goes out at once
-    assert f.fan_modes() == ["on", "auto"] and not session.blower_off_pending
+    assert f.fan_modes() == ["on", "auto"]
+    f.go(80)
+    assert f.fan_modes() == ["on", "auto"] and not session.blower_off_pending  # settled
 
 
 def test_a_blower_off_owed_is_dropped_when_the_blower_already_reads_off(fires):
@@ -872,7 +874,7 @@ def test_restart_after_the_fire_went_out_while_home_assistant_was_down(fires):
             session = co.fireplace._session
             assert not session.active and session.blower_off_pending
             fh.states.async_set(thermostat, "heat", {"fan_modes": ["auto", "on"], "fan_mode": "on"})
-            sch.advance_to(_at(122))
+            sch.advance_to(_at(135))
         sent = [c["data"]["fan_mode"] for c in fh.action_log if c.get("service") == "set_fan_mode"]
         assert sent == ["auto"] and not session.blower_off_pending
     finally:
@@ -897,7 +899,7 @@ def test_clearing_the_fireplace_in_settings_while_circulating_turns_the_blower_o
         assert not co.automation_engine._fireplace_lock
         with sch.installed():
             fh.states.async_set("climate.test_thermostat", "heat", {"fan_modes": ["auto", "on"], "fan_mode": "on"})
-            sch.advance_to(_at(42))
+            sch.advance_to(_at(55))
         sent = [c["data"]["fan_mode"] for c in fh.action_log if c.get("service") == "set_fan_mode"]
         assert sent == ["auto"] and not session.blower_off_pending
     finally:

@@ -272,10 +272,19 @@ class _HouseModelEngine(ABC):
     def confidence(self, state: Any) -> str:
         return str(state.get("confidence", "none")) if isinstance(state, Mapping) else "none"
 
-    def state_of(self, source: Any) -> Any:
+    def stored_state_of(self, source: Any) -> Any:
+        """The model exactly as the last fit saved it."""
         store = _of(source, self.store_attr)
         model = getattr(store, self.model_attr, None)
         return model if isinstance(model, Mapping) else None
+
+    def state_of(self, source: Any) -> Any:
+        """The model as it is at the power the heater runs at now (Issue #2149; the stored one without a power sensor):
+        the rates, the stepper and every plan below read this one."""
+        model = self.stored_state_of(source)
+        at_power = _of(source, f"{self.store_attr.split('.')[0]}.host.at_current_power")
+        now = at_power(model) if model is not None and callable(at_power) else model
+        return now if isinstance(now, Mapping) else model
 
     def future_path(self, source: Any) -> dict[str, Path]:
         return self._paths(source, _of(source, self.future_attr))

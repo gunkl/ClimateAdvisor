@@ -133,8 +133,9 @@ class EmitterLive(ZonePart):
 
     @property
     def model(self) -> dict[str, Any] | None:
-        """The fitted model, or None before the first fit."""
-        return getattr(self.store, "model", None)
+        """The fitted model at the heater's power now (``ForecastHost.at_current_power``); None before the first fit."""
+        model: dict[str, Any] | None = self.host.at_current_power(getattr(self.store, "model", None))
+        return model
 
     def active(self) -> bool:
         """True when this zone's ``heating_system`` is radiators or underfloor (no option stored: forced air)."""
@@ -299,7 +300,8 @@ class EmitterLive(ZonePart):
         archive = self.archive
         if store is None or archive is None:
             return  # a partially built coordinator (tests via __new__, headless tools): the shadow is simply off
-        model_dict = store.model
+        stored = store.model
+        model_dict = self.model
         if not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
             # First fit once startup coalescing is over; a stored "none" model (too little history yet) is retried at
             # most every 6 h instead of waiting for the 03:15 refit, like v4's.
@@ -373,7 +375,7 @@ class EmitterLive(ZonePart):
         shown = await self.host.source_learning.async_display_run(
             model_dict, predictions, emitter_shadow.run_cycle, {**run_kwargs, "sleep_loop": shown_loop}
         )
-        if self.host.shut_down or store.model is not model_dict:
+        if self.host.shut_down or store.model is not stored:
             return  # unloaded, or a refit replaced the model meanwhile: these filter states belong to the old one
         store.mass_f, store.emitter_f, store.state_at = new_mass, new_emitter, now.isoformat()
         store.dirty = True
@@ -428,7 +430,7 @@ class EmitterLive(ZonePart):
         Cheap (at most 24 model steps); never raises."""
         try:
             store = self.store
-            model_dict = getattr(store, "model", None)
+            model_dict = self.model
             if store is None or not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
                 return None
             at = dt_util.parse_datetime(store.state_at) if store.state_at else None
@@ -475,7 +477,7 @@ class EmitterLive(ZonePart):
         owns those). A failure leaves ``control_future`` unset: the decisions use the schedule estimate."""
         self.control_future = None
         store = self.store
-        model_dict = store.model if store is not None else None
+        model_dict = self.model
         if not self.active() or not isinstance(model_dict, dict) or model_dict.get("confidence", "none") == "none":
             return
         started = _perf_counter()
@@ -768,7 +770,7 @@ class EmitterLive(ZonePart):
             outdoor = self.host.outdoor_temp
             pred = (
                 emitter_runs.predict_coast(
-                    store.model,
+                    self.model,
                     emitter_f=store.emitter_f,
                     mass_f=store.mass_f,
                     state_at_ts=at.timestamp() if at is not None else None,

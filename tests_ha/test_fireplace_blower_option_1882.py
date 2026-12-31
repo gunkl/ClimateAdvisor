@@ -77,7 +77,7 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     assert ir.async_get(hass).async_get_issue(CA_DOMAIN, f"reload_needed_{entry.entry_id}") is None
     assert entry.data["fireplace_blower_circulation"] is False
     session = co.fireplace._session
-    assert not session.blower_on and not session.blower_off_pending
+    assert not session.blower_on
     assert house.thermostat.fan_mode != "on"  # Climate Advisor's blower is off
     assert co.automation_engine._fireplace_circulating is False
     # everything else of the fire stays: the hold, the lockout, the learning mask
@@ -88,3 +88,4 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     # the room stays hot over the next ticks: the blower is not started again
     await house.advance(minutes=15)
     assert house.thermostat.fan_mode != "on" and not co.fireplace._session.blower_on
+    assert not session.blower_off_pending, "the blower-off has settled"

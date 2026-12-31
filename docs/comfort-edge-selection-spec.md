@@ -140,7 +140,7 @@ Verified against `custom_components/climate_advisor/const.py` and `comfort_famil
 | `cool_lockout_outdoor_temp` / `heat_lockout_outdoor_temp` | unset | F (outdoor) | options flow; heat lockout must be above the cool lockout | `const.py` `CONF_COOL_LOCKOUT_OUTDOOR_TEMP` / `CONF_HEAT_LOCKOUT_OUTDOOR_TEMP` (Issue #1699) | Outdoor lockouts that mask a side for the selector and every writer. Release hysteresis `LOCKOUT_RELEASE_HYSTERESIS_F` = 3.6 F (`zone_capability.py`). A lock steps aside past this spec's tolerance (`comfort_deadband_*_f`). Owned by [zone-capability-spec.md](zone-capability-spec.md) |
 | `hvac_season` | `auto` | - | `auto` / `heat_only` / `cool_only` | `const.py` `CONF_HVAC_SEASON` (Issue #1699) | Season setting: removes one side as if the thermostat lacked it (same safety release) |
 
-Legacy duplicate: `_last_hvac_heating_active` / `_last_hvac_cooling_active` (30-minute grain, `automation.py`, also read by the HVAC-fan restrict check) and `coordinator._equipment_last_active` are merged into the R3 source by S4; the HVAC-fan restrict consumer must keep working off the merged source.
+Legacy duplicate: `_last_hvac_heating_active` / `_last_hvac_cooling_active` (30-minute grain, `automation.py`, also read by the HVAC-fan restrict check) and `coordinator.day_record.equipment_last_active` are merged into the R3 source by S4; the HVAC-fan restrict consumer must keep working off the merged source.
 
 ## 5. Worked examples
 
@@ -214,6 +214,6 @@ Payload: `{candidate_family, zone, depth_f, tolerance_f, opposite_ran_min_ago, w
 - [`decide_comfort_family`](../custom_components/climate_advisor/comfort_family_decision.py) / [`effective_margin`](../custom_components/climate_advisor/comfort_family_decision.py) / `_native_family` — the pure leaf and the helpers.
 - [`comfort_family_fsm.transition`](../custom_components/climate_advisor/comfort_family_fsm.py) — dwell lock wrapper.
 - [`AutomationEngine._comfort_family_inputs`](../custom_components/climate_advisor/automation.py), `_comfort_deadband_for_day_type`, `_current_thermostat_family`, `_resolve_comfort_family_via_fsm`, `comfort_family_temperature_check`, `_set_hvac_mode`, `_ensure_hvac_mode_for_write`, `_record_commanded_mode`, `_set_temperature_for_mode`, `_on_grace_expired`.
-- [`coordinator._equipment_last_active`](../custom_components/climate_advisor/coordinator.py) and `_do_startup_coalesce` — run tracking and startup.
+- [`coordinator.day_record.equipment_last_active`](../custom_components/climate_advisor/day_record_live.py) and [`_do_startup_coalesce`](../custom_components/climate_advisor/coordinator.py) — run tracking and startup.
 - [`decide_ode_ceiling_guard`](../custom_components/climate_advisor/ode_ceiling_guard.py) — second reader of the "ran" source.
 - Constants: [`const.py`](../custom_components/climate_advisor/const.py) (`COMFORT_DEADBAND_*`, `COMFORT_FAMILY_RECENCY_WINDOW_MIN_*`, `COMFORT_MODE_SWITCH_MIN_INTERVAL_S`, `COMFORT_REACTIVE_RETRY_S`, `OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F`, `CLASSIFICATION_HYSTERESIS_F`).

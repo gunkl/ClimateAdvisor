@@ -33,6 +33,7 @@ from custom_components.climate_advisor import (  # noqa: E402
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
+from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
@@ -135,6 +136,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.briefing = BriefingLive(coord)
+    coord.day_record = DayRecordLive(coord)
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
@@ -181,7 +183,7 @@ class TestRestoreState:
             coord = _restore_stub(_same_day_state(today_record=rec))
             with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
                 asyncio.run(coord.async_restore_state())
-            assert coord._today_record.suggestion_sent == expected
+            assert coord.day_record.record.suggestion_sent == expected
 
     @pytest.mark.parametrize("adaptive", [True, False, None])
     def test_today_record_saved_before_2058_keeps_its_day(self, adaptive):
@@ -200,7 +202,7 @@ class TestRestoreState:
         coord = _restore_stub(_same_day_state(today_record=rec))
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
             asyncio.run(coord.async_restore_state())
-        record = coord._today_record
+        record = coord.day_record.record
         assert isinstance(record, DailyRecord)
         assert (record.hvac_runtime_minutes, record.setback_depth_f, record.suggestion_sent) == (42.0, 6.0, [])
         assert "setback_was_adaptive" not in asdict(record)
@@ -259,13 +261,13 @@ class TestTouAwayVacationCycleSummary:
     def test_window_end_emits_runtime_summary(self):
         """After an away TOU window ends, the Activity log says how long the AC and the fan ran during it."""
         coord = _build_tou_coordinator("away")
-        coord._today_record = SimpleNamespace(hvac_runtime_minutes=10.0)
+        coord.day_record.record = SimpleNamespace(hvac_runtime_minutes=10.0)
         coord.automation_engine._get_fan_runtime_minutes = MagicMock(return_value=2.0)
         coord._emit_event = MagicMock()
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 17, 0)):
             coord.tou.resolve()
         assert coord.tou._away_was_active is True
-        coord._today_record.hvac_runtime_minutes = 55.0
+        coord.day_record.record.hvac_runtime_minutes = 55.0
         coord.automation_engine._get_fan_runtime_minutes.return_value = 12.0
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 20, 30)):
             coord.tou.resolve()
@@ -561,7 +563,7 @@ class TestDisplaySurfacesNeverRaise:
     def test_thermostat_target_temp_step_unreadable(self):
         coord = _coord()
         coord.hass.states.get = MagicMock(side_effect=_BOOM)
-        assert coord._thermostat_target_temp_step() is None
+        assert coord.readings.thermostat_step() is None
 
     def test_read_chart_hold_bad_values(self):
         coord = _coord()
@@ -701,7 +703,7 @@ class TestForecastSnapshotBias:
     def _coord(self, bias, history=()):
         coord = _coord(_outdoor_temp_history=list(history))
         coord.config.update({"temp_unit": "fahrenheit", "learning_enabled": True})
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord.learning = MagicMock()
         coord.learning.get_weather_bias.return_value = bias
         return coord
@@ -777,7 +779,7 @@ class TestBlowerLeadIn:
         return captured["fn"]
 
     def test_lead_in_recheck_skips_when_shut_down_or_no_state(self):
-        coord = _coord(_shut_down=False, _last_compressor_start_ts=None)
+        coord = _coord(_shut_down=False)
         coord.fan.async_reconcile_blower = AsyncMock()
         later = self._run_later(coord)
         coord.hass.states.get = MagicMock(return_value=None)
@@ -801,7 +803,7 @@ class TestLiveDirectionVeto:
 
     def test_failure_returns_plan_as_latched(self):
         coord = _coord(_current_classification=object(), _last_outdoor_temp=70.0, _occupancy_mode="home")
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord.automation_engine = None
         tl = object()
         with patch(f"{_MOD}.resolve_active_band", side_effect=_BOOM) as rab:

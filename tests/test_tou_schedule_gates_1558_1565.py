@@ -177,7 +177,7 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c._occupancy_mode = "home"
     c._automation_enabled = True
     c._startup_coalesce_active = False
-    c._get_indoor_temp = MagicMock(return_value=74.0 if mode == "cool" else 69.0)
+    c.readings.indoor_temp = MagicMock(return_value=74.0 if mode == "cool" else 69.0)
     c._last_outdoor_temp = 90.0 if mode == "cool" else 30.0
     c.hass = MagicMock()
     st = states or {}

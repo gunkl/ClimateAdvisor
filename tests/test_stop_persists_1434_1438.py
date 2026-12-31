@@ -8,38 +8,35 @@ path runs too) must not add those minutes a second time, or the day's runtime an
 from __future__ import annotations
 
 import asyncio
-import types
 from datetime import datetime, timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.day_record_live import DayRecordLive
 from custom_components.climate_advisor.learning import DailyRecord
+from tests.helpers.multi_patch import patch_run_clock
 from tests.test_restart_cause import _make_coord_stub
 
-_DT = "custom_components.climate_advisor.coordinator.dt_util"
 _START = datetime(2026, 1, 15, 8, 0, 0)
 
 
 def _running_coord(mode: str = "heat"):
     coord = _make_coord_stub()
-    coord._RUNTIME_TRACKING = ClimateAdvisorCoordinator._RUNTIME_TRACKING
-    coord._RUNTIME_MODE_FIELD = ClimateAdvisorCoordinator._RUNTIME_MODE_FIELD
-    coord._flush_runtime_for_mode = types.MethodType(ClimateAdvisorCoordinator._flush_runtime_for_mode, coord)
-    coord._today_record = DailyRecord(date="2026-01-15", day_type="cold", trend_direction="stable")
-    coord._hvac_session_mode = mode
-    coord._hvac_on_since = _START
-    coord._thermostat_fan_only_on_since = _START if mode == "fan_only" else None
+    coord.day_record = DayRecordLive(coord)
+    coord.day_record.record = DailyRecord(date="2026-01-15", day_type="cold", trend_direction="stable")
+    coord.day_record._session_mode = mode
+    coord.day_record._hvac_on_since = _START
+    coord.day_record._thermostat_fan_only_on_since = _START if mode == "fan_only" else None
     if mode == "fan_only":
-        coord._hvac_on_since = None
+        coord.day_record._hvac_on_since = None
     coord._shut_down = False
     coord.v4.cancel_fit = MagicMock()
     return coord
 
 
 def _at(minutes: float, coro_fn):
-    with patch(_DT) as mock_dt:
+    with patch_run_clock() as mock_dt:
         mock_dt.now.return_value = _START + timedelta(minutes=minutes)
         asyncio.run(coro_fn())
 
@@ -55,26 +52,26 @@ def _at(minutes: float, coro_fn):
 def test_stop_flushes_the_run_once_and_a_later_unload_adds_only_the_time_since(mode, field):
     coord = _running_coord(mode)
     _at(30, coord._persist_on_ha_stop)
-    assert getattr(coord._today_record, field) == pytest.approx(30.0)
+    assert getattr(coord.day_record.record, field) == pytest.approx(30.0)
     coord._async_save_state.assert_awaited()  # the state file holds today's record with the run's minutes
     coord.chart.log.save.assert_called()
     coord._flush_prediction_files.assert_awaited()
 
     _at(30, coord.async_shutdown)  # a reload at the same instant: nothing more to add
-    assert getattr(coord._today_record, field) == pytest.approx(30.0)
+    assert getattr(coord.day_record.record, field) == pytest.approx(30.0)
 
 
 def test_a_second_stop_flush_never_recounts_the_run():
     coord = _running_coord()
     _at(30, coord._persist_on_ha_stop)
     _at(31, coord._persist_on_ha_stop)  # 1 more minute of real running: only that is added
-    assert coord._today_record.hvac_runtime_minutes == pytest.approx(31.0)
+    assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(31.0)
 
 
 def test_unload_alone_still_counts_the_run():
     coord = _running_coord()
     _at(30, coord.async_shutdown)
-    assert coord._today_record.hvac_runtime_minutes == pytest.approx(30.0)
+    assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(30.0)
     coord.chart.log.save.assert_called()  # Issue #1438: a reload no longer drops unsaved chart-log event rows
 
 
@@ -82,7 +79,7 @@ def test_one_failing_save_does_not_stop_the_others():
     coord = _running_coord()
     coord.chart.log.save = MagicMock(side_effect=OSError("disk full"))
     _at(30, coord._persist_on_ha_stop)
-    assert coord._today_record.hvac_runtime_minutes == pytest.approx(30.0)
+    assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(30.0)
     coord._flush_prediction_files.assert_awaited()
     assert coord.learning._state.last_shutdown_kind == "ha_stop"
 

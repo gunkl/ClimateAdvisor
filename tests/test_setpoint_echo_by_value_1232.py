@@ -70,7 +70,7 @@ class _House:
             tomorrow_low=25,
             hvac_mode="heat",
         )
-        self.co._today_record = DailyRecord(date="2024-01-15", day_type="cold", trend_direction="stable")
+        self.co.day_record.record = DailyRecord(date="2024-01-15", day_type="cold", trend_direction="stable")
         # Real thermostats answer later than the call: no instant feedback, the test delivers the echo.
         self.fh.services._apply_state_feedback = lambda *a, **k: None
         self.state = FakeState(state=state, attributes=dict(self.attrs))
@@ -100,7 +100,7 @@ class _House:
 
     @property
     def overrides(self) -> int:
-        return self.co._today_record.manual_overrides
+        return self.co.day_record.record.manual_overrides
 
     @property
     def override_state(self) -> tuple[bool, bool]:

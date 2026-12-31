@@ -4,8 +4,8 @@ Occupant view: when a sensor stops answering, comes back, or Climate Advisor rea
 humidity from another one, the Activity log and the log say so once. A configured entity that is missing or
 unavailable is also a notification, at most one a day while it lasts.
 
-Choosing the reading itself stays with the coordinator (``_get_indoor_temp_with_provenance``, ``_get_outdoor_temp``,
-``_read_dew_point``): it tells this part which source it used. The pure half is ``entity_health``: which entities
+Choosing the reading itself is up to ``readings_live`` (``indoor_reading``, ``outdoor_temp``, ``dew_point_now``): it
+tells this part which source it used. The pure half is ``entity_health``: which entities
 are watched and what a missing one means.
 """
 
@@ -108,14 +108,10 @@ class _Episode:
 class SensorHealthHost(ZoneHost):
     """What only this part asks of its zone."""
 
-    def known_occupancy(self) -> str | None:
-        """The occupancy mode Climate Advisor acts on now, None while it is not known."""
-        return self._c._promise_occupancy()
-
     @property
     def finer_sensors_allowed(self) -> bool:
         """The thermostat's own finer sensor may stand in for its reading (a setting)."""
-        return self._c._companion_for_resolver() is not None
+        return self._c.readings.companion_in_use() is not None
 
     def last_door_reading(self, entity_id: str) -> str | None:
         """What a door or window sensor said before it stopped answering."""
@@ -231,7 +227,7 @@ class SensorHealthLive(ZonePart):
 
         The ONLY caller of ``_note_indoor_sensor`` and therefore the only place the
         indoor sensor unavailable/recovered events originate. Never call this from
-        ``_get_indoor_temp*``, ``_emit_event`` (which reads indoor temp), the resolver, the
+        ``readings.indoor_*``, ``_emit_event`` (which reads indoor temp), the resolver, the
         engine or ``get_chart_data`` (runs in an executor thread). Event loop only.
         """
         self.host.recalibration.observe()  # Issue #1676: first, so the reading below already reflects it

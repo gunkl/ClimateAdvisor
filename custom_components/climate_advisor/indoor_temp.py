@@ -17,7 +17,7 @@ module already is.
 This module is the single source of truth for that resolution, mirroring the
 existing ``fan_status.py`` precedent: a tiny, dependency-free, stateless module
 function that each caller (``AutomationEngine._get_indoor_temp_f()``,
-``ClimateAdvisorCoordinator._get_indoor_temp()``) delegates to, each still doing
+``ReadingsLive.indoor_temp()``) delegates to, each still doing
 its own fresh ``hass``/config read at call time — there is no shared caching here,
 since the two callers read on different cadences (automation.py's timers/listeners
 read between coordinator cycles).

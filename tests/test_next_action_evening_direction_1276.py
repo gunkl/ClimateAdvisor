@@ -72,7 +72,7 @@ def _coord(fan_mode: str, *, mode: str | None = "heat", paused: bool = False, pr
     coord.automation_engine = MagicMock(_paused_by_door=paused, _pre_pause_mode=pre_pause)
     coord.hass = MagicMock()
     coord._thermostat_hvac_mode = lambda: mode
-    coord._learned_swings = lambda: (None, None)  # default 1.5F tolerance
+    coord.swing.learned = lambda: (None, None)  # default 1.5F tolerance
     return coord_cls, coord
 
 
@@ -177,7 +177,7 @@ def _gate(indoor: float, outdoor: float, mode: str | None = "heat") -> bool:
     coord_cls, coord = _coord("whole_house_fan", mode=mode)
     coord._current_classification = _cls()
     coord._last_outdoor_temp = outdoor
-    coord._get_indoor_temp = lambda: indoor
+    coord.readings.indoor_temp = lambda: indoor
     coord._schedule_planned_window_exit_check = MagicMock()
     coord.window_advice.apply_outdoor_gate()
     return coord._current_classification.windows_recommended

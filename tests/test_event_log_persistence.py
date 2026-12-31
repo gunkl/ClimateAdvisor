@@ -88,7 +88,7 @@ def _make_minimal_coordinator(*, initial_event_log: list | None = None):
     # Attrs consumed by _build_state_dict()
     coord._event_log = list(initial_event_log) if initial_event_log is not None else []
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.briefing._sent_today = False
@@ -148,7 +148,7 @@ def _make_restore_coordinator():
     coord._event_log = []
     coord.observations._rejection_log = {}
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.briefing._sent_today = False

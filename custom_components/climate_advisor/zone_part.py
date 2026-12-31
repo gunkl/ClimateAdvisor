@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
     from .cycle_recording_live import CycleRecordingLive
+    from .day_record_live import DayRecordLive
     from .early_start_live import EarlyStartLive
     from .emitter_live import EmitterLive
     from .fan_live import FanLive
@@ -43,11 +44,14 @@ if TYPE_CHECKING:
     from .humidity_facts import HumidAirVerdict
     from .indoor_temp import IndoorTempReading
     from .learning import LearningEngine
+    from .observations_live import ObservationsLive
     from .recalibration_live import RecalibrationLive
     from .safety_hold import SafetyHold
     from .scheduler import TouPeak
     from .source_learning_live import SourceLearningLive
     from .sunlight_forecast_live import SunlightForecastLive
+    from .swing_live import SwingLive
+    from .thermostat_profile_live import ThermostatProfileLive
     from .time_of_use_live import TimeOfUseLive
     from .weather_live import WeatherLive
     from .whf_safety_live import WhfSafetyLive
@@ -94,6 +98,10 @@ class ZoneHost:
     def occupancy_mode(self) -> str:
         return self._c._occupancy_mode
 
+    def known_occupancy(self) -> str | None:
+        """The occupancy mode Climate Advisor acts on now, None while it is not known."""
+        return self._c._promise_occupancy()
+
     @property
     def classification(self) -> DayClassification | None:
         return self._c._current_classification
@@ -115,19 +123,19 @@ class ZoneHost:
     @property
     def thermostat_device_sensors(self) -> tuple[str, ...]:
         """The temperature sensors on the thermostat's own device, as last looked up."""
-        return tuple(getattr(getattr(self._c, "_companion", None), "entities", ()))
+        return self._c.readings.companion.entities
 
     def indoor_temp(self) -> float | None:
-        return self._c._get_indoor_temp()
+        return self._c.readings.indoor_temp()
 
     def thermostat_step(self) -> Any:
         """The thermostat's temperature step (its own unit), None when it tells none."""
-        return self._c._thermostat_target_temp_step()
+        return self._c.readings.thermostat_step()
 
     def hvac_minutes_today(self) -> float:
         """How long heating or cooling ran today, the run under way included."""
-        self._c._flush_hvac_runtime()
-        record = self._c._today_record
+        self._c.day_record.flush_hvac_runtime()
+        record = self._c.day_record.record
         return record.hvac_runtime_minutes if record else 0.0
 
     def friendly_name(self, entity_id: str | None) -> str:
@@ -136,11 +144,11 @@ class ZoneHost:
 
     def indoor_reading(self) -> IndoorTempReading:
         """The room temperature with the sensor it comes from and why."""
-        return self._c._get_indoor_temp_with_provenance()
+        return self._c.readings.indoor_reading()
 
     def main_sensor_f(self) -> float | None:
         """The main sensor's own reading, never the bedroom sensor's."""
-        return self._c._get_indoor_temp_with_provenance().primary_value
+        return self._c.readings.indoor_reading().primary_value
 
     @property
     def weather(self) -> WeatherLive:
@@ -156,15 +164,16 @@ class ZoneHost:
 
     def primary_indoor_entity(self) -> str | None:
         """The entity behind the zone's main room reading (never the bedroom sensor)."""
-        return self._c._primary_indoor_entity()
+        return self._c.readings.primary_indoor_entity()
 
     def companion_temp_sensors(self) -> tuple[str, ...]:
         """The thermostat's own finer sensors that may stand in for its reading; none with that option off."""
-        return () if self._c._companion_for_resolver() is None else self._c._companion_temp_sensors()
+        readings = self._c.readings
+        return () if readings.companion_in_use() is None else readings.companion_temp_sensors()
 
     def thermostat_setpoint(self, state: Any, mode: str) -> float | None:
         """The setpoint for ``mode`` in a thermostat state, in F."""
-        return self._c._read_thermostat_setpoint_f(state, mode)
+        return self._c.readings.setpoint_in_state(state, mode)
 
     def any_sensor_open(self) -> bool:
         """Whether a monitored door or window is open now."""
@@ -204,11 +213,11 @@ class ZoneHost:
 
     def humid_blocks(self, now: datetime | None = None) -> HumidAirVerdict | None:
         """The verdict while humid outdoor air is kept out, None when it is not."""
-        return self._c._humid_blocks(now)
+        return self._c.outdoor_air.humid_blocks(now)
 
     def outdoor_air_blocked(self) -> bool:
         """The zone's "Outdoor air not suitable" entity reads on."""
-        return self._c._outdoor_air_blocked()
+        return self._c.outdoor_air.blocked()
 
     def outdoor_curve(self, classification: DayClassification | None) -> list[dict[str, Any]]:
         """The coming hours' outdoor temperatures; the day's high and low stand in without an hourly forecast."""
@@ -231,6 +240,12 @@ class ZoneHost:
         from .coordinator import _zone_service_of
 
         return _zone_service_of(self._c)
+
+    def day_zone_service(self) -> ZoneService:
+        """Which of heating and cooling the zone serves today."""
+        from .coordinator import ClimateAdvisorCoordinator
+
+        return ClimateAdvisorCoordinator.day_zone_service(self._c)
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -285,6 +300,22 @@ class ZoneHost:
     @property
     def fireplace(self) -> FireplaceLive:
         return self._c.fireplace
+
+    @property
+    def day_record(self) -> DayRecordLive:
+        return self._c.day_record
+
+    @property
+    def thermostat(self) -> ThermostatProfileLive:
+        return self._c.thermostat
+
+    @property
+    def swing(self) -> SwingLive:
+        return self._c.swing
+
+    @property
+    def observations(self) -> ObservationsLive:
+        return self._c.observations
 
     @property
     def cycles(self) -> CycleRecordingLive:
@@ -345,7 +376,7 @@ class ZoneHost:
 
     def learning_exclusion(self, now: datetime | None = None) -> frozenset[str]:
         """Why nothing may be learned from the readings now (empty: it may)."""
-        return self._c.learning_exclusion(now)
+        return self._c.learning_pause.exclusion(now)
 
     def thermostat_recalibrating(self) -> bool:
         """The thermostat reads falsely high for a while after a heating shutdown."""
@@ -353,7 +384,7 @@ class ZoneHost:
 
     def count_thermal_session(self) -> None:
         """One more run of today taught Climate Advisor something."""
-        record = getattr(self._c, "_today_record", None)
+        record = self._c.day_record.record
         if record is not None:
             record.thermal_session_count += 1
 
@@ -386,13 +417,13 @@ class ZoneHost:
 
     def learning_indoor_f(self) -> float | None:
         """The main sensor's reading to learn from; None while nothing may be learned from it."""
-        return self._c._learning_indoor_f()
+        return self._c.learning_pause.indoor_f()
 
     def learning_outdoor_f(self) -> float | None:
         """The outdoor temperature to learn from: with the weather service down the sensor or the kept forecast, never
         a placeholder (Issue #1337)."""
-        weather_attrs, weather_down = self._c._weather_attrs_and_down()
-        return self._c._get_outdoor_temp(weather_attrs, weather_down=weather_down)
+        weather_attrs, weather_down = self._c.readings.weather_attrs_and_down()
+        return self._c.readings.outdoor_temp(weather_attrs, weather_down=weather_down)
 
     def fan_running(self) -> bool:
         """Whether the fan really runs, not whether a session holds it."""
@@ -416,7 +447,7 @@ class ZoneHost:
 
     def learning_fits_blocked(self) -> bool:
         """Thermal learning is paused or off: no model is fitted again."""
-        return self._c._learning_fits_blocked()
+        return self._c.learning_pause.fits_blocked()
 
     def chart_rows(self) -> list[dict[str, Any]]:
         return self._c.chart.history.raw_entries()
@@ -540,7 +571,7 @@ class ZoneHost:
 
     def close_learning_windows(self, why: str) -> None:
         """Nothing learned before now is completed with what happens from now on."""
-        self._c._learning_close_windows(why)
+        self._c.learning_pause.close_windows(why)
 
     def drop_coast_windows(self) -> list[str]:
         """Forget the overshoot being measured after a run; the modes that had one, for the log."""

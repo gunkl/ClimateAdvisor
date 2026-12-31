@@ -99,7 +99,7 @@ class TestResolverKwargs:
             n.ae.set_occupancy_mode(occupancy)
             with n.sch.installed():
                 engine_kw = n.ae._indoor_resolver_kwargs()
-                reading = n.co._get_indoor_temp_with_provenance()
+                reading = n.co.readings.indoor_reading()
             assert engine_kw["in_sleep_window"] is (occupancy in ("home", "guest"))
             assert (reading.source_entity == BEDROOM) is (occupancy in ("home", "guest"))
 
@@ -155,8 +155,8 @@ def _vacation_night(direction: str = "heat", bedroom_f: float = 57.4, thermostat
 
 
 def _fresh_record(n: Night) -> None:
-    n.co._today_record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
-    n.co._last_violation_check = None
+    n.co.day_record.record = DailyRecord(date="2026-11-02", day_type="cold", trend_direction="stable")
+    n.co.comfort_score._last_check = None
 
 
 def _scan(n: Night) -> list[dict]:
@@ -175,7 +175,7 @@ class TestVacationNight:
         n = _vacation_night()
         with n.sch.installed():
             assert n.co._resolve_active_comfort_band() == (60.0, 82.0)
-            assert n.co._get_indoor_temp() == 59.0
+            assert n.co.readings.indoor_temp() == 59.0
         assert _scan(n) == []  # 59 is inside the thermostat's swing of the 60 F floor; the bedroom's 57.4 is not read
 
     def test_a_real_shortfall_on_the_thermostat_still_fires_and_names_both_readings(self) -> None:
@@ -196,7 +196,7 @@ class TestVacationNight:
 
     def test_cool_mirror_a_hot_bedroom_does_not_fire_on_a_summer_vacation(self) -> None:
         n = _vacation_night("cool", bedroom_f=83.6, thermostat_f=81.0)  # vacation ceiling 82 (79 + 3)
-        assert n.co._get_indoor_temp() == 81.0
+        assert n.co.readings.indoor_temp() == 81.0
         assert _scan(n) == []
         n.thermostat_reports(current_temperature=84.0)
         assert [e["incident_class"] for e in _scan(n)] == ["comfort_violation"]
@@ -206,22 +206,22 @@ class TestVacationNight:
         n.co._occupancy_mode = "away"
         n.ae.set_occupancy_mode("away")
         n.thermostat_reports(current_temperature=59.5)  # away floor 63 -> well below it: a real shortfall
-        assert n.co._get_indoor_temp() == 59.5
+        assert n.co.readings.indoor_temp() == 59.5
         assert [e["incident_class"] for e in _scan(n)] == ["comfort_undertemp"]
         n.thermostat_reports(current_temperature=63.0)
         assert _scan(n) == []
 
     @staticmethod
     def _violation_minutes(n: Night) -> float:
-        """Minutes ``_track_indoor_comfort`` books for one 15-minute cycle read through the real resolver."""
+        """Minutes ``comfort_score.track`` books for one 15-minute cycle read through the real resolver."""
         _fresh_record(n)
         with n.sch.installed():
             # The band the Comfort Score judges is the chart's cached one (not resolved in this rig); hold it at the
             # vacation band the occupant has, so only the indoor side varies.
-            n.co._comfort_score_band_now = lambda: (60.0, 82.0)
-            n.co._last_violation_check = dt_util.now() - timedelta(minutes=15)
-            n.co._track_indoor_comfort(n.co._get_indoor_temp())
-        return float(n.co._today_record.comfort_violations_minutes)
+            n.co.comfort_score._band_now = lambda: (60.0, 82.0)
+            n.co.comfort_score._last_check = dt_util.now() - timedelta(minutes=15)
+            n.co.comfort_score.track(n.co.readings.indoor_temp())
+        return float(n.co.day_record.record.comfort_violations_minutes)
 
     def test_no_violation_minutes_while_the_thermostat_is_inside_its_swing(self) -> None:
         assert self._violation_minutes(_vacation_night()) == 0.0
@@ -245,12 +245,12 @@ class TestVacationNight:
     def test_status_does_not_claim_the_sleep_sensor_is_active(self) -> None:
         n = _vacation_night()
         with n.sch.installed():
-            reading = n.co._get_indoor_temp_with_provenance()
+            reading = n.co.readings.indoor_reading()
         assert reading.source_entity == n.ce
         assert reading.value == 59.0 and reading.value == reading.primary_value
         home = Night("hvac_fan", "heat", bedroom_f=57.4, config=_SETBACK)
         with home.sch.installed():
-            assert home.co._get_indoor_temp_with_provenance().source_entity == BEDROOM
+            assert home.co.readings.indoor_reading().source_entity == BEDROOM
 
     def test_the_cross_validation_judges_the_vacation_band_and_the_resolved_reading(self) -> None:
         n = _vacation_night()  # the static daytime floor is 66: the old text said "below comfort_heat 66"
@@ -301,7 +301,7 @@ class TestReturnHome:
         with n.sch.installed():
             ctx = n.ae._remote_context()
         assert ctx is not None and ctx.key == f"sleep:{BEDROOM}", "the loop's gate, not its context, owns the answer"
-        assert n.co._get_indoor_temp() != 58.0  # while the room's reading is the thermostat's
+        assert n.co.readings.indoor_temp() != 58.0  # while the room's reading is the thermostat's
 
 
 class TestListenerGate:
@@ -413,10 +413,10 @@ class TestReviewFollowUps:
 
     def test_the_cross_validation_text_follows_the_gate_and_the_active_band(self) -> None:
         low = _vacation_night(thermostat_f=57.0)
-        low.co._is_tolerated_comfort_deviation = MagicMock(return_value=False)
+        low.co.comfort_score.tolerates = MagicMock(return_value=False)
         with low.sch.installed():
             text = asyncio.run(build_state_cross_validation_context(low.fh, low.co))
         assert "active band floor" in text and "not tolerated by the comfort tolerance gate" in text
-        low.co._is_tolerated_comfort_deviation = MagicMock(side_effect=RuntimeError("x"))
+        low.co.comfort_score.tolerates = MagicMock(side_effect=RuntimeError("x"))
         with low.sch.installed():
             assert "STATE CROSS-VALIDATION" in asyncio.run(build_state_cross_validation_context(low.fh, low.co))

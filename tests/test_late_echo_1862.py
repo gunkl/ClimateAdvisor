@@ -73,7 +73,7 @@ class _House:
             tomorrow_low=70 if hot else 25,
             hvac_mode=mode,
         )
-        self.co._today_record = DailyRecord(date="2024-01-15", day_type="hot", trend_direction="stable")
+        self.co.day_record.record = DailyRecord(date="2024-01-15", day_type="hot", trend_direction="stable")
         self.fh.services._apply_state_feedback = lambda *a, **k: None  # the test delivers every answer
         self.state = FakeState(state=mode, attributes=dict(self.attrs))
         self.fh.states.set(self.ce, self.state)
@@ -108,7 +108,7 @@ class _House:
 
     @property
     def overrides(self) -> int:
-        return self.co._today_record.manual_overrides
+        return self.co.day_record.record.manual_overrides
 
     @property
     def override_state(self) -> tuple[bool, bool, bool]:

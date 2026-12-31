@@ -93,7 +93,7 @@ def _fire_coord(*, holds: bool, occupancy: str = OCCUPANCY_HOME, coalescing: boo
 
     coord.tou.resolve = MagicMock(side_effect=resolve)
     coord.control_predicted_indoor = MagicMock(return_value=[])
-    coord._get_indoor_temp = MagicMock(return_value=68.5)
+    coord.readings.indoor_temp = MagicMock(return_value=68.5)
     coord.status.refresh_plan_cards = MagicMock()
     return coord
 

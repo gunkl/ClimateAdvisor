@@ -299,6 +299,15 @@ class ObservationsLive(ZonePart):
 
     # ---- sampling ----
 
+    def sample_in_cycle(self) -> None:
+        """Learn from the readings of now, in the 30-minute cycle, and log what is open."""
+        self.sample()
+        if self.pending_count:
+            _LOGGER.info(
+                "Thermal pipeline: %d pending observations active",
+                self.pending_count,
+            )
+
     def sample(self) -> None:
         """Sample all active observations and check trigger conditions for new ones."""
         if self.host.learning_exclusion():  # Issue #1545: paused / learning off / recalibrating

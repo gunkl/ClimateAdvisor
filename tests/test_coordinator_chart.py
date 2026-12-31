@@ -1,12 +1,12 @@
 """Tests for Issue #120 — chart log spike suppression.
 
-Bug B: _get_indoor_temp() must reject physically implausible sensor readings
+Bug B: readings.indoor_temp() must reject physically implausible sensor readings
         (e.g. thermostat echoing new setpoint into current_temperature) by checking
         against a plausible indoor range [40, 110] °F.
 
 TDD note
 --------
-Bug B tests (range-check_rejects_*) FAIL before the fix because _get_indoor_temp()
+Bug B tests (range-check_rejects_*) FAIL before the fix because readings.indoor_temp()
 returns raw values without a plausible-range guard.  They pass after the fix.
 
 Bug A (Issue #120) originally gated the chart-log pred_indoor write on
@@ -58,15 +58,15 @@ def _get_coordinator_module():
 
 
 class TestIndoorTempRangeCheck:
-    """Bug B: _get_indoor_temp() must reject out-of-plausible-range readings.
+    """Bug B: readings.indoor_temp() must reject out-of-plausible-range readings.
 
-    FAILS before the fix because _get_indoor_temp() returns raw float values
+    FAILS before the fix because readings.indoor_temp() returns raw float values
     without checking against [40, 110] °F.  PASSES after the fix adds the
     plausible-range guard.
     """
 
     def _make_coord(self, *, current_temperature):
-        """Build a coordinator stub and bind _get_indoor_temp for direct testing.
+        """Build a coordinator stub and bind readings.indoor_temp for direct testing.
 
         Uses the climate_fallback source path (TEMP_SOURCE_CLIMATE_FALLBACK):
         hass.states.get(climate_entity).attributes.get("current_temperature")
@@ -87,31 +87,30 @@ class TestIndoorTempRangeCheck:
             "indoor_temp_source": TEMP_SOURCE_CLIMATE_FALLBACK,
         }
 
-        coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
         return coord
 
     def test_indoor_temp_range_check_rejects_extreme_low(self):
         """Bug B: current_temperature=25 °F is below 40 °F floor — must return None."""
         coord = self._make_coord(current_temperature=25)
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
         assert result is None, (
             f"Expected None for temp=25°F (below 40°F floor); got {result} — "
-            "Bug B plausible-range guard missing from _get_indoor_temp()"
+            "Bug B plausible-range guard missing from readings.indoor_temp()"
         )
 
     def test_indoor_temp_range_check_rejects_extreme_high(self):
         """Bug B: current_temperature=120 °F is above 110 °F ceiling — must return None."""
         coord = self._make_coord(current_temperature=120)
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
         assert result is None, (
             f"Expected None for temp=120°F (above 110°F ceiling); got {result} — "
-            "Bug B plausible-range guard missing from _get_indoor_temp()"
+            "Bug B plausible-range guard missing from readings.indoor_temp()"
         )
 
     def test_indoor_temp_range_check_accepts_normal(self):
         """Regression guard: normal temperature 72 °F must be returned as 72.0."""
         coord = self._make_coord(current_temperature=72)
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
         assert result == 72.0, f"Expected 72.0 for normal temp 72°F; got {result!r}"
 
 

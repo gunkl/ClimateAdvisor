@@ -82,7 +82,7 @@ def test_leaving_home_works_when_the_row_cannot_be_written(zone, caplog) -> None
 
 
 def test_a_new_day_type_and_a_manual_change_work_when_the_row_cannot_be_written(zone) -> None:
-    zone._fan_is_running = zone._get_indoor_temp = _broken
+    zone._fan_is_running = zone.readings.indoor_temp = _broken
     zone.chart.add_day_type_row(70.0, 80.0)
     zone.chart.add_override_row()
     zone.chart.log.append.assert_not_called()

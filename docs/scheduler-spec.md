@@ -91,7 +91,7 @@ Until Issue #1984 no temperature field existed in this shape, deliberately (see 
 ## Pre-conditions
 
 1. `now` passed to `is_schedule_active_at()`/`resolve_active_schedules()`/`resolve_tou_phase()` must be a `dt_util`-local-aware `datetime` — these functions do plain wall-clock arithmetic (`.hour`, `.minute`, `.weekday()`) and have no way to detect a naive or UTC-unconverted timestamp.
-2. `resolve_tou_phase()` requires `current_indoor_temp` (from `coordinator._get_indoor_temp()`) and `hvac_mode` (`classification.hvac_mode`) — both `None`/`"off"` short-circuit to `TOUPhase.NONE` immediately.
+2. `resolve_tou_phase()` requires `current_indoor_temp` (from `coordinator.readings.indoor_temp()`) and `hvac_mode` (`classification.hvac_mode`) — both `None`/`"off"` short-circuit to `TOUPhase.NONE` immediately.
 
 ## Post-conditions
 

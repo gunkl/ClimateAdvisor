@@ -302,7 +302,7 @@ def _blower_problems(hass: HomeAssistant, entry: ConfigEntry) -> list[dict[str, 
 def _no_report_problems(entry: ConfigEntry) -> list[dict[str, Any]]:
     """The Status notice for a thermostat that has never reported when it heats or cools (Issue #1350), as a finding."""
     coordinator = getattr(entry, "runtime_data", None) if entry.state is ConfigEntryState.LOADED else None
-    if not _read(coordinator, "thermostat_action_notice"):
+    if not _read(getattr(coordinator, "thermostat", None), "no_report_notice"):
         return []
     return [ah.no_heating_report_problem(str(entry.data.get("climate_entity")))]
 
@@ -1240,14 +1240,14 @@ def _learning(coordinator: Any, data: Mapping[str, Any]) -> dict[str, Any]:
     """Learning: the Thermal learning switch, whether it learns now (and why not), what it can never learn from this
     thermostat, and the pending suggestions."""
     out: dict[str, Any] = {}
-    status = _read(coordinator, "thermal_learning_status")
+    status = _read(getattr(coordinator, "learning_pause", None), "status")
     if isinstance(status, dict):
         out["thermal_learning_switch"] = "on" if status.get("switch_on") else "off"
         reasons = [str(r) for r in status.get("reasons") or []]
         out["learning_now"] = not reasons
         if reasons:
             out["not_learning_because"] = [_NOT_LEARNING_BECAUSE.get(r, r) for r in reasons]
-    if _read(coordinator, "thermostat_action_notice"):
+    if _read(getattr(coordinator, "thermostat", None), "no_report_notice"):
         out["cannot_learn"] = _CANNOT_LEARN_SPEED  # Issue #2104, as the setup check says
     suggestions = data.get(ATTR_LEARNING_SUGGESTIONS)
     out["pending_suggestions"] = len(suggestions) if isinstance(suggestions, list) else 0

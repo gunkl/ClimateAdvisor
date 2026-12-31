@@ -101,8 +101,8 @@ def _make_coordinator_stub(forecast_data: list, *, temp_unit: str = "fahrenheit"
     coord.weather._fetch_daily = AsyncMock(return_value=forecast_data)
 
     # Stub helpers that async_snapshot delegates to
-    coord._get_outdoor_temp = MagicMock(return_value=_CURRENT_OUTDOOR)
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=_CURRENT_OUTDOOR)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
 
     # learning stub for bias check
     coord.learning = MagicMock()
@@ -338,7 +338,7 @@ class TestForecastNullFieldHandling:
 
         assert result is not None
         # today_high falls back to current_outdoor, which is ALREADY internal
-        # Fahrenheit (from _get_outdoor_temp()) — it must not be converted a second
+        # Fahrenheit (from readings.outdoor_temp()) — it must not be converted a second
         # time. (A prior version of this fix double-converted fallback values here;
         # this assertion is the regression test for that sibling bug.)
         assert result.today_high == pytest.approx(_CURRENT_OUTDOOR)

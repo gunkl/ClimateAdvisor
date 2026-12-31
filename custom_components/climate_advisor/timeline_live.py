@@ -141,7 +141,7 @@ class TimelineHost(ForecastHost):
 
     def humid_blocking_dp(self, now: datetime | None = None) -> float | None:
         """The outdoor dew point while the Humid-Air Guard keeps outdoor air out."""
-        return self._c._humid_blocking_dp(now)
+        return self._c.outdoor_air.humid_blocking_dp(now)
 
     def card_live(self) -> CardLive | None:
         """The live readings that the Next Action card applies on top of the plan."""
@@ -155,7 +155,7 @@ class TimelineHost(ForecastHost):
 
     def plan_ventilation(self, snap: TimelineSnapshot) -> None:
         """Outdoor-air ventilation is planned again from the same snapshot."""
-        self._c._timeline_ventilation_plan(snap)
+        self._c.outdoor_air.plan_ventilation(snap)
 
     def note_loop_cost(self, what: str, cpu_s: float) -> None:
         """The install-wide self-measurement judges ``cpu_s`` against what the event loop may spend."""

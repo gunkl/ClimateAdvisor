@@ -68,11 +68,11 @@ async def test_comfort_minutes_are_counted_while_the_weather_service_is_down(mak
     _weather_down(house)
     house.hass.states.async_set(OUTDOOR, "57.5")
     await coord.async_refresh()
-    before = coord._today_record.comfort_violations_minutes
+    before = coord.day_record.record.comfort_violations_minutes
     house.set_indoor(50.0)  # far below the comfort floor: no furnace closes 18°F in half an hour
     await house.advance(minutes=31)
     await coord.async_refresh()
-    assert coord._today_record.comfort_violations_minutes > before, "time spent too cold during the outage was lost"
+    assert coord.day_record.record.comfort_violations_minutes > before, "time spent too cold during the outage was lost"
 
 
 async def test_a_weather_service_install_never_reads_the_65f_placeholder(make_house) -> None:

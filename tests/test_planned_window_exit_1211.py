@@ -91,10 +91,10 @@ def _tick_coordinator(engine):
     # Issue #1278: the shared HA stub's @callback is the identity, so the real tick runs as is.
     coord = object.__new__(cls)
     coord.automation_engine = engine
-    coord._refresh_outdoor_temp = MagicMock()
+    coord.readings.refresh_outdoor_temp = MagicMock()
     coord.watch.tick = MagicMock()
     coord.sensor_health.refresh = MagicMock()
-    coord._get_indoor_temp = MagicMock(return_value=None)
+    coord.readings.indoor_temp = MagicMock(return_value=None)
     coord.observations.sample = MagicMock()
     created: list = []
 

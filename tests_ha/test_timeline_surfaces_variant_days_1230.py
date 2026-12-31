@@ -67,7 +67,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     # --- Next Action: the timeline's window step, never a window the plan does not hold --------------------------
     card = c.status.next_action(
         cls,
-        indoor_temp=c._get_indoor_temp(),
+        indoor_temp=c.readings.indoor_temp(),
         outdoor_temp=getattr(c, "_last_outdoor_temp", None),
         windows_physically_open=windows_open,
         ae=c.automation_engine,

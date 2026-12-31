@@ -2219,7 +2219,7 @@ def indoor_resolver_kwargs(
     """The ONE set of arguments the indoor-temperature resolver is called with (Issues #1194, #1826).
 
     Shared by the engine (``AutomationEngine._indoor_resolver_kwargs``) and the coordinator
-    (``_get_indoor_temp_with_provenance``) so the two can never read different sensors: whether the bedroom sensor
+    (``readings.indoor_reading``) so the two can never read different sensors: whether the bedroom sensor
     counts (``sleep_sensor_counts``: not on away/vacation nights; ``in_sleep_window`` is the caller's clock verdict),
     the companion sensor's Off setting (#1230) and the recalibration guard's off setting (#1676) are decided here and
     nowhere else.
@@ -4365,8 +4365,8 @@ class AutomationEngine:
     def note_heating_state(self, heating: bool, stamp: datetime) -> None:
         """The thermostat reports heating (``hvac_action``) or not at ``stamp`` (Issue #1872): open or close a run.
 
-        Fed by the coordinator's one equipment hook (``_note_equipment_activity``: every thermostat event, both sources
-        of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
+        Fed by the coordinator's one equipment hook (``day_record.note_equipment_activity``: every thermostat
+        event, both sources of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
         runs = self.__dict__.setdefault("_heating_runs", [])
         running = bool(runs) and runs[-1][1] is None
         iso = stamp.isoformat()
@@ -21076,7 +21076,7 @@ class AutomationEngine:
 
         Source: the engine's persisted ``_last_hvac_heating_active`` / ``_last_hvac_cooling_active``
         ISO stamps, fed at event grain by the coordinator's thermostat listener
-        (``_note_equipment_activity``) and at cycle grain by ``_async_update_data``; they survive
+        (``day_record.note_equipment_activity``) and at cycle grain by ``_async_update_data``; they survive
         a restart through ``get_serializable_state()``/``restore_state()``. Used by the ODE
         ceiling guard's recency gate and available to the settling guard.
         """
@@ -24096,7 +24096,8 @@ class AutomationEngine:
         """True when Climate Advisor cannot read the indoor temperature, so it must not START a fan (Issue #1370, P5).
 
         The one definition behind ``_activate_fan()``'s start refusal. The promise stamps each command with the
-        coordinator's ``_get_indoor_temp()``; both resolve through ``resolve_indoor_temp_f()``, so they cannot disagree.
+        coordinator's ``readings.indoor_temp()``; both resolve through ``resolve_indoor_temp_f()``, so they cannot
+        disagree.
         """
         return self._get_indoor_temp_f() is None
 
@@ -26053,7 +26054,7 @@ class AutomationEngine:
 
         Delegates to the shared ``indoor_temp.resolve_indoor_temp_f()`` helper
         (Issue #796, Step 10) so this cannot drift out of sync with the
-        coordinator's identically-shaped ``_get_indoor_temp()`` again — that
+        coordinator's identically-shaped ``readings.indoor_temp()`` again — that
         drift previously meant this method's readings were never checked
         against the plausible-indoor-range guard the coordinator already had,
         and a non-numeric ``current_temperature`` on the climate_fallback path

@@ -201,7 +201,7 @@ class TestCommitObservation:
     def _coord(self, *, learning_enabled=True):
         coord = _make_obs_coord(learning_enabled=learning_enabled)
         coord._executor_job = AsyncMock(return_value=({"hvac_mode": "heat"}, None, 0.9))
-        coord._today_record = types.SimpleNamespace(thermal_session_count=2)
+        coord.day_record.record = types.SimpleNamespace(thermal_session_count=2)
         return coord
 
     def test_missing_observation_is_a_no_op(self):
@@ -220,7 +220,7 @@ class TestCommitObservation:
         coord = self._coord()
         coord.observations._pending[OBS_TYPE_HVAC_HEAT] = _obs(OBS_TYPE_HVAC_HEAT)
         asyncio.run(coord.observations._commit(OBS_TYPE_HVAC_HEAT, force_grade="low"))
-        assert coord._today_record.thermal_session_count == 3
+        assert coord.day_record.record.thermal_session_count == 3
         assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
 
 
@@ -319,7 +319,7 @@ class TestCycleWiring:
     def test_recorder_failures_never_escape(self, caplog):
         coord = _cycle_coord()
         coord.cycles._flag_state = MagicMock(side_effect=RuntimeError("flags"))
-        coord._primary_indoor_entity = MagicMock(side_effect=RuntimeError("entity"))
+        coord.readings.primary_indoor_entity = MagicMock(side_effect=RuntimeError("entity"))
         coord.cycles.recorder.gap.side_effect = RuntimeError("gap")
         coord.cycles._outdoor = MagicMock(side_effect=RuntimeError("outdoor"))
         with caplog.at_level(logging.DEBUG, logger=_PART_LOG):

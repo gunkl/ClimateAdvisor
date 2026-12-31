@@ -214,7 +214,7 @@ class TestOverrideSections:
         ae = SimpleNamespace(
             _manual_override_active=True, _manual_override_time=started.isoformat(), _grace_active=True
         )
-        coord = _coord(events, _today_record=None, automation_engine=ae)
+        coord = _coord(events, day_record=SimpleNamespace(record=None), automation_engine=ae)
 
         def stamp(dt):
             local = dt.astimezone(_LA)

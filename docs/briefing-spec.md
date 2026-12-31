@@ -117,7 +117,7 @@ already *performed* an HVAC action ("I warmed to X...", "HVAC is off this
 morning.", "I've applied setback temperatures...") must be backed by a real runtime
 signal, never asserted purely from classifier/window state or day-type alone.
 Two signals currently back these claims:
-- `coordinator.get_hvac_runtime_today()` (real accumulated heat/cool-session
+- `coordinator.day_record.hvac_runtime_today()` (real accumulated heat/cool-session
   minutes from live `hvac_action` transitions) gates `_mild_day_plan()`'s "I
   warmed... now HVAC is off" sentence and `_warm_day_plan()`'s "HVAC is off this
   morning." sentence — both threaded into `generate_briefing()` as

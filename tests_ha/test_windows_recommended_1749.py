@@ -56,7 +56,7 @@ def _synthetic_hot_day() -> dict[str, Any]:
 _DAYS["hot"] = _synthetic_hot_day()
 
 
-def _humid(self: Any, now: Any = None) -> Any:  # noqa: ARG001 - stands in for coordinator._humid_blocks
+def _humid(self: Any, now: Any = None) -> Any:  # noqa: ARG001 - stands in for OutdoorAirLive.humid_blocks
     return SimpleNamespace(blocks=True, reason="ceiling", indoor_dp_f=55.0, outdoor_dp_f=67.0, ceiling_f=65.0)
 
 
@@ -88,7 +88,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
     windows_open = c._any_sensor_open()
     card = c.status.next_action(
         c._current_classification,
-        indoor_temp=c._get_indoor_temp(),
+        indoor_temp=c.readings.indoor_temp(),
         outdoor_temp=getattr(c, "_last_outdoor_temp", None),
         windows_physically_open=windows_open,
         ae=c.automation_engine,
@@ -373,9 +373,9 @@ async def test_sensor_agrees_with_card_strips_and_plan_all_day(
             await house.set_automation(False)
 
     if variant == "humid":
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor.outdoor_air_live import OutdoorAirLive
 
-        monkeypatch.setattr(ClimateAdvisorCoordinator, "_humid_blocks", _humid)
+        monkeypatch.setattr(OutdoorAirLive, "humid_blocks", _humid)
     seen = await _replay(make_house, day, ca_config=ca_config, before=before)
     house = seen.pop("house")
     assert seen["on"] + seen["off"] + seen["unavailable"] == 36

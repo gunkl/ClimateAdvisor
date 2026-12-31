@@ -134,7 +134,7 @@ def _card(session: FakeHassSession, *, open_: bool) -> Any:
     c = session.coordinator
     return c.status.next_action(
         c._current_classification,
-        indoor_temp=c._get_indoor_temp(),
+        indoor_temp=c.readings.indoor_temp(),
         outdoor_temp=c._last_outdoor_temp,
         windows_physically_open=open_,
         ae=c.automation_engine,
@@ -158,13 +158,13 @@ class TestPlannedWindowPeriod:
             _air(session, "17:20", HUMID, hold_min=16)
             assert c._current_classification.windows_recommended is False
             assert ae._is_within_planned_window_period() is False
-            assert c._humid_air_verdict().reason == "ceiling"
+            assert c.outdoor_air.humid_verdict().reason == "ceiling"
 
             # the latch releases on dry air; the next cycle's classification restores the advice through the gate
             _air(session, "18:00", DRY, hold_min=20)
             _window_day(session, "18:21")
             _air(session, "18:22", DRY)
-            assert c._humid_air_verdict().blocks is False
+            assert c.outdoor_air.humid_verdict().blocks is False
             assert c._current_classification.windows_recommended is True
             assert ae._is_within_planned_window_period() is True
 
@@ -173,7 +173,7 @@ class TestPlannedWindowPeriod:
             _window_day(session, "17:05")
             _air(session, "17:20", DRY, hold_min=16)
             assert session.coordinator._current_classification.windows_recommended is True
-            assert session.coordinator._humid_air_verdict().blocks is False
+            assert session.coordinator.outdoor_air.humid_verdict().blocks is False
 
     def test_guard_off_keeps_the_advice_on_a_humid_night(self):
         with _session(**{CONF_HUMID_AIR_GUARD_ENABLED: False}) as session:
@@ -190,7 +190,7 @@ class TestPlannedWindowPeriod:
             facts = session.coordinator.engine_facts(session.now())
             assert facts.outdoor_dew_point_f is None and facts.indoor_dew_point_f is None
             assert session.coordinator._current_classification.windows_recommended is True
-            assert session.coordinator._humid_blocks() is None
+            assert session.coordinator.outdoor_air.humid_blocks() is None
 
 
 class TestInstalls:
@@ -203,7 +203,10 @@ class TestInstalls:
         with _session(first=first) as zone:
             _window_day(zone, "17:05")
             _air(zone, "17:20", outdoor, indoor=indoor, hold_min=16)
-            return zone.coordinator._current_classification.windows_recommended, zone.coordinator._humid_air_verdict()
+            return (
+                zone.coordinator._current_classification.windows_recommended,
+                zone.coordinator.outdoor_air.humid_verdict(),
+            )
 
     def test_two_zones_one_without_indoor_humidity(self):
         """Two zones share the outdoor sensor; zone B has no indoor humidity. Each zone is its own coordinator, as in
@@ -386,7 +389,9 @@ class TestCloseWindowsNotice:
             _air(session, "17:06", HUMID, hold_min=16)
             _go(session, "17:30", {"type": "sensor_open", "entity": WINDOW})
             session.advance_to(_at("17:41"))
-            assert session.coordinator._humid_air_verdict().blocks is True  # humid, open: only away holds it back
+            assert (
+                session.coordinator.outdoor_air.humid_verdict().blocks is True
+            )  # humid, open: only away holds it back
             assert _notices(session) == []
 
     def test_celsius_twin_says_the_dew_point_in_celsius(self):
@@ -517,7 +522,7 @@ class TestNightStrategy:
         coord.config = {"temp_unit": "fahrenheit"}
         coord.hass = None
         coord.timeline._night = {"strategy": ns.plan_night(warm_night()), "reason": "ok"}
-        coord._humid_blocking_dp = lambda now=None: 66.9
+        coord.outdoor_air.humid_blocking_dp = lambda now=None: 66.9
         body, reason = coord.timeline.night_payload()
         assert reason == "ok"
         assert not any(ns._SPECS[o["key"]].windows for o in body["options"])
@@ -541,7 +546,7 @@ def _gate_stub(indoor_dp: float | None, outdoor_dp: float | None, **config: Any)
     c.windows_recommended = True
     coord._current_classification = c
     coord._last_outdoor_temp = 70.0
-    coord._get_indoor_temp = MagicMock(return_value=76.0)
+    coord.readings.indoor_temp = MagicMock(return_value=76.0)
     coord._schedule_planned_window_exit_check = MagicMock()
     coord.config = {"comfort_cool": 75.0, "comfort_heat": 68.0, **config}
     coord.engine_facts = lambda now: EngineFacts(
@@ -589,10 +594,10 @@ class TestWindowsGate:
 
     def test_direction_rule_says_no_on_humid_air(self):
         coord = _gate_stub(55.0, 66.9)
-        coord._learned_swings = lambda: (1.0, 1.0)
+        coord.swing.learned = lambda: (1.0, 1.0)
         assert coord._outdoor_direction_ok(70.0, 76.0, 68.0, 75.0) is False
         dry = _gate_stub(55.0, 45.0)
-        dry._learned_swings = lambda: (1.0, 1.0)
+        dry.swing.learned = lambda: (1.0, 1.0)
         assert dry._outdoor_direction_ok(70.0, 76.0, 68.0, 75.0) is True
 
     @pytest.mark.parametrize(
@@ -842,8 +847,8 @@ class TestEdges:
             raise RuntimeError("facts unavailable")
 
         coord.engine_facts = _boom
-        assert coord._humid_air_verdict() is None
-        assert coord._humid_blocking_dp() is None and coord._humid_blocks() is None
+        assert coord.outdoor_air.humid_verdict() is None
+        assert coord.outdoor_air.humid_blocking_dp() is None and coord.outdoor_air.humid_blocks() is None
         coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
 
@@ -909,7 +914,7 @@ class TestEdges:
             assert c.briefing.regenerate_if_stale() is False  # once per flip
             # A2 (mirror): the guard releases on dry air -> the shown text is rewritten back to a window plan
             _air(session, "18:00", DRY, hold_min=20)
-            assert c._humid_blocks() is None
+            assert c.outdoor_air.humid_blocks() is None
             assert c.briefing.regenerate_if_stale() is True
             assert c.briefing._humid_blocking is False
             assert "humid outside" not in str(c.briefing._short)

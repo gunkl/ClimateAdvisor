@@ -137,7 +137,7 @@ class TestChartColumns:
         coord.chart._row_hold = lambda: {}
         coord.chart._windows_planned = lambda: {}
         coord.chart.humidity = lambda **_kw: {}
-        coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(70.0, None, 70.0)
+        coord.readings.indoor_reading = lambda: IndoorTempReading(70.0, None, 70.0)
         return coord
 
     def test_row_context_carries_the_columns_only_when_configured(self):
@@ -330,8 +330,8 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.observations._pending = {}
     coord._last_outdoor_temp = outdoor
     coord.chart.log = None
-    coord._get_indoor_temp_with_provenance = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
-    coord._get_indoor_temp = MagicMock(return_value=indoor)
+    coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
+    coord.readings.indoor_temp = MagicMock(return_value=indoor)
     coord._any_sensor_open = MagicMock(return_value=False)
     coord.fan.physically_running = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()
@@ -486,7 +486,7 @@ class TestUsualPattern:
         with patch_zone_clock(_dt(now)):
             assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour)]
             later = (_NOW + 3 * hour + timedelta(minutes=5), _NOW + 4 * hour + timedelta(minutes=30))
-            coord._recommended_ventilation_hours = lambda: [later]
+            coord.outdoor_air.recommended_ventilation_hours = lambda: [later]
             assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour), later]
             coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({BYPASS: "off"})))
             assert coord.planned_ventilation_hours(now) == [later]

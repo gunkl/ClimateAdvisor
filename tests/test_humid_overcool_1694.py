@@ -557,13 +557,19 @@ def test_status_view_without_overcool_is_unchanged():
 def test_api_reads_the_notice_only_with_the_option_on():
     from custom_components.climate_advisor.api import _thermostat_never_reports
 
-    on = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: {"text": "x"})
+    on = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: {"text": "x"})
+    )
     assert _thermostat_never_reports(on) is True
-    off = SimpleNamespace(config={}, thermostat_action_notice=lambda: {"text": "x"})
+    off = SimpleNamespace(config={}, thermostat=SimpleNamespace(no_report_notice=lambda: {"text": "x"}))
     assert _thermostat_never_reports(off) is False
-    quiet = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: None)
+    quiet = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: None)
+    )
     assert _thermostat_never_reports(quiet) is False
-    boom = SimpleNamespace(config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat_action_notice=lambda: 1 / 0)
+    boom = SimpleNamespace(
+        config={CONF_HUMID_OVERCOOL_ENABLED: True}, thermostat=SimpleNamespace(no_report_notice=lambda: 1 / 0)
+    )
     assert _thermostat_never_reports(boom) is False
 
 
@@ -596,9 +602,9 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0)
     coord._last_outdoor_temp = 90.0
     coord._any_sensor_open = lambda: False
-    coord._learning_indoor_f = lambda: 77.0
+    coord.learning_pause.indoor_f = lambda: 77.0
     coord.cycles.indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
-    coord._primary_indoor_entity = lambda: ENTITY
+    coord.readings.primary_indoor_entity = lambda: ENTITY
     coord.cycles._collect = lambda closed: None
     coord.automation_engine._fan_active = False
     coord.automation_engine._fan_override_active = False

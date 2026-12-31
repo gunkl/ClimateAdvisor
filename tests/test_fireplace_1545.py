@@ -516,15 +516,15 @@ def test_the_occupant_taking_the_blower_hands_it_over_until_the_fire_ends(fires)
 
 def test_learning_is_masked_for_the_fire_and_its_tail(fires):
     f = fires()
-    assert "fireplace" not in f.coord.learning_exclusion()
+    assert "fireplace" not in f.coord.learning_pause.exclusion()
     f.set_signal(30, "on")
-    assert "fireplace" in f.coord.learning_exclusion()
+    assert "fireplace" in f.coord.learning_pause.exclusion()
     assert f.coord.chart.learn_excl() == ["fireplace"]
     f.room(60, 75.0)
     f.set_signal(90, "off")
-    assert "fireplace" in f.coord.learning_exclusion()  # the room is still 7 F over the hall
+    assert "fireplace" in f.coord.learning_pause.exclusion()  # the room is still 7 F over the hall
     f.room(150, 68.9)
-    assert "fireplace" not in f.coord.learning_exclusion()
+    assert "fireplace" not in f.coord.learning_pause.exclusion()
 
 
 def test_without_a_room_sensor_the_tail_lasts_four_hours(fires):
@@ -532,9 +532,9 @@ def test_without_a_room_sensor_the_tail_lasts_four_hours(fires):
     f.set_signal(30, "on")
     f.set_signal(60, "off")
     f.go(60 + 239)
-    assert "fireplace" in f.coord.learning_exclusion()
+    assert "fireplace" in f.coord.learning_pause.exclusion()
     f.go(60 + 241)
-    assert "fireplace" not in f.coord.learning_exclusion()
+    assert "fireplace" not in f.coord.learning_pause.exclusion()
 
 
 def test_heat_notices_read_the_fire_room(fires):
@@ -601,7 +601,7 @@ def test_an_unavailable_signal_keeps_the_lockout_and_tells_the_household(fires):
     f = fires()
     f.set_signal(30, "on")
     f.set_signal(40, "unavailable")
-    assert f.engine._fireplace_lock is True and "fireplace" in f.coord.learning_exclusion()
+    assert f.engine._fireplace_lock is True and "fireplace" in f.coord.learning_pause.exclusion()
     assert f.coord.current_hold().fireplace
     f.go(50)  # the 5-minute tick after the 5-minute grace
     lost = [n for n in f.notices() if "can't read the fireplace signal" in n]
@@ -655,7 +655,7 @@ def test_restart_mid_fire_rebuilds_the_hold_the_blower_and_the_mask_exactly(fire
         after = session.to_state()
         assert {k: after[k] for k in kept} == {k: before[k] for k in kept}  # signal and room not loaded yet
         assert co.automation_engine._fireplace_lock is True and co.automation_engine._fireplace_circulating is True
-        assert "fireplace" in co.learning_exclusion()
+        assert "fireplace" in co.learning_pause.exclusion()
         assert co.automation_engine.fireplace_hold_active()
         assert co.automation_engine._fan_start_runtime_refusal() == "fireplace on"
         with _sch.installed():
@@ -673,7 +673,7 @@ def test_restored_state_from_before_the_feature_has_no_fireplace(tmp_path):
     co, _fh, _sch, _ev = build_headless_coordinator(config=_config(fireplace_entity=None), skip_startup_coalesce=True)
     assert co.fireplace._session == fp.FireplaceSession()
     assert co.fireplace.status() is None and not co.automation_engine._fireplace_lock
-    assert "fireplace" not in co.learning_exclusion()
+    assert "fireplace" not in co.learning_pause.exclusion()
     assert _fireplace_line(co) == "  fireplace: none configured"
 
 
@@ -692,7 +692,7 @@ def test_two_zones_keep_their_fireplaces_apart():
         scheduler.advance_to(scheduler.now() + timedelta(seconds=5))
         assert a.fireplace._session.active and a.automation_engine._fireplace_lock
         assert not b.fireplace._session.active and not b.automation_engine._fireplace_lock
-        assert "fireplace" in a.learning_exclusion() and "fireplace" not in b.learning_exclusion()
+        assert "fireplace" in a.learning_pause.exclusion() and "fireplace" not in b.learning_pause.exclusion()
         assert b.fireplace.status() is None
 
 

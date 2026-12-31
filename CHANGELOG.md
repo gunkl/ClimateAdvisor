@@ -3,10 +3,15 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.1.25] — 2026-12-31
+## [1.1.26] — 2026-12-31
 
 ### Fixed
 - **#2151: Pre-heating before a high-cost period no longer sends the same temperature to a Netatmo thermostat every 5 minutes.** It is now sent when pre-heating starts and confirmed every 30 minutes, so far fewer requests go to Netatmo. Your usual temperature also comes back as soon as the high-cost period starts, instead of up to 30 minutes later. The same goes for other heat-only thermostats that stay in Auto while they hold a temperature.
+
+## [1.1.25] — 2026-12-31
+
+### Internal
+- **#2153: Sensor readings, outdoor air, learning pauses, comfort score and the day's record have their own files.** They were part of `coordinator.py`, which is 2,155 lines shorter. Nothing changes in how your home is heated or cooled.
 
 ## [1.1.24] — 2026-12-30
 

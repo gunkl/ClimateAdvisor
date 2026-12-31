@@ -289,11 +289,11 @@ class TestCoordinator:
         c = _off_coord()
         c.tou.async_check_period = AsyncMock(return_value=False)
         c._emit_event = MagicMock()
-        c._get_indoor_temp = MagicMock(return_value=63.0)
+        c.readings.indoor_temp = MagicMock(return_value=63.0)
         with patch(_NOW, return_value=IN_WINDOW):
             asyncio.run(c.tou._async_edge_backstop())  # 63 °F: not there yet
             c._emit_event.assert_not_called()
-            c._get_indoor_temp.return_value = 61.4
+            c.readings.indoor_temp.return_value = 61.4
             asyncio.run(c.tou._async_edge_backstop())
             asyncio.run(c.tou._async_edge_backstop())  # the same period: once
         ((event, payload),) = [call.args for call in c._emit_event.call_args_list]
@@ -309,13 +309,13 @@ class TestCoordinator:
     def test_cooling_mirror_and_nothing_outside_an_off_period(self):
         c = _off_coord("cool")
         c._emit_event = MagicMock()
-        c._get_indoor_temp = MagicMock(return_value=85.6)
+        c.readings.indoor_temp = MagicMock(return_value=85.6)
         with patch(_NOW, return_value=IN_WINDOW):
             c.tou._note_floor_reached()
         assert c._emit_event.call_args.args[1]["limit_f"] == 86.0
         c = _off_coord()
         c._emit_event = MagicMock()
-        c._get_indoor_temp = MagicMock(return_value=50.0)
+        c.readings.indoor_temp = MagicMock(return_value=50.0)
         with patch(_NOW, return_value=MON.replace(hour=20)):
             c.tou._note_floor_reached()
         c._emit_event.assert_not_called()
@@ -437,7 +437,7 @@ def test_a_floor_reached_record_without_its_temperature_uses_the_fallback_label(
 def test_no_floor_reached_record_on_a_day_with_no_direction_or_without_a_reading():
     c = _off_coord()
     c._emit_event = MagicMock()
-    c._get_indoor_temp = MagicMock(return_value=None)
+    c.readings.indoor_temp = MagicMock(return_value=None)
     with patch(_NOW, return_value=IN_WINDOW):
         c.tou._note_floor_reached()  # no indoor reading
         c._current_classification = _classification("off")

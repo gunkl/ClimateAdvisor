@@ -248,7 +248,7 @@ class BlowerBalanceLive:
 
     def _main_f(self) -> float | None:
         try:
-            value = self._co._get_indoor_temp_with_provenance().primary_value
+            value = self._co.readings.indoor_reading().primary_value
         except Exception:  # noqa: BLE001 - an unreadable main sensor: no spread
             return None
         return float(value) if isinstance(value, (int, float)) else None

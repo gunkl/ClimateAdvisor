@@ -957,7 +957,7 @@ class TestCoordinatorWiring:
         ae.comfort_family_temperature_check = AsyncMock()
         ae.remote_offset_check = AsyncMock()
         coord.automation_engine = ae
-        coord._get_indoor_temp = MagicMock(return_value=64.0)
+        coord.readings.indoor_temp = MagicMock(return_value=64.0)
         coord.sensor_health.refresh = MagicMock()
         coord._startup_coalesce_active = False  # steady state (#1194 b: the loop is silent while coalescing)
         coord._last_outdoor_temp = 50.0
@@ -975,9 +975,9 @@ class TestCoordinatorWiring:
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         cls = mod.ClimateAdvisorCoordinator
         coord = object.__new__(cls)
-        coord._equipment_last_active = None
+        coord.day_record.equipment_last_active = None
         coord.automation_engine = MagicMock()
-        coord._note_equipment_activity("heating", "idle")
+        coord.day_record.note_equipment_activity("heating", "idle")
         coord.automation_engine.note_remote_offset_actuation.assert_called_once()
         assert coord.automation_engine.note_remote_offset_actuation.call_args[0][0] == "heat"
 

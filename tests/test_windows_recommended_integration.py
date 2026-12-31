@@ -555,7 +555,7 @@ def _make_gate_coord_stub(
 
     coord._current_classification = cls_obj
     coord._last_outdoor_temp = outdoor_temp
-    coord._get_indoor_temp = MagicMock(return_value=indoor)
+    coord.readings.indoor_temp = MagicMock(return_value=indoor)
     coord._schedule_planned_window_exit_check = MagicMock()
     coord.config = {
         "comfort_cool": comfort_cool,

@@ -324,10 +324,10 @@ def _coord(attrs: dict, state: str = "heat"):
     c._st = types.SimpleNamespace(state=state, attributes=dict(attrs))
     c.hass.states.get.side_effect = lambda eid: c._st if eid == "climate.t" else None
     c.config = {"climate_entity": "climate.t"}
-    c._thermostat_profiles = ThermostatProfileStore()
-    c._thermostat_profile_last_ts = None
-    c._thermostat_profile_logged = None
-    c._hvac_report_watch = {}
+    c.thermostat._profiles = ThermostatProfileStore()
+    c.thermostat._last_ts = None
+    c.thermostat._logged = None
+    c.thermostat._report_watch = {}
     c.automation_engine = MagicMock()
     c.automation_engine._get_thermostat_capabilities.return_value = types.SimpleNamespace(
         modes=("heat", "cool", "off"),
@@ -337,14 +337,14 @@ def _coord(attrs: dict, state: str = "heat"):
         supports_dual_setpoint=False,
     )
     c._identity = ThermostatIdentity("device:a", "Honeywell", "T6 Pro")
-    c._thermostat_identity = lambda entity: c._identity
+    c.thermostat._identity = lambda entity: c._identity
     return c
 
 
 def _ticks(c, n: int, *, start: datetime, step_min: float = 5.0):
     for k in range(n):
         with patch(_NOW, return_value=start + timedelta(minutes=step_min * k)):
-            c._tick_thermostat_profile()
+            c.thermostat.tick_profile()
 
 
 class TestCoordinatorTick:
@@ -355,7 +355,7 @@ class TestCoordinatorTick:
         _ticks(c, 13, start=self.T0)  # 60 minutes of "fan" while Low
         c._st.attributes.update(fan_mode="Auto low", hvac_action="idle")
         _ticks(c, 13, start=self.T0 + timedelta(hours=2))
-        p = c._fan_profile()
+        p = c.thermostat.fan_profile()
         assert p.info["Low"].source == "observed" and p.info["Low"].role is FanRole.ON
         assert p.info["Auto low"].source == "observed"
         assert p.status == "verified"
@@ -364,14 +364,14 @@ class TestCoordinatorTick:
     def test_heating_minutes_are_not_fan_evidence(self):
         c = _coord({"fan_modes": T6, "fan_mode": "Auto low", "hvac_action": "heating"})
         _ticks(c, 30, start=self.T0)
-        assert c._thermostat_profiles.active.evidence == {}
+        assert c.thermostat._profiles.active.evidence == {}
 
     def test_a_thermostat_without_hvac_action_stays_unverified(self):
         c = _coord({"fan_modes": T6, "fan_mode": "Low"})
         _ticks(c, 30, start=self.T0)
-        p = c._fan_profile()
+        p = c.thermostat.fan_profile()
         assert p.status == "unverified" and p.reports_hvac_action is False
-        assert c._thermostat_profiles.active.evidence == {}
+        assert c.thermostat._profiles.active.evidence == {}
 
     def test_unavailable_gap_is_not_credited(self):
         c = _coord({"fan_modes": T6, "fan_mode": "Low", "hvac_action": "fan"})
@@ -380,11 +380,11 @@ class TestCoordinatorTick:
         _ticks(c, 1, start=self.T0 + timedelta(minutes=5))
         c._st.state = "heat"
         _ticks(c, 1, start=self.T0 + timedelta(hours=3))
-        assert c._thermostat_profiles.active.evidence.get("Low") is None
+        assert c.thermostat._profiles.active.evidence.get("Low") is None
 
     def test_profile_logged_once_per_change_and_a_warning_when_blocked(self):
         c = _coord({"fan_modes": ["Smart", "Boost"], "fan_mode": "Smart", "hvac_action": "heating"})
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as log:
+        with patch("custom_components.climate_advisor.thermostat_profile_live._LOGGER") as log:
             _ticks(c, 5, start=self.T0)
         profile_lines = [a for a in log.info.call_args_list if a.args[0].startswith("Thermostat profile:")]
         assert len(profile_lines) == 1
@@ -397,18 +397,18 @@ class TestCoordinatorTick:
         _ticks(c, 13, start=self.T0)
         c._identity = ThermostatIdentity("device:b", "ecobee", "Smart Thermostat")
         c._st.attributes.update(fan_modes=["auto", "on"], fan_mode="auto")
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as log:
+        with patch("custom_components.climate_advisor.thermostat_profile_live._LOGGER") as log:
             _ticks(c, 1, start=self.T0 + timedelta(hours=2))
         assert any(a.args[0].startswith("Thermostat changed") for a in log.warning.call_args_list)
-        assert c._fan_profile().status == "unverified"
-        assert c.thermostat_profile_diagnostics()["archived_devices"][0]["device"] == "Honeywell T6 Pro"
+        assert c.thermostat.fan_profile().status == "unverified"
+        assert c.thermostat.diagnostics()["archived_devices"][0]["device"] == "Honeywell T6 Pro"
 
     def test_diagnostics_payload_and_text(self):
         from custom_components.climate_advisor.diagnostic_snapshot import render_diagnostic_snapshot_text
 
         c = _coord({"fan_modes": T6, "fan_mode": "Low", "hvac_action": "fan"})
         _ticks(c, 13, start=self.T0)
-        d = c.thermostat_profile_diagnostics()
+        d = c.thermostat.diagnostics()
         assert d["device"] == "Honeywell T6 Pro"
         assert d["fan"]["off_value"] == "Auto low" and d["fan"]["on_value"] == "Low"
         assert d["capabilities"]["supports_heat"] is True
@@ -423,23 +423,23 @@ class TestCoordinatorTick:
         entry = types.SimpleNamespace(device_id="dev1")
         device = types.SimpleNamespace(manufacturer="Honeywell", model="T6 Pro")
         with (
-            patch("custom_components.climate_advisor.coordinator.er.async_get") as er_get,
-            patch("custom_components.climate_advisor.coordinator.dr.async_get") as dr_get,
+            patch("custom_components.climate_advisor.thermostat_profile_live.er.async_get") as er_get,
+            patch("custom_components.climate_advisor.thermostat_profile_live.dr.async_get") as dr_get,
         ):
             er_get.return_value.async_get.return_value = entry
             dr_get.return_value.async_get.return_value = device
-            ident = ClimateAdvisorCoordinator._thermostat_identity(c, "climate.t")
+            ident = c.thermostat._identity("climate.t")
             assert ident == ThermostatIdentity("device:dev1", "Honeywell", "T6 Pro")
             er_get.return_value.async_get.return_value = None
-            assert ClimateAdvisorCoordinator._thermostat_identity(c, "climate.t").fingerprint == "entity:climate.t"
+            assert c.thermostat._identity("climate.t").fingerprint == "entity:climate.t"
             er_get.side_effect = RuntimeError("registry not ready")
-            assert ClimateAdvisorCoordinator._thermostat_identity(c, "climate.t").fingerprint == "entity:climate.t"
+            assert c.thermostat._identity("climate.t").fingerprint == "entity:climate.t"
 
     def test_promise_journal_stamps_a_t6_low_as_a_fan_start(self):
         c = _coord({"fan_modes": T6, "fan_mode": "Auto low"})
         c.watch._journal = MagicMock()
         c._automation_enabled = True
-        c._get_indoor_temp = lambda: None
+        c.readings.indoor_temp = lambda: None
         c.config["temp_unit"] = "fahrenheit"
         c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Low"}, "x")
         c.watch.observe_command("climate", "set_fan_mode", {"fan_mode": "Auto low"}, "x")
@@ -465,7 +465,6 @@ def test_learned_profile_survives_the_state_file_round_trip():
     """#1568: a restart (or a release) never re-learns from scratch -- the real save and restore code paths."""
     import asyncio
 
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
     from tests.test_coordinator_health import _make_restore_coord_stub
     from tests.test_promise_wiring import TestPersistence
 
@@ -474,7 +473,7 @@ def test_learned_profile_survives_the_state_file_round_trip():
     learned.record("Low", fan=True, minutes=60)
     learned.record("Auto low", fan=False, minutes=60)
     with (
-        patch.object(ClimateAdvisorCoordinator, "_thermostat_profiles", learned, create=True),
+        patch("custom_components.climate_advisor.thermostat_profile_live.ThermostatProfileStore", lambda: learned),
         patch(_NOW, return_value=datetime(2026, 11, 14, tzinfo=UTC)),
     ):
         saved = TestPersistence()._state({})
@@ -482,7 +481,7 @@ def test_learned_profile_survives_the_state_file_round_trip():
 
     coord = _make_restore_coord_stub(saved)
     asyncio.run(coord.async_restore_state())
-    restored = coord._thermostat_profiles
+    restored = coord.thermostat._profiles
     assert isinstance(restored, ThermostatProfileStore)
     assert restored.fan_profile(T6).status == "verified"
 
@@ -537,8 +536,8 @@ def test_h1_ca_never_starts_a_blower_it_cannot_stop_through_the_real_engine():
 def test_h2_fan_only_time_teaches_nothing():
     c = _coord({"fan_modes": ["auto", "on"], "fan_mode": "auto", "hvac_action": "fan"}, state="fan_only")
     _ticks(c, 30, start=TestCoordinatorTick.T0)
-    assert c._thermostat_profiles.active.evidence == {}
-    assert c._fan_profile().off_value == "auto"
+    assert c.thermostat._profiles.active.evidence == {}
+    assert c.thermostat.fan_profile().off_value == "auto"
 
 
 def test_m1_idle_reports_cannot_demote_an_on_mode_on_a_thermostat_that_never_reports_its_blower():
@@ -552,7 +551,7 @@ def test_m1_through_the_tick_idle_with_fan_on_keeps_on():
     """An integration that says 'idle' while its continuous fan runs (and never says 'fan') keeps 'on' working."""
     c = _coord({"fan_modes": ["auto", "on"], "fan_mode": "on", "hvac_action": "idle"})
     _ticks(c, 30, start=TestCoordinatorTick.T0)
-    p = c._fan_profile()
+    p = c.thermostat.fan_profile()
     assert p.on_value == "on" and p.reports_fan is False
     assert is_thermostat_fan_physically_active("on", "idle", profile=p) is True
 
@@ -578,9 +577,9 @@ def test_l3_a_non_string_device_id_falls_back_to_the_entity():
 
     c = object.__new__(ClimateAdvisorCoordinator)
     c.hass = MagicMock()
-    with patch("custom_components.climate_advisor.coordinator.er.async_get") as er_get:
+    with patch("custom_components.climate_advisor.thermostat_profile_live.er.async_get") as er_get:
         er_get.return_value.async_get.return_value = types.SimpleNamespace(device_id=MagicMock())
-        assert ClimateAdvisorCoordinator._thermostat_identity(c, "climate.t").fingerprint == "entity:climate.t"
+        assert c.thermostat._identity("climate.t").fingerprint == "entity:climate.t"
 
 
 def test_reports_fan_survives_a_restart():

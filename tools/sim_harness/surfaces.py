@@ -547,7 +547,7 @@ def read_cards(session: Any) -> list[str]:
         "automation_status": lambda: coord.status.automation_status(),
         "next_automation_action": lambda: coord.status.next_automation_action(c),
         "next_action": lambda: coord.status.next_action(
-            c, indoor_temp=coord._get_indoor_temp(), outdoor_temp=None, ae=session.engine
+            c, indoor_temp=coord.readings.indoor_temp(), outdoor_temp=None, ae=session.engine
         ),
     }
     for name, fn in calls.items():

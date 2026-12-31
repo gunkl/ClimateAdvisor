@@ -2,7 +2,7 @@
 
 Covers:
   - unit_key_from_attr() mapping table
-  - Issue #968/#1018 climate-entity unit check (_check_climate_unit): errors when the
+  - Issue #968/#1018 climate-entity unit check (readings.check_climate_unit): errors when the
     thermostat's reported unit differs from the configured unit; latched once checkable
   - _build_state_dict() persists "temp_unit"
   - async_restore_state(): same-day readings (temp history, pred archive, classification)
@@ -43,6 +43,7 @@ from custom_components.climate_advisor.weather_live import WeatherLive
 pytestmark = pytest.mark.unit_sensitive
 
 _COORD_LOGGER = "custom_components.climate_advisor.coordinator"
+_READINGS_LOGGER = "custom_components.climate_advisor.readings_live"  # the unit check
 _FIXED_NOW = datetime(2026, 10, 6, 12, 0, 0)
 _TODAY_STR = _FIXED_NOW.strftime("%Y-%m-%d")
 # Issue #1359: the restore now drops pred_archive entries older than 7 days. The old keys 8/9 (1970 epoch) were
@@ -114,7 +115,7 @@ class TestUnitMismatch:
 
 
 def _make_climate_coord(configured: str, state, *, with_latch_attr: bool = True):
-    """Stub coordinator exposing the real _check_climate_unit; ``state`` may be a list
+    """Stub coordinator exposing the real readings.check_climate_unit; ``state`` may be a list
     of successive states returned by hass.states.get (last one repeats)."""
     cls = _get_coordinator_class()
     coord = object.__new__(cls)
@@ -130,8 +131,8 @@ def _make_climate_coord(configured: str, state, *, with_latch_attr: bool = True)
     coord.hass = MagicMock()
     coord.hass.states.get = _get
     if with_latch_attr:
-        coord._climate_unit_checked = False
-    coord._check = types.MethodType(cls._check_climate_unit, coord)
+        coord.readings._climate_unit_checked = False
+    coord._check = coord.readings.check_climate_unit
     return coord
 
 
@@ -143,29 +144,29 @@ def _cstate(raw="__absent__", state="heat"):
 
 
 def _climate_errors(caplog) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR and r.name == _COORD_LOGGER]
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR and r.name == _READINGS_LOGGER]
 
 
 class TestClimateUnitCheck:
-    """Real _check_climate_unit (Issues #968/#1018): thermostat unit must equal config."""
+    """Real readings.check_climate_unit (Issues #968/#1018): thermostat unit must equal config."""
 
     @pytest.mark.parametrize(("configured", "raw"), [("celsius", "°C"), ("celsius", "C"), ("fahrenheit", "°F")])
     def test_matching_unit_silent(self, caplog, configured, raw):
         coord = _make_climate_coord(configured, _cstate(raw))
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         assert _climate_errors(caplog) == []
 
     def test_absent_attribute_silent_and_latches(self, caplog):
         coord = _make_climate_coord("fahrenheit", _cstate())
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         assert _climate_errors(caplog) == []
-        assert coord._climate_unit_checked is True
+        assert coord.readings._climate_unit_checked is True
 
     def test_celsius_config_fahrenheit_thermostat_errors(self, caplog):
         coord = _make_climate_coord("celsius", _cstate("°F"))
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         msgs = _climate_errors(caplog)
         assert len(msgs) == 1
@@ -174,7 +175,7 @@ class TestClimateUnitCheck:
 
     def test_fahrenheit_config_celsius_thermostat_errors(self, caplog):
         coord = _make_climate_coord("fahrenheit", _cstate("°C"))
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         msgs = _climate_errors(caplog)
         assert len(msgs) == 1
@@ -183,41 +184,41 @@ class TestClimateUnitCheck:
 
     def test_unrecognised_unit_errors(self, caplog):
         coord = _make_climate_coord("fahrenheit", _cstate("K"))
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         assert len(_climate_errors(caplog)) == 1
 
     def test_missing_entity_does_not_latch_then_checks_when_available(self, caplog):
         coord = _make_climate_coord("celsius", [None, _cstate("°F")])
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
-            assert coord._climate_unit_checked is False
+            assert coord.readings._climate_unit_checked is False
             assert _climate_errors(caplog) == []
             coord._check()
-        assert coord._climate_unit_checked is True
+        assert coord.readings._climate_unit_checked is True
         assert len(_climate_errors(caplog)) == 1
 
     @pytest.mark.parametrize("st", ["unavailable", "unknown"])
     def test_unavailable_state_does_not_latch(self, caplog, st):
         coord = _make_climate_coord("celsius", [_cstate("°F", state=st), _cstate("°F")])
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
-            assert coord._climate_unit_checked is False
+            assert coord.readings._climate_unit_checked is False
             assert _climate_errors(caplog) == []
             coord._check()
         assert len(_climate_errors(caplog)) == 1
 
     def test_latched_second_call_silent(self, caplog):
         coord = _make_climate_coord("celsius", _cstate("°F"))
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
             coord._check()
         assert len(_climate_errors(caplog)) == 1
 
     def test_stub_without_latch_attribute_works(self, caplog):
         coord = _make_climate_coord("celsius", _cstate("°F"), with_latch_attr=False)
-        assert not hasattr(coord, "_climate_unit_checked")
-        with caplog.at_level(logging.ERROR, logger=_COORD_LOGGER):
+        assert coord.readings._climate_unit_checked is False  # the part's own default
+        with caplog.at_level(logging.ERROR, logger=_READINGS_LOGGER):
             coord._check()
         assert len(_climate_errors(caplog)) == 1
 
@@ -250,7 +251,7 @@ def _make_coordinator(unit: str):
     coord._event_log = []
     coord.observations._rejection_log = {}
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.briefing._sent_today = False
@@ -279,7 +280,7 @@ def _make_coordinator(unit: str):
     coord.automation_engine = ae
     coord._build_state_dict = types.MethodType(cls._build_state_dict, coord)
     coord._emit_event = types.MethodType(cls._emit_event, coord)
-    coord._get_indoor_temp = MagicMock(return_value=72.0)  # read by _emit_event when config is set
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)  # read by _emit_event when config is set
     coord.async_restore_state = types.MethodType(cls.async_restore_state, coord)
     return coord
 
@@ -426,8 +427,8 @@ class TestRestoreUnitChange:
         assert coord._pred_archive == {}
         assert coord._current_classification is None
         # Kept
-        assert coord._today_record is not None
-        assert coord._today_record.day_type == "warm"
+        assert coord.day_record.record is not None
+        assert coord.day_record.record.day_type == "warm"
         assert coord._occupancy_mode == "away"
         assert any(e["type"] == "earlier" for e in coord._event_log)
         # Warning content
@@ -539,8 +540,8 @@ def _make_forecast_coord(*, unit: str, attrs: dict, outdoor_f: float = 65.0, his
     coord.weather._unit_checked = False
     coord.weather.unit_info = None
     coord.weather._fetch_daily = AsyncMock(return_value=forecast or [])
-    coord._get_outdoor_temp = MagicMock(return_value=outdoor_f)
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=outdoor_f)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.learning = MagicMock()
     coord.learning.get_weather_bias = MagicMock(return_value={"confidence": "none"})
     return coord
@@ -642,7 +643,7 @@ class TestWeatherUnitMismatch:
             "fan_remote_timer_ends": None,
             "fan_remote_speed": None,
         }
-        coord.get_thermostat_fan_only_runtime_today = lambda: 0.0
+        coord.day_record.thermostat_fan_only_runtime_today = lambda: 0.0
         coord.observations.pipeline_summary = lambda: {}
         return types.MethodType(cls.get_debug_state, coord)()
 

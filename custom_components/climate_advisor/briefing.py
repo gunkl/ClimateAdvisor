@@ -671,7 +671,7 @@ def generate_briefing_msg(
             (None), the sanity check cannot rule anything out and the reason is trusted
             as computed (unchanged prior behavior).
         overnight_heat_engaged: Issue #948 (Root Cause 1) — real runtime signal
-            (``coordinator.get_hvac_runtime_today() > 0``) gating the MILD-day "I
+            (``coordinator.day_record.hvac_runtime_today() > 0``) gating the MILD-day "I
             warmed to X before sunrise" claim and the WARM-day "HVAC is off this
             morning." claim, so neither is asserted unless heat actually ran
             overnight. Threaded identically into both ``_mild_day_plan()`` and
@@ -1690,7 +1690,7 @@ def _mild_day_msg(
     "I warmed to X before sunrise" regardless of whether heat ever actually ran
     — a house that coasts at comfort_heat purely on thermal mass has zero HVAC
     runtime, making that claim false. ``overnight_heat_engaged`` (real runtime
-    signal, ``coordinator.get_hvac_runtime_today() > 0``) gates which opening
+    signal, ``coordinator.day_record.hvac_runtime_today() > 0``) gates which opening
     line renders. Default True preserves prior behavior for callers that don't
     pass the signal (e.g. direct/standalone calls, older tests).
 

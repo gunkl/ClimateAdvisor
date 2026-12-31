@@ -19,7 +19,6 @@ import importlib
 import json
 import logging
 import re
-import types
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -41,6 +40,7 @@ from custom_components.climate_advisor.comfort_family_fsm import (
     ComfortFamilyState,
 )
 from custom_components.climate_advisor.comfort_family_fsm import transition as fsm_transition
+from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
@@ -159,14 +159,14 @@ def _bare_coordinator(engine: AutomationEngine):
     cls = _coordinator_class()
     coord = object.__new__(cls)
     coord.automation_engine = engine
-    coord._note_equipment_activity = types.MethodType(cls._note_equipment_activity, coord)
+    coord.day_record = DayRecordLive(coord)
     return coord
 
 
 def _stamp_ran(engine: AutomationEngine, direction: str, ago_min: float, now: datetime = _T0) -> None:
     """Record that the ``direction`` equipment ran ``ago_min`` ago through the REAL coordinator writer."""
     action = "cooling" if direction == "cool" else "heating"
-    _bare_coordinator(engine)._note_equipment_activity(action, now=now - timedelta(minutes=ago_min))
+    _bare_coordinator(engine).day_record.note_equipment_activity(action, now=now - timedelta(minutes=ago_min))
 
 
 def _apply(engine: AutomationEngine, clock: _Clock, day: str, indoor: float | None = None) -> None:

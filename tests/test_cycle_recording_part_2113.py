@@ -55,7 +55,7 @@ def test_a_zone_without_its_files_records_nothing_and_still_starts_and_stops(tmp
 def test_a_thermostat_whose_setpoint_cannot_be_read_costs_one_event_not_the_recorder(rig, monkeypatch):
     cycles = rig.c.cycles
     with monkeypatch.context() as m:
-        m.setattr(rig.c, "_read_thermostat_setpoint_f", _broken)
+        m.setattr(rig.c.readings, "setpoint_in_state", _broken)
         cycles.thermostat_event(_state(action="idle"), _state(), False, True)
         cycles.start_midrun("heat", _state())
         assert cycles.recorder.open_modes == []
@@ -132,9 +132,9 @@ def test_cancel_refit_stops_a_running_refit_only(rig):
 def test_paused_learning_keeps_the_waiting_runs(rig):
     cycles = rig.c.cycles
     cycles._pending = {"heat": {"n": 5, "eligible": 5}}
-    rig.c._learning_fits_blocked = lambda: True
+    rig.c.learning_pause.fits_blocked = lambda: True
     assert cycles._refit_due_modes(_T0.timestamp()) == []
-    rig.c._learning_fits_blocked = lambda: False
+    rig.c.learning_pause.fits_blocked = lambda: False
     assert cycles._refit_due_modes(_T0.timestamp()) == ["heat"]
     assert cycles._pending == {"heat": {"n": 5, "eligible": 5}}
 

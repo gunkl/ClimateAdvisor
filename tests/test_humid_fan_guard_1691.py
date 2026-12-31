@@ -30,9 +30,14 @@ from custom_components.climate_advisor.const import (
     CONF_HUMID_AIR_GUARD_ENABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
+    HUMIDITY_MEDIAN_WINDOW_MINUTES,
 )
 from custom_components.climate_advisor.engine_inputs import StaticEngineInputs
-from custom_components.climate_advisor.humidity_facts import HUMID_AIR_REASON_CEILING, HUMID_AIR_REASON_WETTER
+from custom_components.climate_advisor.humidity_facts import (
+    HUMID_AIR_REASON_CEILING,
+    HUMID_AIR_REASON_WETTER,
+    DewPointHistory,
+)
 from custom_components.climate_advisor.nat_vent_gate import (
     FORECAST_PEAK_ABOVE_THRESHOLD,
     HUMID_AIR,
@@ -410,11 +415,12 @@ class TestReviewFixes:
         with scheduler.installed():
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 67.0))
             engine._humid_skip_reported = True  # a refusal was reported earlier in this spell
-            coord._sample_humidity_facts(scheduler.now())
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert engine._humid_skip_reported is True  # ceiling latch on: still the same spell
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 50.0))
-            coord._dew_point_history = None  # a fresh window: the dry reading alone
-            coord._sample_humidity_facts(scheduler.now())
+            # a fresh window: the dry reading alone
+            coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
+            coord.outdoor_air.sample_humidity(scheduler.now())
             assert engine._humid_skip_reported is False  # no latch on: the spell is over
 
     def test_status_line_only_when_a_fan_could_start(self):

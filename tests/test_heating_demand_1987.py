@@ -186,7 +186,7 @@ def _coordinator(modes_unknown=False, **kw):
         current_classification=None,  # active_thresholds_for() then reads the configured edges
         v4=SimpleNamespace(store=SimpleNamespace(v4_model=model), thermostat_modes_unknown=lambda: modes_unknown),
         _last_outdoor_temp=30.0,
-        _get_indoor_temp=lambda: 70.0,
+        readings=SimpleNamespace(indoor_temp=lambda: 70.0),
         _any_sensor_settled_open=lambda: False,
         fireplace=SimpleNamespace(burning=False),
         zone_service=lambda: zc.FULL_SERVICE,
@@ -229,7 +229,7 @@ def test_an_unlearned_fit_is_empty_with_the_reason():
 
 
 def test_a_window_or_a_fire_keeps_the_last_number():
-    c = _coordinator(_any_sensor_settled_open=lambda: True, _get_indoor_temp=lambda: 62.0)
+    c = _coordinator(_any_sensor_settled_open=lambda: True, readings=SimpleNamespace(indoor_temp=lambda: 62.0))
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_WINDOW, 2.1)
     c = _coordinator(fireplace=SimpleNamespace(burning=True))
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_FIRE, 2.1)
@@ -243,8 +243,8 @@ def test_heating_locked_out_reads_zero_unless_the_safety_release_runs_it():
 
 
 def test_no_reading_or_a_fault_is_empty():
-    assert _now(_coordinator(_get_indoor_temp=lambda: None)).reason == hd.REASON_NO_READING
-    assert _now(_coordinator(_get_indoor_temp=MagicMock(side_effect=RuntimeError))).percent is None
+    assert _now(_coordinator(readings=SimpleNamespace(indoor_temp=lambda: None))).reason == hd.REASON_NO_READING
+    assert _now(_coordinator(readings=SimpleNamespace(indoor_temp=MagicMock(side_effect=RuntimeError)))).percent is None
 
 
 def test_only_a_zone_that_can_heat_gets_the_sensor():

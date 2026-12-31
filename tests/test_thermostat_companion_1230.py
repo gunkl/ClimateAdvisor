@@ -99,7 +99,7 @@ def _coordinator(states, companion, *, source, setting, sleep_on, unit="fahrenhe
         "temp_unit": unit,
         "thermostat_companion_sensor": setting,
     }
-    coord._companion = companion
+    coord.readings.companion = companion
     coord._sleep_on = sleep_on
     return coord
 
@@ -125,11 +125,11 @@ def _both_readings(states, entities, *, source, setting, sleep_on, unit="fahrenh
     coord = _coordinator(states, companion, source=source, setting=setting, sleep_on=sleep_on, unit=unit)
     engine = _engine(states, companion, source=source, setting=setting, sleep_on=sleep_on, unit=unit)
     with (
-        patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=sleep_on),
+        patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep_on),
         patch("custom_components.climate_advisor.automation._in_sleep_window", return_value=sleep_on),
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
-        return coord._get_indoor_temp_with_provenance(), engine._get_indoor_reading(), engine._get_indoor_temp_f()
+        return coord.readings.indoor_reading(), engine._get_indoor_reading(), engine._get_indoor_temp_f()
 
 
 def _expected(source, comp, climate_attr, setting, sleep_on):
@@ -318,7 +318,7 @@ class TestFunnel:
     def _tick(self, coord, caplog, now=NOW):
         caplog.clear()
         with (
-            patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
+            patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False),
             patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=False),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", MagicMock()),
@@ -406,17 +406,17 @@ def test_swing_resolution_and_primary_entity_follow_the_companion():
     states = _states(69, "fine")
     coord = _coordinator(states, CompanionSensors((COMP,)), source="climate_fallback", setting="auto", sleep_on=False)
     with (
-        patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
+        patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False),
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
-        assert coord._primary_indoor_entity() == COMP
+        assert coord.readings.primary_indoor_entity() == COMP
         assert coord.swing._reading_resolution_f() == 0.0
     off = _coordinator(states, CompanionSensors((COMP,)), source="climate_fallback", setting="off", sleep_on=False)
     with (
-        patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=False),
+        patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=False),
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
-        assert off._primary_indoor_entity() == CLIMATE
+        assert off.readings.primary_indoor_entity() == CLIMATE
         assert off.swing._reading_resolution_f() == 1.0
 
 
@@ -603,16 +603,16 @@ class TestPersistence1775:
     def _coord(self, companion, config=None):
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = config or {"climate_entity": CLIMATE}
-        coord._companion = companion
+        coord.readings.companion = companion
         return coord
 
     def test_restart_with_persisted_latch_uses_the_companion_at_once(self):
         before = CompanionSensors((COMP,))
         _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("68.54")}, before)
-        saved = self._coord(before)._companion_proven_to_dict()
+        saved = self._coord(before).readings.to_state()
         assert saved == {COMP: CLIMATE}
         after = CompanionSensors((COMP,))  # a restart: fresh object
-        self._coord(after)._restore_companion_proven(saved)
+        self._coord(after).readings.restore(saved)
         # The companion reads a whole number, the thermostat is whole: no proof evidence in this reading at all.
         r = _resolve({CLIMATE: _state("heat", {"current_temperature": 69}), COMP: _state("69.0")}, after)
         assert (r.value, r.companion_entity) == (69.0, COMP)
@@ -626,22 +626,22 @@ class TestPersistence1775:
     def test_old_state_without_the_key_loads(self):
         companion = CompanionSensors((COMP,))
         coord = self._coord(companion)
-        coord._restore_companion_proven(None)
-        coord._restore_companion_proven("garbage")
+        coord.readings.restore(None)
+        coord.readings.restore("garbage")
         assert not companion.proven
 
     def test_other_thermostat_or_removed_companion_is_dropped(self):
         companion = CompanionSensors((COMP,))
-        self._coord(companion)._restore_companion_proven({COMP: "climate.other", 5: CLIMATE})
+        self._coord(companion).readings.restore({COMP: "climate.other", 5: CLIMATE})
         assert not companion.proven
         companion.proven.add(COMP)
         companion.entities = (COMP2,)  # COMP removed from the device
-        assert self._coord(companion)._companion_proven_to_dict() == {COMP: CLIMATE}  # no discovery has run yet: kept
+        assert self._coord(companion).readings.to_state() == {COMP: CLIMATE}  # no discovery has run yet: kept
         companion.discovered = True
-        assert self._coord(companion)._companion_proven_to_dict() == {}
+        assert self._coord(companion).readings.to_state() == {}
         companion.entities = ()  # a discovery that ran and found nothing prunes too
         companion.proven.add(COMP)
-        assert self._coord(companion)._companion_proven_to_dict() == {}
+        assert self._coord(companion).readings.to_state() == {}
 
 
 class TestDiscoveredGate1775:
@@ -650,7 +650,7 @@ class TestDiscoveredGate1775:
         coord.hass = MagicMock()
         coord.hass.is_running = running
         coord.config = {"climate_entity": CLIMATE}
-        coord._companion = CompanionSensors()
+        coord.readings.companion = CompanionSensors()
         return coord
 
     @pytest.mark.parametrize(
@@ -658,6 +658,8 @@ class TestDiscoveredGate1775:
     )
     def test_empty_discovery_counts_only_once_ha_is_running(self, running, found, expected):
         coord = self._coord(running)
-        with patch("custom_components.climate_advisor.coordinator.discover_companion_temp_sensors", return_value=found):
-            coord._companion_temp_sensors()
-        assert coord._companion.discovered is expected
+        with patch(
+            "custom_components.climate_advisor.readings_live.discover_companion_temp_sensors", return_value=found
+        ):
+            coord.readings.companion_temp_sensors()
+        assert coord.readings.companion.discovered is expected

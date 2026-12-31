@@ -485,7 +485,7 @@ class ClimateAdvisorComplianceSensor(ClimateAdvisorBaseSensor):
         data = self.coordinator.data or {}
         suggestions = data.get(ATTR_LEARNING_SUGGESTIONS, [])
         suggestion_msgs = [m for m in (data.get(ATTR_LEARNING_SUGGESTION_MSGS) or []) if isinstance(m, i18n.Msg)]
-        today = self.coordinator.today_record
+        today = self.coordinator.day_record.record
         unit = self.coordinator.config.get("temp_unit", FAHRENHEIT)
         attrs: dict[str, Any] = {
             "pending_suggestions": len(suggestions),
@@ -730,7 +730,7 @@ class ClimateAdvisorIndoorTempSensor(ClimateAdvisorBaseSensor):
         A dedicated sensor that fails while the thermostat still reads the room is not a loss: the thermostat's
         reading is a real one, and it is what Climate Advisor controls on.
         """
-        return self._raw() is None or self.coordinator._get_indoor_temp() is None
+        return self._raw() is None or self.coordinator.readings.indoor_temp() is None
 
 
 class ClimateAdvisorOutdoorTempSensor(ClimateAdvisorBaseSensor):
@@ -758,9 +758,9 @@ class ClimateAdvisorOutdoorTempSensor(ClimateAdvisorBaseSensor):
         """
         if self._raw() is None:
             return True
-        if not self.coordinator._weather_attrs_and_down()[1]:
+        if not self.coordinator.readings.weather_attrs_and_down()[1]:
             return False
-        return self.coordinator._live_dedicated_outdoor_temp() is None
+        return self.coordinator.readings.live_dedicated_outdoor_temp() is None
 
 
 class ClimateAdvisorEffectiveTargetTempSensor(ClimateAdvisorBaseSensor):
@@ -988,7 +988,7 @@ class _ForecastTempSensor(ClimateAdvisorBaseSensor):
         return [self.coordinator.config.get("weather_entity")]
 
     def _source_lost(self) -> bool:
-        return self._raw() is None or self.coordinator._weather_attrs_and_down()[1]
+        return self._raw() is None or self.coordinator.readings.weather_attrs_and_down()[1]
 
 
 class ClimateAdvisorForecastHighSensor(_ForecastTempSensor):

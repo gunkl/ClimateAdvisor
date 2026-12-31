@@ -98,7 +98,7 @@ Runs when a toggle change has held for the 60 s confirmation (Issue #1739; `_asy
 3. Save `old_mode = self._occupancy_mode`
 4. **Away duration tracking:**
    - If departing (transitioning TO any away-type mode from HOME/GUEST): record `_occupancy_away_since = now`
-   - If returning (transitioning FROM any away-type mode to HOME/GUEST): compute elapsed minutes as `(now - _occupancy_away_since).total_seconds() / 60.0`, add to `_today_record.occupancy_away_minutes`, clear `_occupancy_away_since = None`
+   - If returning (transitioning FROM any away-type mode to HOME/GUEST): compute elapsed minutes as `(now - _occupancy_away_since).total_seconds() / 60.0`, add to `day_record.record.occupancy_away_minutes`, clear `_occupancy_away_since = None`
 5. Set `self._occupancy_mode = new_mode`
 6. Sync to engine: `automation_engine.set_occupancy_mode(new_mode)`
    - **Observability (Issue #1826):** emit one `occupancy_mode_changed` Activity event `{zone, old_occupancy, new_occupancy, trigger_entity, toggle_states}` (`_emit_occupancy_mode_changed`; both directions; `trigger_entity` is the toggle whose change was confirmed, `toggle_states` is `{toggle entity id: its state now}` for the configured home / vacation / guest toggles), then `sensor_health.refresh()` so the room's sensor switch that the new occupancy causes (the bedroom sensor does not count on away/vacation nights) is announced with the change. The engine's `occupancy_trigger_entity` is set around the handler call (step 7) and cleared after it, so the welcome's "Notification sent" log line names the trigger.
@@ -275,7 +275,7 @@ The manual-override-first ordering means: if both `_manual_override_active` and 
 4. `handle_occupancy_away()` is never called directly by the coordinator — it is always routed through either the timer callback or `apply_classification()`. This preserves the 15-minute grace guarantee.
 5. `handle_occupancy_vacation()` is called as soon as the vacation toggle change is confirmed (the 60 s toggle confirmation of Issue #1739, no further grace). There is no equivalent of the 15-minute away timer for vacation mode. As of Issue #505, it is also called from `apply_classification()`/`handle_bedtime()`/`handle_pre_cool()`'s `DEFER_OCCUPANCY` branches on every subsequent cycle while vacation mode is active — not just once at toggle time.
 6. GUEST mode is functionally identical to HOME at the automation handler level. The distinction is tracked in `_occupancy_mode` for reporting and briefing, but `handle_occupancy_home()` is the only handler invoked for both.
-7. Away duration (`_today_record.occupancy_away_minutes`) is only incremented on return from a non-home mode. If HA restarts mid-departure, the duration from `_occupancy_away_since` to restart is not counted (timer is not re-armed, so the next toggle change that returns to HOME accumulates from `_occupancy_away_since` which was persisted).
+7. Away duration (`day_record.record.occupancy_away_minutes`) is only incremented on return from a non-home mode. If HA restarts mid-departure, the duration from `_occupancy_away_since` to restart is not counted (timer is not re-armed, so the next toggle change that returns to HOME accumulates from `_occupancy_away_since` which was persisted).
 8. The `_set_temperature_for_mode()` safety net cannot recurse: away and vacation handlers arm the setback band via `select_comfort_band()`/`_apply_comfort_band()` directly (see the "Accuracy correction" note above the handler sections), never routing back through `_set_temperature_for_mode()`.
 
 ## Error Conditions

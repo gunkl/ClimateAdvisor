@@ -702,7 +702,7 @@ class TestCoordinatorPassesAlreadyReached_1231:
         coord.automation_engine.apply_classification = AsyncMock()
         coord._current_classification = _reached_classification()
         coord._last_predicted_indoor = []
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         cutoff = datetime(2026, 7, 10, 19, 0, 0)
         coord.window_advice = WindowAdviceLive(coord)
         coord.window_advice._plan = {"nat_vent_cutoff": cutoff, "nat_vent_cutoff_already_reached": True}

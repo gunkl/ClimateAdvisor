@@ -305,7 +305,7 @@ def _tracker(
         automation_enabled=True,
         _occupancy_mode=occupancy,
         chart=SimpleNamespace(hvac_action=lambda: "heating"),
-        _companion_temp_sensors=lambda: (),
+        readings=SimpleNamespace(companion_temp_sensors=lambda: ()),
         last_update_success=True,
         _restored_room_comfort=restored or {},
     )

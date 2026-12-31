@@ -67,7 +67,7 @@ async def test_device_temperature_sensor_is_logged_in_a_chart_row(hass: HomeAssi
 
     for entity_id, value in ((TEMP, "68.54"), (HUMIDITY, "40"), (DISABLED_TEMP, "70"), (OTHER_DEVICE_TEMP, "75")):
         hass.states.async_set(entity_id, value, {"unit_of_measurement": "°F", "device_class": "temperature"})
-    coordinator._companion_temp_sensors_cache = None  # entities appeared after setup; re-resolve
+    coordinator.readings._companion_temp_sensors_cache = None  # entities appeared after setup; re-resolve
 
     sensors = coordinator.chart.indoor_sensors()
     assert sensors[climate_id] == 70  # the climate entity's whole-degree attribute is still there
@@ -96,29 +96,29 @@ async def test_control_reads_the_finer_sensor_and_falls_back(hass: HomeAssistant
     _register(hass, climate_id)
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
-    assert coordinator._companion.entities == (TEMP,)
+    assert coordinator.readings.companion.entities == (TEMP,)
 
     climate_attrs = dict(hass.states.get(climate_id).attributes)
     hass.states.async_set(climate_id, "heat", {**climate_attrs, "current_temperature": 69})
     hass.states.async_set(TEMP, "68.54", {"unit_of_measurement": "°F", "device_class": "temperature"})
 
-    assert coordinator._get_indoor_temp() == 68.54
+    assert coordinator.readings.indoor_temp() == 68.54
     assert coordinator.automation_engine._get_indoor_temp_f() == 68.54  # the engine decides on the same value
-    reading = coordinator._get_indoor_temp_with_provenance()
+    reading = coordinator.readings.indoor_reading()
     assert reading.source_entity == TEMP and reading.primary_value == 68.54
 
     hass.states.async_set(TEMP, "unavailable")
     # Issue #1775: a brief dropout is held at the last good value for the hold-off, then falls back to the thermostat.
-    assert coordinator._get_indoor_temp() == 68.54
+    assert coordinator.readings.indoor_temp() == 68.54
     freezer.tick(COMPANION_HOLD_OFF_SECONDS + 1)
-    assert coordinator._get_indoor_temp() == 69.0
-    assert coordinator._get_indoor_temp_with_provenance().companion_reason == "unavailable"
+    assert coordinator.readings.indoor_temp() == 69.0
+    assert coordinator.readings.indoor_reading().companion_reason == "unavailable"
 
     # Back to the finer sensor, then the occupant turns the option off: exactly today's behavior.
     hass.states.async_set(TEMP, "68.72", {"unit_of_measurement": "°F", "device_class": "temperature"})
-    assert coordinator._get_indoor_temp() == 68.72
+    assert coordinator.readings.indoor_temp() == 68.72
     coordinator.config = {**coordinator.config, "thermostat_companion_sensor": "off"}
-    assert coordinator._get_indoor_temp() == 69.0
+    assert coordinator.readings.indoor_temp() == 69.0
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()

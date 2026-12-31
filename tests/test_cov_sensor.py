@@ -25,9 +25,9 @@ def _sensors(*, config=None, data=None):
     coord.config = {"climate_entity": "climate.t", "weather_entity": "weather.home", **(config or {})}
     coord.data = {"indoor_temp": 70.0, "outdoor_temp": 50.0} if data is None else data
     coord.last_update_success = True
-    coord._get_indoor_temp.return_value = 70.0
-    coord._weather_attrs_and_down.return_value = ({}, False)
-    coord._live_dedicated_outdoor_temp.return_value = None
+    coord.readings.indoor_temp.return_value = 70.0
+    coord.readings.weather_attrs_and_down.return_value = ({}, False)
+    coord.readings.live_dedicated_outdoor_temp.return_value = None
     entry = MagicMock()
     entry.entry_id = "zone1"
     entry.runtime_data = coord
@@ -41,7 +41,7 @@ class TestAvailability:
     def test_a_failing_source_check_shows_available_and_warns_once(self, caplog):
         """A bug in the source check must not hide the reading; it is logged once, not every state write."""
         coord, sensors = _sensors()
-        coord._get_indoor_temp.side_effect = RuntimeError("broken check")
+        coord.readings.indoor_temp.side_effect = RuntimeError("broken check")
         indoor = sensors["indoor_temp"]
 
         with caplog.at_level(logging.WARNING, logger=_LOGGER_NAME):
@@ -98,7 +98,7 @@ class TestAvailability:
         indoor._async_source_changed(None)  # shown available, still available: no write
         indoor.async_write_ha_state.assert_not_called()
 
-        coord._get_indoor_temp.return_value = None  # the thermostat stopped answering
+        coord.readings.indoor_temp.return_value = None  # the thermostat stopped answering
         indoor._async_source_changed(None)
         indoor.async_write_ha_state.assert_called_once()
 

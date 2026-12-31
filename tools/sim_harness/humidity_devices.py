@@ -4,9 +4,9 @@ A ``temp_update`` event may carry ``humidity`` (indoor RH %, the thermostat's ow
 ``outdoor_humidity`` (outdoor RH %, the outdoor temperature sensor's own humidity sensor). Production pairs each
 humidity with the temperature of the SAME device, found through the entity registry. Neither harness registers
 devices, so this module models the registry's answer the one way production asks it: the coordinator's device-lookup
-cache (``_companion_sensors_cache``), seeded with a never-expiring entry that says "this humidity sensor is on the
-same device as the thermostat / the outdoor sensor". Everything after the lookup (reading, unit, pairing, glitch and
-freshness checks, the median) is production's own code.
+cache (``readings._companion_sensors_cache``), seeded with a never-expiring entry that says "this humidity sensor is on
+the same device as the thermostat / the outdoor sensor". Everything after the lookup (reading, unit, pairing, glitch
+and freshness checks, the median) is production's own code.
 
 Stamping: only the humidity entities written here carry ``last_updated`` / ``last_reported`` (the virtual clock in
 FakeHass, wall clock in real HA), per event, as ``remote_sensor_report`` does. Stamping every write would switch on
@@ -26,10 +26,7 @@ HUMIDITY_ATTRS = {"device_class": "humidity", "unit_of_measurement": "%"}
 
 def seed_same_device(coordinator: Any, entity_id: str, humidity_entity: str, *, outdoor: bool) -> None:
     """Make the coordinator's device lookup find ``humidity_entity`` on ``entity_id``'s device (never refreshed)."""
-    cache = getattr(coordinator, "_companion_sensors_cache", None)
-    if not isinstance(cache, dict):
-        cache = {}
-        coordinator._companion_sensors_cache = cache
+    cache = coordinator.readings._companion_sensors_cache
     cache[(entity_id, "humidity", not outdoor)] = ((humidity_entity,), math.inf)
 
 

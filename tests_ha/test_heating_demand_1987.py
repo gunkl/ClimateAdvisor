@@ -52,7 +52,7 @@ _MODEL = {
 def _expected(house) -> float:
     c = house.coordinator
     target = active_thresholds_for(c)["heat"]
-    raw = 100 * 0.05 * (target - c._last_outdoor_temp) / 4.0 + 20 * (target - c._get_indoor_temp())
+    raw = 100 * 0.05 * (target - c._last_outdoor_temp) / 4.0 + 20 * (target - c.readings.indoor_temp())
     return min(100.0, max(0.0, raw))
 
 

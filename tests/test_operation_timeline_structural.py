@@ -161,7 +161,13 @@ _NIGHT_PLAN_OWNER_CALLS = {("v4_live.py", ""), ("v4_live.py", "timeline"), ("v4_
 
 # Parts that ask the timeline for one thing each: the Status part reads the plan for the two cards that show its next
 # step; v4 reads only which classification each later day gets, never the plan (the plan reads v4's line).
-_ONE_READ = {("status_live.py", "plan"), ("v4_live.py", "later_day_plans")}
+_ONE_READ = {
+    # Issue #1914: ventilation, planned from the snapshot the build hands it (and the module's import of its type)
+    ("outdoor_air_live.py", "plan_ventilation"),
+    ("outdoor_air_live.py", ""),
+    ("status_live.py", "plan"),
+    ("v4_live.py", "later_day_plans"),
+}
 
 
 def _part_method(name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
@@ -233,7 +239,6 @@ _SURFACE_READERS = {
     "tomorrow_plan",
     "windows_recommendation",  # Issue #1749: the Windows recommended sensor
     "analysis_today_live",  # the Analysis tab's Today row
-    "_timeline_ventilation_plan",  # Issue #1914: ventilation, planned from the snapshot the build hands it
     "performance_debug",  # the cost of one plan build (CPU milliseconds), never the plan
 }
 # The chart part (chart_live.py). Issue #1436: the chart's forward window/nat-vent flags (get_chart_data ->

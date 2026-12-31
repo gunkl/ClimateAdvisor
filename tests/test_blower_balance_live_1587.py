@@ -130,7 +130,11 @@ class _Co:
             raise RuntimeError("no session")
         return SimpleNamespace(burning=self.fire)
 
-    def _get_indoor_temp_with_provenance(self) -> SimpleNamespace:
+    @property
+    def readings(self) -> SimpleNamespace:
+        return SimpleNamespace(indoor_reading=self._indoor_reading)
+
+    def _indoor_reading(self) -> SimpleNamespace:
         if self.main == "boom":
             raise RuntimeError("no sensor")
         return SimpleNamespace(primary_value=self.main)

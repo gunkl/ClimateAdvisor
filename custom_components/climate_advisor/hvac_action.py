@@ -75,6 +75,13 @@ def is_hvac_action_reported_idle(hvac_action: str | None) -> bool:
     return str(hvac_action).lower() in HVAC_ACTION_REPORTS_NOT_RUNNING
 
 
+def is_blower_only(action: str | None, hvac_mode: str | None = None) -> bool:
+    """``hvac_action`` ``fan`` in a heating or cooling mode (heat, cool, heat_cool, auto): the blower alone, never
+    a run (owner decision 2026-11-13). False for any other action, in ``fan_only`` mode (the fan_only session, #912)
+    and for an off / unavailable / unknown mode."""
+    return str(action or "").lower() == "fan" and str(hvac_mode or "") in ("heat", "cool", "heat_cool", "auto")
+
+
 def is_fan_only_session(hvac_mode: str | None, hvac_action: str | None) -> bool:
     """The thermostat's own fan_only session (Issue #912): mode ``fan_only`` and hvac_action not reporting idle/off.
 

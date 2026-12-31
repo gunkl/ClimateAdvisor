@@ -945,7 +945,7 @@ class TestLiveInstanceReproduction:
         coord.chart.log = chart_log
 
         coord.observations = ObservationsLive(coord)
-        coord._get_indoor_temp = MagicMock(return_value=71.0)
+        coord.readings.indoor_temp = MagicMock(return_value=71.0)
         coord._any_sensor_open = MagicMock(return_value=True)
 
         return coord, _now_dt

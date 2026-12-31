@@ -204,8 +204,8 @@ def test_evening_decision_is_recorded_for_the_night_it_banks_for():
 
 
 async def _end_of_day(coord, now):
-    coord._today_record = None
-    coord._hvac_session_mode = None
+    coord.day_record.record = None
+    coord.day_record._session_mode = None
     coord._outdoor_temp_history = []
     coord._indoor_temp_history = []
     coord.automation_engine = MagicMock()
@@ -282,7 +282,7 @@ def _fire(coord, now):
     coord.automation_engine = MagicMock()
     coord.automation_engine.natural_vent_active = False
     coord.automation_engine.handle_pre_cool = AsyncMock(return_value="applied: 76.0")
-    coord._get_indoor_temp = MagicMock(return_value=77.0)
+    coord.readings.indoor_temp = MagicMock(return_value=77.0)
     coord.async_refresh = AsyncMock()
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
         asyncio.run(coord._async_pre_cool_trigger(now))

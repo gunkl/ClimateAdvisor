@@ -172,15 +172,13 @@ def _make_obs_coord(
     coord._last_outdoor_temp = outdoor_temp
 
     # ── helper methods ───────────────────────────────────────────────────────
-    coord._get_indoor_temp = MagicMock(return_value=indoor_temp)
+    coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
     # Issue #895: thermal-observation call sites read .primary_value off
-    # _get_indoor_temp_with_provenance() (never .value, which is sleep-window
-    # swap-aware) — mock this too so it's controlled the same way _get_indoor_temp
+    # readings.indoor_reading() (never .value, which is sleep-window
+    # swap-aware) — mock this too so it's controlled the same way readings.indoor_temp
     # already is, rather than falling through to the real resolver against this
     # stub's minimal climate_state (which has no current_temperature attribute).
-    coord._get_indoor_temp_with_provenance = MagicMock(
-        return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp)
-    )
+    coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor_temp, "climate.test", indoor_temp))
     coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
     coord.fan.physically_running = MagicMock(return_value=fan_active if fan_running is None else fan_running)
     coord._async_save_state = AsyncMock()
@@ -2318,14 +2316,14 @@ class TestHvacObservationLogging:
 
         coord.observations._pending = {}
         coord._last_outdoor_temp = 55.0
-        coord._hvac_on_since = None
+        coord.day_record._hvac_on_since = None
 
-        coord._get_indoor_temp = MagicMock(return_value=72.0)
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         # Issue #895: see the analogous comment in _make_obs_coord() above.
-        coord._get_indoor_temp_with_provenance = MagicMock(return_value=IndoorTempReading(72.0, "climate.test", 72.0))
+        coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(72.0, "climate.test", 72.0))
         coord._any_sensor_open = MagicMock(return_value=False)
         coord._async_save_state = AsyncMock()
-        coord._flush_hvac_runtime = MagicMock()
+        coord.day_record.flush_hvac_runtime = MagicMock()
         coord._is_recent_hvac_command = MagicMock(return_value=False)
         coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
@@ -2353,7 +2351,7 @@ class TestHvacObservationLogging:
         coord = self._make_coord_with_thermostat_handler()
         event = self._make_thermostat_event(old_action="idle", new_action="heating")
 
-        with patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log:
+        with patch("custom_components.climate_advisor.day_record_live._LOGGER") as mock_log:
             asyncio.run(coord._async_thermostat_changed(event))
 
         # Collect all info calls and their rendered messages
@@ -2903,7 +2901,7 @@ class TestSwingComputation:
 # manual enumeration of call sites doesn't protect against a future change (a
 # new 7th observation type, a refactor that inlines one of these functions) —
 # this test fails CI immediately if any of the four confirmed thermal-sampling
-# functions below ever reads `.value` (or the `_get_indoor_temp()` convenience
+# functions below ever reads `.value` (or the `readings.indoor_temp()` convenience
 # wrapper, which returns `.value`) instead of `.primary_value`.
 # ---------------------------------------------------------------------------
 
@@ -2911,7 +2909,7 @@ import ast as _ast  # noqa: E402
 
 _PACKAGE = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
 
-# The four call sites confirmed (by exhaustive grep of every self._get_indoor_temp()
+# The four call sites confirmed (by exhaustive grep of every self.readings.indoor_temp()
 # call site) to feed the thermal-learning OLS regression. Add a new
 # entry here whenever thermal-observation sampling gains a new indoor-temp read site.
 _THERMAL_INDOOR_TEMP_CALL_SITES: set[tuple[str, str]] = {
@@ -2919,7 +2917,8 @@ _THERMAL_INDOOR_TEMP_CALL_SITES: set[tuple[str, str]] = {
     ("observations_live.py", "start_hvac"),
     ("observations_live.py", "sample"),
     ("observations_live.py", "end_hvac"),
-    ("coordinator.py", "_learning_indoor_f"),  # the one read behind the part's ``host.learning_indoor_f()``
+    ("learning_pause_live.py", "indoor_f"),  # the one read behind the parts' ``host.learning_indoor_f()``
+    ("zone_part.py", "main_sensor_f"),  # ... and what it reads
 }
 
 
@@ -2937,8 +2936,8 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     """Return AST nodes where fn_node reads the sleep-window-swapped indoor value.
 
     Two violation shapes:
-      1. `self._get_indoor_temp()` — the swap-aware convenience wrapper.
-      2. `self._get_indoor_temp_with_provenance(...).value` — the swap-aware field
+      1. `self.readings.indoor_temp()`, or a part's `self.host.indoor_temp()` — the swap-aware convenience wrapper.
+      2. `self.readings.indoor_reading(...).value` — the swap-aware field
          accessed directly instead of `.primary_value`.
     """
     violations: list[_ast.AST] = []
@@ -2946,7 +2945,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
     class _Visitor(_ast.NodeVisitor):
         def visit_Call(self, node: _ast.Call) -> None:  # noqa: N802
             func = node.func
-            if isinstance(func, _ast.Attribute) and func.attr == "_get_indoor_temp":
+            if isinstance(func, _ast.Attribute) and func.attr in ("indoor_temp", "indoor_temp"):
                 violations.append(node)
             self.generic_visit(node)
 
@@ -2955,7 +2954,7 @@ def _find_thermal_indoor_temp_violations(fn_node: _ast.AST) -> list[_ast.AST]:
                 node.attr == "value"
                 and isinstance(node.value, _ast.Call)
                 and isinstance(node.value.func, _ast.Attribute)
-                and node.value.func.attr == "_get_indoor_temp_with_provenance"
+                and node.value.func.attr == "indoor_reading"
             ):
                 violations.append(node)
             self.generic_visit(node)
@@ -2982,8 +2981,8 @@ class TestThermalSamplingNeverUsesSleepSensor:
 
         assert not offenders, (
             "Thermal-observation function(s) read the sleep-window-swapped indoor temp "
-            "(.value / self._get_indoor_temp()) instead of the always-primary "
-            "self._get_indoor_temp_with_provenance().primary_value: "
+            "(.value / self.readings.indoor_temp()) instead of the always-primary "
+            "self.readings.indoor_reading().primary_value: "
             + ", ".join(f"{name}() at line {node.lineno}" for name, node in offenders)
             + ". The thermal model fits the whole house's envelope and must never see "
             "the bedroom sensor swap, even while it's active elsewhere in the same cycle."

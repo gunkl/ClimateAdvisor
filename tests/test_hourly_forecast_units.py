@@ -21,7 +21,6 @@ import importlib
 import inspect
 import math
 import sys
-import types
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -188,7 +187,7 @@ class TestChartEndToEnd:
         coord_mod = _get_coordinator_module()
         coord = _make_pipeline_coord(unit, _native_hourly_48h(unit))
         coord.weather.daily = _native_daily_6d(unit)
-        coord._get_indoor_temp = MagicMock(return_value=70.0)  # internal F
+        coord.readings.indoor_temp = MagicMock(return_value=70.0)  # internal F
 
         asyncio.run(coord.weather.async_refresh_hourly())
 
@@ -217,14 +216,13 @@ class TestChartEndToEnd:
 
 
 # ---------------------------------------------------------------------------
-# d. _get_outdoor_temp: no double conversion
+# d. readings.outdoor_temp: no double conversion
 # ---------------------------------------------------------------------------
 
 
 class TestOutdoorTempNoDoubleConversion:
     @pytest.mark.parametrize("unit", _UNITS)
     def test_weather_service_interpolation_returns_correct_fahrenheit(self, unit):
-        cls = _get_coordinator_class()
         coord_mod = _get_coordinator_module()
         entries = [
             {"datetime": "2026-06-01T10:00:00+00:00", "temperature": _native(10.0, unit)},
@@ -232,10 +230,9 @@ class TestOutdoorTempNoDoubleConversion:
         ]
         coord = _make_pipeline_coord(unit, entries)
         coord.config["outdoor_temp_source"] = "weather_service"
-        coord._get_outdoor_temp = types.MethodType(cls._get_outdoor_temp, coord)
         asyncio.run(coord.weather.async_refresh_hourly())
         with patch.object(coord_mod.dt_util, "now", return_value=datetime(2026, 6, 1, 10, 30, tzinfo=UTC)):
-            result = coord._get_outdoor_temp({"temperature": 0})
+            result = coord.readings.outdoor_temp({"temperature": 0})
         # midpoint of 10 C (50 F) and 20 C (68 F) = 59 F
         assert result == pytest.approx(59.0, abs=0.01)
 

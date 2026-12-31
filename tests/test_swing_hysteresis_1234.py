@@ -46,7 +46,7 @@ class _Rig:
         # Setpoint moves here are CA's own commands, so override detection stays out of the way.
         self.coord._is_recent_temp_command = MagicMock(return_value=True)
         self._indoor = 70.0
-        self.coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(self._indoor, "sensor.x", self._indoor)
+        self.coord.readings.indoor_reading = lambda: IndoorTempReading(self._indoor, "sensor.x", self._indoor)
         self.setpoint = 70.0
         self.action = "idle"
         self.state_mode = self.spec["state"]
@@ -600,8 +600,8 @@ def test_chart_log_hvac_action_row_carries_the_primary_reading_not_the_sleep_swa
     """During the sleep window ``indoor`` is the bedroom; ``indoor_primary`` must be the hall live swing uses."""
     rig = _Rig(tmp_path, "heat")
     _settled(rig, 69.0)
-    rig.coord._get_indoor_temp_with_provenance = lambda: IndoorTempReading(65.5, "sensor.bedroom", 67.6)
-    rig.coord._get_indoor_temp = type(rig.coord)._get_indoor_temp.__get__(rig.coord)  # the real comfort read
+    rig.coord.readings.indoor_reading = lambda: IndoorTempReading(65.5, "sensor.bedroom", 67.6)
+    del rig.coord.readings.indoor_temp  # the real comfort read
     rig.coord.chart.log.append.reset_mock()
     rig.fire(_T0, action="heating")
     rows = [

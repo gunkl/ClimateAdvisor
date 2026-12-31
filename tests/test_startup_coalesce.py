@@ -146,24 +146,24 @@ def _make_thermostat_coord_stub(**overrides):
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
-    coord._today_record = _make_today_record()
+    coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
     coord._is_recent_hvac_command = MagicMock(return_value=False)
     coord._is_recent_temp_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = AsyncMock()
     coord.observations.abandon = AsyncMock()
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
-    coord._get_outdoor_temp = MagicMock(return_value=65.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
     coord._last_predicted_indoor = None
     coord._resolved_sensors = []
@@ -217,7 +217,7 @@ def _make_coalesce_coord_stub(**overrides):
     coord._startup_coalesce_expiry = "2026-06-12T14:05:00"
     coord._resolved_sensors = []
     coord._is_sensor_open = MagicMock(return_value=False)
-    coord._get_indoor_temp = MagicMock(return_value=72.0)
+    coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord._last_outdoor_temp = 65.0
     coord._last_predicted_indoor = None
     coord._emit_event = MagicMock()
@@ -448,9 +448,9 @@ class TestStartupCoalesceDoCoalesce:
 
         coord = _make_coalesce_coord_stub(
             _resolved_sensors=["binary_sensor.front_window"],
-            _get_indoor_temp=MagicMock(return_value=73.0),
             _last_outdoor_temp=65.0,  # outdoor < indoor, conditions met
         )
+        coord.readings.indoor_temp = MagicMock(return_value=73.0)
         coord._is_sensor_open = MagicMock(return_value=True)  # sensor open
         coord.automation_engine.handle_door_window_open = AsyncMock(side_effect=_activate_nat_vent)
 
@@ -494,9 +494,9 @@ class TestStartupCoalesceDoCoalesce:
         """
         coord = _make_coalesce_coord_stub(
             _resolved_sensors=["binary_sensor.front_window"],
-            _get_indoor_temp=MagicMock(return_value=72.0),
             _last_outdoor_temp=80.0,  # outdoor > indoor — nat-vent gate fails
         )
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord._is_sensor_open = MagicMock(return_value=True)
 
         asyncio.run(coord._do_startup_coalesce())
@@ -563,9 +563,9 @@ class TestStartupCoalesceDoCoalesce:
         sensors = ["binary_sensor.a", "binary_sensor.b"]
         coord = _make_coalesce_coord_stub(
             _resolved_sensors=sensors,
-            _get_indoor_temp=MagicMock(return_value=72.0),
             _last_outdoor_temp=80.0,  # no nat-vent so we can check count independently
         )
+        coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord._is_sensor_open = MagicMock(return_value=True)
 
         asyncio.run(coord._do_startup_coalesce())
@@ -615,7 +615,7 @@ class TestRegularCycleCoalesceGating:
         )
         coord._startup_coalesce_active = startup_coalesce_active
         coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
-        coord._today_record = today_record
+        coord.day_record.record = today_record
         return coord
 
     def test_nat_vent_check_suppressed_during_startup_coalescing_window(self):

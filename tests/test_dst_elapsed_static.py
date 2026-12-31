@@ -77,8 +77,8 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("whf_safety_live.py", "_age", "now - changed"): _UTC_OR_HA_STATE,
     ("coordinator.py", "_sensor_in_debounce", "dt_util.now() - last_changed"): _UTC_OR_HA_STATE,
     ("coordinator.py", "_sensor_debounce_pending", "now - last_changed"): _UTC_OR_HA_STATE,
-    ("coordinator.py", "_companion_temp_sensors", "now - cached[1]"): _MONOTONIC,
-    ("coordinator.py", "_companion_sensors", "now - cached[1]"): _MONOTONIC,
+    ("readings_live.py", "companion_temp_sensors", "now - cached[1]"): _MONOTONIC,
+    ("readings_live.py", "companion_sensors", "now - cached[1]"): _MONOTONIC,
     ("v4_live.py", "prediction_inputs", "now - at"): _ISO,
     ("v4_live.py", "_shadow_cycle_impl", "now - row_ts"): _ISO,
     ("coordinator.py", "_async_plan_day_for_briefing", "dt_util.now() - _fetched_at"): _OUT_OF_SCOPE

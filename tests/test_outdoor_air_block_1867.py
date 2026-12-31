@@ -15,15 +15,13 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    NAT_VENT_START_PREDICTION,
-    NAT_VENT_START_WINDOW_OPEN,
-)
+from custom_components.climate_advisor.automation import NAT_VENT_START_WINDOW_OPEN
 from custom_components.climate_advisor.const import (
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
     CONF_FAN_MODE,
@@ -41,6 +39,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
     decide_nat_vent_start_veto,
 )
 from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
+from custom_components.climate_advisor.natural_ventilation import NAT_VENT_START_PREDICTION
 from tests.test_fan_control import _PATCH_CALL_LATER, _make_automation_engine
 
 AIR = "binary_sensor.outdoor_air_poor"
@@ -119,8 +118,8 @@ class TestPredicate:
     )
     def test_only_on_blocks(self, air, configured, blocked):
         engine = _engine(air=air, configured=configured)
-        assert engine.outdoor_air_blocked() is blocked
-        assert (engine.outdoor_air_status() is not None) is blocked
+        assert engine.fan_limits.outdoor_air_blocked() is blocked
+        assert (engine.fan_limits.outdoor_air_status() is not None) is blocked
 
 
 # ── fan starts ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -130,14 +129,14 @@ class TestStartChain:
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC])
     def test_window_open_start_refused_while_on(self, fan_mode):
         engine = _engine(fan_mode, air="on")
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.INACTIVE
         assert result.veto is not None and result.veto.reason == OUTDOOR_AIR
 
     @pytest.mark.parametrize(("air", "configured"), [("off", True), ("unavailable", True), ("on", False)])
     def test_window_open_starts_when_not_blocking(self, air, configured):
         engine = _engine(air=air, configured=configured)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_soft_start_refused_too(self):
@@ -148,7 +147,7 @@ class TestStartChain:
             patch.object(nat_vent_fsm, "decide_nat_vent_gate", return_value=False),
             patch.object(nat_vent_fsm, "decide_nat_vent_soft_start_gate", return_value=True),
         ):
-            result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+            result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.INACTIVE and result.veto.reason == OUTDOOR_AIR
         assert result.vetoed_state == NatVentLifecycleState.ACTIVE_SOFT_START
 
@@ -156,18 +155,20 @@ class TestStartChain:
         """The Next Automation scan is skipped by the coordinator while the entity is on (see the session tests)."""
         engine = _engine(air="on")
         at = datetime.now(UTC) + timedelta(hours=1)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at)
+        result = engine.natural_vent.nat_vent_start_decision(
+            NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at
+        )
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_refusal_logged_once_per_spell(self, caplog):
         engine = _engine(air="on")
         caplog.set_level("INFO")
-        assert engine._outdoor_air_blocks_fan_start(starter="economizer") is True
-        assert engine._outdoor_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="economizer") is True
         lines = [r.getMessage() for r in caplog.records if "outdoor air not suitable" in r.getMessage()]
         assert len([x for x in lines if x.startswith("Fan start skipped")]) == 1
-        engine.note_outdoor_air_clear()
-        assert engine._outdoor_air_blocks_fan_start(starter="min_runtime") is True
+        engine.fan_limits.note_outdoor_air_clear()
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="min_runtime") is True
         lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Fan start skipped: outdoor")]
         assert len(lines) == 2
 
@@ -242,36 +243,39 @@ class TestStopForOutdoorAir:
 
     def _stoppable(self, fan_mode: str = FAN_MODE_WHOLE_HOUSE):
         engine = _engine(fan_mode, air="on")
-        engine._exit_nat_vent = AsyncMock()
+        engine.natural_vent.exit_nat_vent = AsyncMock()
         engine.window_cooling.end = AsyncMock()
         engine.fan_owner.deactivate = AsyncMock()
         return engine
 
     def test_nat_vent_session_is_ended(self):
         engine = self._stoppable()
-        engine._natural_vent_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
-        engine._exit_nat_vent.assert_awaited_once()
-        assert engine._exit_nat_vent.await_args.kwargs["reason"] == "outdoor air not suitable: ventilation stopped"
+        engine.natural_vent.active = True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
+        engine.natural_vent.exit_nat_vent.assert_awaited_once()
+        assert (
+            engine.natural_vent.exit_nat_vent.await_args.kwargs["reason"]
+            == "outdoor air not suitable: ventilation stopped"
+        )
 
     def test_economizer_session_is_ended(self):
         engine = self._stoppable(FAN_MODE_DISABLED)
         engine.window_cooling._apply_economizer_fsm_state(EconomizerLifecycleState.COOL_DOWN)
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
         engine.window_cooling.end.assert_awaited_once()
 
     def test_whole_house_fan_cycle_is_stopped(self):
         engine = self._stoppable()
         engine.fan_owner.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
         engine.fan_owner.deactivate.assert_awaited_once()
 
     def test_blower_cycle_is_left_alone(self):
         engine = self._stoppable(FAN_MODE_HVAC)
         engine.fan_owner.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
         engine.fan_owner.deactivate.assert_not_called()
 
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC])
@@ -279,16 +283,16 @@ class TestStopForOutdoorAir:
         engine = self._stoppable(fan_mode)
         engine.fan_owner.override_active = True  # the occupant took the fan over (even mid-session): theirs now
         engine.fan_owner.active = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
-        engine._exit_nat_vent.assert_not_called()
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
+        engine.natural_vent.exit_nat_vent.assert_not_called()
         engine.fan_owner.deactivate.assert_not_called()
         engine.hass.services.async_call.assert_not_called()
 
     def test_nothing_running(self):
         engine = self._stoppable()
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
 
 
 # ── surfaces ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -325,9 +329,9 @@ class TestStatusLine:
             def outdoor_air_status(self):
                 return "on"
 
-        assert outdoor_air_view(NoGetter()) is None
-        assert outdoor_air_view(Raises()) is None
-        assert outdoor_air_view(NotADict()) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=NoGetter())) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=Raises())) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=NotADict())) is None
 
 
 class TestEntityHealth:
@@ -523,11 +527,11 @@ class TestSessions:
         with _session() as session:
             _window_evening(session)
             ae, c = session.engine, session.coordinator
-            assert ae._natural_vent_active is True  # control: CA's own fan session runs
+            assert ae.natural_vent.active is True  # control: CA's own fan session runs
             offs_before = len(_fan_offs(session))
 
             _air(session, "17:20", "on")
-            assert ae._natural_vent_active is False
+            assert ae.natural_vent.active is False
             assert len(_fan_offs(session)) > offs_before
             assert c._current_classification.windows_recommended is False
             card = _card(session, open_=True)
@@ -538,12 +542,12 @@ class TestSessions:
 
             # it stays off on the following ticks (the window is still open)
             session.advance_to(_at("17:50"))
-            assert ae._natural_vent_active is False and not ae.fan_owner.active
+            assert ae.natural_vent.active is False and not ae.fan_owner.active
 
     def test_no_start_while_on(self):
         with _session(air="on") as session:
             _window_evening(session)
-            assert session.engine._natural_vent_active is False
+            assert session.engine.natural_vent.active is False
             assert not [
                 a for a in session.fake_hass.action_log if a.get("domain") == "fan" and a.get("service") == "turn_on"
             ]
@@ -556,7 +560,7 @@ class TestSessions:
         with _session(air="on", fan_state_feedback=True) as session:
             _go(session, "17:05", {"type": "external_fan_state_change", "entity": "fan.whf", "state": "off"})
             _go(session, "17:10", {"type": "sensor_open", "entity": WINDOW})
-            assert session.engine._natural_vent_active is False
+            assert session.engine.natural_vent.active is False
             _go(session, "17:15", {"type": "external_fan_state_change", "entity": "fan.whf", "state": "on"})
             ae = session.engine
             assert ae.fan_owner.override_active is True  # the occupant's fan
@@ -567,16 +571,16 @@ class TestSessions:
             assert len(_fan_offs(session)) == offs_before
             assert session.fake_hass.states.get("fan.whf").state == "on"
             # the 15-minute grace has run out by now: the reconcile that follows leaves their fan alone too
-            assert ae._natural_vent_active is False and ae.fan_owner.active is False
+            assert ae.natural_vent.active is False and ae.fan_owner.active is False
 
     @pytest.mark.parametrize(("configured", "state"), [(False, "on"), (True, "unavailable"), (True, "unknown")])
     def test_unset_or_unreadable_is_todays_behaviour(self, configured, state):
         with _session(configured=configured) as session:
             _window_evening(session)
-            assert session.engine._natural_vent_active is True
+            assert session.engine.natural_vent.active is True
             _air(session, "17:20", state)
             session.advance_to(_at("17:40"))
-            assert session.engine._natural_vent_active is True
+            assert session.engine.natural_vent.active is True
             assert session.coordinator._current_classification.windows_recommended is True
 
     def test_turning_off_lets_the_plan_back(self):
@@ -622,18 +626,18 @@ class TestSessions:
 class TestTheStepNeverBreaksTheZone:
     def test_an_unreadable_entity_does_not_block(self):
         with _session(air="on") as session:
-            session.engine.outdoor_air_blocked = MagicMock(side_effect=RuntimeError("boom"))
+            session.engine.fan_limits.outdoor_air_blocked = MagicMock(side_effect=RuntimeError("boom"))
             assert session.coordinator.outdoor_air.blocked() is False
 
     def test_the_stop_waits_while_the_zone_settles_after_a_restart(self):
         with _session(air="on") as session:
-            session.engine.stop_fan_for_outdoor_air = AsyncMock(return_value=False)
+            session.engine.fan_limits.stop_fan_for_outdoor_air = AsyncMock(return_value=False)
             session.coordinator._startup_coalesce_active = True
             asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
-            session.engine.stop_fan_for_outdoor_air.assert_not_called()
+            session.engine.fan_limits.stop_fan_for_outdoor_air.assert_not_called()
 
     def test_a_failing_stop_is_logged_and_not_raised(self, caplog):
         with _session(air="on") as session:
-            session.engine.stop_fan_for_outdoor_air = AsyncMock(side_effect=RuntimeError("boom"))
+            session.engine.fan_limits.stop_fan_for_outdoor_air = AsyncMock(side_effect=RuntimeError("boom"))
             asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
             assert "Outdoor-air step failed (trigger=tick)" in caplog.text

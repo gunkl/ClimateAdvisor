@@ -143,14 +143,14 @@ async def _unowned_fan_found_running(house, *, automation_on: bool) -> tuple[lis
 async def test_observe_only_reconcile_records_nothing_for_a_fan_it_does_not_own(make_house) -> None:
     house = await make_house(**_closed_warm_evening("whf"))
     engine = house.coordinator.automation_engine
-    lockout_before = engine._nat_vent_outdoor_exit_time
+    lockout_before = engine.natural_vent.outdoor_exit_time
     events, calls_before = await _unowned_fan_found_running(house, automation_on=False)
 
     assert engine.fan_owner.active is False, "observe-only left the reconcile's temporary 'CA owns the fan' flag set"
     assert not _fan_commands(house, calls_before), "observe-only sent a fan command"
     rows = [n for n, _ in events if n in _FALSE_FAN_ROWS]
     assert not rows, f"observe-only wrote a row for a stop it did not send: {rows}"
-    assert engine._nat_vent_outdoor_exit_time == lockout_before, "observe-only armed the #790 lockout"
+    assert engine.natural_vent.outdoor_exit_time == lockout_before, "observe-only armed the #790 lockout"
     assert engine.fan_owner._last_unwarranted_fan_correction_at is None, "observe-only stamped the #446 cooldown"
 
     await house.set_automation(True)
@@ -199,7 +199,7 @@ async def test_mirror_observe_only_reconcile_does_not_adopt_a_fan_as_a_paper_ses
     finally:
         engine.fan_owner.handle_fan_manual_override = real_override
     await house.advance(minutes=6)
-    assert house.fan.is_on and not engine.fan_owner.active and not engine._natural_vent_active, "precondition"
+    assert house.fan.is_on and not engine.fan_owner.active and not engine.natural_vent.active, "precondition"
 
     events = _record_events(house)
     calls_before = len(house.calls)
@@ -209,7 +209,7 @@ async def test_mirror_observe_only_reconcile_does_not_adopt_a_fan_as_a_paper_ses
     await house.advance(seconds=1)
 
     assert not _fan_commands(house, calls_before)
-    assert engine._natural_vent_active is False, "observe-only recorded a nat-vent session it never started"
+    assert engine.natural_vent.active is False, "observe-only recorded a nat-vent session it never started"
     assert engine.fan_owner.active is False, "observe-only adopted the fan as Climate Advisor's"
     rows = [n for n, _ in events if n in ("fan_activated", "nat_vent_started")]
     assert not rows, f"observe-only wrote a start row for a session it did not start: {rows}"

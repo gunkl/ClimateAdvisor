@@ -29,9 +29,9 @@ def zone() -> SimpleNamespace:
     engine = MagicMock()
     engine._grace_active = False
     engine.fan_owner.off_hold_until = None
-    engine._natural_vent_active = False
-    engine.outdoor_air_blocked = lambda: False
-    engine.humid_air_verdict = lambda **_k: SimpleNamespace(blocks=False)
+    engine.natural_vent.active = False
+    engine.fan_limits.outdoor_air_blocked = lambda: False
+    engine.fan_limits.humid_air_verdict = lambda **_k: SimpleNamespace(blocks=False)
     coordinator = SimpleNamespace(
         automation_engine=engine,
         config={"fan_mode": FAN_MODE_WHOLE_HOUSE, "wake_time": "06:30", "sleep_time": "22:30"},
@@ -103,7 +103,7 @@ def test_at_night_the_start_is_judged_by_the_bedroom(zone, scan, monkeypatch):
         judged.append(indoor)
         return SimpleNamespace(to_state=None, fan_should_be_active=False)
 
-    zone.automation_engine._nat_vent_start_decision = _start
+    zone.automation_engine.natural_vent.nat_vent_start_decision = _start
     judge = scan[0][0]
     asleep = {"now": True}
     monkeypatch.setattr(wal, "_in_sleep_window", lambda *_a: asleep["now"])

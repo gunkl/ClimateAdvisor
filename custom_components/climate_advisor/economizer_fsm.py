@@ -68,7 +68,7 @@ class EconomizerFsmInputs:
                                    (None when there is no current classification
                                    yet, matching production's ``if not c or
                                    c.day_type != DAY_TYPE_HOT`` combined guard)
-      natural_vent_active       -> self._natural_vent_active
+      natural_vent_active       -> natural_vent.active
       outdoor, indoor           -> window_cooling.check()'s own
                                     outdoor_temp/indoor_temp parameters
       comfort_cool, delta,

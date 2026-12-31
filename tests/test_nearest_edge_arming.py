@@ -387,7 +387,7 @@ class TestOtherBandsAndCapabilities:
 
     def test_nat_vent_ownership_does_not_switch(self):
         engine = _make_engine(indoor=66.0, mode="cool")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
             "cool", floor=68.0, ceiling=74.0, now=_T0, day_type="mild"
         )
@@ -397,7 +397,7 @@ class TestOtherBandsAndCapabilities:
         engine = _make_engine(indoor=66.0, mode="cool")
         engine._current_classification = _classification()
         engine._last_comfort_band = ComfortBand(floor=68.0, ceiling=74.0, active="ceiling", reason="x")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         with patch.object(engine, "apply_classification", new=AsyncMock()) as apply:
             _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
         apply.assert_not_awaited()

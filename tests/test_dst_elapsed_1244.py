@@ -304,7 +304,7 @@ def test_blind_fan_stops_after_thirty_real_minutes(monkeypatch, caplog, fan_mode
     true_stop = blind_from_utc + timedelta(seconds=INDOOR_BLIND_FAN_STOP_S)
     assert f"stop_at={true_stop.astimezone(_LA):%H:%M}" in caplog.text, "the WARNING names the local stop time"
 
-    info = rig.engine.indoor_blind_info
+    info = rig.engine.fan_limits.indoor_blind_info
     assert info["stop_at"] == true_stop, info
     started = rig.types("fan_blind_started")[0]
     assert datetime.fromisoformat(started["stop_at"]) == true_stop
@@ -320,12 +320,12 @@ def test_blind_fan_stops_after_thirty_real_minutes(monkeypatch, caplog, fan_mode
     for _ in range(5):
         clk.advance(300)
         rig.blind()
-    rig.engine._exit_nat_vent.assert_not_awaited()
+    rig.engine.natural_vent.exit_nat_vent.assert_not_awaited()
     clk.advance(300)
     rig.blind()
-    rig.engine._exit_nat_vent.assert_awaited_once()
+    rig.engine.natural_vent.exit_nat_vent.assert_awaited_once()
     assert clk.now == true_stop
-    assert rig.engine._exit_nat_vent.await_args.kwargs["event_payload"]["minutes_blind"] == 30
+    assert rig.engine.natural_vent.exit_nat_vent.await_args.kwargs["event_payload"]["minutes_blind"] == 30
 
 
 def test_blind_fan_recovery_reports_real_minutes(monkeypatch):
@@ -338,7 +338,7 @@ def test_blind_fan_recovery_reports_real_minutes(monkeypatch):
     for _ in range(4):  # 20 real minutes, ending 01:10 PST
         clk.advance(300)
         rig.blind()
-    rig.engine.note_indoor_available(72.0)
+    rig.engine.fan_limits.note_indoor_available(72.0)
     assert rig.types("fan_blind_recovered")[0]["minutes_blind"] == 20
 
 

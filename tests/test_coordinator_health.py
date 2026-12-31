@@ -460,7 +460,7 @@ def _make_status_coord(healthy: bool, last_error=None, stale_since=None):
     ae._override_confirm_pending = False
     ae.fan_owner.override_active = False
     ae._pre_condition_achieved = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.is_paused_by_door = False
     coord.automation_engine = ae
     coord.status.contact_details.return_value = []

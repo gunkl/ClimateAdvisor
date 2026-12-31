@@ -73,7 +73,7 @@ def _make_engine(indoor_f: float = 76.0, comfort_cool: float = 74.0) -> Automati
         config=config,
     )
 
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._paused_by_door = False
     engine._last_outdoor_temp = 90.0
 

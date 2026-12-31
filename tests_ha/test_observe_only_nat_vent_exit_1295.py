@@ -73,7 +73,7 @@ async def test_observe_only_nat_vent_exit_records_no_pause_and_reenable_pauses_f
     await house.advance(minutes=6)  # past the 300 s start-up window
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: automation on starts a real session"
+    assert engine.natural_vent.active, "precondition: automation on starts a real session"
     assert _fan_running(house, fan), "precondition: the fan really runs"
 
     await house.set_automation(False)
@@ -85,7 +85,7 @@ async def test_observe_only_nat_vent_exit_records_no_pause_and_reenable_pauses_f
         await house.advance(minutes=1)
 
     # Issue #1304: the outdoor-rise exit's fan stop is not sent, so the session (and the running fan) stay.
-    assert engine._natural_vent_active, "observe-only ended on paper a session whose fan is still running"
+    assert engine.natural_vent.active, "observe-only ended on paper a session whose fan is still running"
     assert _fan_running(house, fan), "observe-only must not stop the fan"
     assert not [c for c in house.calls[calls_before:] if c.origin.startswith("ca:")], "observe-only sent a command"
     exit_rows = [n for n, _ in events if n.startswith("nat_vent_") and "exit" in n]
@@ -96,11 +96,11 @@ async def test_observe_only_nat_vent_exit_records_no_pause_and_reenable_pauses_f
     await house.set_automation(True)
     for _ in range(10):
         await house.advance(minutes=1)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
     await house.advance(seconds=30)
 
-    assert engine._natural_vent_active is False, "re-enable: the session must end for real"
+    assert engine.natural_vent.active is False, "re-enable: the session must end for real"
     assert not _fan_running(house, fan), "re-enable: the fan must really stop"
     assert house.thermostat.mode == "off", "rule 3: the AC must not run into the open window"
     assert engine._paused_by_door, "the real pause must be recorded once the exit really ran"

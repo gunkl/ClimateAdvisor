@@ -231,7 +231,7 @@ class TestInstalls:
             _air(session, "17:20", HUMID, hold_min=16)
             assert session.coordinator._current_classification.windows_recommended is False
             assert not advises_opening(_card(session, open_=False))
-            assert not session.engine._natural_vent_active  # windows shut: nothing started
+            assert not session.engine.natural_vent.active  # windows shut: nothing started
 
     def test_windows_only_install(self):
         """No fan configured (the default ``_config``): the advice is the only lever and it is withdrawn."""
@@ -294,7 +294,7 @@ class TestCloseWindowsNotice:
             _air(session, "17:20", HUMID, hold_min=16)
             ae = session.engine
             assert ae.is_paused_by_door is True  # the planned period ended: the open window pauses HVAC (rule 3)
-            assert ae._natural_vent_active is False
+            assert ae.natural_vent.active is False
             assert not ae.fan_owner.active
             notices = _notices(session)
             assert len(notices) == 1
@@ -350,12 +350,12 @@ class TestCloseWindowsNotice:
             _go(session, "17:10", {"type": "sensor_open", "entity": WINDOW})
             session.advance_to(_at("17:20"))
             ae = session.engine
-            assert ae._natural_vent_active is True  # control: dry air, the fan session started
+            assert ae.natural_vent.active is True  # control: dry air, the fan session started
             _air(session, "17:21", HUMID, indoor=warm, hold_min=20)
-            assert ae._natural_vent_active is True  # start-only: the running session is not ended here
+            assert ae.natural_vent.active is True  # start-only: the running session is not ended here
             notices = _notices(session)
             assert len(notices) == 1 and notices[0]["ac_takes_over"] is True
-            assert ae._close_windows_advised is True  # the session's own close advice will not push again
+            assert ae.natural_vent.close_windows_advised is True  # the session's own close advice will not push again
             assert _pushes(session)[0]["data"]["message"].endswith("the AC will take over.")
 
     def test_blower_session_says_the_ac_will_take_over(self):
@@ -369,7 +369,7 @@ class TestCloseWindowsNotice:
             _go(session, "17:10", {"type": "sensor_open", "entity": WINDOW})
             session.advance_to(_at("17:20"))
             ae = session.engine
-            assert ae._natural_vent_active is True  # control: the blower session started on dry air
+            assert ae.natural_vent.active is True  # control: the blower session started on dry air
             assert session.coordinator._thermostat_hvac_mode() == "off"
             _air(session, "17:21", HUMID, indoor=warm, hold_min=20)
             notices = _notices(session)
@@ -795,12 +795,14 @@ class TestEdges:
         coord.window_advice._humid_notice_episode = False
         coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
-            humid_air_verdict=coord.automation_engine.humid_air_verdict,  # the production rule
+            fan_limits=SimpleNamespace(
+                humid_air_verdict=coord.automation_engine.fan_limits.humid_air_verdict
+            ),  # the production rule
             _get_thermostat_capabilities=lambda: SimpleNamespace(supports_heat=caps[0], supports_cool=caps[1]),
             _paused_by_door=pre_pause is not None,
             _pre_pause_mode=pre_pause,
             fan_owner=SimpleNamespace(pre_fan_hvac_mode=None),
-            _natural_vent_active=False,
+            natural_vent=SimpleNamespace(active=False),
         )
         coord._thermostat_hvac_mode = lambda: mode
         coord._emit_event = MagicMock()
@@ -819,9 +821,8 @@ class TestEdges:
         coord.window_advice._humid_notice_episode = False
         coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
-            humid_air_verdict=coord.automation_engine.humid_air_verdict,
-            _natural_vent_active=True,
-            _close_windows_advised=True,
+            fan_limits=SimpleNamespace(humid_air_verdict=coord.automation_engine.fan_limits.humid_air_verdict),
+            natural_vent=SimpleNamespace(active=True, close_windows_advised=True),
         )
         coord._emit_event = MagicMock()
         coord._notify_in_background = MagicMock()
@@ -835,9 +836,9 @@ class TestEdges:
         assert close_windows_advice_deferred("away") and close_windows_advice_deferred("vacation")
         assert not close_windows_advice_deferred("home")
         engine = object.__new__(AutomationEngine)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.config = {"fan_mode": "hvac_fan", "comfort_cool": 74}
-        engine._close_windows_advised = True  # set by the humid notice
+        engine.natural_vent.close_windows_advised = True  # set by the humid notice
         engine._occupancy_mode = "home"
         engine._get_indoor_temp_f = lambda: 80.0
         engine._notify = MagicMock()

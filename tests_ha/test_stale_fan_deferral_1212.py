@@ -121,7 +121,7 @@ async def _ordinary_ca_start(house, fan: str) -> None:
     assert len(_ca_starts(house, fan)) == starts_before + 1, "precondition: an ordinary CA nat-vent start must run"
     assert _fan_on(house, fan)
     engine = house.coordinator.automation_engine
-    assert engine.fan_owner.active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
 
 
 async def _wait_until_start_age(house, fan: str, seconds: float) -> None:

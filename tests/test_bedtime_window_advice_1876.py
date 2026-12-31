@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -34,6 +35,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
     hours_to_threshold,
     resolve_vent_rate,
 )
+from custom_components.climate_advisor.natural_ventilation import NaturalVentilation
 from tools.sim_harness.run_production import FakeHassSession
 
 # ── the pure projection ──────────────────────────────────────────────────────────────────────────────────────────
@@ -346,7 +348,7 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
             _go(session, DAY, "21:35", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 54.0})
             session.advance_to(_at(DAY, "21:40"))
             ae = session.engine
-            assert ae._natural_vent_active is False, "no 'window cooling ready' while the advice says close"
+            assert ae.natural_vent.active is False, "no 'window cooling ready' while the advice says close"
             assert ae.fan_owner.active is False
             assert ae.is_paused_by_door is True
             assert not any(e.get("type") == "nat_vent_reactivated_while_paused" for e in session.coordinator._event_log)
@@ -357,7 +359,7 @@ class TestNoWindowCoolingSessionWhileTheAdviceHolds:
             _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
             _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
             session.advance_to(_at(DAY, "21:10"))
-            assert session.engine._natural_vent_active is True and session.engine.fan_owner.active is False
+            assert session.engine.natural_vent.active is True and session.engine.fan_owner.active is False
             assert session.coordinator.fan.nat_vent_held_by() is None, "below the on-point: the cycling rule waits"
 
 
@@ -371,6 +373,12 @@ class TestRoomWording:
             assert session.coordinator.window_advice.bedtime_room() == "house"
 
 
+class _VentSession(SimpleNamespace):
+    """A natural ventilation session as the notice gate sees it; the real method notes the advice."""
+
+    note_close_windows_advised = NaturalVentilation.note_close_windows_advised
+
+
 class TestOneCloseWindowsGate:
     def test_another_kind_within_the_hour_is_held_back(self):
         from types import SimpleNamespace
@@ -380,7 +388,7 @@ class TestOneCloseWindowsGate:
             close_windows_notice_refusal,
         )
 
-        eng = SimpleNamespace(_natural_vent_active=False, _close_windows_advised=False)
+        eng = SimpleNamespace(natural_vent=_VentSession(active=False, close_windows_advised=False))
         t0 = _at(DAY, "20:00")
         assert close_windows_notice_refusal(eng, "humid", t0) is None
         claim_close_windows_notice(eng, "humid", t0)
@@ -396,9 +404,9 @@ class TestOneCloseWindowsGate:
             close_windows_notice_refusal,
         )
 
-        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        eng = SimpleNamespace(natural_vent=_VentSession(active=True, close_windows_advised=False))
         claim_close_windows_notice(eng, "bedtime", _at(DAY, "20:00"))
-        assert eng._close_windows_advised is True
+        assert eng.natural_vent.close_windows_advised is True
         assert close_windows_notice_refusal(eng, "blower", _at(DAY, "23:00")) == "session_advised"
 
 
@@ -410,13 +418,13 @@ class TestStatusNamesWhatHoldsTheFan:
         _go(session, DAY, "19:30", {"type": "sensor_open", "entity": WINDOW})
         _go(session, DAY, "21:05", {"type": "temp_update", "indoor_f": 66.9, "outdoor_f": 55.0})
         session.advance_to(_at(DAY, "21:10"))
-        assert session.engine._natural_vent_active is True and session.engine.fan_owner.active is False
+        assert session.engine.natural_vent.active is True and session.engine.fan_owner.active is False
 
     @pytest.mark.parametrize(
         ("setup", "code"),
         [
             (lambda ae: setattr(ae, "_fireplace_lock", True), "fireplace"),
-            (lambda ae: setattr(ae, "outdoor_air_blocked", lambda: True), "outdoor_air"),
+            (lambda ae: setattr(ae.fan_limits, "outdoor_air_blocked", lambda: True), "outdoor_air"),
             (lambda ae: None, "other"),
         ],
         ids=["fireplace", "outdoor_air", "other"],
@@ -460,9 +468,9 @@ class TestEarlierSessionPushDoesNotMuteBedtime:
             close_windows_notice_refusal,
         )
 
-        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        eng = SimpleNamespace(natural_vent=_VentSession(active=True, close_windows_advised=False))
         claim_close_windows_notice(eng, "humid", _at(DAY, "14:00"))
-        assert eng._close_windows_advised is True
+        assert eng.natural_vent.close_windows_advised is True
         assert close_windows_notice_refusal(eng, "blower", _at(DAY, "20:10")) == "session_advised"
         assert close_windows_notice_refusal(eng, "bedtime", _at(DAY, "20:10")) is None
 
@@ -474,6 +482,6 @@ class TestEarlierSessionPushDoesNotMuteBedtime:
             close_windows_notice_refusal,
         )
 
-        eng = SimpleNamespace(_natural_vent_active=True, _close_windows_advised=False)
+        eng = SimpleNamespace(natural_vent=_VentSession(active=True, close_windows_advised=False))
         claim_close_windows_notice(eng, "humid", _at(DAY, "19:50"))
         assert close_windows_notice_refusal(eng, "bedtime", _at(DAY, "20:10")) == "interval"

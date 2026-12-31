@@ -132,7 +132,7 @@ own read of the real call sites, the 16 event kinds split into two groups:
 **Cross-lifecycle input — ``natural_vent_active`` is a plain boolean, not
 nat-vent's own ``NatVentLifecycleState`` object (Issue #530).** Several real
 fan-subsystem methods (``fan_owner.release_hvac_and_reclassify()``'s guard, most
-notably) read ``self._natural_vent_active`` as a simple flag-ownership check
+notably) read ``natural_vent.active`` as a simple flag-ownership check
 ("does the nat-vent session still own this fan"), not as a state-composition
 input the way ``paused_by_door``/``natural_vent_active`` feed
 ``door_window_fsm.py``. Reading a plain bool here — rather than importing
@@ -191,7 +191,7 @@ class FanFsmEventKind(Enum):
                                       coalesce branch (Issue #530) — kept distinct
                                       from USER_FAN_OFF because it deliberately
                                       does NOT start a fresh fan-off grace and
-                                      may route through _exit_nat_vent() instead
+                                      may route through natural_vent.exit_nat_vent() instead
                                       of fan_owner._clear_fan_flags_and_start_grace()
       FLAGS_CLEARED_FOR_GRACE     -> fan_owner._clear_fan_flags_and_start_grace()
       MIN_RUNTIME_CYCLE_ON        -> fan_owner._cycle_on()
@@ -201,7 +201,7 @@ class FanFsmEventKind(Enum):
       THERMO_BACKSTOP_TICK        -> fan_owner._thermo_backstop_task() /
                                       fan_owner.start_fan_thermo_backstop() /
                                       fan_owner.cancel_fan_thermo_backstop()
-      THERMOSTAT_CHECK_TICK       -> fan_thermostat_check()
+      THERMOSTAT_CHECK_TICK       -> natural_vent.fan_thermostat_check()
       WHF_SUPPRESSION_REQUESTED   -> fan_owner.suppress_hvac() (via
                                       _resolve_whf_hvac_suppression())
       WHF_RELEASE_REQUESTED       -> fan_owner.release_hvac_and_reclassify() (via
@@ -639,13 +639,13 @@ def _transition_on_thermo_backstop_tick(current_state: FanLifecycleState, event:
 def _transition_on_thermostat_check_tick(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
     """fan_thermostat_check(): deliberately does NOT project the outcome onto
     ``to_state`` (always ``from_state`` re-derived unchanged). Every non-KEEP
-    outcome in the real method routes through ``_exit_nat_vent()`` or
+    outcome in the real method routes through ``natural_vent.exit_nat_vent()`` or
     ``fan_owner.deactivate()`` with additional context this FSM's 5 composed axes
     cannot represent without duplicating that routing logic here (event-type
     selection between ``nat_vent_outdoor_rise_exit``/``fan_deactivated``/
     ``nat_vent_comfort_floor_exit``, HVAC-restore-vs-pause-for-open-sensor
     decisions, WHF suppression release) — modeling a partial version of that
-    routing would risk silently drifting from ``_exit_nat_vent()``'s own logic,
+    routing would risk silently drifting from ``natural_vent.exit_nat_vent()``'s own logic,
     exactly the "sibling threshold drift" failure mode this codebase has hit
     repeatedly (Issues #400/#402/#417/#456/#458). ``thermostat_outcome`` alone
     is authoritative for what a future wired caller should do next; the actual

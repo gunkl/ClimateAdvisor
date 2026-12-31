@@ -36,7 +36,7 @@ def _coord(*, mode: str, swing_heat=1.4, swing_cool=1.4, nat_vent=False, heat=68
     """The incident-test coordinator stub with the thermostat in *mode* and the learned swings set."""
     coord = _make_coordinator_stub({"comfort_heat": heat, "comfort_cool": cool})
     coord.automation_engine.climate_entity = "climate.test"
-    coord.automation_engine._natural_vent_active = nat_vent
+    coord.automation_engine.natural_vent.active = nat_vent
     coord.hass.states.get.return_value = SimpleNamespace(state=mode, attributes={"hvac_action": "idle"})
     coord.learning.get_thermal_model.return_value = {"swing_heat_f": swing_heat, "swing_cool_f": swing_cool}
     return coord

@@ -37,7 +37,7 @@ def _engine(*, dry_run: bool):
     engine = _make_engine(config_overrides={"comfort_cool": 74.0}, indoor_temp=76.0, current_mode="off")
     engine.dry_run = dry_run
     engine._last_outdoor_temp = 70.0
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
     events: list[tuple[str, dict]] = []
     engine._emit_event_callback = lambda n, d: events.append((n, d))
@@ -105,7 +105,7 @@ def test_control_automation_on_escalation_writes_row():
 
     rows = _escalation_rows(events)
     assert len(rows) == 1 and rows[0]["ceiling"] == 74.0
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     calls = engine.hass.services.async_call.call_args_list
     assert any(c.args[1] == "set_hvac_mode" and c.args[2].get("hvac_mode") == "cool" for c in calls)
 
@@ -117,7 +117,7 @@ def test_observe_only_dry_run_fan_stop_keeps_the_session():
     assert results == [FanCommandResult.DRY_RUN]
     assert engine.hass.services.async_call.call_args_list == [], "observe-only sent a command"
     assert _escalation_rows(events) == []
-    assert engine._natural_vent_active is True, "the session was ended on paper while its blower keeps running"
+    assert engine.natural_vent.active is True, "the session was ended on paper while its blower keeps running"
     assert engine.fan_owner.active is True
 
 
@@ -127,7 +127,7 @@ def test_control_automation_on_blower_stop_ends_the_session():
 
     assert results == [FanCommandResult.EXECUTED]
     assert len(_escalation_rows(events)) == 1
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert any(c.args[1] == "set_fan_mode" for c in engine.hass.services.async_call.call_args_list)
 
 

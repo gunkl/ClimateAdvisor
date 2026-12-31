@@ -75,7 +75,7 @@ class WhfSafetyEnforcerHost(EngineHost):
         self._engine._end_grace_left_protecting_nothing(reason)
 
     def end_nat_vent_session(self, result: FanCommandResult) -> bool:
-        return self._engine._end_nat_vent_session(result)
+        return self._engine.natural_vent.end_nat_vent_session(result)
 
     @property
     def fan(self) -> FanOwner:

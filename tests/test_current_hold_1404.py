@@ -215,7 +215,7 @@ class TestCurrentHold:
             lambda e: setattr(e, "_override_confirm_pending", True),
             lambda e: setattr(e, "_manual_override_active", True),
             lambda e: setattr(e, "_paused_by_door", True),
-            lambda e: setattr(e, "_natural_vent_active", True),
+            lambda e: setattr(e.natural_vent, "active", True),
         ],
         ids=["unconfirmed_change", "manual_override", "door_pause", "nat_vent"],
     )

@@ -630,7 +630,7 @@ class TestWeatherUnitMismatch:
         ae.config = {}
         ae._manual_override_active = False
         ae._grace_active = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae._decision_lock_held_since = None
         coord.automation_engine = ae

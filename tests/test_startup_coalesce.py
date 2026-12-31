@@ -138,7 +138,7 @@ def _make_thermostat_coord_stub(**overrides):
     ae.handle_manual_override = MagicMock()
     ae.clear_manual_override = MagicMock()
     ae.fan_owner.handle_fan_manual_override = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
     ae.handle_door_window_open = AsyncMock()
@@ -201,14 +201,14 @@ def _make_coalesce_coord_stub(**overrides):
     }
 
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
     ae.handle_door_window_open = AsyncMock()
     ae.apply_classification = AsyncMock()
     # Issue #327: _do_startup_coalesce now awaits these — must be AsyncMock, not bare MagicMock.
     ae.fan_owner.reconcile = AsyncMock()
-    ae.fan_thermostat_check = AsyncMock()
+    ae.natural_vent.fan_thermostat_check = AsyncMock()
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
@@ -303,7 +303,7 @@ class TestStartupCoalesceCompute:
         coord._startup_coalesce_expiry = "2026-06-12T14:05:00"
         # Minimal ae stub
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
         coord.automation_engine = ae
@@ -342,7 +342,7 @@ class TestStartupCoalesceCompute:
         coord._startup_coalesce_expiry = None
 
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
         ae.is_paused_by_door = False
@@ -383,7 +383,7 @@ class TestStartupCoalesceCompute:
         coord._startup_coalesce_expiry = None
 
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
         ae.is_paused_by_door = False
@@ -444,7 +444,7 @@ class TestStartupCoalesceDoCoalesce:
         """
 
         async def _activate_nat_vent(_entity_id):
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
 
         coord = _make_coalesce_coord_stub(
             sensors=["binary_sensor.front_window"],

@@ -687,7 +687,7 @@ class TestStrandedOffset:
         "override": ("_manual_override_active", True, False),
         "pending": ("_override_confirm_pending", True, False),
         "door": ("_paused_by_door", True, False),
-        "natvent": ("_natural_vent_active", True, False),
+        "natvent": ("natural_vent.active", True, False),
         "away": ("_occupancy_mode", "away", "home"),
     }
 
@@ -705,11 +705,13 @@ class TestStrandedOffset:
     def test_plain_target_restored_once_the_gate_reopens(self, gate):
         env = self._raised_to_cap()
         attr, closed, opened = self._GATES[gate]
-        setattr(env.engine, attr, closed)
+        slot, _, name = attr.rpartition(".")
+        owner = getattr(env.engine, slot) if slot else env.engine
+        setattr(owner, name, closed)
         env.advance(60)
         env.check()  # gated: offset forgotten, nothing written
         assert env.last_f() == 70.0
-        setattr(env.engine, attr, opened)
+        setattr(owner, name, opened)
         env.advance(60)
         env.set_bedroom(69.0)  # the bedroom is now warm: nothing should be raising the setpoint
         env.check()
@@ -952,7 +954,7 @@ class TestCoordinatorWiring:
         coord = object.__new__(cls)
         coord.config = {"sleep_indoor_temp_entity": BEDROOM, "sleep_time": "22:30", "wake_time": "06:30"}
         ae = MagicMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.active = False
         ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
         ae.steering.remote_offset_check = AsyncMock()

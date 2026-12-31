@@ -181,7 +181,7 @@ def test_the_veto_gets_the_peak_passed_in_not_a_lookup():
     engine = _make_engine(indoor=72.0)
     engine._inputs = _RaisingSource()
     with engine.decision_facts(EngineFacts(as_of=NOW, forecast_peak_2h=91.0)):
-        veto = engine._build_nat_vent_start_veto_inputs(now=NOW, indoor=75.0, outdoor=65.0)
+        veto = engine.natural_vent._build_nat_vent_start_veto_inputs(now=NOW, indoor=75.0, outdoor=65.0)
     assert veto.forecast_peak_2h == 91.0
 
 
@@ -225,7 +225,7 @@ def test_soft_start_and_tou_read_the_passed_snapshot():
         engine.decision_facts(facts),
     ):
         assert engine._active_tou_av_window().expansion_f == 3.0
-        inputs = engine._build_nat_vent_fsm_inputs(now=NOW, indoor=75.0, outdoor=70.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=NOW, indoor=75.0, outdoor=70.0)
     assert (inputs.outdoor_today_peak, inputs.outdoor_sample_count) == (85.0, 20)
 
 
@@ -275,22 +275,38 @@ def test_a_coordinator_decision_reads_only_the_facts_it_passed_in():
     coord._outdoor_temp_history = [("a", 70.0), ("b", 77.0)]
     ae._inputs = _RaisingSource()
     seen: list = []
-    real = ae._build_nat_vent_start_veto_inputs
+    real = ae.natural_vent._build_nat_vent_start_veto_inputs
 
     def _spy(**kw):
         out = real(**kw)
         seen.append(out.forecast_peak_2h)
         return out
 
-    ae._build_nat_vent_start_veto_inputs = _spy
-    decide_sync(coord, ae._nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0)
+    ae.natural_vent._build_nat_vent_start_veto_inputs = _spy
+    decide_sync(coord, ae.natural_vent.nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0)
     assert seen == [90]
     ts = dt_util.now() + timedelta(hours=1)  # the "Next Automation" prediction: facts as of the asked time
     decide_sync(
-        coord, ae._nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0, at=ts, facts_at=ts
+        coord,
+        ae.natural_vent.nat_vent_start_decision,
+        NAT_VENT_START_WINDOW_OPEN,
+        indoor=75.0,
+        outdoor=65.0,
+        at=ts,
+        facts_at=ts,
     )
     assert seen[-1] == forecast_peak_next_2h(coord.weather.hourly, ts)
-    asyncio.run(decide(coord, ae.check_natural_vent_conditions))  # a whole async entry point, no lookup either
+    asyncio.run(
+        decide(coord, ae.natural_vent.check_natural_vent_conditions)
+    )  # a whole async entry point, no lookup either
+
+
+def test_the_humid_air_question_reads_only_the_facts_it_passed_in():
+    """The limits on the fan are a part of their own: the coordinator's facts must reach the engine through it."""
+    coord = _coordinator()
+    ae = coord.automation_engine
+    ae._inputs = _RaisingSource()
+    assert decide_sync(coord, ae.fan_limits.humid_air_verdict).blocks is False
 
 
 def test_recorded_outdoor_reading_reaches_the_soft_start_peak():
@@ -317,7 +333,7 @@ def test_note_methods_write_the_engines_own_state():
 
     later = NOW + timedelta(hours=1)
     engine.fan_owner.active = True
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine.heat_or_cool.note_cycle_activity("Heating", later)
     assert engine.heat_or_cool._last_hvac_heating_active == later.isoformat()
     assert engine.heat_or_cool._last_fan_active == later.isoformat()

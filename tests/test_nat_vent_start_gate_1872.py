@@ -158,7 +158,7 @@ class TestEngineWindowOpen:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert [d for n, d in events if n == "nat_vent_no_cooling_day_skip"]
 
@@ -166,13 +166,13 @@ class TestEngineWindowOpen:
         """Fix B: 69.6 is below the 70 point a session would switch the fan off at."""
         engine = _incident_engine(hourly=None)
         _open(engine)
-        assert engine._natural_vent_active is False and engine._paused_by_door is True
+        assert engine.natural_vent.active is False and engine._paused_by_door is True
 
     def test_mild_day_pre_cool_still_starts(self) -> None:
         """69.5 indoor (below the cycle-off point), 60 outdoor, an 85 °F day coming: the pre-cool starts."""
         engine = _incident_engine(hourly=_hourly(85.0, first_two_hours=62.0), indoor=69.5, outdoor=60.0, mode="cool")
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_recent_heating_blocks_without_forecast(self) -> None:
         engine = _incident_engine(hourly=None, indoor=70.5, outdoor=55.0)
@@ -181,7 +181,7 @@ class TestEngineWindowOpen:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         payloads = [d for n, d in events if n == "nat_vent_recent_heat_skip"]
         assert payloads and payloads[0]["heating_minutes"] == 30
 

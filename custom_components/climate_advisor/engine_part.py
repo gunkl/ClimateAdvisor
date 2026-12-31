@@ -68,7 +68,7 @@ class EngineHost:
 
     @property
     def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
+        return self._engine.natural_vent.active
 
     @property
     def paused_by_door(self) -> bool:

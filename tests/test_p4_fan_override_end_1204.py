@@ -349,7 +349,9 @@ class TestRule2StandDownEndsTheFanOverride:
     def test_stand_down_before_the_cool_is_pending_ends_the_fan_override_and_keeps_the_grace(self, with_grace):
         """Nothing pending or confirmed yet: the clear does not depend on the caller's ordering."""
         engine = self._whf_fan_override(with_grace=with_grace)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
         assert engine.fan_owner.override_active is False
         cleared = [d for t, d in engine.seen if t == "fan_override_cleared"]
         assert [d["reason"] for d in cleared] == ["whf_safety_stop"]
@@ -360,14 +362,18 @@ class TestRule2StandDownEndsTheFanOverride:
         engine = self._whf_fan_override(with_grace=True)
         engine._manual_override_active = True
         engine._manual_override_mode = "cool"
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
         assert engine.fan_owner.override_active is False and engine._grace_active is True
 
     @pytest.mark.parametrize("result", [FanCommandResult.RATE_LIMITED_NEW, FanCommandResult.RATE_LIMITED_DUP])
     def test_a_stop_that_did_not_go_out_keeps_the_fan_override(self, result):
         engine = self._whf_fan_override(with_grace=False)
         engine.fan_owner.deactivate = AsyncMock(return_value=result)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
         assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
 
@@ -375,7 +381,9 @@ class TestRule2StandDownEndsTheFanOverride:
         """Dry run: ``_deactivate_fan()`` reports EXECUTED without sending; the occupant's fan is still running."""
         engine = self._whf_fan_override(with_grace=True)
         engine.dry_run = True
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
         assert not [c for c in engine.hass.services.async_call.call_args_list if c.args[:1] == ("fan",)]
         assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
@@ -388,7 +396,9 @@ class TestRule2StandDownEndsTheFanOverride:
         engine.fan_owner.override_is_hvac_fan = True
         engine.fan_owner.override_time = T0.isoformat()
         engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
         assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
 
@@ -400,7 +410,9 @@ class TestRule2StandDownEndsTheFanOverride:
         engine.fan_owner.override_is_hvac_fan = False
         engine.fan_owner.override_time = T0.isoformat()
         engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
         assert engine.fan_owner.override_active is False
 
 

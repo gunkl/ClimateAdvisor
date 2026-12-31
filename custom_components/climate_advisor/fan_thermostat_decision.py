@@ -33,7 +33,7 @@ from enum import Enum
 
 
 class FanThermostatOutcome(Enum):
-    """The real outcomes fan_thermostat_check() can produce."""
+    """The real outcomes natural_vent.fan_thermostat_check() can produce."""
 
     KEEP = "keep"
     STOP_MANUAL_OVERRIDE_CONFLICT = "stop_manual_override_conflict"
@@ -47,7 +47,7 @@ class FanThermostatInputs:
     """Every input the tick-level fan stop check may read — explicit, nothing hidden.
 
     Field-by-field correspondence to the real code:
-      indoor, outdoor      -> fan_thermostat_check(indoor=, outdoor=)
+      indoor, outdoor      -> natural_vent.fan_thermostat_check(indoor=, outdoor=)
       comfort_heat_raw     -> config comfort_heat (Check 2's awake-branch floor, unmodified)
       sleep_heat           -> config CONF_SLEEP_HEAT, falls back to comfort_heat_raw
       in_sleep_window      -> replaces _in_sleep_window(dt_util.now(), config)
@@ -56,7 +56,7 @@ class FanThermostatInputs:
                                direction-reversal stop deliberately uses NO hysteresis
                                (see the real code's comment: subtracting it there would
                                kill free cooling ~1F early)
-      natural_vent_active  -> self._natural_vent_active — determines whether Check 1's
+      natural_vent_active  -> natural_vent.active — determines whether Check 1's
                                stop routes through the nat-vent exit path or a plain
                                deactivate
       manual_override_active -> self._manual_override_active (Issue #714)
@@ -85,8 +85,8 @@ def resolve_hard_exit_floor(
     """The nat-vent hard-exit floor: the sleep-aware threshold below which an
     active nat-vent session ends outright (Issue #456 — single source of truth,
     consolidating three prior copies: this function, automation.py's
-    check_natural_vent_conditions()'s ``_vent_floor``, and
-    nat_vent_temperature_check()'s ``_hard_floor``).
+    natural_vent.check_natural_vent_conditions()'s ``_vent_floor``, and
+    natural_vent.nat_vent_temperature_check()'s ``_hard_floor``).
 
     Deliberately asymmetric, matching production exactly: the sleep-window
     branch subtracts hysteresis from sleep_heat; the awake branch does NOT
@@ -94,7 +94,7 @@ def resolve_hard_exit_floor(
     opportunity — it's what the real code does, and the two floors are allowed
     to have different boundary shapes.
 
-    Not to be confused with ``_nat_vent_reactivation_floor()`` in automation.py
+    Not to be confused with ``natural_vent.nat_vent_reactivation_floor()`` in automation.py
     (the reactivation GATE's floor) — that is a deliberately different formula
     (no hysteresis subtraction) answering a different question ("is it still
     eligible to reactivate") than this one ("should the live session end now").
@@ -132,7 +132,7 @@ def _resolve_vent_floor(inputs: FanThermostatInputs) -> float:
 
 
 def decide_fan_thermostat_check(inputs: FanThermostatInputs) -> FanThermostatOutcome:
-    """Pure reimplementation of fan_thermostat_check()'s Check 1 + Check 2.
+    """Pure reimplementation of natural_vent.fan_thermostat_check()'s Check 1 + Check 2.
 
     Preconditions (fan active, not overridden) are the shell's responsibility,
     not this function's — mirrors decide_nat_vent_gate()'s scoping.

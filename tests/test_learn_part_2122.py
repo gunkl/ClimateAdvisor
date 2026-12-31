@@ -44,7 +44,7 @@ class _House:
         self.config = {"climate_entity": "climate.test"}
         self.engine = SimpleNamespace(
             fan_owner=SimpleNamespace(active=False),
-            _natural_vent_active=False,
+            natural_vent=SimpleNamespace(active=False),
             _paused_by_door=False,
             is_paused_by_door=False,
         )

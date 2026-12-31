@@ -252,7 +252,7 @@ class TestNatVentForecastGuardUnits:
         # nat_vent_threshold = comfort_cool(73) + delta(2) = 75 F (23.9 C)
         engine = _make_engine(comfort_heat=70.0, comfort_cool=73.0, nat_vent_delta=2.0, indoor_f=73.0)
         engine._last_outdoor_temp = 68.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.override_active = False
         engine.inputs.hourly_forecast = coord.weather.hourly
         events: list[tuple] = []
@@ -266,14 +266,14 @@ class TestNatVentForecastGuardUnits:
     def test_peak_above_threshold_skips_activation(self, unit):
         # 24.4 C == 75.9 F > 75 F threshold. Un-normalised, 24.4 < 75 would activate.
         engine, events = self._run(unit, 24.4)
-        assert not engine._natural_vent_active
+        assert not engine.natural_vent.active
         assert [e for e in events if e[0] == "nat_vent_forecast_skip"]
 
     @pytest.mark.parametrize("unit", _UNITS)
     def test_peak_below_threshold_allows_activation(self, unit):
         # 23.0 C == 73.4 F < 75 F threshold.
         engine, events = self._run(unit, 23.0)
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         assert not [e for e in events if e[0] == "nat_vent_forecast_skip"]
 
 

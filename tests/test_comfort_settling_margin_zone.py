@@ -256,7 +256,7 @@ class TestStaleHoldReleased:
 
     def test_nat_vent_owns_hvac(self):
         engine, clock = self._held()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _reactive(engine, clock, 67.0)
         self._assert_released(engine)
 

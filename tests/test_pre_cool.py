@@ -342,7 +342,7 @@ class TestHandlePreCoolNatVentBypass:
         engine._emit_event_callback = lambda e, d: emitted.append((e, d))
         engine.set_occupancy_mode(OCCUPANCY_HOME)
         engine._current_classification = _make_classification(setback_modifier=-3.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         asyncio.run(engine.handle_pre_cool(indoor_temp=73.0, nat_vent_just_closed=False))
 

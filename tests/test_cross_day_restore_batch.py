@@ -142,7 +142,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord._automation_enabled = True
     coord.automation_engine = MagicMock()
     coord.automation_engine.dry_run = False
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     # Sentinels for the same-day-only fields: "not restored" means the sentinel is still there.
     coord._current_classification = None
     coord._outdoor_temp_history = []

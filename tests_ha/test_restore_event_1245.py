@@ -75,7 +75,7 @@ async def test_arrival_while_the_blower_ventilates_reports_held_not_restored(mak
     await house.advance(minutes=1)
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: the open window started blower ventilation"
+    assert engine.natural_vent.active, "precondition: the open window started blower ventilation"
     assert house.thermostat.mode == "off", "precondition: Rule 3 keeps the thermostat Off"
     house.set_indoor(79.0)  # nearer the away setback than comfort, so the welcome push is not near-comfort suppressed
     await house.advance(seconds=30)

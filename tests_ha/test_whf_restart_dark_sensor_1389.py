@@ -46,7 +46,7 @@ async def _ventilating(make_house):
     await house.advance(minutes=6)
     await house.open("window")
     await house.advance(seconds=120)
-    assert engine._natural_vent_active and house.fan.is_on, "precondition: the open window started free cooling"
+    assert engine.natural_vent.active and house.fan.is_on, "precondition: the open window started free cooling"
     return house
 
 
@@ -107,7 +107,7 @@ async def test_a_reconcile_turn_off_deferred_by_the_toggle_floor_still_lands(mak
     engine = house.coordinator.automation_engine
     offs_before = len(_ca_fan_offs(house))
     # Restart state: the nat-vent session is gone, the fan still runs; a CA toggle 220 s ago started the floor.
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine.fan_owner.active = False
     engine.fan_owner.fan_toggle_command_time = dt_util.now() - timedelta(seconds=220)
     house.set_indoor(69.4)  # below the 70 comfort floor: free cooling is no longer warranted

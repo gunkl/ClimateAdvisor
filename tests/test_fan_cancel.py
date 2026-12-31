@@ -58,7 +58,7 @@ def _make_mock_engine() -> MagicMock:
     ae = MagicMock(spec=AutomationEngine)
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._grace_active = False
     ae.fan_owner.command_pending = False
     ae._hvac_command_pending = False

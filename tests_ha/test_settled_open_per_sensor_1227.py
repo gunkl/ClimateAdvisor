@@ -42,7 +42,7 @@ async def test_window_open_past_its_delay_stays_open_while_another_door_debounce
     engine = house.coordinator.automation_engine
     await house.open("window")
     await house.advance(seconds=DEBOUNCE_S + 60)
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
 
     house.set_outdoor(80.0, high_f=82.0, low_f=62.0)
     t0 = dt_util.utcnow()
@@ -52,9 +52,9 @@ async def test_window_open_past_its_delay_stays_open_while_another_door_debounce
             await house.open("door")
             opened = True
         await house.advance(seconds=30)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
-    assert not engine._natural_vent_active, "the outdoor-rise exit never fired"
+    assert not engine.natural_vent.active, "the outdoor-rise exit never fired"
 
     if opened:
         await house.close_contact("door")  # door B closes before its delay: it never counted as open

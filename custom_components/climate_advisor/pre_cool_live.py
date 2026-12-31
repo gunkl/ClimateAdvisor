@@ -175,7 +175,7 @@ class PreCoolLive(ZonePart):
             self.status = None
             await self.host.refresh_now()
             return
-        nat_vent_just_closed = not self.host.engine.natural_vent_active
+        nat_vent_just_closed = not self.host.engine.natural_vent.active
         indoor_temp = self.host.indoor_temp()
         result = await self.host.decide(
             self.host.engine.handle_pre_cool,
@@ -271,7 +271,7 @@ class PreCoolLive(ZonePart):
         miss a future exit path.
         """
         engine = getattr(self.host, "engine", None)
-        active = bool(engine._natural_vent_active) if engine else False
+        active = bool(engine.natural_vent.active) if engine else False
         if self._nat_vent_was_active and not active:
             self.after_natural_vent()
         self._nat_vent_was_active = active

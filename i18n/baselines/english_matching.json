@@ -3,8 +3,8 @@
   "total": 7,
   "files": {
     "ai_skills_context.py": 1,
-    "automation.py": 1,
     "diagnostic_snapshot.py": 1,
-    "fan_live.py": 4
+    "fan_live.py": 4,
+    "natural_ventilation.py": 1
   }
 }

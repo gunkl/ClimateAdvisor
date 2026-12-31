@@ -21,11 +21,6 @@ import pytest
 
 from custom_components.climate_advisor import binary_sensor as binary_sensor_platform
 from custom_components.climate_advisor import nat_vent_gate
-from custom_components.climate_advisor.automation import (
-    NAT_VENT_START_IDLE_OPEN,
-    NAT_VENT_START_PAUSED_REACTIVATION,
-    NAT_VENT_START_SIGNAL,
-)
 from custom_components.climate_advisor.bedtime_window_advice import VETO_BEDTIME_CLOSE_WINDOWS
 from custom_components.climate_advisor.const import CONF_FAN_MODE, FAN_MODE_HVAC, FAN_MODE_WHOLE_HOUSE
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
@@ -40,6 +35,11 @@ from custom_components.climate_advisor.nat_vent_fsm import (
 )
 from custom_components.climate_advisor.nat_vent_gate import NatVentStartVeto
 from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
+from custom_components.climate_advisor.natural_ventilation import (
+    NAT_VENT_START_IDLE_OPEN,
+    NAT_VENT_START_PAUSED_REACTIVATION,
+    NAT_VENT_START_SIGNAL,
+)
 from custom_components.climate_advisor.whf_signal import (
     DETAIL_CYCLING_IDLE,
     DETAIL_REACTIVATION_LOCKOUT,
@@ -271,7 +271,7 @@ def _ask(engine, *, economizer_windows_open: bool = True) -> WhfSignalFacts | No
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
     ):
-        return engine.whole_house_fan_signal_facts(
+        return engine.natural_vent.whole_house_fan_signal_facts(
             economizer_windows_open=economizer_windows_open, current_hour=_DAY.hour
         )
 
@@ -287,7 +287,7 @@ def _start(engine, profile):
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
     ):
-        return engine._nat_vent_start_decision(profile, indoor=72.0, outdoor=65.0)
+        return engine.natural_vent.nat_vent_start_decision(profile, indoor=72.0, outdoor=65.0)
 
 
 def test_on_when_a_window_is_open_and_outside_is_cooler() -> None:
@@ -340,7 +340,7 @@ def test_the_same_answer_with_automation_off() -> None:
 
 
 def _session(engine, *, fan_active: bool, indoor: float) -> None:
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = fan_active
     engine._test_state.attributes["current_temperature"] = indoor
 
@@ -375,12 +375,12 @@ def test_humid_air_blocks_a_start_but_not_a_running_fan() -> None:
     blocked = types.SimpleNamespace(blocks=True)
     running = _engine()
     _session(running, fan_active=True, indoor=73.0)
-    running.humid_air_verdict = lambda now=None: blocked
+    running.fan_limits.humid_air_verdict = lambda now=None: blocked
     assert _signal(running).on is True
     idle = _engine()
     _session(idle, fan_active=False, indoor=73.0)
     idle.fan_owner.physical_state = lambda: False
-    idle.humid_air_verdict = lambda now=None: blocked
+    idle.fan_limits.humid_air_verdict = lambda now=None: blocked
     signal = _signal(idle)
     assert (signal.on, signal.reason) == (False, "humid_air")
 
@@ -391,10 +391,14 @@ def test_humid_air_blocks_a_start_but_not_a_running_fan() -> None:
         pytest.param(lambda e: setattr(e, "_fireplace_lock", True), "fireplace", id="fire"),
         pytest.param(lambda e: setattr(e, "_sensor_check_callback", lambda: False), "windows_closed", id="sealed"),
         pytest.param(
-            lambda e: setattr(e, "_no_live_open_sensor_for_start", lambda: True), "window_settling", id="settling"
+            lambda e: setattr(e.natural_vent, "no_live_open_sensor_for_start", lambda: True),
+            "window_settling",
+            id="settling",
         ),
         pytest.param(lambda e: e._test_state.attributes.pop("current_temperature"), "temperature_unknown", id="blind"),
-        pytest.param(lambda e: setattr(e, "outdoor_air_blocked", lambda: True), "outdoor_air", id="outdoor_air"),
+        pytest.param(
+            lambda e: setattr(e.fan_limits, "outdoor_air_blocked", lambda: True), "outdoor_air", id="outdoor_air"
+        ),
     ],
 )
 def test_the_safety_rules_keep_it_off(setup, reason) -> None:
@@ -406,7 +410,7 @@ def test_the_safety_rules_keep_it_off(setup, reason) -> None:
 
 def test_the_reactivation_lockout_keeps_it_off() -> None:
     engine = _engine()
-    engine._nat_vent_outdoor_exit_time = _DAY  # outdoor just warmed past indoor: inside the lockout
+    engine.natural_vent.outdoor_exit_time = _DAY  # outdoor just warmed past indoor: inside the lockout
     signal = _signal(engine)
     assert (signal.on, signal.detail) == (False, DETAIL_REACTIVATION_LOCKOUT)
 
@@ -415,7 +419,15 @@ def test_the_signal_reads_without_writing_anything() -> None:
     engine = _engine()
     engine.fan_owner.off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
     # an engine part is built the first time it is asked: have them there before looking
-    parts = (engine.fan_owner, engine.heat_or_cool, engine.radiator, engine.whf_safety, engine.window_cooling)
+    parts = (
+        engine.fan_limits,
+        engine.fan_owner,
+        engine.heat_or_cool,
+        engine.natural_vent,
+        engine.radiator,
+        engine.whf_safety,
+        engine.window_cooling,
+    )
     before = dict(vars(engine))
     parts_before = [dict(vars(p)) for p in parts]
     _signal(engine)
@@ -445,24 +457,24 @@ def test_fan_ownership_false_drops_only_the_fan_override_and_the_fan_off_hold() 
     engine.fan_owner.override_active = True
     engine.fan_owner.off_hold_until = _DAY + timedelta(hours=1)
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        default = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0)
-        owned = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=True)
-        free = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=False)
+        default = engine.natural_vent.build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0)
+        owned = engine.natural_vent.build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=True)
+        free = engine.natural_vent.build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=False)
     assert owned == default
     assert (default.override_active, default.fan_off_hold_active) == (True, True)
     assert (free.override_active, free.fan_off_hold_active) == (False, False)
     assert replace(free, override_active=True, fan_off_hold_active=True) == default
     engine._manual_override_active = True
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        free = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=False)
+        free = engine.natural_vent.build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, fan_ownership=False)
     assert free.override_active is True, "the occupant's thermostat change still counts"
 
 
 def test_explain_entry_gate_is_the_fsm_gate() -> None:
     engine = _engine()
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        _state, ok = engine._nat_vent_start_inputs(NAT_VENT_START_SIGNAL, indoor=72.0, outdoor=65.0)
-        _state, warm = engine._nat_vent_start_inputs(NAT_VENT_START_SIGNAL, indoor=72.0, outdoor=75.0)
+        _state, ok = engine.natural_vent._nat_vent_start_inputs(NAT_VENT_START_SIGNAL, indoor=72.0, outdoor=65.0)
+        _state, warm = engine.natural_vent._nat_vent_start_inputs(NAT_VENT_START_SIGNAL, indoor=72.0, outdoor=75.0)
     assert explain_entry_gate(ok) == []
     assert "outdoor_not_cooler_than_indoor" in explain_entry_gate(warm)
 
@@ -494,7 +506,7 @@ def test_coordinator_asks_the_engine_with_its_facts(monkeypatch) -> None:
     signal = c.signals.whole_house_fan_recommendation()
     assert signal is not None and signal.on is True
     ((who, method, kwargs),) = calls
-    assert who is c and method == c.automation_engine.whole_house_fan_signal_facts
+    assert who is c and method == c.automation_engine.natural_vent.whole_house_fan_signal_facts
     assert kwargs["economizer_windows_open"] is False  # no record today
     c.day_record.record = types.SimpleNamespace(windows_physically_opened=True, window_physical_close_time=None)
     assert c._economizer_windows_open() is True

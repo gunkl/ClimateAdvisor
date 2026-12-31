@@ -638,7 +638,7 @@ class _Rig:
         self.mark: dict | None = None
         c.automation_engine = SimpleNamespace(
             fan_owner=SimpleNamespace(active=False, override_active=False),
-            _natural_vent_active=False,
+            natural_vent=SimpleNamespace(active=False),
             _manual_override_active=False,
             _override_confirm_pending=False,
             radiator=SimpleNamespace(ca_stop_mark=lambda: self.mark),

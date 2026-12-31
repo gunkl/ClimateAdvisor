@@ -202,10 +202,13 @@ class TestHoldRecord:
         assert hold["end_ts"] is None and hold["max_depth_f"] == 1.5
         assert len(zone.events("comfort_switch_held")) == 1
 
-    @pytest.mark.parametrize("owner", ["_manual_override_active", "_natural_vent_active"])
+    @pytest.mark.parametrize("owner", ["_manual_override_active", "natural_vent"])
     def test_a_hold_ends_when_somebody_else_takes_the_thermostat(self, owner):
         zone = self._held()
-        setattr(zone.engine, owner, True)
+        if owner == "natural_vent":
+            zone.engine.natural_vent.active = True
+        else:
+            setattr(zone.engine, owner, True)
         zone.wait(5)
         zone.reading(67.0)
         (hold,) = zone.holds()

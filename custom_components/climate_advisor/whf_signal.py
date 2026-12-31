@@ -125,8 +125,8 @@ class WhfSignalFacts:
 
     fireplace           -> ``_fireplace_lock`` (the fire refusal of ``fan_owner.fan_start_refusal``)
     windows_closed      -> ``whf_safety.start_blocked_by_sealed_house()`` or no monitored door/window open
-    window_settling     -> ``_no_live_open_sensor_for_start()`` (open only by a dark sensor or one inside its delay)
-    indoor_known        -> not ``_fan_start_blind()``
+    window_settling     -> ``natural_vent.no_live_open_sensor_for_start()`` (open only by a dark sensor or one inside
+    its delay) indoor_known        -> not ``fan_limits.fan_start_blind()``
     occupant_thermostat -> the occupant's protected thermostat change (``_manual_override_active``)
     fan_running         -> Climate Advisor's fan or the fan read running (``whf_safety.physically_running()``)
     outdoor_air_blocked -> ``outdoor_air_blocked()`` (the user's "Outdoor air not suitable" entity, #1867)

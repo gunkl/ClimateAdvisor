@@ -252,7 +252,7 @@ def test_the_running_house_plans_the_fan_by_the_live_temperatures(monkeypatch, u
         segment = build_segments(snap, now + timedelta(hours=2))[0]
         if not segment.asleep:
             planned, limit = _segment_band(snap, segment)
-            live = self._session.engine._nat_vent_band_now(now)
+            live = self._session.engine.natural_vent.nat_vent_band_now(now)
             assert (planned.on, planned.off) == pytest.approx((live.on, live.off))
             seen.add(limit)
         return real(self, label, now, armed)

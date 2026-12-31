@@ -11,6 +11,9 @@ _OWNED_FLAGS = {
     "_fan_manual_origin_unclosed": ("fan_owner", "fan_manual_origin_unclosed"),
     "_economizer_active": ("window_cooling", "running"),
     "_economizer_phase": ("window_cooling", "phase"),
+    "_natural_vent_active": ("natural_vent", "active"),
+    "_nat_vent_soft_start": ("natural_vent", "soft_start"),
+    "_nat_vent_outdoor_exit_time": ("natural_vent", "outdoor_exit_time"),
 }
 
 

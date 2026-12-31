@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.34] — 2026-12-31
+
+### Internal
+- **#2153: Natural ventilation has a file of its own.** Cooling with open windows by natural ventilation is in `natural_ventilation.py`. What keeps the fan from starting (humid air, unsuitable outdoor air, no indoor reading) is in `fan_limits.py`. `automation.py` is 4,050 lines shorter. Nothing changes in how your home is heated, cooled or ventilated.
+
 ## [1.1.33] — 2026-12-31
 
 ### Internal

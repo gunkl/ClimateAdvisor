@@ -175,9 +175,9 @@ class TestHeadlessCoordinator:
             facts = coord.engine_facts(now)
             assert facts.outdoor_dew_point_f == pytest.approx(68.0)
             assert facts.outdoor_dew_point_source == f"{WEATHER}#humidity"
-            verdict = engine.humid_air_verdict(now)
+            verdict = engine.fan_limits.humid_air_verdict(now)
             assert verdict.blocks and verdict.reason == HUMID_AIR_REASON_CEILING
-            assert engine._humid_air_blocks_fan_start(starter="economizer") is True
+            assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is True
             # the chart keeps the sensor's own raw humidity
             assert coord.chart.humidity(indoor_f=76.0, outdoor_f=70.0)["outdoor_humidity"] == 93.0
             coord.outdoor_air.sample_humidity(now)  # a repeat is not announced again
@@ -192,7 +192,7 @@ class TestHeadlessCoordinator:
             fake_hass.states.async_report_humidity(RH_ONLY, 93.0)
             coord.outdoor_air.sample_humidity(scheduler.now())
             assert coord.engine_facts(scheduler.now()).outdoor_dew_point_f == pytest.approx(50.0)
-            assert coord.automation_engine._humid_air_blocks_fan_start(starter="economizer") is False
+            assert coord.automation_engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is False
 
     def test_back_on_the_sensor_is_announced_once(self, caplog):
         from tools.sim_harness.fake_hass import FakeState

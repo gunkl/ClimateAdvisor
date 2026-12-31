@@ -440,10 +440,10 @@ class TargetBandLive(ZonePart):
 
     def _fan_cycling_target(self) -> float:
         """This cycle's real nat-vent-style thermostatic cycling target — the same
-        number ``automation.py``'s live ``nat_vent_temperature_check()`` cycles the
+        number ``automation.py``'s live ``natural_vent.nat_vent_temperature_check()`` cycles the
         fan around — computed unconditionally (Issue #998), independent of whether
         a formal nat-vent *session* is open. ``nat_vent_target_now()`` below wraps
-        this with the ``_natural_vent_active`` gate its own (chart-only) contract
+        this with the ``natural_vent.active`` gate its own (chart-only) contract
         requires; ``effective_target_now()`` calls this directly for any
         physically-running fan mechanism (a manual override or untracked run
         included), since the cycling formula itself doesn't care why the fan is on.
@@ -467,19 +467,19 @@ class TargetBandLive(ZonePart):
 
         Uses the shared ``nat_vent_cycling.compute_nat_vent_target()`` helper (Phase 3a-pre
         DRY consolidation) — the same formula ``automation.py``'s live
-        ``nat_vent_temperature_check()`` decision path uses — rather than re-deriving the
+        ``natural_vent.nat_vent_temperature_check()`` decision path uses — rather than re-deriving the
         comfort-midpoint/sleep-floor math a third time here. Only meaningful while
         ``automation_engine._natural_vent_active`` is True; callers persist ``None``
         otherwise, matching the field's documented semantics in ``chart_log.append()``.
         """
-        if not (self.host.engine and self.host.engine._natural_vent_active):
+        if not (self.host.engine and self.host.engine.natural_vent.active):
             return None
         return self._fan_cycling_target()
 
     def nat_vent_cycling_band(self) -> dict[str, float | None]:
         """Return the WHF fan's on/off cycling band (Issue #400/#402).
 
-        Mirrors automation.py's nat_vent_temperature_check() sleep-window branch exactly,
+        Mirrors automation.py's natural_vent.nat_vent_temperature_check() sleep-window branch exactly,
         so the dashboard always matches the fan's actual cycling behavior. This is the
         single source of truth for the cycling target/on_threshold/off_threshold — extracted
         (Issue #402 follow-up) so the debug state and the main status endpoint both call

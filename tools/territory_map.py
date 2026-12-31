@@ -48,8 +48,8 @@ _GOLDEN_DIR = Path(_PROJECT_ROOT) / "tools" / "simulations" / "golden"
 # every decision converges on. Async unless noted.
 _DECISION_METHODS = [
     "apply_classification",
-    "check_natural_vent_conditions",
-    "fan_thermostat_check",
+    "natural_vent.check_natural_vent_conditions",
+    "natural_vent.fan_thermostat_check",
     "window_cooling.check",
     "_re_pause_for_open_sensor",
     "handle_door_window_open",
@@ -60,9 +60,9 @@ _DECISION_METHODS = [
     "handle_occupancy_home",
     "handle_occupancy_away",
     "handle_occupancy_vacation",
-    "nat_vent_temperature_check",
-    "_apply_nat_vent_hvac_state",
-    "_exit_nat_vent",
+    "natural_vent.nat_vent_temperature_check",
+    "natural_vent.apply_nat_vent_hvac_state",
+    "natural_vent.exit_nat_vent",
     "handle_pre_cool",
     "fan_owner._reconcile_physical_drift",
 ]

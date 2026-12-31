@@ -217,7 +217,7 @@ _BARE_TASK_RATCHET = {
     ("fan_owner.py", "_clear_fan_flags_and_start_grace"): 1,
     ("automation.py", "_confirm_override_expired"): 1,
     ("automation.py", "_grace_expired"): 1,
-    ("automation.py", "_notify_indoor_blind"): 1,
+    ("fan_limits.py", "_notify_indoor_blind"): 1,
     ("automation.py", "_on_grace_expired"): 2,
     ("fan_owner.py", "_reconcile_physical_drift"): 1,
     ("fan_owner.py", "_retry"): 1,

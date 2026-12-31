@@ -309,7 +309,7 @@ class TestLiveListenerThroughRealSetup:
         coordinator, fake_hass, scheduler, _log = self._build()
         ae = coordinator.automation_engine
         assert not ae.fan_owner.active
-        assert not ae._natural_vent_active
+        assert not ae.natural_vent.active
         with scheduler.installed():
             fake_hass.states.async_set(_SENSOR, "75.5")
             scheduler.advance_to(scheduler.now())

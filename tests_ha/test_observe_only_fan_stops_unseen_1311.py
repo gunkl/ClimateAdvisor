@@ -60,7 +60,7 @@ async def _fan_stops_unseen(house, *, automation_on: bool) -> tuple[list, int]:
     await house.advance(minutes=6)  # past the 300 s start-up window
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active and house.fan.is_on, "precondition: a real session runs the fan"
+    assert engine.natural_vent.active and house.fan.is_on, "precondition: a real session runs the fan"
     assert engine.fan_owner.owns_hvac(), "precondition: the fan session owns the HVAC (it turned the AC off)"
     if not automation_on:
         await house.set_automation(False)
@@ -91,7 +91,7 @@ async def test_observe_only_unseen_fan_stop_is_recorded_and_restart_works_after_
 
     assert engine.fan_owner.active is False, "observe-only: the fan stopped but is still recorded as running"
     assert not engine.fan_owner.owns_hvac(), "observe-only: a stopped fan must not keep owning the HVAC"
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert not [c for c in house.calls[calls_before:] if c.origin.startswith("ca:")], "observe-only sent a command"
     false_rows = [n for n, _ in events if n in ("fan_deactivated", "stranded_hvac_suppression_restored")]
     assert not false_rows, f"observe-only wrote a row for something it did not do: {false_rows}"

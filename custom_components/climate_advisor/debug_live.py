@@ -330,16 +330,16 @@ class DebugLive(ZonePart):
                 and dt_util.now() > cast(datetime, dt_util.parse_datetime(ae._grace_end_time))
             ),
             # Bug 3 (Issue #321): nat-vent cycling visibility in debug pane
-            "nat_vent_active": ae._natural_vent_active,
+            "nat_vent_active": ae.natural_vent.active,
             # Issue #540: soft-start qualifier — only meaningful when nat_vent_active is True.
-            "nat_vent_soft_start": ae._nat_vent_soft_start,
+            "nat_vent_soft_start": ae.natural_vent.soft_start,
             # Issue #338 / #1142 D7: AC assist is gone -- blower ventilation holds the thermostat Off (no heat/AC with
             # a window open). The key stays (the debug tab reads it) and is always False.
             "nat_vent_ac_assist": False,
             "nat_vent_target": _nat_vent_band["nat_vent_target"],
             "nat_vent_on_threshold": _nat_vent_band["nat_vent_on_threshold"],
             "nat_vent_off_threshold": _nat_vent_band["nat_vent_off_threshold"],
-            "nat_vent_cycling_paused": ae._natural_vent_active and not ae.fan_owner.active,
+            "nat_vent_cycling_paused": ae.natural_vent.active and not ae.fan_owner.active,
         }
 
     @staticmethod

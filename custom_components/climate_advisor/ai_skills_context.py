@@ -3589,7 +3589,7 @@ def _render_fan_activated(p: dict, unit: str) -> tuple[Cell, Cell]:
     reason = _field(p, "reason", strip=True)
     label = _m("fan_activated_reason", reason=reason) if reason else _m("fan_activated")
     # Issue #649: fan_mode_change, when present, overrides the fallback claim -- set by
-    # _exit_nat_vent() to a "deferred (...)" description when the Issue #641 rate limiter
+    # natural_vent.exit_nat_vent() to a "deferred (...)" description when the Issue #641 rate limiter
     # blocked the toggle, so this row doesn't claim a state transition that hasn't
     # happened yet. Issue #957: fallback corrected to not claim an "auto" state a
     # whole-house fan doesn't have.
@@ -4105,7 +4105,7 @@ def _render_sensor_all_closed(p: dict, unit: str) -> tuple[Cell, Cell]:
     was_paused = p.get("was_paused", False)
     was_nat_vent = p.get("was_nat_vent", False)
     if was_nat_vent:
-        # Issue #504 / #957: the fan really did turn off here (via _exit_nat_vent(),
+        # Issue #504 / #957: the fan really did turn off here (via natural_vent.exit_nat_vent(),
         # whose own fan_deactivated event is intentionally suppressed per Issue #411) —
         # fold the transition into the label so it's visible even in the session-grouped
         # summary input, not just settings_text.

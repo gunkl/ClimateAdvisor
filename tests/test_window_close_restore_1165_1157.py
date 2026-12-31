@@ -43,9 +43,9 @@ def _nat_vent_exit_pause(*, live_mode: str, day: str, indoor: float, confirm_s: 
     )
     engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
     engine.config[CONF_FAN_ENTITY] = "switch.whf"
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.pre_fan_hvac_mode = live_mode if live_mode != "off" else None
-    _run(engine._exit_nat_vent(reason="indoor reached the comfort floor"))
+    _run(engine.natural_vent.exit_nat_vent(reason="indoor reached the comfort floor"))
     assert engine._paused_by_door and engine._paused_entity == "nat-vent-exit"
     return engine
 

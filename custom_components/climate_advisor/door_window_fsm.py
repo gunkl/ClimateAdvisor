@@ -188,7 +188,7 @@ class DoorWindowFsmEventKind(Enum):
     DASHBOARD_RESUME = "dashboard_resume"
     NAT_VENT_EXITED_SENSOR_STILL_OPEN = "nat_vent_exited_sensor_still_open"
     SYNC_RECONCILE = "sync_reconcile"  # Issue #620's 4 reconcile call sites
-    # Issue #660: check_natural_vent_conditions()'s two reactivation branches
+    # Issue #660: natural_vent.check_natural_vent_conditions()'s two reactivation branches
     # (automation.py) clear all 4 door/window pause fields directly when nat-vent
     # reactivates while paused -- this method previously had zero door/window FSM
     # event feed at all (it was only in _NAT_VENT_FSM_TRIGGER_METHODS, feeding the
@@ -206,7 +206,7 @@ class DoorWindowFsmInputs:
       hvac_mode                         -> self.hass.states.get(self.climate_entity).state
       outdoor                            -> self._last_outdoor_temp
       indoor                              -> self._get_indoor_temp_f()
-      comfort_heat                        -> self._nat_vent_reactivation_floor() —
+      comfort_heat                        -> natural_vent.nat_vent_reactivation_floor() —
                                              already sleep-aware; passed to
                                              NatVentGateInputs as both
                                              comfort_heat_raw and sleep_heat
@@ -221,7 +221,7 @@ class DoorWindowFsmInputs:
       override_matches_current_decision   -> self._override_matches_current_decision(
                                               self._current_classification)
       grace_source                        -> self._last_resume_source ("manual" | "automation")
-      natural_vent_active                 -> self._natural_vent_active (cross-lifecycle read)
+      natural_vent_active                 -> natural_vent.active (cross-lifecycle read)
       whf_owns_hvac                       -> fan_owner.owns_hvac() (cross-lifecycle read) —
                                              added beyond the Phase 2 plan's literal field
                                              list: required for faithful SYNC_RECONCILE
@@ -379,7 +379,7 @@ def _pause_sub_state(outcome: PauseEntryOutcome) -> DoorWindowLifecycleState | N
 
 
 def _active_pause_mode(hvac_mode: str | None) -> bool:
-    """Mirrors ``_exit_nat_vent()``'s sensor-still-open branch: unlike
+    """Mirrors ``natural_vent.exit_nat_vent()``'s sensor-still-open branch: unlike
     ``_pause_for_door_window()``, this call site sets ``_paused_by_door = True``
     UNCONDITIONALLY (no mode gate at all) and separately derives
     ``_pre_pause_mode`` as ``state.state if state and state.state != "off" else
@@ -530,7 +530,7 @@ def _transition_from_paused(current_state: DoorWindowLifecycleState, event: Door
         return DoorWindowTransition(current_state, next_state, kind, "sync_reconcile", inputs.now)
 
     if kind == DoorWindowFsmEventKind.PAUSED_NAT_VENT_REACTIVATED:
-        # Issue #660 Step 3: check_natural_vent_conditions()'s reactivation branches
+        # Issue #660 Step 3: natural_vent.check_natural_vent_conditions()'s reactivation branches
         # clear all 4 pause fields unconditionally when nat-vent may reactivate while
         # paused. From a plain paused state there is no grace running by definition,
         # so this always lands on NORMAL.

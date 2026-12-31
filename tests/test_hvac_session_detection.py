@@ -92,7 +92,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     ae.fan_owner.command_pending = False
     ae.fan_owner.override_active = False
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._temp_command_pending = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
@@ -204,7 +204,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
 
     ae = MagicMock()
     ae.fan_owner.active = ca_fan_active
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.override_active = False
     ae._last_action_time = None
     ae._last_action_reason = ""
@@ -497,7 +497,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
     def test_ca_fan_active_suppresses_false_heat_session(self):
         """Mirror of the cool case above — heat mode must be protected identically."""
         coord = _make_thermostat_coord()
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         old = _make_state("off", hvac_action="")
         new = _make_state("heat", hvac_action="fan")
 

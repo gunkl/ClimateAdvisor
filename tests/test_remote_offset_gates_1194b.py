@@ -521,7 +521,7 @@ class TestNaturalVentilationOwnsTheThermostat:
         n.offset_at_cap()
         n.window(True)
         n.wait(40)  # past the 30 s debounce
-        assert n.ae._natural_vent_active, "precondition: the open window started natural ventilation"
+        assert n.ae.natural_vent.active, "precondition: the open window started natural ventilation"
         assert n.mode == "off", "precondition: the thermostat is held Off while the fan ventilates"
         assert n.ae.fan_owner.owns_hvac() is (fan_mode == "whole_house_fan")
         n.wait(70)  # a loop tick sees the gate closed (a gate shorter than one tick changes nothing)
@@ -533,7 +533,7 @@ class TestNaturalVentilationOwnsTheThermostat:
         for f in (n.d["past_target"], n.d["off_target"], n.d["past_target"]):
             n.set_bedroom(f)
             n.wait(130)
-        assert n.ae._natural_vent_active
+        assert n.ae.natural_vent.active
         assert n.mode == "off"
         assert n.writes_since(mark) == [], f"CA wrote a setpoint during natural ventilation: {n.writes_since(mark)}"
 
@@ -545,7 +545,7 @@ class TestNaturalVentilationOwnsTheThermostat:
         mark = len(n.sp_writes())
         n.window(False)
         # The fan's toggle floor may defer the stop (and the AC restore waits for it).
-        n.wait_until(lambda: not n.ae._natural_vent_active and n.mode == "cool")
+        n.wait_until(lambda: not n.ae.natural_vent.active and n.mode == "cool")
         n.wait(130)
         _assert_exit_is_clean(n, mark, bedroom_in_band=bedroom_in_band)
 
@@ -723,7 +723,7 @@ def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():
     n.offset_at_cap()
     n.run(n.ae.fan_owner.activate(reason="test circulation"))
     n.wait(5)
-    assert n.ae.fan_owner.active and not n.ae._natural_vent_active, "precondition: a plain blower session"
+    assert n.ae.fan_owner.active and not n.ae.natural_vent.active, "precondition: a plain blower session"
     assert n.mode == "heat" and n.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
     mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])
@@ -839,7 +839,7 @@ _CLOSES_THE_GATE = {
     "confirmed override": lambda n: setattr(n.ae, "_manual_override_active", True),
     "pending override": lambda n: setattr(n.ae, "_override_confirm_pending", True),
     "door/window pause": lambda n: setattr(n.ae, "_paused_by_door", True),
-    "natural ventilation": lambda n: setattr(n.ae, "_natural_vent_active", True),
+    "natural ventilation": lambda n: setattr(n.ae.natural_vent, "active", True),
     "whole-house fan owns HVAC": lambda n: setattr(n.ae.fan_owner, "owns_hvac", lambda: True),
     "away": lambda n: setattr(n.ae, "_occupancy_mode", "away"),
     "vacation": lambda n: setattr(n.ae, "_occupancy_mode", "vacation"),

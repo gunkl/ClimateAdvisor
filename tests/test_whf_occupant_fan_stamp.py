@@ -22,7 +22,7 @@ def _coord(*, coalescing=True, fan_active=False, nat_vent=False, last_cmd=None):
     coord._startup_coalesce_active = coalescing
     ae = MagicMock()
     ae.fan_owner.active = fan_active
-    ae._natural_vent_active = nat_vent
+    ae.natural_vent.active = nat_vent
     ae.fan_owner.fan_toggle_command_time = last_cmd
     coord.automation_engine = ae
     coord._occupant = coord.whf_safety._occupant_fan_on_at

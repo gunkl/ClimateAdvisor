@@ -157,7 +157,7 @@ def _make_obs_coord(
     # ── automation engine stub ───────────────────────────────────────────────
     ae = MagicMock()
     ae.fan_owner.active = fan_active
-    ae._natural_vent_active = nat_vent_active
+    ae.natural_vent.active = nat_vent_active
     coord.automation_engine = ae
 
     # ── learning stub ────────────────────────────────────────────────────────
@@ -2304,7 +2304,7 @@ class TestHvacObservationLogging:
 
         ae = MagicMock()
         ae.fan_owner.active = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.is_paused_by_door = False
         ae._hvac_command_pending = False
         coord.automation_engine = ae

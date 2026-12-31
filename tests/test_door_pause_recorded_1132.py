@@ -191,7 +191,7 @@ def _rate_limited(engine: AutomationEngine) -> None:
 
 def _reactivate_via_periodic_check(engine: AutomationEngine) -> None:
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        _run(engine.check_natural_vent_conditions())
+        _run(engine.natural_vent.check_natural_vent_conditions())
 
 
 def _reactivate_via_grace_expiry(engine: AutomationEngine) -> None:
@@ -227,7 +227,7 @@ class TestReactivationClearsPauseOnlyOnFanSuccess:
 
         assert engine._paused_by_door is True, "fan was refused -> no nat-vent session -> the pause must stay"
         assert [f for f in pause_flips if f[0] != f[1]] == [], "a pause that never ended must not log ENDED/STARTED"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._pre_pause_mode == "cool"
         assert engine._paused_entity is not None
         assert "nat_vent_reactivated_while_paused" not in events
@@ -244,7 +244,7 @@ class TestReactivationClearsPauseOnlyOnFanSuccess:
 
         _SITES[site](engine)
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
         assert "nat_vent_reactivated_while_paused" in events

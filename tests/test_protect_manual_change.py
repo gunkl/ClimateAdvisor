@@ -179,7 +179,7 @@ class TestLaterWindowDoesNotPauseTheOccupantsChange:
 
         _open_window(engine)
 
-        assert engine._natural_vent_active is True, "an override-less grace lets the viable gate start nat-vent"
+        assert engine.natural_vent.active is True, "an override-less grace lets the viable gate start nat-vent"
         assert engine._paused_by_door is False
 
     def test_the_override_still_ends_by_the_occupants_next_change_cancel_and_the_window_is_then_checked(self, timers):
@@ -244,7 +244,7 @@ class TestBypassDoesNotFallThroughToAPause:
         assert engine._paused_by_door is False
         assert _off_writes(engine) == []
         assert engine._test_state.state == mode
-        assert engine._natural_vent_active is False, "nat-vent cannot start over an override (FSM refuses it)"
+        assert engine.natural_vent.active is False, "nat-vent cannot start over an override (FSM refuses it)"
 
     def test_control_viable_gate_without_an_override_starts_natvent(self, timers):
         engine = _engine("heat", indoor=72.0, outdoor=60.0, setpoint=70.0, manual_grace_seconds=1800)
@@ -254,7 +254,7 @@ class TestBypassDoesNotFallThroughToAPause:
 
         _open_window(engine)
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
 
@@ -278,7 +278,7 @@ def _natvent_engine(**cfg) -> AutomationEngine:
     )
     engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
     engine.config[CONF_FAN_ENTITY] = "switch.whf"
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.pre_fan_hvac_mode = "cool"
     engine.fan_owner.active = False
     return engine
@@ -294,11 +294,11 @@ class TestNatVentExitKeepsTheOccupantsChange:
         engine.hass.services.async_call.reset_mock()
         grace_end_before = engine._grace_end_time
 
-        _run(engine._exit_nat_vent(reason="window closed"))
+        _run(engine.natural_vent.exit_nat_vent(reason="window closed"))
 
         assert [w for w in _climate_writes(engine) if w[0] in ("set_hvac_mode", "set_temperature")] == []
         assert engine._test_state.state == "off", "the occupant's Off must survive the session ending"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine.fan_owner.pre_fan_hvac_mode is None, "the WHF's hold on the thermostat must be released"
         assert engine.fan_owner.owns_hvac() is False
         assert engine._paused_by_door is False, "no window pause over the occupant's change"
@@ -309,10 +309,10 @@ class TestNatVentExitKeepsTheOccupantsChange:
         assert not engine._manual_change_protected()
         engine._window_open = False
 
-        _run(engine._exit_nat_vent(reason="window closed"))
+        _run(engine.natural_vent.exit_nat_vent(reason="window closed"))
 
         assert engine._test_state.state == "cool"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 def _no_hvac_writes(engine: AutomationEngine) -> list:
@@ -327,10 +327,10 @@ def _occupant_changes(engine: AutomationEngine, source: str) -> None:
 def _slow_loop(engine: AutomationEngine, *, indoor: float) -> None:
     """The REAL 30-minute entry point, with only the exit-confirmation debounce and the indoor read pinned."""
     with (
-        patch.object(type(engine), "_confirm_nat_vent_exit", lambda self, r, n: True),
+        patch.object(type(engine.natural_vent), "_confirm_nat_vent_exit", lambda self, r, n: True),
         patch.object(type(engine), "_get_indoor_temp_f", lambda self: indoor),
     ):
-        _run(engine.check_natural_vent_conditions())
+        _run(engine.natural_vent.check_natural_vent_conditions())
 
 
 @pytest.mark.parametrize("source", ["off"])
@@ -356,7 +356,7 @@ class TestNatVentExitsThatBypassTheChokePointKeepTheOccupantsChange:
     def _assert_left_alone(self, engine: AutomationEngine) -> None:
         assert _no_hvac_writes(engine) == [], _climate_writes(engine)
         assert engine._test_state.state == "off"
-        assert engine._natural_vent_active is False, "the session still ends"
+        assert engine.natural_vent.active is False, "the session still ends"
         assert engine.fan_owner.pre_fan_hvac_mode is None and engine.fan_owner.owns_hvac() is False
         assert engine._last_resume_source != "automation", "no automation grace on top of the occupant's change"
 
@@ -376,8 +376,8 @@ class TestNatVentExitsThatBypassTheChokePointKeepTheOccupantsChange:
         engine = self._session(confirm_s, source)
         engine._occupancy_mode = "away"
         engine._window_open = True  # the per-tick path force-closes a WHF session when no sensor is open
-        with patch.object(type(engine), "_confirm_nat_vent_exit", lambda self, r, n: True):
-            _run(engine.nat_vent_temperature_check(78.0, outdoor=55.0))
+        with patch.object(type(engine.natural_vent), "_confirm_nat_vent_exit", lambda self, r, n: True):
+            _run(engine.natural_vent.nat_vent_temperature_check(78.0, outdoor=55.0))
         self._assert_left_alone(engine)
 
     def test_any_fan_stop_that_would_restore_hvac(self, timers, confirm_s, source):
@@ -410,7 +410,7 @@ def test_control_the_same_slow_loop_exits_without_an_override_still_restore(time
     engine._last_outdoor_temp = 55.0
     assert not engine._manual_change_protected()
     _slow_loop(engine, indoor=60.0)
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert _no_hvac_writes(engine) != [], "positive control: with no override the floor exit does restore heat"
 
 
@@ -706,7 +706,7 @@ def _whf_session(*, pre_fan: str | None, day: str = "cold", confirm_s: int = 0) 
     engine.config[CONF_FAN_ENTITY] = "switch.whf"
     engine.fan_owner.pre_fan_hvac_mode = pre_fan
     engine.fan_owner.active = True
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     tasks: list = []
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: tasks.append(coro))
     engine.hass.services.async_call.reset_mock()
@@ -720,7 +720,7 @@ def test_mode_change_during_a_fan_session_is_unchanged_714(timers):
     _occupant_overrides(engine, new_mode="heat")
     for coro in tasks:
         _run(coro)
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     assert engine._test_state.state == "heat"
     assert [w for w in _climate_writes(engine) if w[0] == "set_hvac_mode"] == []
 
@@ -760,7 +760,7 @@ class TestSetpointChangeWhileWhfOwnsHvacIsIgnored:
         ae = coord.automation_engine
         assert ae.handle_manual_override.call_count == 0
         assert coord.day_record.record.manual_overrides == 0, "not even counted as an override"
-        assert ae._stand_down_whf_for_override_conflict.call_count == 0
+        assert ae.natural_vent.stand_down_whf_for_override_conflict.call_count == 0
         assert any("Setpoint change ignored: whole-house fan owns HVAC" in r.getMessage() for r in caplog.records)
 
     def test_control_without_the_fan_the_same_change_is_an_override(self):
@@ -1068,7 +1068,7 @@ class TestDeferralFlagLifecycle:
         _occupant_overrides(engine, new_mode="off")
         assert engine._override_confirm_pending
         engine._window_open = False
-        _run(engine._exit_nat_vent(reason="window closed"))
+        _run(engine.natural_vent.exit_nat_vent(reason="window closed"))
         assert engine._deferred_while_pending is True
 
     def test_set_by_the_protected_economizer_off(self, timers):
@@ -1627,13 +1627,13 @@ class TestFanOffGraceDoesNotBlockTheWindowPause:
         """Issue #1006 contract: nat-vent must not restart the fan the occupant just stopped."""
         control = _fan_off_house(fan_mode=fan_mode, favourable=True, with_grace=False)
         _open_window(control)
-        assert control._natural_vent_active is True, "control: without the grace this window starts nat-vent"
+        assert control.natural_vent.active is True, "control: without the grace this window starts nat-vent"
 
         engine = _fan_off_house(fan_mode=fan_mode, favourable=True)
         assert engine._last_grace_trigger == "fan_off" and engine._grace_active
         with caplog.at_level("INFO"):
             _open_window(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine.fan_owner.active is False
         assert engine._paused_by_door is True
         assert _off_writes(engine)

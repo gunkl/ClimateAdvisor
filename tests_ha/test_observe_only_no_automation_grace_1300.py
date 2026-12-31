@@ -120,7 +120,7 @@ async def test_observe_only_nat_vent_exit_on_window_close_starts_no_automation_g
     await house.advance(minutes=6)
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: a real nat-vent session is running"
+    assert engine.natural_vent.active, "precondition: a real nat-vent session is running"
     for _ in range(35):
         await house.advance(seconds=10)  # past the 5-minute fan toggle floor: the close's stop must not be deferred
     await house.set_automation(False)
@@ -130,7 +130,7 @@ async def test_observe_only_nat_vent_exit_on_window_close_starts_no_automation_g
     await house.close_contact("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
 
-    assert engine._natural_vent_active, "observe-only sent no stop: the fan runs on, so the session is kept (#1304)"
+    assert engine.natural_vent.active, "observe-only sent no stop: the fan runs on, so the session is kept (#1304)"
     ca_climate = [c for c in house.calls[calls_before:] if c.origin.startswith("ca:") and c.domain == "climate"]
     assert not ca_climate, f"observe-only sent a restore: {ca_climate!r}"
     assert not _automation_grace(engine), (
@@ -147,13 +147,13 @@ async def test_automation_on_nat_vent_exit_on_window_close_still_starts_grace(ma
     await house.advance(minutes=6)
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: a nat-vent session is running"
+    assert engine.natural_vent.active, "precondition: a nat-vent session is running"
     for _ in range(35):
         await house.advance(seconds=10)
 
     await house.close_contact("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
 
-    assert engine._natural_vent_active is False, "precondition: the window close ended the session"
+    assert engine.natural_vent.active is False, "precondition: the window close ended the session"
     assert _automation_grace(engine), "automation on: the nat-vent exit resume grace must still start"
     assert engine._last_grace_trigger == "nat_vent_exit_resume"

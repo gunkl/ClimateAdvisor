@@ -317,7 +317,7 @@ class TestMorningWakeupFanOverrideGuard:
         engine._current_classification = _make_classification(hvac_mode="cool")
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         engine.fan_owner.deactivate = AsyncMock()
 

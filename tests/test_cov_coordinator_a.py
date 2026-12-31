@@ -56,7 +56,7 @@ def _consume_coroutine(coro):
 
 def _engine() -> MagicMock:
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.active = False
     ae.fan_owner.override_active = False
     ae._manual_override_active = False

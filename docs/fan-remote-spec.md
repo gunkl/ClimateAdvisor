@@ -33,7 +33,7 @@
 - `custom_components/climate_advisor/const.py` — `CONF_FAN_REMOTE_ENTITY`, `REMOTE_TIMER_EVENT_HOURS`; `REMOTE_SPEED_TOKENS`, `REMOTE_BURST_WINDOW_SECONDS`, `REMOTE_SPEED_SENSOR_OBJECT_ID_HINTS` (Issue #519); `REMOTE_EVENT_MAX_AGE_SECONDS`, `REMOTE_CONFIRM_SECONDS` (Issue #1198)
 - `custom_components/climate_advisor/fan_remote_live.py` — subscription (`async_start`) + `fan_remote.async_remote_changed()` dispatch handler; `fan_remote._last_event_ts` (Issue #495 stale-event dedup); `PendingPress`, `fan_remote._arm_burst()`/`fan_remote.cancel_burst()`/`fan_remote._async_flush_burst()` (Issue #519 burst combining + classification); `fan_remote._event_age_seconds()`, `fan_remote._defer_press()`/`fan_remote._async_confirm_press()`/`fan_remote.apply_press()` (Issue #1198 stale-timestamp rejection + fan-confirmation gate); `fan_remote._speed_sensor()`/`fan_remote.speed()` (Issue #519 ambient sensor discovery); `fan.is_recent_command()` echo guard at ingestion (Issue #567)
 - `custom_components/climate_advisor/ai_skills_context.py` — `_render_fan_cancel()` branches on the `fan_cancel` event's `trigger` field so CA's own drift-reconciliation self-correction (`physical_drift_correction`) doesn't render as "user turned off" (Issue #567)
-- `custom_components/climate_advisor/fan_owner.py` — `fan_owner.handle_fan_manual_override(duration_override=..., is_remote_event=..., remote_speed=...)`, `_start_grace_period(duration_override=...)`, the suppression WARNING at `fan_owner.deactivate()` and `fan_thermostat_check()`, `fan_owner.suppress_hvac()`/`fan_owner.release_hvac_and_reclassify()` (Issue #495 HVAC suppression + reclassify-on-exit); `fan_owner.handle_fan_speed_observed()` (Issue #519 comfort-only path)
+- `custom_components/climate_advisor/fan_owner.py` — `fan_owner.handle_fan_manual_override(duration_override=..., is_remote_event=..., remote_speed=...)`, `_start_grace_period(duration_override=...)`, the suppression WARNING at `fan_owner.deactivate()` and `natural_vent.fan_thermostat_check()`, `fan_owner.suppress_hvac()`/`fan_owner.release_hvac_and_reclassify()` (Issue #495 HVAC suppression + reclassify-on-exit); `fan_owner.handle_fan_speed_observed()` (Issue #519 comfort-only path)
 - `custom_components/climate_advisor/api.py` + `custom_components/climate_advisor/frontend/index.html` — `fan_remote_speed` status field + dashboard display (Issue #519)
 - `gunkl/quietcool-house-fan` `component.yaml` (separate repo) — the new `text_sensor.quietcool_speed` ambient entity (Issue #519)
 
@@ -305,9 +305,9 @@ delivered by the **existing** override guard, not a new one:
 
 - `fan_owner.deactivate()` already returns early when `fan_owner.override_active` is `True` — this is
   the choke point every CA-initiated fan-off funnels through (nat-vent exit, comfort-floor
-  breach in both `check_natural_vent_conditions()` and `nat_vent_temperature_check()`,
+  breach in both `natural_vent.check_natural_vent_conditions()` and `natural_vent.nat_vent_temperature_check()`,
   standard cycle-off, min-runtime cycle-off).
-- `fan_thermostat_check()` has its own equivalent guard (it returns `"keep"` directly
+- `natural_vent.fan_thermostat_check()` has its own equivalent guard (it returns `"keep"` directly
   without ever reaching `fan_owner.deactivate()`), so it needs its own log line.
 
 Both guards now check `fan_owner.remote_timer_hours is not None` and, when true, log a WARNING
@@ -576,5 +576,5 @@ Activity Record wording of that off. See
 - [`fan_owner.release_hvac_and_reclassify`](../custom_components/climate_advisor/fan_owner.py) — manual-session exit: release + reclassify, not blind restore (Issue #495)
 - [`_start_grace_period`](../custom_components/climate_advisor/automation.py) — `duration_override` resolution
 - [`fan_owner.deactivate`](../custom_components/climate_advisor/fan_owner.py) — primary suppression choke point + WARNING
-- [`fan_thermostat_check`](../custom_components/climate_advisor/automation.py) — secondary suppression choke point + WARNING
+- [`natural_vent.fan_thermostat_check`](../custom_components/climate_advisor/natural_ventilation.py) — secondary suppression choke point + WARNING
 - Tests: `tests/test_fan_remote.py` (incl. `TestParseRemoteSpeedEvent`, `TestFanRemoteBurstClassification`, `TestFanRemoteBurstWindow`, `TestFanRemoteSpeedSensorDiscovery`), `tests/test_whole_house_fan_hvac_suppression.py` (`TestManualWhfOnSuppressesHvac`, `TestManualWhfOffReleasesAndReclassifies`), `tests/test_api.py` (`TestStatusFanRemoteSpeed`)

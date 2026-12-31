@@ -68,7 +68,7 @@ class WindowCoolingHost(EngineHost):
         return self._engine.fan_owner
 
     def humid_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._humid_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.humid_air_blocks_fan_start(starter=starter)
 
     def manual_change_protected(self) -> bool:
         return self._engine._manual_change_protected()
@@ -80,10 +80,10 @@ class WindowCoolingHost(EngineHost):
         self._engine._note_deferred_to_protected_change()
 
     def outdoor_air_blocked(self) -> bool:
-        return self._engine.outdoor_air_blocked()
+        return self._engine.fan_limits.outdoor_air_blocked()
 
     def report_outdoor_air_skip(self, starter: str) -> None:
-        self._engine._report_outdoor_air_skip(starter)
+        self._engine.fan_limits.report_outdoor_air_skip(starter)
 
     async def set_temperature_for_mode(
         self, c: DayClassification, *, reason: str | i18n.Msg
@@ -180,7 +180,7 @@ class WindowCooling(EnginePart):
         current_hour: int,
     ) -> EconomizerFsmInputs:
         """Build the FSM's input snapshot from current engine state + this call's
-        parameters (Issue #746). Mirrors ``_build_nat_vent_fsm_inputs()``'s role."""
+        parameters (Issue #746). Mirrors ``natural_vent.build_nat_vent_fsm_inputs()``'s role."""
         from .economizer_fsm import EconomizerFsmInputs
 
         c = self.host.current_classification
@@ -238,7 +238,7 @@ class WindowCooling(EnginePart):
         ``current_state`` on the next tick reads back as matching ``result.to_state``
         again, so ``result.changed`` comes back ``False`` and ``fan_owner.activate()``
         is never retried. This is the direct mirror of Issue #935's
-        ``_apply_nat_vent_fsm_state_after_activation()`` fix, same fallback
+        ``natural_vent.apply_nat_vent_fsm_state_after_activation()`` fix, same fallback
         direction: on entry, applying INACTIVE here is what lets the FSM's own
         eligibility re-check naturally retry activation on its own next cycle.
 
@@ -265,8 +265,8 @@ class WindowCooling(EnginePart):
             FanCommandResult.DRY_RUN,  # Issue #1304: observe-only sent nothing, so no economizer session
         ):
             # Same WARNING(anomaly)/INFO(fresh)/DEBUG(repeat) split as
-            # _apply_nat_vent_fsm_state_after_activation() (#935) and
-            # _end_nat_vent_session() (#931) — RATE_LIMITED_NEW/DUP is routine
+            # natural_vent.apply_nat_vent_fsm_state_after_activation() (#935) and
+            # natural_vent.end_nat_vent_session() (#931) — RATE_LIMITED_NEW/DUP is routine
             # anti-cycling behavior that can repeat every tick for up to 5
             # minutes, while OVERRIDDEN is a genuine anomaly worth a WARNING.
             if activation_result is FanCommandResult.OVERRIDDEN:
@@ -332,7 +332,7 @@ class WindowCooling(EnginePart):
             )
 
         # Nat-vent-active short-circuit: return False without touching state at all —
-        # the same asymmetry legacy's own `if self._natural_vent_active: return False`
+        # the same asymmetry legacy's own `if natural_vent.active: return False`
         # branch preserves (deliberately NOT deactivating even if already active).
         if result.deferred:
             return False
@@ -437,7 +437,7 @@ class WindowCooling(EnginePart):
     async def end(self, outdoor_temp: float, *, reason: str | i18n.Msg | None = None) -> None:
         """Deactivate economizer and resume normal AC operation.
 
-        Issue #936: mirrors ``_end_nat_vent_session()``'s (#931) gating pattern —
+        Issue #936: mirrors ``natural_vent.end_nat_vent_session()``'s (#931) gating pattern —
         only clear ``running``/``phase`` once the paired
         fan-off command actually ran. ``RATE_LIMITED_NEW``/``RATE_LIMITED_DUP``
         mean the Issue #641 rate limiter deferred the real command (by up to 5
@@ -445,7 +445,7 @@ class WindowCooling(EnginePart):
         a physically-running fan with nothing left to retry stopping it, since
         ``_check()`` derives ``current_state`` from
         these same flags on its next tick. The HVAC-resume block below stays
-        unconditional regardless of the fan result — same as ``_exit_nat_vent()``'s
+        unconditional regardless of the fan result — same as ``natural_vent.exit_nat_vent()``'s
         own sensors-closed branch, which always resumes HVAC independent of the
         fan command's outcome; only the session bookkeeping flags are gated.
         """
@@ -458,8 +458,8 @@ class WindowCooling(EnginePart):
             # Issue #1304: observe-only sent no stop -- the fan runs on, so its economizer session stays recorded.
             _LOGGER.debug("Economizer session kept — fan-off not sent (observe-only)")
         elif result in (FanCommandResult.RATE_LIMITED_NEW, FanCommandResult.RATE_LIMITED_DUP):
-            # Same INFO(fresh)/DEBUG(repeat) split as _end_nat_vent_session() (#931)
-            # and _apply_nat_vent_fsm_state_after_activation() (#935) — this can repeat
+            # Same INFO(fresh)/DEBUG(repeat) split as natural_vent.end_nat_vent_session() (#931)
+            # and natural_vent.apply_nat_vent_fsm_state_after_activation() (#935) — this can repeat
             # every tick for up to 5 minutes and must not be per-tick log noise.
             _log = _LOGGER.debug if result is FanCommandResult.RATE_LIMITED_DUP else _LOGGER.info
             _log(

@@ -652,7 +652,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             sensor_check=self.openings.any_open,
             # Issue #1181: the pause-ENDING read -- open, or dark with its last real reading open.
             sensor_hold_check=self.openings.any_holding_open,
-            # Issue #504: lets check_natural_vent_conditions()'s idle_open branch tell
+            # Issue #504: lets natural_vent.check_natural_vent_conditions()'s idle_open branch tell
             # whether any currently-open monitored sensor is still within its
             # CONF_SENSOR_DEBOUNCE settle window. Issue #623: its open_timers alone
             # raced against the event listener that populates it — see
@@ -1195,11 +1195,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     # of the outer loop, exactly as every bedroom-sensor report is (``_on_sleep_indoor_temp_changed``).
                     self._spawn(self._async_remote_offset_tick(event))
                 ae = self.automation_engine
-                if ae.fan_owner.active or ae._natural_vent_active:
+                if ae.fan_owner.active or ae.natural_vent.active:
                     self.hass.async_create_task(
                         decide(
                             self,
-                            ae.fan_thermostat_check,
+                            ae.natural_vent.fan_thermostat_check,
                             indoor=self.readings.indoor_temp(),
                             outdoor=self._last_outdoor_temp,
                             trigger="indoor",
@@ -1268,11 +1268,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     )
                 self.readings.refresh_outdoor_temp(min_delta_f=0.1)
                 ae = self.automation_engine
-                if ae.fan_owner.active or ae._natural_vent_active:
+                if ae.fan_owner.active or ae.natural_vent.active:
                     self.hass.async_create_task(
                         decide(
                             self,
-                            ae.fan_thermostat_check,
+                            ae.natural_vent.fan_thermostat_check,
                             indoor=self.readings.indoor_temp(),
                             outdoor=self._last_outdoor_temp,
                             trigger="outdoor",
@@ -1404,7 +1404,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             _indoor_now = self.readings.indoor_temp()
             if _indoor_now is not None:
-                self.automation_engine.note_indoor_available(_indoor_now)
+                self.automation_engine.fan_limits.note_indoor_available(_indoor_now)
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self.chart.tick_heating_output()  # Issue #1987 (never raises)
@@ -1742,7 +1742,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if isinstance(saved_log, list):
                 self._event_log = _prune_event_log(saved_log, dt_util.now())
 
-        # Automation state. restore_state() does not restore _natural_vent_active or the classification
+        # Automation state. restore_state() does not restore natural_vent.active or the classification
         # (its own documented clean-slate design); the fan-activity hints it keeps feed
         # fan_owner.reconcile().
         auto_state = state.get("automation_state", {})
@@ -2303,7 +2303,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     current_hour=dt_util.now().hour,
                 )
             if self._should_run_regular_cycle_nat_vent_check():
-                await decide(self, self.automation_engine.check_natural_vent_conditions)
+                await decide(self, self.automation_engine.natural_vent.check_natural_vent_conditions)
         await self._async_save_state()
 
         # Flag is set inside the method after completion
@@ -2345,14 +2345,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # that can set _paused_by_door — was never called at all, so an open window at
             # restart could silently fall through to apply_classification() unsuppressed.
             # Delegate unconditionally instead: handle_door_window_open() already runs the
-            # nat-vent start decision (_nat_vent_start_decision(): fan-mode archetype, aggressive_savings,
+            # nat-vent start decision (natural_vent.nat_vent_start_decision(): fan-mode archetype, aggressive_savings,
             # forecast/floor guards, missing-temp safety) and falls through to the pause
             # branch itself when nat-vent isn't viable — single source of truth.
             first_sensor = open_sensors[0]
             _LOGGER.debug("[coalesce-diag] before handle_door_window_open(%s)", first_sensor)
             await decide(self, self.automation_engine.handle_door_window_open, first_sensor)
             _LOGGER.debug("[coalesce-diag] after handle_door_window_open(%s)", first_sensor)
-            nat_vent_activated = self.automation_engine._natural_vent_active
+            nat_vent_activated = self.automation_engine.natural_vent.active
             _LOGGER.info(
                 "Startup coalescing: door/window handling complete for %s — nat_vent_activated=%s, paused_by_door=%s",
                 first_sensor,
@@ -2811,7 +2811,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Re-evaluate natural vent conditions while any sensor is open
         if self._should_run_regular_cycle_nat_vent_check():
             _LOGGER.debug("[coalesce-diag] before check_natural_vent_conditions()")
-            await decide(self, self.automation_engine.check_natural_vent_conditions)
+            await decide(self, self.automation_engine.natural_vent.check_natural_vent_conditions)
             _LOGGER.debug("[coalesce-diag] after check_natural_vent_conditions()")
 
     def _schedule_weather_retry(self) -> None:
@@ -3371,15 +3371,18 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1037: indoor reads again — end any blind-fan episode. After a blind stop the
         # engine's backstop is cancelled, so this healthy-reading path is the only thing that
         # can notice the sensor returning. Synchronous no-op when no episode is live.
-        self.automation_engine.note_indoor_available(indoor)
-        if self.automation_engine._natural_vent_active:
-            await decide(
-                self, self.automation_engine.nat_vent_temperature_check, indoor, outdoor=self._last_outdoor_temp
-            )
-        if self.automation_engine.fan_owner.active or self.automation_engine._natural_vent_active:
+        self.automation_engine.fan_limits.note_indoor_available(indoor)
+        if self.automation_engine.natural_vent.active:
             await decide(
                 self,
-                self.automation_engine.fan_thermostat_check,
+                self.automation_engine.natural_vent.nat_vent_temperature_check,
+                indoor,
+                outdoor=self._last_outdoor_temp,
+            )
+        if self.automation_engine.fan_owner.active or self.automation_engine.natural_vent.active:
+            await decide(
+                self,
+                self.automation_engine.natural_vent.fan_thermostat_check,
                 indoor=indoor,
                 outdoor=self._last_outdoor_temp,
                 trigger="tick",
@@ -3558,9 +3561,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # per-temperature-tick re-evaluation of nat-vent cycling, thermostatic fan
         # backstop, and comfort-family FSM. All three used to independently decide
         # whether to fire off the same "did current_temperature change" dirty-check,
-        # but only fan_thermostat_check() resolved the actual value through the
+        # but only natural_vent.fan_thermostat_check() resolved the actual value through the
         # sleep-aware readings.indoor_temp() (which swaps to sleep_indoor_temp_entity
-        # during the sleep window) — nat_vent_temperature_check() and
+        # during the sleep window) — natural_vent.nat_vent_temperature_check() and
         # heat_or_cool.comfort_family_temperature_check() each read the raw climate-entity
         # attribute directly, so on any install with a sleep sensor configured they
         # were making sleep-window decisions against the hallway thermostat's
@@ -3594,7 +3597,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and new_action == "fan"
             and _old_fan_mode_347 == _new_fan_mode_347
             and not _ae_347.fan_owner.active
-            and not _ae_347._natural_vent_active
+            and not _ae_347.natural_vent.active
             and not _ae_347.fan_owner.override_active
             # Issue #417: every sibling race-sensitive check in this file (e.g. lines
             # ~2875, ~2916, ~2939, ~3225, ~3300, and fan_remote.async_remote_changed() ~4106,
@@ -3663,7 +3666,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             old_action == "fan"
             and new_action != "fan"
             and not engine.fan_owner.active
-            and not engine._natural_vent_active
+            and not engine.natural_vent.active
             and not engine.fan_owner.override_active
             and not self.fan.is_recent_command(threshold_seconds=30.0)
         ):
@@ -3689,7 +3692,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _fan_mode = ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
             if (
                 _fan_mode in (FAN_MODE_HVAC, FAN_MODE_BOTH)
-                and not ae._natural_vent_active
+                and not ae.natural_vent.active
                 and not ae.window_cooling.session_active
             ):
                 _LOGGER.warning("Thermostat set to off while HVAC fan was marked active — clearing stale fan state")
@@ -3801,7 +3804,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.hass.async_create_task(_send())
 
     def _should_run_regular_cycle_nat_vent_check(self) -> bool:
-        """Whether the regular-cycle ``check_natural_vent_conditions()`` call should fire now.
+        """Whether the regular-cycle ``natural_vent.check_natural_vent_conditions()`` call should fire now.
 
         Issue #670: same bug class as #627 above, a different call site. This check can
         activate real hardware (the WHF) and had no ``_startup_coalesce_active`` gate at

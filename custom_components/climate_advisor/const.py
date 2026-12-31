@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.33"
+VERSION = "1.1.34"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -2985,7 +2985,7 @@ PRE_COOL_WAKE_OFFSET_HOURS: float = 4.0  # fallback trigger: this many hours bef
 # applied only within this patient, nighttime-only mechanism.
 HOT_DAY_PRE_COOL_MODIFIER: float = -2.0
 # Pre-cool target floor is sleep_heat + nat_vent hysteresis (compute_pre_cool_target() in
-# automation.py) — the same "+1 above the floor" convention nat_vent_temperature_check() uses
+# automation.py) — the same "+1 above the floor" convention natural_vent.nat_vent_temperature_check() uses
 # for sleep-window fan cycling. Replaces the old comfort_heat + 2F floor (architecture-reset
 # session), which left little to no headroom once DEFAULT_SLEEP_COOL was reformatted to a flat,
 # cooler-than-daytime default (Issue #436).

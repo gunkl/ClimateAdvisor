@@ -121,8 +121,8 @@ def test_classifier_requires_no_ca_record():
     ae.fan_owner.override_active = True
     assert ae.fan_owner.is_thermostat_schedule_blower() is False
     ae.fan_owner.override_active = False
-    ae._natural_vent_active = True
+    ae.natural_vent.active = True
     assert ae.fan_owner.is_thermostat_schedule_blower() is False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae.fan_owner.command_pending = True
     assert ae.fan_owner.is_thermostat_schedule_blower() is False

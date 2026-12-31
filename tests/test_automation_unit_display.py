@@ -12,6 +12,7 @@ and every reason string it records via ``_record_action`` is inspected.
 from __future__ import annotations
 
 import copy
+import importlib
 import json
 import re
 import sys
@@ -30,6 +31,7 @@ for _p in (str(REPO_ROOT), str(TOOLS)):
 
 from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
 from custom_components.climate_advisor.comfort_band import select_comfort_band  # noqa: E402
+from tests.helpers.part_files import engine_files  # noqa: E402
 from tools.sim_harness.build_engine import build_headless_engine  # noqa: E402
 from tools.sim_harness.run_production import run_production_scenario  # noqa: E402
 
@@ -42,14 +44,15 @@ def _run_all(display_unit: str) -> list[str]:
 
     The scenarios keep their Fahrenheit config so control flow is identical in both runs;
     ``display_unit`` only forces the *rendering* helpers (``format_temp`` and friends, as imported
-    into ``automation``) to the given unit, which is exactly the seam change 17 routes every
+    into the engine's files) to the given unit, which is exactly the seam change 17 routes every
     reason string through.
     """
-    from custom_components.climate_advisor import automation as auto_mod  # noqa: PLC0415
-
     reasons: list[str] = []
     orig_record = AutomationEngine._record_action
-    saved = {n: getattr(auto_mod, n) for n in ("format_temp", "format_temp_delta", "display_temp", "display_delta")}
+    helpers = ("format_temp", "format_temp_delta", "display_temp", "display_delta")
+    modules = [importlib.import_module(f"custom_components.climate_advisor.{f[:-3]}") for f in engine_files()]
+    saved = {(m, n): getattr(m, n) for m in modules for n in helpers if hasattr(m, n)}
+    assert {n for _, n in saved} == set(helpers)
 
     def _forced(fn):
         return lambda value, unit, *a, **k: fn(value, display_unit, *a, **k)
@@ -59,8 +62,8 @@ def _run_all(display_unit: str) -> list[str]:
         return orig_record(self, action, reason)
 
     AutomationEngine._record_action = _spy
-    for name, fn in saved.items():
-        setattr(auto_mod, name, _forced(fn))
+    for (mod, name), fn in saved.items():
+        setattr(mod, name, _forced(fn))
     # Issue #1341: reasons are messages whose temperature parameters carry the display unit, built by the engine's
     # typed twins ``_tp``/``_tdp``; the same seam forces the unit there (control flow still reads ``_temp_unit``).
     from custom_components.climate_advisor import i18n  # noqa: PLC0415
@@ -78,8 +81,8 @@ def _run_all(display_unit: str) -> list[str]:
     finally:
         AutomationEngine._record_action = orig_record
         AutomationEngine._tp, AutomationEngine._tdp = saved_twins
-        for name, fn in saved.items():
-            setattr(auto_mod, name, fn)
+        for (mod, name), fn in saved.items():
+            setattr(mod, name, fn)
     return reasons
 
 

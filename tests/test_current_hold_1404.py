@@ -42,7 +42,7 @@ from custom_components.climate_advisor.current_hold import (
     tou_bank_band,
 )
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's
@@ -335,7 +335,7 @@ def test_only_display_functions_read_the_hold() -> None:
     """Decision paths (apply_classification, the bank writes, restores, adoption, offset cap, incidents) never call the
     display resolver, so what the thermostat is told cannot depend on it."""
     offenders: list[str] = []
-    for path in (*(PKG / name for name in zone_files()), PKG / "automation.py", PKG / "api.py", PKG / "briefing.py"):
+    for path in (*(PKG / name for name in (*engine_files(), *zone_files())), PKG / "api.py", PKG / "briefing.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):

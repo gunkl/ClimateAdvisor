@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 
@@ -129,7 +129,7 @@ def _service_call_sites(filename: str):
 def test_every_service_call_is_behind_the_shutdown_latch():
     unlatched = []
     seen = 0
-    for filename in ("automation.py", *zone_files()):
+    for filename in (*engine_files(), *zone_files()):
         for fn, call in _service_call_sites(filename):
             seen += 1
             if (filename, fn.name) in _SERVICE_CALL_ALLOWLIST:
@@ -169,7 +169,7 @@ def test_every_service_call_honours_observe_only_mode():
     """
     ungated = []
     seen = 0
-    for filename in ("automation.py", *zone_files()):
+    for filename in (*engine_files(), *zone_files()):
         for fn, call in _service_call_sites(filename):
             seen += 1
             if (filename, fn.name) in _SERVICE_CALL_ALLOWLIST:

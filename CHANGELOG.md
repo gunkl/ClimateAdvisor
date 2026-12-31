@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.27] — 2026-12-31
+
+### Fixed
+- **#2155: A Netatmo thermostat that keeps the temperature Climate Advisor sent is no longer mistaken for a change you made by hand.** Climate Advisor used to pause for 15 minutes, send the heat command again (a boost on a Netatmo) and start over. The same goes for other heat-only thermostats that switch to Auto while they hold a temperature. Changes you make yourself still count.
+
 ## [1.1.26] — 2026-12-31
 
 ### Fixed

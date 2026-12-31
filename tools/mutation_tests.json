@@ -6,6 +6,7 @@
       "automation.py",
       "comfort_band.py",
       "current_hold.py",
+      "engine_part.py",
       "hvac_command_result.py",
       "indoor_temp.py",
       "pre_cool.py",

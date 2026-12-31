@@ -1396,7 +1396,7 @@ def test_the_setpoint_nudge_goes_to_the_lead_only():
         return offs, fanout
 
     engine._source_command_plan = spy
-    token = automation_mod._STEER_LEAD_ONLY.set(engine)  # what the nudge sets around its call
+    token = automation_mod._STEER_LEAD_ONLY.set(engine.steering)  # what the nudge sets around its call
     try:
         _run(scheduler, engine._call_climate("set_temperature", {"entity_id": MAIN, "temperature": 67.0}, "nudge"))
     finally:
@@ -1404,7 +1404,7 @@ def test_the_setpoint_nudge_goes_to_the_lead_only():
     assert seen and seen[-1][1] == [], "the nudge (with the lead's offset) was copied to the split"
     src = (_PKG / "automation.py").read_text(encoding="utf-8")
     nudge = src[src.index("# Issue #1546: the nudge is for the lead's dedupe only") :][:400]
-    assert "_STEER_LEAD_ONLY.set(self)" in nudge
+    assert "_STEER_LEAD_ONLY.set(self.steering)" in nudge
 
 
 def test_the_lead_only_flag_is_not_seen_by_another_engine_or_a_concurrent_task():
@@ -1417,15 +1417,15 @@ def test_the_lead_only_flag_is_not_seen_by_another_engine_or_a_concurrent_task()
 
         async def concurrent() -> None:  # e.g. a timer's write running while the steering step awaits its call
             await go.wait()
-            seen.append(automation_mod._STEER_LEAD_ONLY.get() is engine)
+            seen.append(automation_mod._STEER_LEAD_ONLY.get() is engine.steering)
 
         task = asyncio.get_running_loop().create_task(concurrent())
         await asyncio.sleep(0)
-        token = automation_mod._STEER_LEAD_ONLY.set(engine)
+        token = automation_mod._STEER_LEAD_ONLY.set(engine.steering)
         try:
             go.set()
             await task  # awaited while the flag is set in THIS task
-            seen.append(automation_mod._STEER_LEAD_ONLY.get() is other)
+            seen.append(automation_mod._STEER_LEAD_ONLY.get() is other.steering)
         finally:
             automation_mod._STEER_LEAD_ONLY.reset(token)
 

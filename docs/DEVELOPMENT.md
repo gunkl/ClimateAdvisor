@@ -527,7 +527,7 @@ failure means the mutant is *caught*; a pass means it *survived*: a wrong decisi
 "The engine" is `automation.py` and every file that took code out of it (`comfort_band.py`, `current_hold.py`,
 `pre_cool.py`, `shutdown_guard.py` and so on). The list is `"modules"` in `tools/mutation_tests.json`; `setup.cfg` repeats
 it for mutmut and a guard test compares the two. A file split off from the engine is added to both; its functions keep
-their slices and so their floors.
+their slices and so their floors; a method that goes to another class has a new name, so it lands in another slice.
 
 **What runs, weekly** (`.github/workflows/mutation.yml`, Sunday 02:11 UTC, or by hand: Actions -> Weekly mutation
 testing -> Run workflow). The choice is `tools/mutation_plan.py`, a pure function of the date and the git history (no

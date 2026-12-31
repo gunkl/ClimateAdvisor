@@ -670,12 +670,13 @@ def _moisture_lines(coordinator: Any) -> list[str]:
     """CURRENT STATE lines for moisture (Issue #1696): the indoor and outdoor decision dew point with its relative
     humidity, the humid-air guard, and today's decisions it changed (window advice withdrawn, notices sent, fan starts
     held). Temperatures in the user's unit. Empty when the coordinator has no humidity facts (older stubs)."""
-    display = getattr(coordinator, "humidity_display", None)
+    outdoor_air = getattr(coordinator, "outdoor_air", None)
+    display = getattr(outdoor_air, "humidity_display", None)
     if not callable(display):
         return []
     try:
         shown = display()
-        counts_fn = getattr(coordinator, "humid_decisions_today", None)
+        counts_fn = getattr(outdoor_air, "humid_decisions_today", None)
         counts = counts_fn() if callable(counts_fn) else {}
         unit = (getattr(coordinator, "config", None) or {}).get("temp_unit", "fahrenheit")
     except Exception:  # noqa: BLE001 - the context goes out without these lines rather than fail
@@ -778,7 +779,7 @@ def _zone_unserved_reason(coordinator: Any, family: str, *, judging: bool = Fals
     """Issue #1544: why the zone does not serve ``family`` now (equipment / outdoor_lockout / season), or None.
 
     ``judging``: the defended view (a side the safety release runs now counts as defended)."""
-    fn = getattr(coordinator, "zone_service", None)
+    fn = getattr(getattr(coordinator, "equipment", None), "service", None)
     if fn is None:
         return None
     try:
@@ -1228,8 +1229,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         crow = [
             r
             for r in (
-                coordinator.decision_rates_summary()
-                if callable(getattr(coordinator, "decision_rates_summary", None))
+                coordinator.debug.decision_rates()
+                if callable(getattr(getattr(coordinator, "debug", None), "decision_rates", None))
                 else []
             )
             if isinstance(r, dict) and r.get("source") in ("cycle", "notice")
@@ -1324,8 +1325,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # learner's above; say which value is in use and where it comes from.
     try:
         rows = (
-            coordinator.decision_rates_summary()
-            if callable(getattr(coordinator, "decision_rates_summary", None))
+            coordinator.debug.decision_rates()
+            if callable(getattr(getattr(coordinator, "debug", None), "decision_rates", None))
             else []
         )
         vent = [r for r in rows if r.get("key") in ("k_passive", "k_vent_window", "k_vent_fan")]
@@ -5633,7 +5634,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
 
     Issue #1826: the SAME rule means the same inputs. The reading is the room's as Climate Advisor resolves it
     (``coordinator.readings.indoor_temp()``: the bedroom sensor at night with someone home, the thermostat on an away or
-    vacation night), the band is the one in force now (``_resolve_active_comfort_band()``: setback, sleep or comfort)
+    vacation night), the band is the one in force now (``target_band.comfort_band_now()``: setback, sleep or comfort)
     and the verdict is the coordinator's own gate (``comfort_score.tolerates``), so it cannot drift from the
     incident scan. A coordinator without those readers (headless, tests) keeps the thermostat attribute and the options'
     comfort edges.
@@ -5689,7 +5690,7 @@ async def build_state_cross_validation_context(hass: Any, coordinator: Any, **kw
         _judged_f = _call_real_number(getattr(coordinator, "readings", None), "indoor_temp")
         if _judged_f is not None:
             current_temp_f = _judged_f
-        _active_band = _call_real_band(coordinator, "_resolve_active_comfort_band")
+        _active_band = _call_real_band(getattr(coordinator, "target_band", None), "comfort_band_now")
         if _active_band is not None:
             ch, cc = _active_band
         if current_temp_f is None:

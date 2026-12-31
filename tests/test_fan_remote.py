@@ -939,11 +939,11 @@ class TestFanRemoteStatusFieldsWiring:
     """coordinator.fan_remote.status_fields() (Issue #524).
 
     Before this fix, fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends existed
-    ONLY inside get_debug_state() (debug endpoint + diagnostics download) and never reached
+    ONLY inside debug.state() (debug endpoint + diagnostics download) and never reached
     coordinator.data -- so the dashboard's WHF status card was unconditionally dark regardless
     of firmware/remote activity. This class tests the extracted shared helper directly (the
     real production computation, not a mirror); coordinator.py's own
-    _async_update_data_impl()/get_debug_state() call sites are reviewed directly in the diff
+    _async_update_data_impl()/debug.state() call sites are reviewed directly in the diff
     rather than additionally covered by a full-pipeline test here, consistent with this
     codebase's existing granularity for this class of method (no other _async_update_data_impl()
     field has a full-pipeline test either -- see test_coordinator_health.py, which mocks

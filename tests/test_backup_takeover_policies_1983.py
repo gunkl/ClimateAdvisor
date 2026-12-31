@@ -500,7 +500,7 @@ def test_the_debug_view():
     with scheduler.installed():
         hass.states.async_set(DAIKIN, "unavailable", {})
         scheduler.advance_by(5)
-    debug = coord.get_debug_state()["source_outage"]
+    debug = coord.debug.state()["source_outage"]
     assert debug["policy"] == "never" and debug["waits"] == [DAIKIN]
     assert debug["holds"][0]["entity"] == BOILER and debug["holds"][0]["for"] == DAIKIN
     assert debug["outage"]["state"] == "confirming"

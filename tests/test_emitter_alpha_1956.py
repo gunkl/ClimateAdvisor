@@ -443,7 +443,7 @@ def test_thresholds_follow_the_coast_and_only_with_the_alpha_on():
             current_classification=c,
             _occupancy_mode="home",
             automation_engine=env.engine,
-            current_hold=lambda _now: None,
+            target_band=SimpleNamespace(current_hold=lambda _now: None),
         )
 
     on = Env()

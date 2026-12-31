@@ -582,7 +582,7 @@ def test_night_wiring_is_advisory_only() -> None:
                     assert node.attr not in forbidden, f"{fn.name} reaches {node.attr}"
     assert found == names
     # Issue #1544: it reads no engine member at all -- the served families come from the timeline snapshot
-    # (coordinator.zone_service()); it used to read the engine's thermostat capability getter
+    # (coordinator.equipment.service()); it used to read the engine's thermostat capability getter
     for fn in cls.body:
         if isinstance(fn, ast.FunctionDef) and fn.name == "_plan_night":
             engine_attrs = {

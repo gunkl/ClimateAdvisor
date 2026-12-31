@@ -504,7 +504,7 @@ class TestDisplaySurfacesNeverRaise:
     def test_decision_rates_summary_fallback(self):
         coord = _coord(_thermal_model={})
         coord.control_thermal_model = MagicMock(side_effect=_BOOM)
-        assert coord.decision_rates_summary() == []
+        assert coord.debug.decision_rates() == []
 
     def test_night_strategy_payload_error(self):
         coord = _coord()
@@ -567,14 +567,14 @@ class TestDisplaySurfacesNeverRaise:
 
     def test_read_chart_hold_bad_values(self):
         coord = _coord()
-        coord._target_band_lower_upper_now = MagicMock(return_value=(70.0, 76.0))
+        coord.target_band.edges_now = MagicMock(return_value=(70.0, 76.0))
         coord.chart._hold_now = MagicMock(return_value=("x", "y"))
         assert coord.chart._row_hold() == {}
 
     def test_chart_away_pending_band_failure_keeps_schedule(self):
         band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
         coord = _coord(_occupancy_mode="away", _occupancy_away_timer_cancel=MagicMock())
-        coord._build_target_band_for = MagicMock(side_effect=_BOOM)
+        coord.target_band.build = MagicMock(side_effect=_BOOM)
         assert coord.chart._away_pending_band(_NOW, None, None, band) is band
 
     def test_chart_widened_band_bad_ts_keeps_band(self):
@@ -593,8 +593,8 @@ class TestDisplaySurfacesNeverRaise:
         coord.tou.bank_window = MagicMock(return_value=(None, None, 72.0, "cool"))
         assert coord.chart._bank_band(_NOW, None, None, band) is band
         coord.tou.bank_window = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
-        coord._build_target_band_for = MagicMock(return_value=[{"ts": "bad", "lower": 70.0, "upper": 76.0}])
-        coord.current_hold = MagicMock(return_value=None)
+        coord.target_band.build = MagicMock(return_value=[{"ts": "bad", "lower": 70.0, "upper": 76.0}])
+        coord.target_band.current_hold = MagicMock(return_value=None)
         assert coord.chart._bank_band(_NOW, None, None, [{"ts": "bad", "lower": 70.0}]) == [
             {"ts": "bad", "lower": 70.0}
         ]
@@ -602,8 +602,8 @@ class TestDisplaySurfacesNeverRaise:
     def test_chart_bank_band_hour_without_base_is_kept(self):
         coord = _coord()
         coord.tou.bank_window = MagicMock(return_value=(_NOW, _NOW + timedelta(hours=1), 72.0, "cool"))
-        coord._build_target_band_for = MagicMock(return_value=[])
-        coord.current_hold = MagicMock(return_value=None)
+        coord.target_band.build = MagicMock(return_value=[])
+        coord.target_band.current_hold = MagicMock(return_value=None)
         band = [{"ts": _NOW.isoformat(), "lower": 70.0, "upper": 76.0}]
         assert coord.chart._bank_band(_NOW, None, None, band) == band
 
@@ -806,7 +806,7 @@ class TestLiveDirectionVeto:
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
         coord.automation_engine = None
         tl = object()
-        with patch(f"{_MOD}.resolve_active_band", side_effect=_BOOM) as rab:
+        with patch("custom_components.climate_advisor.signals_live.resolve_active_band", side_effect=_BOOM) as rab:
             assert coord.timeline._apply_direction_veto(tl) is tl
         rab.assert_called_once()
 

@@ -1,7 +1,7 @@
 """Tests for manual override cancellation and debug state fields.
 
 Verifies that cancelling a manual override clears state, allows classification
-to resume, and that get_debug_state() exposes the new override time/duration fields.
+to resume, and that debug.state() exposes the new override time/duration fields.
 
 See: GitHub Issue #41
 """
@@ -298,7 +298,7 @@ class TestCancelOverrideMethod:
 
 
 class TestDebugStateOverrideFields:
-    """Verify get_debug_state() includes override time and grace duration."""
+    """Verify debug.state() includes override time and grace duration."""
 
     def test_debug_state_includes_override_time_when_active(self):
         """When override is active, debug state should contain the start time."""
@@ -320,7 +320,7 @@ class TestDebugStateOverrideFields:
         coordinator.data = {}
         coordinator.config = engine.config
 
-        # Import and call the real get_debug_state by simulating its logic
+        # Import and call the real debug state by simulating its logic
         # (testing the data contract)
         debug = {
             "manual_override_active": engine._manual_override_active,

@@ -142,9 +142,9 @@ def test_option_off_mid_fire_heating_follows_the_comfort_range_and_the_rest_of_t
     assert f.fan_modes() == ["on"], "the blower circulation (#1882) is unchanged"
     assert "fireplace" in f.coord.learning_pause.exclusion()
     # no surface shows a hold
-    hold = f.coord.current_hold()
+    hold = f.coord.target_band.current_hold()
     assert hold is not None and not hold.fireplace
-    assert f.coord.current_hold_payload() is None
+    assert f.coord.target_band.current_hold_payload() is None
     assert f.coord.status.automation_status().code != "fireplace_hold"
     st = f.coord.fireplace.status()
     assert st["on"] and not st["hold"] and st["held"] is None and st["heat_hold_option"] is False and st["home"]
@@ -167,7 +167,10 @@ def test_option_on_mid_fire_holds_heating_at_away_and_says_so(fires):
     f = fires(hold=True)
     f.set_signal(30, "on")
     assert f.setpoints(30) == [AWAY_HEAT]
-    assert f.coord.current_hold().fireplace and f.coord.current_hold_payload()["kind"] == "fireplace"
+    assert (
+        f.coord.target_band.current_hold().fireplace
+        and f.coord.target_band.current_hold_payload()["kind"] == "fireplace"
+    )
     assert f.coord.status.automation_status().code == "fireplace_hold"
     st = f.coord.fireplace.status()
     assert st["hold"] and st["held"] == AWAY_HEAT and st["heat_hold_option"] is True
@@ -199,7 +202,7 @@ def test_switching_it_on_mid_fire_holds_heating_at_once(fires):
     assert f.coord.fireplace.apply_heat_hold(True) is True
     f.go(41)
     assert f.setpoints(40) == [AWAY_HEAT], "re-planned at once, not at the next 30-minute cycle"
-    assert f.coord.current_hold().fireplace
+    assert f.coord.target_band.current_hold().fireplace
     assert f.coord.fireplace.apply_heat_hold(True) is False  # unchanged
 
 
@@ -211,7 +214,7 @@ def test_switching_it_off_mid_fire_returns_heating_to_the_comfort_range_at_once(
     assert f.coord.fireplace.apply_heat_hold(False) is True
     f.go(41)
     assert f.setpoints(40) == [COMFORT_HEAT]
-    assert not f.coord.current_hold().fireplace and f.coord.current_hold_payload() is None
+    assert not f.coord.target_band.current_hold().fireplace and f.coord.target_band.current_hold_payload() is None
     assert f.engine._fireplace_lock and _band(f).ceiling == AWAY_COOL  # still a fire: cooling waits
 
 

@@ -426,7 +426,7 @@ def test_the_chart_band_follows_the_period():
     from datetime import UTC  # noqa: PLC0415
     from types import SimpleNamespace  # noqa: PLC0415
 
-    from custom_components.climate_advisor.coordinator import _compute_target_band_schedule  # noqa: PLC0415
+    from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: PLC0415
 
     day = datetime(2025, 6, 15, tzinfo=UTC)
     cfg = {**_CFG, "sleep_heat": 66.0, "sleep_cool": 78.0, "wake_time": "07:00", "sleep_time": "22:00"}
@@ -434,11 +434,11 @@ def test_the_chart_band_follows_the_period():
         during=DURING_LOWER, schedule_id="s", start=day.replace(hour=14), end=day.replace(hour=17), lower_by_f=4.0
     )
     hours = [day.replace(hour=h) for h in (13, 14, 16, 17)]
-    rows = _compute_target_band_schedule(
+    rows = compute_target_band_schedule(
         hours, cfg, "home", day.replace(hour=8), classification=SimpleNamespace(hvac_mode="heat"), tou_peaks=(peak,)
     )
     assert [r["lower"] for r in rows] == [68.0, 64.0, 64.0, 68.0]
-    away = _compute_target_band_schedule(
+    away = compute_target_band_schedule(
         hours[1:2],
         cfg,
         "away",

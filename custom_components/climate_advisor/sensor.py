@@ -768,7 +768,7 @@ class ClimateAdvisorEffectiveTargetTempSensor(ClimateAdvisorBaseSensor):
     (Issue #998), regardless of which mechanism is responsible.
 
     Never goes unavailable during normal operation — see
-    coordinator._compute_effective_target_now()'s docstring for the 3-tier
+    TargetBandLive.effective_target_now()'s docstring for the 3-tier
     priority (HVAC setpoint -> fan cycling target -> passive comfort-band edge).
     """
 
@@ -915,7 +915,7 @@ class ClimateAdvisorHeatingDemandSensor(ClimateAdvisorBaseSensor):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+        self.async_on_remove(self.coordinator.signals.async_add_listener(self._refresh))
 
     @callback
     def _handle_coordinator_update(self) -> None:
@@ -970,7 +970,7 @@ class ClimateAdvisorRuntimeTodaySensor(ClimateAdvisorBaseSensor, RestoreSensor):
         if state is not None and data is not None and isinstance(data.native_value, int | float):
             self._restored = (runtime_day(state.last_updated), float(data.native_value))
         self.async_on_remove(self._runtime.async_add_listener(self._refresh))
-        self.async_on_remove(self.coordinator.async_add_windows_recommendation_listener(self._refresh))
+        self.async_on_remove(self.coordinator.signals.async_add_listener(self._refresh))
 
     @callback
     def _refresh(self) -> None:

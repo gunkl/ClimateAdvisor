@@ -156,7 +156,7 @@ def _ready(coord, scheduler, primary: str = "v4", model: dict | None = None, *, 
     coord.config["primary_engine"] = primary
     coord.config["shadow_engine"] = shadow
     coord.weather.hourly = _hourly(now, base=55.0)
-    coord._target_band_schedule = _bands(now)
+    coord.target_band.schedule = _bands(now)
     coord.v4.store.v4_model = model
 
 

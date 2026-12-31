@@ -40,8 +40,14 @@ from homeassistant.helpers.event import async_track_state_change_event, async_tr
 from homeassistant.util import dt as dt_util
 
 from .chart_log import _parse_ts
-from .const import CONF_SECOND_CLIMATE_ENTITY, REMOTE_CONTEXT_SLEEP, REMOTE_OFFSET_CHECK_INTERVAL_S
+from .const import (
+    CONF_FIREPLACE_ROOM_SENSOR,
+    CONF_SECOND_CLIMATE_ENTITY,
+    REMOTE_CONTEXT_SLEEP,
+    REMOTE_OFFSET_CHECK_INTERVAL_S,
+)
 from .engine_inputs import decide_sync
+from .room_balance import LiveRoom
 from .room_demand import STATE_COOL_NEEDED, STATE_HEAT_NEEDED, RoomLatch, decide_room_demand, latch_after
 from .room_demand import latch_for_decision as _latch_for_decision
 from .room_steering import (
@@ -56,7 +62,7 @@ from .room_steering import (
     steering_rooms,
 )
 from .room_targets import room_in_use_entity
-from .rooms import stored_rooms
+from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .temperature import display_delta, display_temp
 
 if TYPE_CHECKING:
@@ -362,6 +368,42 @@ def steering_card_inputs(coordinator: Any) -> SteeringCardInputs | None:
         snapshot=snapshot,
         rooms=tuple((str(room.get("id")), str(room.get("drives"))) for room in rooms),
     )
+
+
+def room_balance_inputs(coordinator: Any) -> dict[str, Any]:
+    """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
+
+    The endpoint builds its payload in the executor from these (``room_balance.build_room_balance`` keywords, the
+    chart log's window readers and the clock), so no coordinator attribute is read off the loop. Read-only: nothing
+    here changes zone state, and nothing here (or in the panel) moves a register or damper.
+    """
+    tracker = coordinator.room_tracker
+    zone_rooms = stored_rooms(coordinator.config)
+    fire = fire_room(zone_rooms, coordinator.config.get(CONF_FIREPLACE_ROOM_SENSOR))
+    live: dict[str, LiveRoom] = {}
+    for room in zone_rooms:
+        reading = tracker.reading(str(room["id"])) if tracker is not None else None
+        if reading is not None:
+            live[str(room["id"])] = LiveRoom(
+                state=reading.state,
+                temp_f=reading.temp_f,
+                target_low_f=reading.own_low_f,
+                target_high_f=reading.own_high_f,
+                in_use=reading.in_use,
+                minutes_outside_target=reading.minutes_outside,
+            )
+    return {
+        "rooms": zone_rooms,
+        "main_entity": main_indoor_entity(coordinator.config),
+        "live": live,
+        "unit": coordinator.config.get("temp_unit", "fahrenheit"),
+        "zone_hvac_action": coordinator.chart.hvac_action() or None,
+        "now": dt_util.now(),
+        # Issue #1920: the fireplace room (its samples while the fire burned are not counted in its advice)
+        "fire_room_id": str(fire["id"]) if fire is not None else None,
+        "window_fn": coordinator.chart.history.rows_between,
+        "raw_fn": coordinator.chart.history.raw_entries,
+    }
 
 
 def _group_in_view(snap: SteeringSnapshot) -> str | None:

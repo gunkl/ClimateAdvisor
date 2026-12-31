@@ -69,7 +69,7 @@ def test_the_predicted_path_of_this_cycle_reaches_the_plan(zone) -> None:
 
 def test_without_tomorrows_plan_today_is_still_planned(zone, monkeypatch: pytest.MonkeyPatch) -> None:
     coord, scheduler = zone
-    monkeypatch.setattr(TimelineHost, "tomorrow_plan", _broken)
+    monkeypatch.setattr(TimelineLive, "tomorrow_classified", _broken)
     coord.timeline.run("cycle")
     assert coord.timeline.shown().steps
     snap = coord.timeline._snapshot(coord._current_classification)
@@ -89,7 +89,7 @@ def test_tomorrows_window_times_reach_the_plan(zone, monkeypatch: pytest.MonkeyP
         "expected_high": 78.0,
         "expected_low": 58.0,
     }
-    monkeypatch.setattr(TimelineHost, "tomorrow_plan", lambda _self: tomorrow)
+    monkeypatch.setattr(TimelineLive, "tomorrow_classified", lambda _self: tomorrow)
     monkeypatch.setattr(TimelineLive, "later_days", lambda _self, _now: [None])
     snap = coord.timeline._snapshot(coord._current_classification)
     day = snap.plan_days[1]

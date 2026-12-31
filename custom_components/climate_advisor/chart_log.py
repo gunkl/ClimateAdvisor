@@ -360,7 +360,7 @@ class ChartStateLog:
             current instant (Issue #514) — an immutable per-cycle snapshot of "what
             was the system's actual target at this timestamp," not a re-derivable
             prediction. The caller is responsible for resolving these once per cycle
-            (see coordinator.py's ``_target_band_lower_upper_now()``) and passing the
+            (see ``TargetBandLive.edges_now()``) and passing the
             already-resolved values here; this method does not compute them.
         comfort_target: the room's comfort target (internal F) on a row where the remote-sensor outer loop holds an
             offset (Issue #1194 d), so ``setpoint`` (what the thermostat was told) and the target the room is

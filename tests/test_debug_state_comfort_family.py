@@ -1,4 +1,4 @@
-"""Issue #1066: get_debug_state() reports the comfort family from the thermostat's real mode."""
+"""Issue #1066: debug.state() reports the comfort family from the thermostat's real mode."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def _debug(family, flag, last_switch=None, raises=False):
         ae._current_thermostat_family = MagicMock(side_effect=RuntimeError("boom"))
     else:
         ae._current_thermostat_family = MagicMock(return_value=family)
-    return coord.get_debug_state()
+    return coord.debug.state()
 
 
 class TestComfortFamilyArmedDebug:
@@ -63,7 +63,7 @@ class TestComfortFamilyArmedDebug:
 
 
 class TestComfortFamilyHoldDebug:
-    """Issue #1073: get_debug_state() reports a plain-language settling-guard hold, null when none."""
+    """Issue #1073: debug.state() reports a plain-language settling-guard hold, null when none."""
 
     @staticmethod
     def _state(hold, family=None):
@@ -73,7 +73,7 @@ class TestComfortFamilyHoldDebug:
         ae._last_comfort_switch = None
         ae._last_comfort_hold = hold
         ae._current_thermostat_family = MagicMock(return_value=family)
-        return coord.get_debug_state()
+        return coord.debug.state()
 
     def test_no_hold_is_none(self):
         assert self._state(None)["comfort_family_hold"] is None
@@ -82,7 +82,7 @@ class TestComfortFamilyHoldDebug:
         # An un-configured MagicMock attribute is not a dict -> must not be rendered.
         coord = _make_nat_vent_coord_stub(config={})
         coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
-        assert coord.get_debug_state()["comfort_family_hold"] is None
+        assert coord.debug.state()["comfort_family_hold"] is None
 
     def test_cooling_hold_text_and_until(self):
         hold = {

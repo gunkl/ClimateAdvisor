@@ -346,15 +346,15 @@ class TestCoordinatorSurfaces:
 
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.automation_engine = MagicMock()  # answers a MagicMock, not a ZoneService
-        assert coord.zone_service() is zc.FULL_SERVICE
+        assert coord.equipment.service() is zc.FULL_SERVICE
         coord.automation_engine = None
-        assert coord.zone_service() is zc.FULL_SERVICE
+        assert coord.equipment.service() is zc.FULL_SERVICE
 
         def boom():
             raise RuntimeError
 
         coord.automation_engine = SimpleNamespace(zone_service=boom)
-        assert coord.zone_service() is zc.FULL_SERVICE
+        assert coord.equipment.service() is zc.FULL_SERVICE
 
     def test_tou_window_is_withheld_for_a_bank_the_zone_cannot_run(self):
         res = SimpleNamespace(schedule_id="s", precondition_start=NOW, schedule_start=NOW, target=71.0, mode="cool")
@@ -396,9 +396,9 @@ class TestCoordinatorSurfaces:
     def test_band_advisory_and_defense_lines(self):
         from custom_components.climate_advisor.chart_data import compute_defense_lines
 
-        assert _coord(COOL_LOCKED)._band_advisory() == {"family": "cool", "reason": "outdoor_lockout"}
-        assert _coord(COOL_ONLY)._band_advisory() == {"family": "heat", "reason": "equipment"}
-        assert _coord(zc.FULL_SERVICE)._band_advisory() is None
+        assert _coord(COOL_LOCKED).equipment.band_advisory() == {"family": "cool", "reason": "outdoor_lockout"}
+        assert _coord(COOL_ONLY).equipment.band_advisory() == {"family": "heat", "reason": "equipment"}
+        assert _coord(zc.FULL_SERVICE).equipment.band_advisory() is None
         band = [{"ts": "t", "lower": 70.0, "upper": 75.0}]
         assert compute_defense_lines(band, HEAT_ONLY) == [{"ts": "t", "heat": 70.0, "cool": None}]
         assert compute_defense_lines(band) == [{"ts": "t", "heat": 70.0, "cool": 75.0}]
@@ -487,11 +487,11 @@ class TestPromisesAndAi:
     def test_ai_context_names_the_advisory_side(self):
         from custom_components.climate_advisor.ai_skills_context import _zone_service_line, _zone_unserved_reason
 
-        coord = SimpleNamespace(zone_service=lambda: COOL_LOCKED)
+        coord = SimpleNamespace(equipment=SimpleNamespace(service=lambda: COOL_LOCKED))
         assert _zone_unserved_reason(coord, "cool") == "outdoor_lockout"
         assert _zone_unserved_reason(coord, "heat") is None
         assert "cool=advisory (outdoor_lockout)" in _zone_service_line(coord)
-        assert _zone_service_line(SimpleNamespace(zone_service=lambda: zc.FULL_SERVICE)) is None
+        assert _zone_service_line(SimpleNamespace(equipment=SimpleNamespace(service=lambda: zc.FULL_SERVICE))) is None
         assert _zone_service_line(SimpleNamespace()) is None
 
 
@@ -667,7 +667,7 @@ class TestHeadlessCoordinator:
                 ]
                 coord._compute_pre_cool_trigger_time = lambda: NOW + timedelta(hours=18)
                 coord._pre_cool_modifier_for_night = lambda _t: -2.0
-                band = coord._build_target_band_for(NOW, None)
+                band = coord.target_band.build(NOW, None)
             results[modes] = min(b["upper"] for b in band)
         assert results[("off", "heat")] > results[("off", "heat", "cool")]
 
@@ -693,7 +693,9 @@ class TestHeadlessCoordinator:
                 precondition_start=NOW - timedelta(minutes=10),
                 schedule_start=NOW + timedelta(hours=1),
             )
-            coord.current_hold = lambda *_a, **_k: None  # the short fallback wording names the bank's family
+            coord.target_band.current_hold = lambda *_a, **_k: (
+                None
+            )  # the short fallback wording names the bank's family
             text = str(coord.status.automation_status())
         assert "pre-cool" not in text.lower(), text
 
@@ -714,7 +716,7 @@ class TestAiContextBuilders:
         coord = MagicMock()
         coord.data = {"hvac_mode": "heat", "hvac_action": "idle"}
         coord.config = {"climate_entity": "climate.x", "comfort_heat": 70.0, "comfort_cool": 75.0}
-        coord.zone_service = lambda: service
+        coord.equipment.service = lambda: service
         coord.learning = None
         return coord
 
@@ -782,7 +784,7 @@ def test_ai_context_unreadable_zone_counts_as_both():
     def boom():
         raise RuntimeError
 
-    assert _zone_unserved_reason(SimpleNamespace(zone_service=boom), "cool") is None
+    assert _zone_unserved_reason(SimpleNamespace(equipment=SimpleNamespace(service=boom)), "cool") is None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -981,8 +983,8 @@ class TestReviewDayLevel:
                 {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": min(high, 57.0 + 5 * h)}
                 for h in range(0, 14)
             ]
-            assert not coord.zone_service().cool  # locked at dawn
-            return coord, scheduler, coord.day_zone_service(NOW)
+            assert not coord.equipment.service().cool  # locked at dawn
+            return coord, scheduler, coord.equipment.day_service(NOW)
 
     def test_forecast_release_today_counts_as_served(self):
         _coord_, _s, day = self._desert(98.0)
@@ -998,7 +1000,7 @@ class TestReviewDayLevel:
             coord.weather.hourly = [
                 {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 98.0} for h in range(0, 10)
             ]
-            assert not coord.day_zone_service(NOW).cool
+            assert not coord.equipment.day_service(NOW).cool
 
     def test_desert_briefing_does_not_say_no_cooling(self):
         coord, scheduler, _day = self._desert(98.0)

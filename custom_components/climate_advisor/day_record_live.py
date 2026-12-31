@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import asdict
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.util import dt as dt_util
@@ -33,6 +33,7 @@ from .humidity_facts import overcool_humid_from_facts
 from .hvac_action import is_hvac_compressor_active, is_session_running, thermostat_reports_running
 from .learning import DailyRecord, estimate_daily_cost
 from .time_utils import seconds_since
+from .timeline_surfaces import timeline_windows
 from .zone_part import ZoneHost, ZonePart
 
 if TYPE_CHECKING:
@@ -78,6 +79,10 @@ class DayRecordHost(ZoneHost):
     def outdoor_samples(self) -> list[tuple[str, float]]:
         """Today's outdoor readings, oldest first."""
         return self._c._outdoor_temp_history
+
+    def shown_plan(self) -> Any:
+        """The plan of the day as the cards read it, None without one."""
+        return self._c.timeline.shown()
 
     def count_fan_minutes(self) -> None:
         """The fan's minutes up to now go into today's record."""
@@ -754,3 +759,40 @@ class DayRecordLive(ZonePart):
         if not isinstance(ts, int | float) or isinstance(ts, bool):
             return False
         return 0.0 <= dt_util.now().timestamp() - float(ts) <= BLOWER_OVERRUN_LINK_S
+
+    # ---- the Analysis columns ----
+
+    def yesterday(self) -> dict | None:
+        """Return yesterday's learning record, if available."""
+        yesterday_str = (dt_util.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+        return self.host.learning.get_record_by_date(yesterday_str)
+
+    def so_far(self) -> dict[str, Any]:
+        """Today so far, for the Analysis "Today" column (internal degrees F, like the daily records).
+
+        The record's ``windows_recommended`` latches "recommended at any point today" (compliance credit, #1211 O5)
+        and its high/low, average and observed extremes fill only at end of day; this says what holds NOW: the live
+        window answer, the forecast's own answer, the window periods the plan still holds for today, and the outdoor
+        extremes and indoor average seen so far. Never raises (a failure drops the block)."""
+        try:
+            c = self.host.classification
+            out: dict[str, Any] = {
+                "windows_recommended_now": bool(c.windows_recommended) if c else None,
+                "forecast_windows_recommended": bool(c.forecast_windows_recommended) if c else None,
+                "day_type": c.day_type if c else None,
+            }
+            tl = self.host.shown_plan()
+            today = dt_util.now().date()
+            periods = (
+                [(a, b) for a, b in timeline_windows(tl, today).periods if a is not None] if tl is not None else []
+            )
+            out["plan_windows"] = [[a.time().isoformat(), b.time().isoformat() if b else None] for a, b in periods]
+            outs = [t for _, t in (self.host.outdoor_samples() or [])]
+            ins = [t for _, t in (self.host.indoor_samples() or [])]
+            out["observed_high_f"] = round(max(outs), 1) if outs else None
+            out["observed_low_f"] = round(min(outs), 1) if outs else None
+            out["avg_indoor_f"] = round(sum(ins) / len(ins), 1) if ins else None
+            return out
+        except Exception:  # noqa: BLE001 - display only
+            _LOGGER.debug("today so far (Analysis) failed", exc_info=True)
+            return {}

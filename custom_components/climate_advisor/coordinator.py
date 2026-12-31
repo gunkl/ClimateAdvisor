@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import dataclasses
 import functools
 import logging
 import math
@@ -53,13 +52,11 @@ from . import (
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
-from .arrival_window import arrival_span
 from .arrival_window_live import ArrivalWindowLive
 from .automation import (
     AutomationEngine,
     AutomationEngineCallbacks,
     ComfortBand,
-    CurrentHold,
     HvacCommandResult,
     OccupancyBankWrite,
     PreCoolDecision,
@@ -67,16 +64,9 @@ from .automation import (
     _latched,
     _noop_cancel,
     _refuse_if_shut_down,
-    apply_tou_peak,
-    arrival_edges,
-    awake_comfort_edges,
     compute_pre_cool_target,
-    fallback_edges_without_classification,
-    hold_after_msg,
-    hold_sentence_msg,
     pre_cool_sleep_window_config,
     pre_cool_waking_date,
-    resolve_active_band,
     resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
     sleep_sensor_counts,
@@ -90,7 +80,6 @@ from .blower_learning import STATE_KEY as BLOWER_BALANCE_STATE_KEY
 from .blower_learning import WouldHelp
 from .briefing_live import BriefingLive
 from .chart_live import ChartLive
-from .chart_setback import linked_band
 from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
@@ -99,74 +88,36 @@ from .comfort_family_decision import (
     decide_comfort_family,
 )
 from .comfort_period_runtime import ComfortPeriodWatch
-from .comfort_periods import comfort_setting, early_edges, live_periods
 from .comfort_score_live import ComfortScoreLive
 from .comfort_stall_live import ComfortStallLive
 from .const import (
     AI_SHARED_DATA_KEY,
-    ATTR_AI_STATUS,
-    ATTR_AUTOMATION_STATUS,
-    ATTR_COMPLIANCE_SCORE,
-    ATTR_CONTACT_STATUS,
-    ATTR_DAY_TYPE,
-    ATTR_EFFECTIVE_TARGET_TEMP,
-    ATTR_FAN_OVERRIDE_SINCE,
-    ATTR_FAN_RUNNING,
-    ATTR_FAN_RUNTIME,
     ATTR_FAN_STATUS,
-    ATTR_FORECAST_HIGH,
-    ATTR_FORECAST_HIGH_TOMORROW,
-    ATTR_FORECAST_LOW,
-    ATTR_FORECAST_LOW_TOMORROW,
-    ATTR_HVAC_ACTION,
     ATTR_HVAC_FAN_STATUS,
-    ATTR_HVAC_RUNTIME_TODAY,
-    ATTR_INDOOR_TEMP,
-    ATTR_LAST_ACTION_REASON,
-    ATTR_LAST_ACTION_TIME,
-    ATTR_LEARNING_SUGGESTION_MSGS,
-    ATTR_LEARNING_SUGGESTIONS,
-    ATTR_NEXT_ACTION,
-    ATTR_NEXT_AUTOMATION_ACTION,
-    ATTR_NEXT_AUTOMATION_TIME,
-    ATTR_OCCUPANCY_MODE,
     ATTR_OUTDOOR_TEMP,
-    ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY,
-    ATTR_TREND,
-    ATTR_TREND_MAGNITUDE,
-    ATTR_WHF_STATUS,
     CONF_AI_ENABLED,
     CONF_AWAY_DELAY_MINUTES,
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_FAN_MODE,
-    CONF_FIREPLACE_ROOM_SENSOR,
     CONF_GUEST_TOGGLE,
     CONF_GUEST_TOGGLE_INVERT,
     CONF_HOME_TOGGLE,
     CONF_HOME_TOGGLE_INVERT,
     CONF_LINKED_HOUSE_HEATING,
-    CONF_MANUAL_GRACE_PERIOD,
-    CONF_NAT_VENT_HYSTERESIS_F,
     CONF_OUTDOOR_AIR_BLOCK_ENTITY,
     CONF_SENSOR_DEBOUNCE,
     CONF_SENSOR_POLARITY_INVERTED,
-    CONF_SLEEP_HEAT,
     CONF_THRESHOLD_COOL,
     CONF_THRESHOLD_HOT,
     CONF_THRESHOLD_MILD,
     CONF_THRESHOLD_WARM,
     CONF_VACATION_TOGGLE,
     CONF_VACATION_TOGGLE_INVERT,
-    DAY_TYPE_HOT,
-    DAY_TYPE_MILD,
-    DAY_TYPE_WARM,
     DEFAULT_AWAY_STRATEGY,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
-    DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
-    DEFAULT_SETBACK_COOL,
     DEFAULT_SETBACK_HEAT,
     DEFAULT_THRESHOLD_COOL,
     DEFAULT_THRESHOLD_HOT,
@@ -175,17 +126,14 @@ from .const import (
     DOMAIN,
     DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS,
     DROPPED_CHANGE_RECHECK_S,
-    ECONOMIZER_TEMP_DELTA,
     ENGINE_V3,
     EVENT_LOG_CAP,
     EVENT_LOG_MAX_AGE_HOURS,
     FAN_MODE_BOTH,
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
-    FAN_MODE_WHOLE_HOUSE,
     INVESTIGATION_REPORT_HISTORY_CAP,
     INVESTIGATION_REPORTS_FILE,
-    NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
@@ -208,27 +156,24 @@ from .const import (
     THRESHOLD_HOT,
     THRESHOLD_MILD,
     THRESHOLD_WARM,
-    TREND_THRESHOLD_MODERATE,
-    TREND_THRESHOLD_SIGNIFICANT,
     V3_ARCHIVE_SAVE_MIN_INTERVAL_S,
     VERSION,
-    WINDOW_OPPORTUNITY_MAX_LOW_F,
-    WINDOWS_RECOMMENDED_HYSTERESIS_F,
     is_availability_recovery,
     is_unavailable_state,
 )
 from .cycle_recording_live import CycleRecordingLive
 from .day_record_live import DayRecordLive
+from .debug_live import DebugLive
 from .early_start_live import EarlyStartLive
 from .emitter_live import EmitterLive
 from .engine_inputs import (
     CoordinatorEngineInputs,
     EngineFacts,
-    TouPeak,
     build_engine_facts,
     decide,
     decide_sync,
 )
+from .equipment_live import EquipmentLive
 from .fan_live import FanLive
 from .fan_mode_resolver import (
     fan_control_enabled,
@@ -236,9 +181,6 @@ from .fan_mode_resolver import (
     thermostat_blower_is_ca_fan,
 )
 from .fan_remote_live import FanRemoteLive
-from .fan_status import (
-    is_ca_fan_running,
-)
 from .fireplace_live import FireplaceLive
 from .forecast_source import parse_hourly as _parse_forecast_entries
 from .heat_sources_live import HeatSourcesLive
@@ -250,7 +192,6 @@ from .humidity_facts import (
 )
 from .hvac_action import (
     is_blower_only,
-    is_hvac_action_active,
     is_hvac_compressor_active,
     is_session_running,
 )
@@ -268,7 +209,6 @@ from .learning_pause_live import LearningPauseLive
 from .linked_group import normalize_house, normalize_order
 from .linked_group_live import LinkedGroupRunner
 from .linked_zones import LINKED_CHOICE_KEYS
-from .nat_vent_cycling import NatVentBand, nat_vent_band
 from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .outdoor_air_live import OutdoorAirLive
@@ -277,13 +217,12 @@ from .peak_arrival import PeakArrival
 from .readings_live import ReadingsLive
 from .recalibration_live import RecalibrationLive
 from .record_text import split_msg_fields
-from .room_balance import LiveRoom
 from .room_steering import uses_room_steering
 from .room_targets import ComfortTally, restored_tally, room_comfort_from_state, room_comfort_to_state
 from .room_tracker import RoomDemandTracker
-from .rooms import fire_room, main_indoor_entity, stored_rooms
+from .rooms import stored_rooms
 from .runtime_today import RuntimeToday
-from .safety_hold import SafetyHold, away_delay_minutes
+from .safety_hold import away_delay_minutes
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -301,24 +240,17 @@ from .schedule_times import (
     time_for_next_event,
 )
 from .sensor_health_live import SensorHealthLive
-from .setpoint_combinations import (
-    BAND_LABELS,
-    MIN_HEAT_COOL_GAP_F,
-    WARN_BAND_INVERTED,
-    clamp_to_safety,
-    narrow_band_findings,
-    vacation_edges,
-)
+from .signals_live import SignalsLive
 from .source_learning_live import SourceLearningLive
 from .state import StatePersistence
-from .status_live import StatusLive, armed_family_label, clock_time
-from .status_text import CodedText, code_of, msg_of, wire_of
+from .status_live import StatusLive, clock_time
+from .status_text import CodedText, code_of, msg_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .sunlight_forecast_live import SunlightForecastLive
 from .swing_live import SwingLive
+from .target_band import compute_target_band_schedule
+from .target_band_live import TargetBandLive
 from .temperature import (
-    display_delta,
-    display_temp,
     outdoor_direction_ok_for_thermostat,
     read_attribute_temp_f,
     read_state_temp_f,
@@ -331,22 +263,11 @@ from .thermostat_profile_live import ThermostatProfileLive
 from .time_of_use_live import TimeOfUseLive
 from .time_utils import instant_after, seconds_since
 from .timeline_live import TimelineLive
-from .timeline_surfaces import (
-    CardLive,
-    WindowsRecommendation,
-    timeline_windows,
-)
-from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
 from .v4_archive import V3Archive
 from .v4_live import V4Live
-from .ventilation_signal import (
-    VentilationRecommendation,
-    ventilation_recommendation,
-)
 from .watch_live import WatchLive
 from .weather_live import WeatherLive
 from .whf_safety_live import WhfSafetyLive, after_sensor_event, after_thermostat_event, check_after_event
-from .whf_signal import WhfSignal, decide_whf_signal
 from .window_advice_live import WindowAdviceLive
 from .zone_part import PartSlot, async_start_parts, load_parts, save_parts, stop_parts, update_parts, zone_parts
 
@@ -371,36 +292,6 @@ def _coordinator_label(coordinator: Any) -> str:
 def _f_text(value: float | None) -> str:
     """A temperature setting for a log line (Issue #1915): ``blank`` for an unset vacation temperature."""
     return "blank" if value is None else f"{value:g}"
-
-
-def _msg_wire(msg: Any) -> dict | None:
-    """``Msg.to_wire()`` of a row's message, or None (a row without one, or an older row type; Issue #1341)."""
-    return msg.to_wire() if isinstance(msg, i18n.Msg) else None
-
-
-def _invariant_rows(violations: Any) -> list[dict[str, Any]]:
-    """Status-payload rows for the invariant violations, with the ``detail_msg`` wire sibling (Issue #1341)."""
-    return [
-        {"invariant": v.name, "detail": v.detail, "detail_msg": _msg_wire(getattr(v, "detail_msg", None))}
-        for v in violations
-    ]
-
-
-def _entity_health_rows(issues: Any) -> list[dict[str, Any]]:
-    """Status-payload rows for the entity-health issues, with ``friendly_name_msg`` / ``detail_msg`` siblings."""
-    return [
-        {
-            "config_key": i.config_key,
-            "entity_id": i.entity_id,
-            "friendly_name": i.friendly_name,
-            "friendly_name_msg": _msg_wire(getattr(i, "friendly_name_msg", None)),
-            "criticality": i.criticality,
-            "status": i.status,
-            "detail": i.detail,  # Issue #1181: what Climate Advisor is doing about it
-            "detail_msg": _msg_wire(getattr(i, "detail_msg", None)),
-        }
-        for i in issues
-    ]
 
 
 _READ_HUMID = object()  # ``_outdoor_direction_ok``: read the humid-air verdict itself (no caller-read verdict)
@@ -579,6 +470,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "whf_safety",
         "outdoor_air",
         "day_record",
+        "target_band",
+        "equipment",
+        "signals",
+        "debug",
         "status",
         "chart",
     )
@@ -613,6 +508,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     whf_safety = PartSlot(WhfSafetyLive)  # Issue #1144: the whole-house fan never in a sealed house or beside the AC
     outdoor_air = PartSlot(OutdoorAirLive)  # Issues #1691 / #1867 / #1914: whether outdoor air may come in
     day_record = PartSlot(DayRecordLive)  # Issues #464 / #912: the day's record, and the runs whose minutes it counts
+    target_band = PartSlot(TargetBandLive)  # Issues #514 / #998 / #1404: what the house is held to, now and ahead
+    equipment = PartSlot(EquipmentLive)  # Issues #1544 / #1699: which of heating and cooling the zone serves
+    signals = PartSlot(SignalsLive)  # Issues #1749 / #1914 / #1940: what is recommended to the home's own automations
+    debug = PartSlot(DebugLive)  # the Debug tab and the diagnostics download
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
 
@@ -667,10 +566,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # service call is observed before shutdown, so async_shutdown() can distinguish a
         # user-initiated restart from a crash.
         self._user_initiated_shutdown = False
-        # Target-band single-choke-point resolution (Issue #514): resolved once per cycle
-        # by _resolve_target_band_schedule(), cached here, consumed by the main-cycle and
-        # daily-briefing calls to _build_predicted_indoor_future() via band_schedule=.
-        self._target_band_schedule: list[dict] | None = None
 
         # Sub-components
         # Issue #796: entry_id threaded through so each zone's persistence,
@@ -699,8 +594,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "emitter": self.emitter.control_cycle,
         }
         self.timeline.enable()
-        # Issue #1749: the Windows recommended entities' refresh callbacks (the tick and the planning steps call them)
-        self._windows_reco_listeners: list[Callable[[], None]] = []
         # Issue #1730 phase 4: the install-wide self-measurement (executor job CPU, loop-lag probe, overloaded state)
         # every zone shares.
         self._perf = self_measure.for_hass(hass)
@@ -1661,7 +1554,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._unsub_listeners.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_homeassistant_stop))
 
         self._perf_start()
-        self._log_narrow_setpoint_bands()
+        self.target_band.log_narrow_bands()
         _LOGGER.info("Climate Advisor v%s coordinator setup complete", VERSION)
 
     def _perf_start(self) -> None:
@@ -1680,44 +1573,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._perf_held = False
         perf.release()
 
-    def _log_narrow_setpoint_bands(self) -> None:
-        """Name a narrow or inverted setpoint band as the cause of what follows from it (Issue #1514).
-
-        Setup warns about these (``setpoint_combinations``, Issue #1347) and saves them on a second submit. What follows
-        from them is expected (owner ruling 2026-11-10): heat and AC taking turns, and at night natural ventilation
-        aiming at ``sleep_heat + hysteresis``, which a sleep band narrower than that puts outside the band. Logged once
-        per start (a reload re-runs setup) so the cause is in the log next to the behaviour.
-        """
-        state = self.hass.states.get(self.config.get("climate_entity", ""))
-        attrs: Mapping[str, Any] = (state.attributes or {}) if state is not None else {}
-        modes = attrs.get("hvac_modes")
-        supports_heat = supports_cool = None
-        if isinstance(modes, (list, tuple)) and modes:
-            supports_heat = any(m in modes for m in ("heat", "heat_cool", "auto"))
-            supports_cool = any(m in modes for m in ("cool", "heat_cool", "auto"))
-        values = {k: self.config.get(k) for k in BAND_LABELS} | {
-            k: self.config.get(k) for k in ("comfort_cool", "setback_cool", "sleep_cool")
-        }
-        for field, key in narrow_band_findings(
-            values, supports_heat=supports_heat, supports_cool=supports_cool
-        ).items():
-            label = BAND_LABELS.get(field, field)
-            _LOGGER.warning(
-                "Setpoint band '%s' is %s (setup warns under a %.0f F gap; it was saved after that warning). Expected "
-                "while it is in force: the heat and AC may take turns%s",
-                label,
-                "inverted: heat at or above cool" if key == WARN_BAND_INVERTED else "narrow",
-                MIN_HEAT_COOL_GAP_F,
-                ", and overnight natural ventilation may aim outside the sleep band" if label == "sleep" else "",
-            )
-
     @callback
     def _async_thermal_sample_tick(self, now: datetime) -> None:
         """Sample active thermal observations on the 5-min tick."""
         self.readings.refresh_outdoor_temp()
         # Issue #1230 R3a: an engine event marked the timeline stale (override, grace, pause): re-evaluate now.
         self.timeline.tick()
-        self._push_windows_recommendation()  # Issue #1749: a live reading moved since the cycle (writes only on change)
+        self.signals.push()  # Issue #1749: a live reading moved since the cycle (writes only on change)
         # Issue #1211 (O4): the planned window period can end with the clock; nothing else fires then.
         self._schedule_planned_window_exit_check()
         # Issue #1128: the household promises' heartbeat (a 45 minute rule cannot ride a 30 minute poll).
@@ -2596,13 +2458,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     )
                 )
 
-    def comfort_period_windows(self, now: datetime, ahead: timedelta) -> tuple[tuple[datetime, datetime, str], ...]:
-        """The comfort periods drawn in a schedule helper from ``now`` on, as (start, end, name) (Issue #2004)."""
-        live = live_periods(self.config)
-        if live is None:
-            return ()
-        return tuple((a, b, p.name or p.entity) for a, b, p in live.windows(now, now + ahead))
-
     def apply_main_zone_settings(self, settings: Mapping[str, Any]) -> bool:
         """Take the home/away toggles and TOU schedules a linked room zone runs with from ``settings`` (Issue #1986).
 
@@ -3132,66 +2987,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:
             _LOGGER.warning("Planned-window exit reconcile failed; the next cycle retries", exc_info=True)
 
-    # ------------------------------------------------------------------
-    # Issue #1867: the zone's "Outdoor air not suitable" entity
-    # ------------------------------------------------------------------
-
-    def humidity_display(self, now: datetime | None = None) -> dict[str, Any]:
-        """The house's and the outside air's moisture as the decisions see it (Issue #1696), for the briefing, the AI
-        context and the Status line. Pure read; never raises.
-
-        ``{"indoor": {...}, "outdoor": {...}, "guard": {...}}``: per signal the decision dew point (internal °F, the
-        smoothed fact ``engine_facts`` carries: same-device pairing, glitch / freshness checks, 15-minute median), the
-        relative humidity of the same reading and its source (None when unknown); ``guard`` is the humid-air verdict
-        (``blocks``, ``reason``, ``ceiling_f``; ``ceiling_f`` None = the guard is off). Display only: no decision reads
-        this dict (they read ``EngineFacts``), so a display can never disagree with what was decided.
-        """
-        at = now or dt_util.now()
-        out: dict[str, Any] = {}
-        for signal in (SIGNAL_INDOOR, SIGNAL_OUTDOOR):
-            try:
-                dp = self.readings.dew_point_fact(signal, at)
-            except Exception:  # noqa: BLE001 - a display never fails on a humidity read
-                dp = None
-            known = dp is not None and dp.known
-            out[signal] = {
-                "dp_f": dp.dp_f if known and dp is not None else None,
-                "rh": dp.rh if known and dp is not None else None,
-                "source": dp.humidity_source if known and dp is not None else None,
-            }
-        humid = self.outdoor_air.humid_verdict(at)
-        blocks = humid is not None and humid.blocks and humid.outdoor_dp_f is not None
-        c = getattr(self, "_current_classification", None)
-        out["guard"] = {
-            "blocks": blocks,
-            # the day had a planned window period and the guard withdrew it (the classifier's answer vs the gated flag)
-            "window_plan_withdrawn": bool(
-                blocks and c is not None and c.forecast_windows_recommended and not c.windows_recommended
-            ),
-            "reason": humid.reason if humid is not None else None,
-            "ceiling_f": humid.ceiling_f if humid is not None else None,
-        }
-        return out
-
-    def humid_decisions_today(self, now: datetime | None = None) -> dict[str, int]:
-        """Today's decisions the humid-air guard changed, counted from the event log (Issue #1696): fan / nat-vent
-        starts it held (``nat_vent_humid_skip``, emitted by the #1691 fan-start guard), close-the-windows notices, and
-        (Issue #1694) the AC runs humid overcool lengthened (``overcool_started``)."""
-        at = now or dt_util.now()
-        midnight = at.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
-        counts = {"fan_starts_held": 0, "close_notices": 0, "overcool_runs": 0}
-        for e in getattr(self, "_event_log", None) or ():
-            if not isinstance(e, dict) or str(e.get("time", "")) < midnight:
-                continue
-            kind = e.get("type")
-            if kind == "nat_vent_humid_skip":
-                counts["fan_starts_held"] += 1
-            elif kind == "humid_windows_close_notice":
-                counts["close_notices"] += 1
-            elif kind == "overcool_started":  # Issue #1694: AC runs humid overcool lengthened
-                counts["overcool_runs"] += 1
-        return counts
-
     def _apply_outdoor_temp(self, value: float | None, *, record_history: bool) -> None:
         """Propagate a newly-read outdoor temperature to every downstream consumer.
 
@@ -3250,92 +3045,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 predicted_indoor=self.control_predicted_indoor(),
             )
         await self.async_request_refresh()
-
-    def zone_capability_snapshot(self) -> dict[str, Any] | None:
-        """Issue #1699: the effective heat / cool availability and reasons (diagnostics), or None without an engine."""
-        engine = getattr(self, "automation_engine", None)
-        fn = getattr(engine, "zone_capability_snapshot", None)
-        if fn is None:
-            return None
-        try:
-            value = fn()
-        except Exception:  # noqa: BLE001 - diagnostics must never raise
-            _LOGGER.debug("Zone capability snapshot unavailable", exc_info=True)
-            return None
-        return value if isinstance(value, dict) else None
-
-    def _band_advisory(self) -> dict[str, str] | None:
-        """Issue #1544: ``{"family", "reason"}`` of the edge the zone does not serve now (cool first), or None."""
-        unserved = _zone_service_of(self).unserved_reason()
-        if unserved is None:
-            return None
-        return {"family": unserved[0], "reason": unserved[1]}
-
-    def day_zone_service(self, now: datetime | None = None) -> zc.ZoneService:
-        """Issue #1544 (review): the zone service for DAY-LEVEL surfaces (the briefing, the day mode it shows, the
-        daily record's ``hvac_mode_recommended``).
-
-        Occupant view: in a desert summer with a 60 °F cool lockout, the 06:30 briefing (dawn 57 °F, high 98 °F) must
-        not say "no cooling today" while the AC runs all afternoon once the lockout releases. An OUTDOOR lockout is
-        projected over the rest of today's hourly forecast with the same hysteresis the engine steps
-        (``step_cool_lockout`` / ``step_heat_lockout``); if the forecast releases it today the family counts as served
-        for the day. Missing equipment and the season setting are not time-varying and stay as they are; with no
-        forecast the momentary answer stands.
-        """
-        service = _zone_service_of(self)
-        if service.full:
-            return service
-        engine = getattr(self, "automation_engine", None)
-        thresholds_fn = getattr(engine, "_zone_lockout_thresholds_f", None)
-        if thresholds_fn is None:
-            return service
-        try:
-            cool_thr, heat_thr = thresholds_fn()
-        except Exception:  # noqa: BLE001 - a display read: keep the momentary answer
-            return service
-        now = now if now is not None else dt_util.now()
-        today = dt_util.as_local(now).date()
-        hours = [
-            float(t)
-            for d, t in self.weather.points()
-            if isinstance(t, (int, float)) and _aware_le(now, d) and dt_util.as_local(d).date() == today
-        ]
-        served = {"heat": service.heat, "cool": service.cool}
-        for family, threshold, step in (
-            ("cool", cool_thr, zc.step_cool_lockout),
-            ("heat", heat_thr, zc.step_heat_lockout),
-        ):
-            if served[family] or service.reason(family) != zc.REASON_OUTDOOR_LOCKOUT or threshold is None:
-                continue
-            engaged = True
-            for temp in hours:
-                engaged = step(engaged, temp, threshold)
-                if not engaged:
-                    served[family] = True
-                    break
-        if served["heat"] == service.heat and served["cool"] == service.cool:
-            return service
-        return dataclasses.replace(
-            service,
-            heat=served["heat"],
-            cool=served["cool"],
-            heat_reason=None if served["heat"] else service.heat_reason,
-            cool_reason=None if served["cool"] else service.cool_reason,
-        )
-
-    def zone_service(self) -> zc.ZoneService:
-        """Issue #1544: the families the plan, briefing, promises and judges may count on (the engine's
-        ``zone_service()``). Both when there is no engine or it cannot answer: every surface then behaves as before."""
-        engine = getattr(self, "automation_engine", None)
-        fn = getattr(engine, "zone_service", None)
-        if fn is None:
-            return zc.FULL_SERVICE
-        try:
-            value = fn()
-        except Exception:  # noqa: BLE001 - a display read must never break the update cycle
-            _LOGGER.debug("Zone service unavailable", exc_info=True)
-            return zc.FULL_SERVICE
-        return value if isinstance(value, zc.ZoneService) else zc.FULL_SERVICE
 
     def _check_stuck_grace(self) -> None:
         """Force-clear an override whose grace ended with no timer left (Issue #321; no weather needed, #1337)."""
@@ -3752,7 +3461,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         invariant_violations, hvac_control_issues, entity_health_issues = await self._async_find_problems(
             thermostat.hvac_action
         )
-        self._report_running_while_off(thermostat, fan_status)
+        self.watch.report_running_while_off(thermostat, fan_status)
 
         self.fan.self_heal_ownership()
         await self.fan.async_reconcile_untracked(fan_status)
@@ -3776,7 +3485,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if forecast and not _outage_retry_only and c is not None and self.briefing.regenerate_if_stale():
             await self._async_save_state()
 
-        result = self._build_cycle_data(
+        result = self.status.cycle_values(
             c,
             thermostat,
             fan_status=fan_status,
@@ -3814,7 +3523,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.watch.detect_incidents()
 
         # Issue #524: fan_remote_speed/fan_remote_timer_hours/fan_remote_timer_ends previously
-        # only existed inside get_debug_state() (debug endpoint + diagnostics download), never in
+        # only existed inside the debug state (debug endpoint + diagnostics download), never in
         # this method's result -- which is what becomes coordinator.data and what api.py's main
         # status view actually reads. The dashboard's WHF card was unconditionally dark as a
         # result. See fan_remote.status_fields()'s docstring.
@@ -3967,9 +3676,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     thermal_model=self._thermal_model if self.automation_engine else {},
                     occupancy_mode=self._occupancy_mode,
                     classification=self._current_classification,
-                    band_schedule=self._target_band_schedule,
+                    band_schedule=self.target_band.schedule,
                     tou_precondition_window=self.tou.bank_window(),
-                    zone_service=_zone_service_of(self),
+                    zone_service=self.equipment.service(),
                     ventilation=self._ventilation_forecast(),  # Issue #1914
                 )
             )
@@ -4156,147 +3865,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         entity_health_issues = self.sensor_health.check_entities()
         return invariant_violations, hvac_control_issues, entity_health_issues
 
-    def _report_running_while_off(self, thermostat: _ThermostatNow, fan_status: str) -> None:
-        """Record equipment that runs while the thermostat says Off, unless Climate Advisor's own fan explains it."""
-        # Emit a structured warning event when the HVAC entity reports an active action
-        # (heating/cooling/fan) while hvac_mode is "off".  This surfaces the contradiction
-        # in the investigator event log so it is not invisible outside the AI narrative.
-        # Suppress when Climate Advisor itself activated fan-only mode (natural ventilation).
-        # Issue #1546: the zone action comes from whichever source runs, so it is judged against that source's mode
-        # (the most active source), not the lead's: a source run by hand while the lead is off is no contradiction.
-        _contradiction_mode = thermostat.hvac_mode
-        if self.sources.router is not None:
-            _contradiction_mode = str(
-                getattr(self.automation_engine.zone_guard_state(), "state", thermostat.hvac_mode) or ""
-            )
-        if _contradiction_mode == "off" and is_hvac_action_active(thermostat.hvac_action):
-            # Suppress when CA's own fan activity explains the reading (Issue #458 —
-            # is_ca_fan_running() is the single source of truth for this, consolidating
-            # what was a separate ad hoc flag check here). _natural_vent_active is kept
-            # as an explicit extra condition — it covers the nat-vent-armed-but-idle
-            # moment between cycles, a distinct state fan.status() reports as
-            # "nat-vent (session active, fan idle)" (not one of the four active values,
-            # since the physical fan genuinely isn't running then).
-            #
-            # Consolidating onto is_ca_fan_running() also fixes a second latent gap this
-            # issue found: previously a manual fan override confirmed running via physical
-            # state (ae._fan_override_active=True, ae._fan_active=False) was NOT suppressed
-            # here, even though ai_skills_activity.py's independent check already treated
-            # "running (manual override)" as expected — the two sites had silently
-            # disagreed on this case.
-            _ca_fan_running = self.automation_engine._natural_vent_active or is_ca_fan_running(fan_status)
-            _is_expected_fan = str(thermostat.hvac_action).lower() == "fan" and (
-                _ca_fan_running or self.day_record.overrun_fan_linked  # #1512: Off mid-run, overrun
-            )
-            # Issue #591: migrated onto the shared AutomationEngine._recent_duplicate() helper,
-            # keeping the original 30-minute window (event-only, no side-effecting action here —
-            # Issue #591/#590 Finding C). Short-circuits before _recent_duplicate() when
-            # _is_expected_fan is True so the expected-fan case never records a signature —
-            # otherwise a real contradiction right after an expected-fan window ends could be
-            # wrongly suppressed as "already recorded."
-            _contradiction_sig = (_contradiction_mode, str(thermostat.hvac_action).lower())
-            if not _is_expected_fan and not self.automation_engine._recent_duplicate(
-                "state_contradiction_warning", _contradiction_sig, window_seconds=1800
-            ):
-                self._emit_event(
-                    "state_contradiction_warning",
-                    {"hvac_mode": _contradiction_mode, "hvac_action": thermostat.hvac_action},
-                )
-
-    def _build_cycle_data(
-        self,
-        c: DayClassification | None,
-        thermostat: _ThermostatNow,
-        *,
-        fan_status: str,
-        suggestions: list[str],
-        suggestion_msgs: list[i18n.Msg],
-        compliance: dict[str, Any],
-        invariant_violations: list[Any],
-        hvac_control_issues: list[dict[str, Any]],
-        entity_health_issues: list[Any],
-        hvac_runtime_today: float,
-        thermostat_fan_only_runtime_today: float,
-        indoor_temp: float | None,
-        sleep_sensor_active: bool,
-        outdoor_temp: float | None,
-    ) -> dict[str, Any]:
-        """What the sensors, the dashboard and the assistant read (``coordinator.data``)."""
-        next_auto = self.status.next_automation_action(c)
-        fan_running = self.automation_engine._fan_active
-
-        # Issue #998: always-populated "what is the house aiming for right now"
-        # value — see _compute_effective_target_now()'s docstring for the 3-tier
-        # priority (HVAC setpoint -> fan cycling target -> passive comfort-band
-        # edge). fan_status is already computed above for the HVAC-off/
-        # hvac_action contradiction check — reused here rather than recomputed.
-        # The "source" tier ("hvac"/"whf"/"passive") is discarded here — it is
-        # not exposed as a sensor (Issue #1001) and has no other consumer.
-        _effective_target_temp, _ = self._compute_effective_target_now(
-            hvac_mode=thermostat.hvac_mode,
-            target_temp=thermostat.target_temp_f,
-            fan_status=fan_status,
-        )
-
-        result = {
-            ATTR_DAY_TYPE: c.day_type if c else "unknown",
-            ATTR_TREND: c.trend_direction if c else "unknown",
-            ATTR_TREND_MAGNITUDE: c.trend_magnitude if c else 0,
-            **self.briefing.sensor_data(),
-            ATTR_NEXT_ACTION: self.status.next_action(
-                c,
-                indoor_temp=indoor_temp,
-                outdoor_temp=outdoor_temp,
-                windows_physically_open=self._any_sensor_open(),
-                ae=self.automation_engine,
-            ),
-            ATTR_AUTOMATION_STATUS: self.status.automation_status(),
-            ATTR_LEARNING_SUGGESTIONS: suggestions,
-            ATTR_LEARNING_SUGGESTION_MSGS: suggestion_msgs,
-            ATTR_COMPLIANCE_SCORE: compliance.get("comfort_score", 1.0),
-            ATTR_NEXT_AUTOMATION_ACTION: next_auto[0],
-            ATTR_NEXT_AUTOMATION_TIME: next_auto[1],
-            ATTR_OCCUPANCY_MODE: self._occupancy_mode,
-            ATTR_LAST_ACTION_TIME: self.automation_engine._last_action_time,
-            ATTR_LAST_ACTION_REASON: self.automation_engine._last_action_reason,
-            ATTR_FAN_STATUS: self.fan.status(),
-            ATTR_WHF_STATUS: self.fan.with_blind_note(self.fan.whf_status(), card="whf"),
-            ATTR_HVAC_FAN_STATUS: self.fan.with_blind_note(self.fan.hvac_status(), card="hvac"),
-            ATTR_FAN_RUNTIME: self.automation_engine._get_fan_runtime_minutes(),
-            ATTR_FAN_OVERRIDE_SINCE: self.automation_engine._fan_override_time,
-            "blower_balance": self._blower_balance_attribute(),  # Issue #1587 step 4: the Fan Status attribute
-            ATTR_FAN_RUNNING: fan_running,
-            ATTR_HVAC_ACTION: thermostat.hvac_action,
-            "invariant_violations": _invariant_rows(invariant_violations),
-            "promise_summary": self.watch.summary(),  # Issue #1128 I8: Debug tab, null when none missed
-            "hvac_control_issues": hvac_control_issues,
-            "entity_health_issues": _entity_health_rows(entity_health_issues),
-            "hvac_mode": thermostat.hvac_mode,
-            "target_temp": thermostat.target_temp,
-            "target_temp_low": thermostat.target_temp_low,
-            "target_temp_high": thermostat.target_temp_high,
-            ATTR_HVAC_RUNTIME_TODAY: hvac_runtime_today,
-            ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY: thermostat_fan_only_runtime_today,
-            ATTR_CONTACT_STATUS: self.status.contact_status(),
-            ATTR_AI_STATUS: self.ai_client.get_status()["status"] if self.ai_client else "disabled",
-            ATTR_INDOOR_TEMP: indoor_temp,
-            ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
-            "coast_adjusted": el.coast_adjusted_attr(el.coast_view_of(self)),  # Issue #1956: None unless acting
-            "sleep_indoor_sensor_active": sleep_sensor_active,
-            "thermostat_recalibration": self.recalibration.status(),
-            "thermal_learning": self.learning_pause.status(),  # Issue #1545
-            ATTR_OUTDOOR_TEMP: outdoor_temp,
-            ATTR_FORECAST_HIGH: c.today_high if c else None,
-            ATTR_FORECAST_LOW: c.today_low if c else None,
-            ATTR_FORECAST_HIGH_TOMORROW: c.tomorrow_high if c else None,
-            ATTR_FORECAST_LOW_TOMORROW: c.tomorrow_low if c else None,
-            "pre_cool_status": self.status.pre_cool_status(),
-            # Issue #1699: the Status line while an outdoor lockout or the season setting takes a side away.
-            "zone_lockout_status": self.status.zone_lockout(),
-            **self.fan.command_fields(),  # Issue #361: WHF command-only mode status fields
-        }
-        return result
-
     def _expire_old_predictions(self) -> None:
         """Forget archived predictions after a week."""
         # Purge archive entries older than 7 days (bounded at ≤336 entries at 30-min resolution).
@@ -4354,25 +3922,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         False without today's record."""
         rec = self.day_record.record
         return bool(rec is not None and rec.windows_physically_opened and rec.window_physical_close_time is None)
-
-    def whole_house_fan_recommendation(self) -> WhfSignal | None:
-        """The "Whole-house fan recommended" signal (Issue #1940); None when it does not apply (no engine, a fan mode
-        other than the whole-house fan) or cannot be read (the entity is unavailable then). Asked with the
-        coordinator's facts (``decide_sync``), like every engine decision."""
-        ae = getattr(self, "automation_engine", None)
-        if ae is None or self.config.get(CONF_FAN_MODE) != FAN_MODE_WHOLE_HOUSE:
-            return None
-        try:
-            facts = decide_sync(
-                self,
-                ae.whole_house_fan_signal_facts,
-                economizer_windows_open=self._economizer_windows_open(),
-                current_hour=dt_util.now().hour,
-            )
-            return decide_whf_signal(facts) if facts is not None else None
-        except Exception:  # noqa: BLE001 - a display signal never breaks the entity
-            _LOGGER.debug("whole-house fan recommended signal unavailable", exc_info=True)
-            return None
 
     def async_add_blower_would_help_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call ``listener`` after each blower balancing step (Issue #1587 step 5); returns the remover."""
@@ -4677,7 +4226,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 reading_f=main.readings.indoor_reading().primary_value,
                 path=main.control_predicted_indoor(),
                 rows=self.chart.history.raw_entries(),
-                band=main._target_band_schedule,
+                band=main.target_band.schedule,
                 can=main.families_now(),
             )
         except Exception:  # noqa: BLE001 - the forecast then leaves the main zone out
@@ -4688,167 +4237,11 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Zone identifier for log lines: the config entry id, else the climate entity (Issue #1233)."""
         return self.zone_label or self.config.get("climate_entity") or "unknown"
 
-    def performance_debug(self) -> dict[str, Any]:
-        """Issue #1730: the self-measurement for the Debug card. English labels; ``{}`` when unavailable."""
-        try:
-            perf = getattr(self, "_perf", None)
-            out: dict[str, Any] = dict(perf.snapshot()) if perf is not None else {}
-            out["timeline_build"] = self.timeline.cpu.as_dict()
-            return out
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("performance_debug failed", exc_info=True)
-            return {}
-
-    def _observe_only_thermostat(self) -> tuple[str, float | None] | None:
-        """Observe-only (automation off): the thermostat's live ``(mode, setpoint_f)`` for the display forecasts
-        (Issue #1775), or None while automation is on (the plan applies). Setpoint is None unless heat or cool.
-        A READ; display only."""
-        if getattr(self, "_automation_enabled", True):
-            return None
-        entity = self._control_climate_entity()
-        climate = self.hass.states.get(entity)
-        if climate is None:
-            return None
-        return str(climate.state), self.readings.setpoint_of(entity)  # mode and setpoint of one thermostat (the lead)
-
-    def _card_live(self) -> CardLive | None:
-        """The live readings the Next Action card applies on top of the plan (None when they cannot be read).
-
-        One builder for the plan list's veto and the Windows recommended sensor, so they read the same moment."""
-        c = self._current_classification
-        if c is None:
-            return None
-        indoor = self.readings.indoor_temp()
-        outdoor = self._last_outdoor_temp
-        ae = self.automation_engine
-        armed = decide_sync(self, ae._resolved_comfort_band, c) if ae is not None else None
-        if armed is None:
-            armed = resolve_active_band(c, self.config, occupancy_mode=self._occupancy_mode, now=dt_util.now())
-        humid = self.outdoor_air.humid_blocks()
-        return CardLive(
-            unit=self.config.get("temp_unit", "fahrenheit"),
-            indoor=indoor,
-            outdoor=outdoor,
-            windows_open=bool(self._any_sensor_open()),
-            direction_ok=bool(self._outdoor_direction_ok(outdoor, indoor, armed.floor, armed.ceiling, humid=humid)),
-            heat_side_veto=outdoor is not None and indoor is not None and outdoor < indoor,
-            armed_heat=armed.floor,
-            armed_cool=armed.ceiling,
-            humid_dp_f=humid.outdoor_dp_f if humid is not None else None,
-            outdoor_air_blocked=self.outdoor_air.blocked(),  # Issue #1867
-        )
-
-    def windows_recommendation(self) -> WindowsRecommendation | None:
-        """The Windows recommended sensor's answer (Issue #1749), or None while there is no plan (unavailable).
-
-        Read-only, from the one plan every surface reads (``TimelineLive.shown``, the latched timeline) and the live
-        readings the Next Action card uses (``_card_live``): ``timeline_surfaces.windows_recommendation``. Never raises.
-        """
-        tl = self.timeline.shown(live=False)
-        if tl is None:
-            return None
-        try:
-            live = self._card_live()
-            return None if live is None else plan_windows_recommendation(tl, dt_util.now(), live)
-        except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
-            _LOGGER.debug("windows recommendation unavailable", exc_info=True)
-            return None
-
-    def async_add_windows_recommendation_listener(self, refresh: Callable[[], None]) -> Callable[[], None]:
-        """Register an entity's refresh for the Windows recommended answer (Issue #1749); returns its remover. The
-        other between-cycle signals ride the same list (Outdoor-air ventilation, #1914; Whole-house fan, #1940).
-
-        The entity decides whether the answer changed against what it last wrote, so the coordinator keeps no copy
-        of it that a second writer (the entity's own timer) could leave stale."""
-        listeners = self._windows_reco_listeners
-        listeners.append(refresh)
-
-        def _remove() -> None:
-            if refresh in listeners:
-                listeners.remove(refresh)
-
-        return _remove
-
-    def _push_windows_recommendation(self) -> None:
-        """Ask the Windows recommended entities to re-read the answer between cycles (Issue #1749).
-
-        The cycle's own listener update covers its result; this covers a plan that changed, a live reading that moved
-        or a period that began or ended in between (the 5-minute tick, the occupancy and briefing planning steps).
-        Each entity writes only when its answer changed. Never raises."""
-        for refresh in list(getattr(self, "_windows_reco_listeners", ())):
-            try:
-                refresh()
-            except Exception:  # noqa: BLE001 - a display refresh must never break the tick
-                _LOGGER.debug("windows recommendation refresh failed", exc_info=True)
-
-    # ------------------------------------------------------------------
-    # Issue #1914 (part C): outdoor-air ventilation recommended
-    # ------------------------------------------------------------------
-
-    def ventilation_recommendation(self) -> VentilationRecommendation | None:
-        """The Outdoor-air ventilation recommended sensor's answer (Issue #1914), or None while there is no plan
-        (unavailable). The plan's periods with the live vetoes the Windows recommended sensor applies (``_card_live``).
-        Never raises."""
-        plan = self.outdoor_air.current_ventilation_plan()
-        if plan is None:
-            return None
-        try:
-            return ventilation_recommendation(plan, dt_util.now(), self._card_live())
-        except Exception:  # noqa: BLE001 - a sensor reads as unavailable rather than fail the state write
-            _LOGGER.debug("ventilation recommendation unavailable", exc_info=True)
-            return None
-
-    def room_balance_inputs(self) -> dict[str, Any]:
-        """Everything the Rooms panel's endpoint needs from this zone, read on the event loop (Issue #1353, PR 5).
-
-        The endpoint builds its payload in the executor from these (``room_balance.build_room_balance`` keywords, the
-        chart log's window readers and the clock), so no coordinator attribute is read off the loop. Read-only: nothing
-        here changes zone state, and nothing here (or in the panel) moves a register or damper.
-        """
-        tracker = self.room_tracker
-        zone_rooms = stored_rooms(self.config)
-        fire = fire_room(zone_rooms, self.config.get(CONF_FIREPLACE_ROOM_SENSOR))
-        live: dict[str, LiveRoom] = {}
-        for room in zone_rooms:
-            reading = tracker.reading(str(room["id"])) if tracker is not None else None
-            if reading is not None:
-                live[str(room["id"])] = LiveRoom(
-                    state=reading.state,
-                    temp_f=reading.temp_f,
-                    target_low_f=reading.own_low_f,
-                    target_high_f=reading.own_high_f,
-                    in_use=reading.in_use,
-                    minutes_outside_target=reading.minutes_outside,
-                )
-        return {
-            "rooms": zone_rooms,
-            "main_entity": main_indoor_entity(self.config),
-            "live": live,
-            "unit": self.config.get("temp_unit", "fahrenheit"),
-            "zone_hvac_action": self.chart.hvac_action() or None,
-            "now": dt_util.now(),
-            # Issue #1920: the fireplace room (its samples while the fire burned are not counted in its advice)
-            "fire_room_id": str(fire["id"]) if fire is not None else None,
-            "window_fn": self.chart.history.rows_between,
-            "raw_fn": self.chart.history.raw_entries,
-        }
-
-    def outdoor_air_blocks(self) -> list[str]:
-        """What keeps outdoor air (windows, the whole-house fan, outdoor-air ventilation) out now (Issue #1943):
-        ``humid_air`` (the Humid-Air Guard, #1691/#1692) and ``outdoor_air`` (the "Outdoor air not suitable" entity,
-        #1867), in that order; [] when nothing does. The same reads every advice surface uses. Never raises."""
-        out: list[str] = []
-        if self.outdoor_air.humid_blocks() is not None:
-            out.append("humid_air")
-        if self.outdoor_air.blocked():
-            out.append("outdoor_air")
-        return out
-
     def _tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)`` for the prediction engines' inputs (Issue
-        #1391: ``plan_days[1]``'s source, ``_tomorrow_classification_plan``), or None when unknown (windows closed)."""
+        #1391: ``plan_days[1]``'s source, ``timeline.tomorrow_classified``), or None when unknown (windows closed)."""
         try:
-            tm = self._tomorrow_classification_plan()
+            tm = self.timeline.tomorrow_classified()
             if tm is None:
                 return None
             return (
@@ -4974,64 +4367,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("control_thermal_model failed", exc_info=True)
             return {**dict(base or {}), **prediction_engines.CONTROL_BLANK_MODEL}
 
-    def decision_rates_summary(self) -> list[dict[str, Any]]:
-        """Debug tab: each rate the decisions read now, in the user's unit, and where it comes from.
-
-        ``source`` is the primary engine's id for the scalars it lays over the v3 model (``control_model`` with an
-        empty base returns exactly those), ``"v3"`` for a value the learning observations hold, ``"default"`` for a
-        rate blanked while the primary is still learning, ``"none"`` when nothing is learned yet. Never raises."""
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            base = dict(self._thermal_model or {})
-            model = dict(self.control_thermal_model(dict(base)) or {})
-            engine = prediction_engines.primary_id(self.config)
-            ready = prediction_engines.control_ready(self, self.config)
-            v3 = engine == ENGINE_V3
-            own = set() if v3 or not ready else set(prediction_engines.control_model(self, self.config, {}) or {})
-            blank = set() if v3 or ready else set(prediction_engines.CONTROL_BLANK_MODEL)
-            rows: list[dict[str, Any]] = []
-            for key, kind in (
-                ("confidence", "grade"),
-                ("k_passive", "per_hour"),
-                ("k_active_heat", "rate"),
-                ("k_active_cool", "rate"),
-                ("k_solar", "rate"),
-                ("solar_phase_offset_h", "hours"),
-                ("k_vent_window", "per_hour"),
-                ("k_vent_fan", "per_hour"),
-            ):
-                raw = model.get(key)
-                value = display_delta(raw, unit, 3) if kind == "rate" and isinstance(raw, (int, float)) else raw
-                if key in own:
-                    source = engine
-                elif key in blank:
-                    source = "default"
-                elif raw is None or (key == "confidence" and raw == "none"):
-                    source = "none"
-                else:
-                    source = ENGINE_V3
-                rows.append({"key": key, "kind": kind, "value": value, "source": source})
-            # the notices name the rates the decisions actually use (display only): another primary engine's own while
-            # it is in control (ready); while it is still learning the blank default model (CONTROL_BLANK_MODEL), so
-            # the defaults; on a v3 zone v3's rates, which hold the cycle fit
-            in_control = engine if engine != ENGINE_V3 and ready else None
-            learning_engine = engine if engine != ENGINE_V3 and not ready else None
-            rows.extend(
-                self.cycles.model_rows(
-                    unit, decisions=in_control, fit_applied=engine == ENGINE_V3, engine_learning=learning_engine
-                )
-            )
-            # owner decision 2026-11-13: a thermostat that never reports heating/cooling is told so (display only)
-            no_report = self.thermostat.no_report_notice(in_control, learning_engine)
-            if no_report:
-                rows.append(
-                    {"key": "thermostat_reports", "kind": "notice", "source": "notice", "value": None, **no_report}
-                )
-            return rows
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("decision_rates_summary failed", exc_info=True)
-            return []
-
     def control_predicted_indoor(self) -> list[dict] | None:
         """The predicted indoor curve every decision reads (``predicted_indoor=``): the primary engine's, this cycle's.
 
@@ -5077,9 +4412,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 thermal_model={},
                 occupancy_mode=self._occupancy_mode,
                 classification=self._current_classification,
-                band_schedule=self._target_band_schedule,
+                band_schedule=self.target_band.schedule,
                 tou_precondition_window=self.tou.bank_window(),
-                zone_service=_zone_service_of(self),
+                zone_service=self.equipment.service(),
             )
         )
         return no_model_path
@@ -5333,10 +4668,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     current_indoor_temp=self.readings.indoor_temp(),
                     thermal_model=thermal_model,
                     occupancy_mode=self._occupancy_mode,
-                    band_schedule=self._target_band_schedule,
+                    band_schedule=self.target_band.schedule,
                     classification=classification,
                     tou_precondition_window=self.tou.bank_window(),
-                    zone_service=_zone_service_of(self),
+                    zone_service=self.equipment.service(),
                     ventilation=self._ventilation_forecast(),  # Issue #1914
                 )
             )
@@ -5384,144 +4719,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Whether someone came home during a high-cost period (Issue #1984; created on first use)."""
         arrivals = self.__dict__.setdefault("_peak_arrival", PeakArrival())
         return arrivals if isinstance(arrivals, PeakArrival) else PeakArrival()
-
-    def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
-        """What the house is held to right now: the ONE display resolver every surface reads (Issue #1404).
-
-        Occupant view: while a time-of-use bank owns the thermostat the house is held to the bank target (what the
-        thermostat is told), not the schedule band; when the bank ends at the high-cost period's start the schedule
-        band returns. Returns the hold (``band``), the schedule band underneath (``schedule_band``: home, sleep, Away
-        or Vacation, i.e. ``AutomationEngine._resolved_comfort_band()``), the bank (target, mode, end) and the band in
-        force when it ends (``after_band``; Away/Vacation: the setback widened for the period). None before the first
-        classification or when it cannot be resolved (callers then keep their own path).
-
-        DISPLAY ONLY: no decision reads it. What the thermostat is told and when is decided by
-        ``apply_classification()`` / ``apply_tou_precondition()`` / ``apply_tou_away_vacation_precondition()`` exactly
-        as Issues #1393/#1395 left them; ``_resolved_comfort_band()`` (the decision band) is unchanged. Read-only, so
-        the executor-side chart builder may call it.
-        """
-        c = getattr(self, "_current_classification", None)
-        ae = getattr(self, "automation_engine", None)
-        if c is None or ae is None:
-            return None
-        try:
-            if now is None:
-                now = dt_util.now()
-            occ = self._occupancy_mode
-            schedule = decide_sync(self, ae._resolved_comfort_band, c)
-            bank = self.tou.bank_hold(now)
-            if bank is None:
-                fire = ae.fireplace_hold_active() is True  # Issue #1545: ``schedule`` is already the fire hold
-                return CurrentHold(
-                    band=schedule,
-                    schedule_band=schedule,
-                    occupancy_mode=occ,
-                    family="heat" if fire else self._armed_family(now),
-                    fireplace=fire,
-                    safety_hold=self._engine_safety_hold_now(now),  # Issue #1985
-                    linked=self._linked_note(),  # Issue #1986
-                )
-            res = self.tou.phase
-            away = occ in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            after = self._band_at_period_start(c, bank.ends, float(res.expansion_f or 0.0) if away else 0.0)
-            return CurrentHold(
-                band=tou_bank_band(schedule, bank.target, bank.mode),
-                schedule_band=schedule,
-                bank=bank,
-                after_band=after,
-                occupancy_mode=occ,
-                family=bank.mode,
-            )
-        except Exception:  # noqa: BLE001 - a display read must never break a surface
-            _LOGGER.debug("current hold unavailable", exc_info=True)
-            return None
-
-    def _band_at_period_start(self, c: Any, at: datetime, expansion_f: float) -> ComfortBand:
-        """The engine's band as a high-cost period starts at ``at``: widened by ``expansion_f`` (Away / Vacation), held
-        by "When away: Off" (Issue #1985) or a Lower / Off period (Issue #1984), inside the safe temperatures."""
-        occ = self._occupancy_mode
-        return resolve_active_band(
-            c,
-            self.config,
-            occupancy_mode=occ,
-            now=at,
-            tou_expansion_f=expansion_f,
-            safety_hold=self._engine_planned_safety_hold(occ, at),
-            tou_peak=self.tou.peak_at(at),
-        )
-
-    def _linked_note(self) -> tuple[str, dict[str, Any]] | None:
-        """What this zone does for the zones it is linked with (Issue #1986), for ``CurrentHold.linked``."""
-        runner = linked_group_live.runner_for(self)
-        return runner.note(self) if runner is not None else None
-
-    def _engine_safety_hold_now(self, now: datetime | None = None) -> SafetyHold | None:
-        """The engine's ``safety_hold_now`` (Issue #1985), None for an engine without it (a test stub)."""
-        fn = getattr(self.automation_engine, "safety_hold_now", None)
-        hold = fn(now) if callable(fn) else None
-        return hold if isinstance(hold, SafetyHold) else None
-
-    def _engine_planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
-        """The engine's ``planned_safety_hold`` (Issue #1985), None for an engine without it (a test stub)."""
-        fn = getattr(self.automation_engine, "planned_safety_hold", None)
-        hold = fn(occupancy_mode, at) if callable(fn) else None
-        return hold if isinstance(hold, SafetyHold) else None
-
-    def _hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
-        """``band_resolver_for``'s ``hold_at`` (Issue #1985): the planned hold for any instant and occupancy."""
-        return lambda at, occupancy_mode: self._engine_planned_safety_hold(occupancy_mode, at)
-
-    def _armed_family(self, now: datetime) -> str | None:
-        """The family the comfort-edge selector armed ("heat"/"cool"), for an occupied, awake home; else None.
-
-        Issue #1404 (end-of-bank mirror): at a cool bank's end the band write can arm HEAT at the floor (the house sits
-        there), so a surface keyed on the day's mode ("Cool at 76") contradicts the thermostat (heat 68). Read-only;
-        None while asleep (the morning briefing is sent then and describes the day), away/vacation (the setback edge
-        follows the day's mode) or when the selector has not resolved since the last non-selector mode change.
-        """
-        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or _in_sleep_window(now, self.config):
-            return None
-        fam = getattr(self.automation_engine, "_last_resolved_family", None)
-        return {"heating": "heat", "cooling": "cool"}.get(fam) if isinstance(fam, str) else None
-
-    def current_hold_payload(self, now: datetime | None = None) -> dict[str, Any] | None:
-        """The ``current_hold`` field of the status and timeline REST bodies (Issue #1404), display unit; None when
-        no bank owns the thermostat (the schedule band is already ``ca_target_heat``/``ca_target_cool``)."""
-        hold = self.current_hold(now)
-        if hold is not None and hold.bank is None and hold.fireplace:
-            return self.fireplace.hold_payload(hold)
-        if hold is None or hold.bank is None:
-            return None
-        unit = self.config.get("temp_unit", "fahrenheit")
-        after = hold.after_band or hold.schedule_band
-        _lang = i18n.hass_language(getattr(self, "hass", None))
-        _text_msg = hold_sentence_msg(hold, unit)
-        _after_msg = hold_after_msg(hold, unit)
-        _res = self.tou.phase
-        return {
-            "kind": "tou_bank",
-            "mode": hold.bank.mode,
-            "target": display_temp(hold.bank.target, unit),
-            # Issue #1984: the target is the schedule's pre-heat / pre-cool limit, not the comfort-band edge.
-            "limited": bool(
-                _res is not None
-                and getattr(_res, "limited", False) is True
-                and getattr(_res, "schedule_id", None) == hold.bank.schedule_id
-            ),
-            "ends": hold.bank.ends.isoformat(),
-            "schedule_id": hold.bank.schedule_id,
-            "heat": display_temp(hold.band.floor, unit),
-            "cool": display_temp(hold.band.ceiling, unit),
-            "schedule_heat": display_temp(hold.schedule_band.floor, unit),
-            "schedule_cool": display_temp(hold.schedule_band.ceiling, unit),
-            "after_heat": display_temp(after.floor, unit),
-            "after_cool": display_temp(after.ceiling, unit),
-            # Issue #1341: the prose in the backend language, plus the same sentences as {key, params} wire messages.
-            "text": i18n.render(_text_msg, _lang) if _text_msg is not None else None,
-            "text_msg": _text_msg.to_wire() if _text_msg is not None else None,
-            "after_text": i18n.render(_after_msg, _lang) if _after_msg is not None else "",
-            "after_text_msg": _after_msg.to_wire() if _after_msg is not None else None,
-        }
 
     async def _occupancy_bank_write(self) -> OccupancyBankWrite | None:
         """Write the new occupancy's time-of-use bank target in place of its band (Issue #1409); the write, or None.
@@ -5641,82 +4838,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
         return (since, wake, band.ceiling) if wake is not None else None
 
-    def _build_target_band_for(
-        self,
-        now: datetime,
-        thermal_model: dict | None,
-        hourly_forecast_override: list[dict] | None = None,
-        *,
-        with_tou_window: bool = True,
-        with_tou_peaks: bool = True,
-        occupancy_mode: str | None = None,
-    ) -> list[dict]:
-        """Compute the target-band schedule for *now* — the single shared implementation
-        behind both ``get_chart_data()``'s own on-demand computation (which supplies its
-        own live ``now`` and freshly-fetched ``thermal_model``) and the once-per-cycle
-        cache built by ``_resolve_target_band_schedule()`` below (Issue #514).
-
-        Extracted verbatim from ``get_chart_data()`` (the canonical "call site A" per the
-        Issue #514/#470 investigation) so there is exactly one place that builds the
-        hourly-timestamp list, resolves the pre-cool trigger/target, and calls
-        ``_compute_target_band_schedule()`` — no second, independently-maintained copy of
-        this block anywhere in the module.
-
-        ``occupancy_mode`` (Issue #1425) overrides the zone's occupancy for a DISPLAY layer only (the home band drawn
-        while the away timer has not applied the setback yet); every decision caller leaves it None.
-        """
-        _band_timestamps = []
-        for _fc_entry in (
-            hourly_forecast_override if hourly_forecast_override is not None else self.weather.hourly
-        ) or []:
-            _dt_str = _fc_entry.get("datetime") or _fc_entry.get("time")
-            if not _dt_str:
-                continue
-            try:
-                _dt_obj = datetime.fromisoformat(_dt_str)
-                _band_timestamps.append(dt_util.as_local(_dt_obj) if _dt_obj.tzinfo else _dt_obj)
-            except ValueError, TypeError:
-                continue
-
-        # Compute pre-cool band parameters for chart dip visualization
-        _pc_trigger_h: float | None = None
-        _pc_target: float | None = None
-        # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
-        # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
-        _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        _pc_held = self._held_pre_cool_span(now)
-        if not _zone_service_of(self).cool:
-            _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
-        if _pc_trigger_time is not None:
-            _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
-            if _pc_modifier is not None:
-                _pc_local = dt_util.as_local(_pc_trigger_time)
-                _pc_trigger_h = _pc_local.hour + _pc_local.minute / 60.0
-                _pc_target = compute_pre_cool_target(self.config, _pc_modifier)
-
-        band = list(
-            _compute_target_band_schedule(
-                _band_timestamps,
-                self.config,
-                occupancy_mode if occupancy_mode is not None else self._occupancy_mode,
-                now,
-                thermal_model=thermal_model,
-                classification=self._current_classification,
-                pre_cool_trigger_h=_pc_trigger_h,
-                pre_cool_target=_pc_target,
-                pre_cool_from=_pc_trigger_time,
-                pre_cool_held=_pc_held,
-                tou_precondition_window=self.tou.bank_window() if with_tou_window else None,
-                restore_hold=self._occupancy_restore_held_cache,
-                tou_peaks=self.tou.peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
-            )
-        )
-        # Issue #1986: the hours this zone leaves its heating or cooling to a linked zone (forecast and chart alike)
-        ae = getattr(self, "automation_engine", None)
-        if ae is None or not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
-            return band
-        return linked_band(band, now, ae._linked_hold, ae._linked_hold_ahead, self.config)
-
     def _occupancy_restore_held(self) -> bool:
         """True while the engine is holding a deferred arrival-home comfort restore (Issue #1050).
 
@@ -5733,7 +4854,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     def _resolve_target_band_schedule(self) -> None:
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on
-        ``self._target_band_schedule``.
+        ``target_band.schedule``.
 
         Mirrors ``tou.resolve()``'s "resolve once early, cache, multiple
         consumers read it later" pattern (Issue #786) — call this at the same point in the
@@ -5746,139 +4867,19 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         fallback recompute — an independent, not-identical formula (different pre-cool
         trigger-time logic, a dropped ``setback_modifier``, and a differently-filtered timestamp array) than the
         canonical one ``get_chart_data()`` already used for the displayed band. Both the
-        main cycle and the briefing now pass ``band_schedule=self._target_band_schedule``
+        main cycle and the briefing now pass ``band_schedule=self.target_band.schedule``
         (cached here) to ``_build_predicted_indoor_future()``, so that fallback is never
         reached by any production caller again — only by direct/standalone tests of
         ``_build_predicted_indoor_future()`` that don't supply ``band_schedule``.
 
         ``get_chart_data()`` is unaffected by this cache — it continues to compute its own
         band on demand (live ``now``, freshly-fetched ``thermal_model``) via
-        ``_build_target_band_for()`` directly, since it must reflect the exact moment a
+        ``target_band.build()`` directly, since it must reflect the exact moment a
         chart request arrives, not the last 30-min cycle's snapshot.
         """
         self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
         update_parts(self)  # the band below shows what they plan
-        self._target_band_schedule = self._build_target_band_for(
-            dt_util.now(),
-            self.control_thermal_model(self._thermal_model if self.automation_engine else None),
-        )
-
-    def _target_band_lower_upper_now(self) -> tuple[float | None, float | None]:
-        """Return this cycle's cached target-band lower/upper for the current instant
-        (Issue #514).
-
-        Reads ``self._target_band_schedule`` — resolved once per cycle by
-        ``_resolve_target_band_schedule()`` above — rather than recomputing the band.
-        Per the Issue #514 design decision, ``chart_log`` entries persist an immutable
-        per-cycle snapshot of "what was the target at time T"; that snapshot must come
-        from the same single choke-point computation every other consumer reads this
-        cycle, never a fresh independent recompute (that would just reintroduce the
-        call-site-divergence bug class Phase 2 closed).
-
-        The schedule is keyed by hourly forecast timestamps, not "now" itself, so this
-        picks the latest entry at-or-before now (the hour bucket currently in effect),
-        falling back to the earliest available entry if now precedes every entry (e.g.
-        immediately after startup, before the first forecast hour has passed).
-
-        Returns ``(None, None)`` if no schedule has been resolved yet (e.g. an
-        event-driven chart_log write firing before the first cycle's
-        ``_resolve_target_band_schedule()`` call, or a partially-instantiated test
-        coordinator) — callers persist that as a null-safe "unknown", never a guess.
-        """
-        schedule = getattr(self, "_target_band_schedule", None)
-        if not schedule:
-            return None, None
-        chosen = _band_entry_at(schedule, dt_util.now())
-        if live_periods(getattr(self, "config", None)) is not None:
-            # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
-            now = dt_util.now()
-            model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
-            chosen = next(iter(self._build_target_band_for(now, model, [{"datetime": now.isoformat()}])), chosen)
-        return chosen.get("lower"), chosen.get("upper")
-
-    def _fan_cycling_target_now(self) -> float:
-        """This cycle's real nat-vent-style thermostatic cycling target — the same
-        number ``automation.py``'s live ``nat_vent_temperature_check()`` cycles the
-        fan around — computed unconditionally (Issue #998), independent of whether
-        a formal nat-vent *session* is open. ``_nat_vent_target_now()`` below wraps
-        this with the ``_natural_vent_active`` gate its own (chart-only) contract
-        requires; ``_compute_effective_target_now()`` calls this directly for any
-        physically-running fan mechanism (a manual override or untracked run
-        included), since the cycling formula itself doesn't care why the fan is on.
-        """
-        return self._fan_cycling_band_now().target
-
-    def _fan_cycling_band_now(self) -> NatVentBand:
-        """The nat-vent band points in force now, from the one pure ``nat_vent_band()`` (Issue #1872)."""
-        comfort_heat = float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT))
-        return nat_vent_band(
-            comfort_heat_raw=comfort_heat,
-            comfort_cool=float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
-            sleep_heat=float(self.config.get(CONF_SLEEP_HEAT, comfort_heat)),
-            in_sleep_window=_in_sleep_window(dt_util.now(), self.config),
-            hysteresis=float(self.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F)),
-        )
-
-    def _nat_vent_target_now(self) -> float | None:
-        """This cycle's real nat-vent thermostatic cycling target, or None if nat-vent is
-        not currently active (Phase 3a, chart target-line).
-
-        Uses the shared ``nat_vent_cycling.compute_nat_vent_target()`` helper (Phase 3a-pre
-        DRY consolidation) — the same formula ``automation.py``'s live
-        ``nat_vent_temperature_check()`` decision path uses — rather than re-deriving the
-        comfort-midpoint/sleep-floor math a third time here. Only meaningful while
-        ``automation_engine._natural_vent_active`` is True; callers persist ``None``
-        otherwise, matching the field's documented semantics in ``chart_log.append()``.
-        """
-        if not (self.automation_engine and self.automation_engine._natural_vent_active):
-            return None
-        return self._fan_cycling_target_now()
-
-    def _compute_effective_target_now(
-        self,
-        *,
-        hvac_mode: str | None,
-        target_temp: float | None,
-        fan_status: str,
-    ) -> tuple[float | None, str | None]:
-        """Issue #998: whatever temperature the house is actually being steered
-        toward right now, regardless of which mechanism is doing the steering.
-
-        Unlike ``_nat_vent_target_now()`` (which is chart-only and goes ``None``
-        the moment there's no formal nat-vent *session*), this is meant to always
-        have an answer during normal operation. Priority:
-
-        1. HVAC actively driving (mode not "off", a real commanded setpoint is
-           present) — the thermostat's own setpoint.
-        2. A CA-relevant fan mechanism is physically running — ground-truth aware
-           via ``fan_status.is_ca_fan_running()``, the existing single source of
-           truth for this exact distinction (covers a real nat-vent session, a
-           manual RF-remote override, or an untracked-but-real run) — the
-           nat-vent-style cycling target (``_fan_cycling_target_now()``), the same
-           number the fan is actually cycling around regardless of *why* it's on.
-        3. Otherwise (nothing actively running — windows open or closed, idle) —
-           the passive comfort-band edge from ``_resolve_active_comfort_band()``
-           (the same resolver already used for incident detection and ``api.py``'s
-           ``ca_target_heat``/``ca_target_cool`` fields), matching the day's active
-           direction (heat → floor, else → ceiling) — what the house is
-           structurally trying to stay within even with nothing running.
-
-        Returns ``(value, source)`` where ``source`` is ``"hvac"``, ``"whf"``, or
-        ``"passive"`` — lets a display pick the right label/color without
-        re-deriving this same priority logic.
-        """
-        # Issue #1956 (alpha on only): while the heating is let to coast (overshoot limiter, bedtime early stop) the
-        # house is aiming for the lowered heat target, also observe-only, so hardware CA does not drive can follow it.
-        coast = el.coast_view_of(self)
-        if coast is not None:
-            return float(coast["heat_f"]), "hvac"
-        if hvac_mode not in (None, "", "off") and target_temp is not None:
-            return target_temp, "hvac"
-        if is_ca_fan_running(fan_status):
-            return self._fan_cycling_target_now(), "whf"
-        _lower, _upper = self._resolve_active_comfort_band()
-        _heat_direction = bool(self._current_classification and self._current_classification.hvac_mode == "heat")
-        return (_lower if _heat_direction else _upper), "passive"
+        self.target_band.resolve()
 
     def _cancel_pre_cool_trigger(self) -> None:
         """Cancel any pending pre-cool trigger timer (Issue #1102, F5).
@@ -5902,7 +4903,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1378: the night it was decided for is over (it fired before this morning's wake); decide the
             # next one now, while today's classification still sees that night's day as "tomorrow".
             self._pre_cool_trigger_scheduled = False
-        if not _zone_service_of(self).cool:
+        if not self.equipment.service().cool:
             # Issue #1544: no overnight pre-cool is planned, shown or promised in a zone that cannot cool now (no
             # cooling equipment, a cool lockout or the Heat-only season). Not marked scheduled: the next cycle asks
             # again, so a lockout that releases this evening still gets tonight's pre-cool.
@@ -7651,30 +6652,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._maybe_reschedule_pre_cool_on_nat_vent_exit()
         self._nat_vent_was_active = _nat_vent_active_now
 
-    def _resolve_active_comfort_band(self) -> tuple[float | None, float | None]:
-        """Resolve the currently-active (comfort_heat, comfort_cool) band.
-
-        Issue #481: incident detection previously compared indoor temp against the static
-        daytime ``comfort_heat``/``comfort_cool`` config values, even during the sleep window
-        (or away/vacation setback) — producing false-positive ``comfort_undertemp`` incidents
-        when indoor was correctly within the active sleep band but below the (inapplicable)
-        daytime floor. Routes through ``select_comfort_band()`` — the same resolver
-        ``api.py``'s ``ca_target_heat``/``ca_target_cool`` fields and ``automation.py``'s
-        setpoint-writing handlers already use (Issue #402/#462) — instead of a third
-        independent inline implementation of this branch.
-
-        Falls back to the same sleep/day-only heuristic ``api.py`` uses when no classification
-        is available yet (e.g. right after HA restart, before the first classification cycle
-        completes), matching that precedent rather than inventing a new fallback.
-        """
-        classification = self.current_classification
-        if classification is not None:
-            # Issue #1054/#1080: one resolver -- the engine's -- for every read-only surface (the
-            # engine is built unconditionally in __init__, so there is no engine-less branch).
-            band = decide_sync(self, self.automation_engine._resolved_comfort_band, classification)
-            return band.floor, band.ceiling
-        return fallback_edges_without_classification(dt_util.now(), self.config)
-
     def _comfort_score_bank_bands(self, now: datetime | None = None) -> tuple[tuple[float, float], ...] | None:
         """The ranges the Comfort Score judges against while a time-of-use bank owns the thermostat (Issue #1407).
 
@@ -7784,334 +6761,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     def current_classification(self) -> DayClassification | None:
         """Return the current day classification."""
         return self._current_classification
-
-    @property
-    def yesterday_record(self) -> dict | None:
-        """Return yesterday's learning record, if available."""
-        yesterday_str = (dt_util.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-        return self.learning.get_record_by_date(yesterday_str)
-
-    def analysis_today_live(self) -> dict[str, Any]:
-        """Today so far, for the Analysis "Today" column (internal degrees F, like the daily records).
-
-        The record's ``windows_recommended`` latches "recommended at any point today" (compliance credit, #1211 O5)
-        and its high/low, average and observed extremes fill only at end of day; this says what holds NOW: the live
-        window answer, the forecast's own answer, the window periods the plan still holds for today, and the outdoor
-        extremes and indoor average seen so far. Never raises (a failure drops the block)."""
-        try:
-            c = self._current_classification
-            out: dict[str, Any] = {
-                "windows_recommended_now": bool(c.windows_recommended) if c else None,
-                "forecast_windows_recommended": bool(c.forecast_windows_recommended) if c else None,
-                "day_type": c.day_type if c else None,
-            }
-            tl = self.timeline.shown()
-            today = dt_util.now().date()
-            periods = (
-                [(a, b) for a, b in timeline_windows(tl, today).periods if a is not None] if tl is not None else []
-            )
-            out["plan_windows"] = [[a.time().isoformat(), b.time().isoformat() if b else None] for a, b in periods]
-            outs = [t for _, t in (self._outdoor_temp_history or [])]
-            ins = [t for _, t in (self._indoor_temp_history or [])]
-            out["observed_high_f"] = round(max(outs), 1) if outs else None
-            out["observed_low_f"] = round(min(outs), 1) if outs else None
-            out["avg_indoor_f"] = round(sum(ins) / len(ins), 1) if ins else None
-            return out
-        except Exception:  # noqa: BLE001 - display only
-            _LOGGER.debug("analysis_today_live failed", exc_info=True)
-            return {}
-
-    @property
-    def tomorrow_plan(self) -> dict | None:
-        """Tomorrow's plan for the Analysis "Tomorrow (plan)" column (Issue #1230 R3b: read from the timeline).
-
-        Day type, trend, mode, pre-condition and the expected range are the classification facts the timeline was built
-        from (``detail.days``); the window times are the timeline's own window steps for tomorrow, so the column shows
-        exactly the periods the plan holds (none when the plan rejected them). Without a timeline the previous
-        classification-only projection answers.
-        """
-        base = self._tomorrow_classification_plan()
-        if base is None:
-            return None
-        tl = self.timeline.shown()
-        if tl is None:
-            return base
-        tomorrow = (dt_util.now() + timedelta(days=1)).date()
-        day = next((d for d in getattr(tl, "days", ()) if d.get("date") == tomorrow), None)
-        periods = [(a, b) for a, b in timeline_windows(tl, tomorrow).periods if a is not None]
-        out = dict(base)
-        if day is not None:
-            for key in ("day_type", "trend_direction", "hvac_mode", "pre_condition", "expected_high", "expected_low"):
-                if key in day:
-                    out[key] = day[key]
-        out["windows_recommended"] = bool(periods)
-        out["window_open_time"] = periods[0][0].time().isoformat() if periods else None
-        out["window_close_time"] = periods[-1][1].time().isoformat() if periods else None
-        return out
-
-    def _tomorrow_classification_plan(self) -> dict | None:
-        """Return a projected plan for tomorrow based on current classification (the timeline's input)."""
-        c = self._current_classification
-        if not c:
-            return None
-
-        tomorrow_str = (dt_util.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-
-        # Classify tomorrow by swapping tomorrow's temps into "today" position.
-        # Trend will show as "stable" since we lack the day-after-tomorrow forecast.
-        tomorrow_forecast = ForecastSnapshot(
-            today_high=c.tomorrow_high,
-            today_low=c.tomorrow_low,
-            tomorrow_high=c.tomorrow_high,
-            tomorrow_low=c.tomorrow_low,
-            current_outdoor_temp=c.today_low,
-            low_is_estimated=c.tomorrow_low_is_estimated,
-            tomorrow_low_is_estimated=c.tomorrow_low_is_estimated,
-        )
-        tomorrow_class = classify_day(tomorrow_forecast, **self._classify_kwargs(seed_hysteresis=False))
-
-        return {
-            "date": tomorrow_str,
-            "day_type": tomorrow_class.day_type,
-            "trend_direction": tomorrow_class.trend_direction,
-            "hvac_mode": tomorrow_class.hvac_mode,
-            "windows_recommended": tomorrow_class.windows_recommended,
-            "window_open_time": (
-                tomorrow_class.window_open_time.isoformat() if tomorrow_class.window_open_time else None
-            ),
-            "window_close_time": (
-                tomorrow_class.window_close_time.isoformat() if tomorrow_class.window_close_time else None
-            ),
-            "pre_condition": tomorrow_class.pre_condition,
-            "expected_high": c.tomorrow_high,
-            "expected_low": c.tomorrow_low,
-        }
-
-    def compute_nat_vent_cycling_band(self) -> dict[str, float | None]:
-        """Return the WHF fan's on/off cycling band (Issue #400/#402).
-
-        Mirrors automation.py's nat_vent_temperature_check() sleep-window branch exactly,
-        so the dashboard always matches the fan's actual cycling behavior. This is the
-        single source of truth for the cycling target/on_threshold/off_threshold — extracted
-        (Issue #402 follow-up) so get_debug_state() and the main status endpoint both call
-        this instead of each recomputing the formula, which is exactly the "fix one
-        duplicate implementation, miss the sibling" pattern that caused #400 and part of
-        #402 in the first place.
-
-        NOTE: despite the "target" name, these describe the WHF fan's on/off CYCLING
-        midpoint — the range the fan hunts within while a nat-vent session is active. This
-        is NOT a thermostat setpoint and is never written to the climate entity; do not
-        confuse it with comfort_heat/comfort_cool or the armed comfort-band ceiling/floor.
-        """
-        # Issue #1872: target, on and off all read the one nat_vent_band() the live cycling uses (Phase 3a-pre had
-        # routed only the target through the shared formula; the on/off points were still re-derived here).
-        if self._nat_vent_target_now() is None:
-            return {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}
-        band = self._fan_cycling_band_now()
-        return {
-            "nat_vent_target": band.target,
-            "nat_vent_on_threshold": band.on,
-            "nat_vent_off_threshold": band.off,
-        }
-
-    @staticmethod
-    def _debug_window_rule(c: Any, unit: str) -> dict[str, Any]:
-        """The thresholds today's window rows were judged on (Debug tab), in the user's unit.
-
-        Warm and mild days: windows help when the high reaches comfort heat and the low reaches comfort cool minus
-        ``ECONOMIZER_TEMP_DELTA`` (``outdoor_air_helps``; ``WINDOWS_RECOMMENDED_HYSTERESIS_F`` of slack while already
-        recommended). Hot days: the morning/evening opportunity needs a low at or below
-        ``WINDOW_OPPORTUNITY_MAX_LOW_F``. Cool and cold days judge no window rule."""
-        slack = WINDOWS_RECOMMENDED_HYSTERESIS_F if getattr(c, "windows_hysteresis_seed", False) else 0.0
-        day = getattr(c, "day_type", None)
-        kind = "range" if day in (DAY_TYPE_WARM, DAY_TYPE_MILD) else ("opportunity" if day == DAY_TYPE_HOT else None)
-        return {
-            "kind": kind,
-            "high_at_least": display_temp(c.comfort_heat - slack, unit),
-            "low_at_most": display_temp(c.comfort_cool - ECONOMIZER_TEMP_DELTA + slack, unit),
-            "opportunity_low_at_most": display_temp(WINDOW_OPPORTUNITY_MAX_LOW_F, unit),
-            "hysteresis": bool(slack),
-        }
-
-    def get_debug_state(self) -> dict[str, Any]:
-        """Return serializable debug state for the dashboard."""
-        ae = self.automation_engine
-        c = self._current_classification
-        unit = self.config.get("temp_unit", "fahrenheit")
-
-        # Door/window sensor states
-        sensor_states = {}
-        for sensor_id in self._resolved_sensors:
-            _st = self.hass.states.get(sensor_id)
-            _fname = _st.attributes.get("friendly_name") if _st is not None else None
-            sensor_states[sensor_id] = {
-                "open": self._is_sensor_open(sensor_id),
-                # the name the user gave it in HA; the entity id worded only when HA has none
-                "friendly_name": _fname or sensor_id.split(".")[-1].replace("_", " ").title(),
-            }
-
-        _nat_vent_band = self.compute_nat_vent_cycling_band()
-        _fan_remote_fields = self.fan_remote.status_fields()
-
-        return {
-            "automation_enabled": self._automation_enabled,
-            "thermal_learning": self.learning_pause.status(),  # Issue #1545 (diagnostics download, Debug tab)
-            "heat_source_learning": self.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
-            "source_outage": self.sources.outage_debug(),  # Issue #1983; None: one thermostat
-            "promise_summary": self.watch.summary(),
-            "occupancy_mode": self._occupancy_mode,
-            "paused_by_door": ae.is_paused_by_door,
-            "pause_suppressed_classification": (
-                bool(ae.is_paused_by_door) and ae._last_classification_applied is not None
-            ),
-            "pre_pause_mode": ae._pre_pause_mode,
-            "grace_active": ae._grace_active,
-            "last_resume_source": ae._last_resume_source,
-            "grace_end_time": getattr(ae, "_grace_end_time", None),
-            "door_window_sensors": sensor_states,
-            "pending_debounce_timers": list(self._door_open_timers.keys()),
-            "classification": {
-                "day_type": c.day_type if c else None,
-                "trend_direction": c.trend_direction if c else None,
-                "trend_magnitude": display_delta(c.trend_magnitude, unit) if c else None,
-                "hvac_mode": c.hvac_mode if c else None,
-                "windows_recommended": c.windows_recommended if c else None,
-                "window_open_time": (c.window_open_time.isoformat() if c and c.window_open_time else None),
-                "window_close_time": (c.window_close_time.isoformat() if c and c.window_close_time else None),
-                "window_opportunity_morning": c.window_opportunity_morning if c else None,
-                "window_opportunity_evening": c.window_opportunity_evening if c else None,
-                "window_opportunity_morning_start": (
-                    c.window_opportunity_morning_start.isoformat() if c and c.window_opportunity_morning_start else None
-                ),
-                "window_opportunity_morning_end": (
-                    c.window_opportunity_morning_end.isoformat() if c and c.window_opportunity_morning_end else None
-                ),
-                "window_opportunity_evening_start": (
-                    c.window_opportunity_evening_start.isoformat() if c and c.window_opportunity_evening_start else None
-                ),
-                "window_opportunity_evening_end": (
-                    c.window_opportunity_evening_end.isoformat() if c and c.window_opportunity_evening_end else None
-                ),
-                "pre_condition": c.pre_condition if c else None,
-                "pre_condition_target": display_delta(c.pre_condition_target, unit)
-                if c
-                else None,  # a delta, not a temperature
-                "setback_modifier": display_delta(c.setback_modifier or 0, unit) if c else None,
-                "today_low": (display_temp(c.today_low, unit) if c else None),
-                "tomorrow_low": (display_temp(c.tomorrow_low, unit) if c else None),
-                # Debug tab: the inputs and thresholds the window rows are judged on, in the user's unit
-                "today_high": (display_temp(c.today_high, unit) if c else None),
-                "low_is_estimated": c.low_is_estimated if c else None,
-                "forecast_windows_recommended": c.forecast_windows_recommended if c else None,
-                "window_rule": self._debug_window_rule(c, unit) if c else None,
-                "trend_thresholds": {
-                    "moderate": display_delta(TREND_THRESHOLD_MODERATE, unit),
-                    "significant": display_delta(TREND_THRESHOLD_SIGNIFICANT, unit),
-                },
-            },
-            "last_action_time": ae._last_action_time,
-            "last_action_reason": self.status.last_action_reason_text(ae),
-            "last_action_reason_msg": self.status.last_action_reason_wire(ae),
-            "manual_override_active": ae._manual_override_active,
-            "manual_override_mode": ae._manual_override_mode,
-            "manual_override_time": ae._manual_override_time,
-            "manual_grace_duration": ae.config.get(CONF_MANUAL_GRACE_PERIOD, DEFAULT_MANUAL_GRACE_SECONDS),
-            "next_automation_action": self.data.get(ATTR_NEXT_AUTOMATION_ACTION, "") if self.data else "",
-            "next_automation_action_msg": wire_of(self.data.get(ATTR_NEXT_AUTOMATION_ACTION)) if self.data else None,
-            "next_automation_time": self.data.get(ATTR_NEXT_AUTOMATION_TIME, "") if self.data else "",
-            "next_automation_time_msg": wire_of(self.data.get(ATTR_NEXT_AUTOMATION_TIME)) if self.data else None,
-            # Fan state (Issue #37)
-            "fan_active": ae._fan_active,
-            "fan_on_since": ae._fan_on_since,
-            "fan_runtime_minutes": ae._get_fan_runtime_minutes(),
-            # Issue #912: thermostat fan_only runtime — physically distinct from the
-            # WHF automation runtime above and from true heat/cool hvac_runtime_minutes.
-            "thermostat_fan_only_runtime_minutes": self.day_record.thermostat_fan_only_runtime_today(),
-            "fan_override_active": ae._fan_override_active,
-            "fan_override_time": ae._fan_override_time,
-            "fan_remote_timer_hours": _fan_remote_fields["fan_remote_timer_hours"],
-            "fan_remote_timer_ends": _fan_remote_fields["fan_remote_timer_ends"],
-            "fan_remote_speed": _fan_remote_fields["fan_remote_speed"],
-            "fan_mode_config": ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
-            # Issue #1066: which comfort edge the thermostat is armed to guard ("heating"/"cooling"),
-            # and the last genuine selector switch {ts, from, to, reason} (None until one happens).
-            # Derived from the thermostat's real mode: ``_comfort_mode_family`` is overwritten by
-            # nat-vent/WHF/economizer callers and can say "cooling" while the thermostat heats.
-            "comfort_family_armed": armed_family_label(ae),
-            "comfort_family_hold": self.status.comfort_hold_text(ae, dt_util.now(), unit),
-            "comfort_family_hold_msg": self.status.comfort_hold_wire(ae, dt_util.now(), unit),
-            "comfort_family_last_switch": (
-                dict(last_comfort_switch)
-                if (last_comfort_switch := getattr(ae, "_last_comfort_switch", None))
-                else None
-            ),
-            "economizer_active": ae.economizer_session_active,
-            "economizer_phase": ae._economizer_phase,
-            "resumed_from_pause": ae._resumed_from_pause,
-            "occupancy_away_timer_pending": self._occupancy_away_timer_cancel is not None,
-            "unit": unit,
-            # Issue #1015: weather-provider unit check (None until the provider reports a unit)
-            "unit_mismatch": (self.weather.unit_info or {}).get("unit_mismatch"),
-            "provider_unit": (self.weather.unit_info or {}).get("provider_unit"),
-            "configured_unit": (self.weather.unit_info or {}).get("configured_unit"),
-            # Issues #1020/#1021: HA system unit and temperature-sensor unit checks
-            "ha_system_unit": self.readings.unit_check_info.get("ha_system_unit"),
-            "ha_unit_mismatch": self.readings.unit_check_info.get("ha_unit_mismatch"),
-            "sensor_unit_mismatches": dict(self.readings.unit_check_info.get("sensor_unit_mismatches", {})),
-            "thermal_pipeline": self.observations.pipeline_summary(),
-            # Issue #1230 R1: prediction engine v4 (shadow) - model confidence, fit time, span, training MAE.
-            "v4_model": self.v4.model_summary(),
-            # Issue #1230 R6b: what runs the decisions this cycle (output only). "mode" is the engine id, or "defaults"
-            # while the primary has no usable fit; "path_points" is the length of the curve the decisions read.
-            "control_feed": {
-                "mode": getattr(self, "_control_mode", None),
-                "path_points": len(self.control_predicted_indoor() or []),
-                "own_path": getattr(self, "_control_path", None) is not None,
-            },
-            # Issue #1230 R3a: the operation timeline (shadow, debug only: nothing reads it for a decision or display).
-            "operation_timeline": self.timeline.debug(),
-            # Issue #1730 phase 4: what Climate Advisor costs Home Assistant (debug only; measurement, no behaviour).
-            "performance": self.performance_debug(),
-            "startup_coalesce_active": self._startup_coalesce_active,
-            "startup_coalesce_seconds_remaining": (
-                max(
-                    0.0,
-                    (
-                        cast(datetime, dt_util.parse_datetime(self._startup_coalesce_expiry)) - dt_util.now()
-                    ).total_seconds(),
-                )
-                if self._startup_coalesce_expiry and self._startup_coalesce_active
-                else None
-            ),
-            # Issue #396: surface decision-lock holder so a stuck coalesce/decision pass is
-            # diagnosable from the dashboard, not just backend logs — "waiting on X since Y"
-            # instead of a generic "waiting for coalescing" with no further detail.
-            "decision_lock_holder": ae._decision_lock_holder,
-            "decision_lock_held_seconds": (
-                (dt_util.now() - ae._decision_lock_held_since).total_seconds()
-                if ae._decision_lock_held_since is not None
-                else None
-            ),
-            # Bug 2 (Issue #321): stuck-grace detection for debug pane
-            "grace_stuck": (
-                ae._manual_override_active
-                and not ae._grace_active
-                and ae._grace_end_time is not None
-                and dt_util.parse_datetime(ae._grace_end_time) is not None
-                and dt_util.now() > cast(datetime, dt_util.parse_datetime(ae._grace_end_time))
-            ),
-            # Bug 3 (Issue #321): nat-vent cycling visibility in debug pane
-            "nat_vent_active": ae._natural_vent_active,
-            # Issue #540: soft-start qualifier — only meaningful when nat_vent_active is True.
-            "nat_vent_soft_start": ae._nat_vent_soft_start,
-            # Issue #338 / #1142 D7: AC assist is gone -- blower ventilation holds the thermostat Off (no heat/AC with
-            # a window open). The key stays (the debug tab reads it) and is always False.
-            "nat_vent_ac_assist": False,
-            "nat_vent_target": _nat_vent_band["nat_vent_target"],
-            "nat_vent_on_threshold": _nat_vent_band["nat_vent_on_threshold"],
-            "nat_vent_off_threshold": _nat_vent_band["nat_vent_off_threshold"],
-            "nat_vent_cycling_paused": ae._natural_vent_active and not ae._fan_active,
-        }
 
     async def _persist_shutdown_diagnostics(self, *, kind: str) -> None:
         """Persist restart-cause diagnostics (Issue #403/#413).
@@ -8567,7 +7216,7 @@ def _compute_pre_cool_trigger_time_pure(
 ) -> datetime | None:
     """Pure computation behind ``ClimateAdvisorCoordinator._compute_pre_cool_trigger_time()``
     (Issue #514) — takes ``classification``/``config``/``now`` explicitly instead of reading
-    ``self.*`` or calling ``dt_util.now()`` internally, mirroring ``_compute_target_band_schedule()``'s
+    ``self.*`` or calling ``dt_util.now()`` internally, mirroring ``compute_target_band_schedule()``'s
     own already-pure shape. This is the root fix for the call-site-divergence bug class: because
     the canonical trigger-time logic previously lived only as a bound method,
     ``_build_predicted_indoor_future()`` (a module-level function with no ``self``) couldn't call
@@ -8704,227 +7353,11 @@ def _compute_pre_cool_trigger_time_pure(
     return trigger
 
 
-def _aware_le(a: datetime, b: datetime) -> bool:
-    """``a <= b`` for a mix of naive and aware datetimes (a naive one is read as local time)."""
-    try:
-        return a <= b
-    except TypeError:
-        return dt_util.as_local(a) <= dt_util.as_local(b)
-
-
-def _zone_service_of(coord: Any) -> zc.ZoneService:
-    """Issue #1544: ``ClimateAdvisorCoordinator.zone_service`` for ``coord``, read through the class so a partially
-    built coordinator (tests bind single methods onto stubs) still gets a real answer: both families unless its
-    engine answers."""
-    return ClimateAdvisorCoordinator.zone_service(coord)
-
-
 def _classification_day_highs(c: Any) -> tuple[float | None, ...]:
     """Today's and tomorrow's forecast highs from a day classification (Issue #1872), or () with none."""
     if c is None:
         return ()
     return (getattr(c, "today_high", None), getattr(c, "tomorrow_high", None))
-
-
-def _compute_target_band_schedule(
-    hourly_timestamps: list,
-    config: dict,
-    occupancy_mode: str,
-    now: Any,
-    thermal_model: dict | None = None,
-    classification: Any | None = None,
-    pre_cool_trigger_h: float | None = None,
-    pre_cool_target: float | None = None,
-    tou_precondition_window: tuple[datetime, datetime, float, str] | None = None,
-    restore_hold: bool = False,
-    tou_peaks: tuple[TouPeak, ...] = (),
-    pre_cool_from: datetime | None = None,
-    pre_cool_held: tuple[datetime, datetime, float] | None = None,
-) -> list[dict]:
-    """Compute the dynamic target band (lower/upper) for each hourly timestamp.
-
-    Returns a list of dicts: [{"ts": ISO_str, "lower": float, "upper": float}].
-
-    Logic per timestamp:
-    - Away today: flat setback band ``[setback_heat, setback_cool]``.
-    - Vacation (any day): deep setback band from setpoint_combinations.vacation_edges()
-      (the optional vacation setpoints, else setback ± VACATION_SETBACK_EXTRA; Issue #1347).
-
-    The trend ``setback_modifier`` is deliberately NOT applied to the away/vacation edges (Issue #1076):
-    the engine's ``select_comfort_band()`` does not apply it either (dropped by #249 P3), and this chart
-    must show what the thermostat actually holds. The modifier is consumed only by pre-cool
-    (``pre_cool_target``, passed in by the caller).
-    - Home/guest or future days when away: wake/sleep schedule with ramps.
-      Wake ramp: 2h linear interpolation from sleep setback → comfort band.
-      Sleep ramp: 1h linear interpolation from comfort band → sleep setback.
-
-    Night-owl schedules (sleep_time < wake_time across midnight) are handled by
-    normalising sleep_h += 24 and h += 24 when h < wake_h, keeping comparisons
-    in chronological order.
-
-    The sleep edges are the zone's Sleep Heating / Sleep Cooling temperatures, with the same defaults the
-    engine's select_comfort_band() arms, never clamped to the away setback, even when sleep heat is below away
-    heat or sleep cool above away cool (Issue #1366, closing the #1089 divergence). ``thermal_model`` is not
-    read (Issue #2058 removed the learned setback depth); it is kept so callers need not change.
-
-    ``tou_precondition_window`` (Issue #786): ``(window_start, window_end, target, mode)``
-    — when a timestamp falls in ``[window_start, window_end)``, the resolved TOU banking
-    target overrides ``lower`` (mode="cool", banking toward the floor) or ``upper``
-    (mode="heat", banking toward the ceiling), applied as the final step after whichever
-    branch above computed the base band — an additive override layer, same shape as the
-    existing ``pre_cool_target`` mechanism. This guards the rare case where the
-    pre-conditioning window overlaps a wake/sleep ramp transition, where the base band's
-    computed value would otherwise not exactly match the commanded setpoint (mandatory
-    Chart Coverage rule — the chart must never show a band conflicting with what the
-    engine actually commands).
-
-    ``restore_hold`` (Issue #1050, #1048 change 18): an arrival-home comfort restore is being
-    HELD by the engine (manual override, unconfirmed change, door pause or open window), so
-    the thermostat is still on the away setback. Home timestamps today that are not after
-    ``now`` then show the setback band, so the chart never claims comfort the engine is not
-    commanding. Later hours show the normal schedule (the hold is expected to clear).
-
-    ``tou_peaks`` (Issue #1984, part B): the "Lower" high-cost periods ahead (``scheduler.peak_windows``). A
-    timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
-    ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
-    prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
-
-    ``pre_cool_trigger_h`` is a clock time, so on its own it matches every night. ``pre_cool_from`` is the instant of
-    that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
-    thermostat holds now, drawn for the rest of tonight whatever the next night will do.
-    """
-    setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
-    setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
-    sleep_heat = temperature_setting_f(config, "sleep_heat")
-    sleep_cool = temperature_setting_f(config, "sleep_cool")
-    # Issue #1087: the awake edges the thermostat is armed with (widened by aggressive savings) -- the
-    # chart's wake/sleep ramps interpolate to/from THESE, not the plain comfort edges.
-    # Issue #2004: read per timestamp, so a comfort period shows for exactly its hours.
-    _savings = bool(config.get("aggressive_savings", False))
-
-    # Issue #1076: the away/vacation setback edges are the raw config values, exactly what the engine's
-    # select_comfort_band() commands -- no trend setback_modifier (see docstring).
-
-    wake_time = _parse_time(schedule_time(config, CONF_WAKE_TIME, "06:30"))
-    sleep_time_cfg = _parse_time(schedule_time(config, CONF_SLEEP_TIME, "22:30"))
-    wake_h = wake_time.hour + wake_time.minute / 60.0
-    sleep_h = sleep_time_cfg.hour + sleep_time_cfg.minute / 60.0
-    wake_ramp_h = 2.0
-    sleep_ramp_h = 1.0
-
-    # I6: midnight wraparound — night-owl schedules where sleep < wake (e.g. sleep=01:00, wake=09:00)
-    night_owl = wake_h > sleep_h
-    if night_owl:
-        sleep_h += 24  # normalise to a > wake_h value (e.g. 1 → 25)
-
-    now_date = now.date() if hasattr(now, "date") else None
-    plan = sleep_plan(config)  # Issue #2008: each date's own wake-up and bedtime
-
-    def _pre_cool_ceiling(at: datetime, past_trigger_clock: bool) -> float | None:
-        """The pre-cool ceiling in force or planned at ``at`` (a sleep-band hour), else None."""
-
-        def _like(edge: datetime) -> datetime:
-            return edge if at.tzinfo is not None else dt_util.as_local(edge).replace(tzinfo=None)
-
-        if pre_cool_held is not None and _like(pre_cool_held[0]) <= at < _like(pre_cool_held[1]):
-            return pre_cool_held[2]
-        if pre_cool_target is None or not past_trigger_clock:
-            return None
-        return pre_cool_target if pre_cool_from is None or at >= _like(pre_cool_from) else None
-
-    result = []
-    for ts in hourly_timestamps:
-        if ts is None:
-            continue
-        ts_date = ts.date() if hasattr(ts, "date") else None
-
-        # I5: vacation applies setback to ALL days (not just today); away only applies to today
-        arriving = arrival_span(config, ts) if occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
-        if arriving is not None:  # Issue #1981: kept as if somebody were home
-            lower, upper = arrival_edges(config, arriving, ts)
-        elif occupancy_mode == OCCUPANCY_VACATION:
-            lower, upper = vacation_edges(config)  # Issue #1347: same resolver as the engine
-        elif ts_date == now_date and (occupancy_mode == OCCUPANCY_AWAY or (restore_hold and ts <= now)):
-            lower = setback_heat
-            upper = setback_cool
-        elif plan is not None:
-            share = plan.awake_share(ts, wake_ramp_h, sleep_ramp_h)
-            awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
-            lower = sleep_heat + share * (awake_heat - sleep_heat)
-            upper = sleep_cool + share * (awake_cool - sleep_cool)
-            if share == 0.0:
-                dip = _pre_cool_ceiling(
-                    ts, pre_cool_trigger_h is not None and plan.in_sleep_past(ts, pre_cool_trigger_h)
-                )
-                upper = dip if dip is not None else upper
-        else:
-            # Home/guest schedule (or future days when away)
-            h = ts.hour + ts.minute / 60.0
-            awake_heat, awake_cool = awake_comfort_edges(config, aggressive_savings=_savings, at=ts)
-            # I6: normalise h for night-owl schedules
-            h_n = h + 24 if (night_owl and h < wake_h) else h
-
-            if h_n < wake_h:
-                # Pre-wake: sleep band; apply pre-cool ceiling from trigger time onward
-                lower = sleep_heat
-                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
-                upper = dip if dip is not None else sleep_cool
-            elif h_n < wake_h + wake_ramp_h:
-                # Wake ramp: interpolate toward comfort
-                frac = (h_n - wake_h) / wake_ramp_h
-                lower = sleep_heat + frac * (awake_heat - sleep_heat)
-                upper = sleep_cool + frac * (awake_cool - sleep_cool)
-            elif h_n < sleep_h:
-                # Awake: comfort band (Issue #1087: incl. the aggressive-savings margin)
-                lower = awake_heat
-                upper = awake_cool
-            elif h_n < sleep_h + sleep_ramp_h:
-                # Sleep ramp: interpolate toward sleep setback
-                frac = (h_n - sleep_h) / sleep_ramp_h
-                lower = awake_heat + frac * (sleep_heat - awake_heat)
-                upper = awake_cool + frac * (sleep_cool - awake_cool)
-            else:
-                # Post-sleep: sleep band; apply pre-cool ceiling from trigger time onward
-                lower = sleep_heat
-                dip = _pre_cool_ceiling(ts, pre_cool_trigger_h is not None and h_n >= pre_cool_trigger_h)
-                upper = dip if dip is not None else sleep_cool
-
-        # Issues #2004 / #2008: a planned or running "Start early", as select_comfort_band() applies it.
-        if not (restore_hold and ts <= now):
-            lower, upper = early_edges(config, ts, lower, upper, ramp=timedelta(hours=wake_ramp_h))
-
-        # Issue #1984 (part B): a Lower / Off high-cost period covering this hour, as select_comfort_band() applies it.
-        for _peak in tou_peaks:
-            if _peak.covers(ts):
-                _occ = occupancy_mode if occupancy_mode == OCCUPANCY_VACATION or ts_date == now_date else OCCUPANCY_HOME
-                _occ = _occ if arriving is None else OCCUPANCY_HOME
-                _peak_band = apply_tou_peak(
-                    ComfortBand(floor=lower, ceiling=upper, active="floor", reason=""),
-                    _peak,
-                    day_mode=getattr(classification, "hvac_mode", None),
-                    occupancy_mode=_occ,
-                    config=config,
-                )
-                lower, upper = _peak_band.floor, _peak_band.ceiling
-                break
-
-        # Issue #1983: the lowest / highest safe temperatures the occupant set bound the band, as the engine's
-        # select_comfort_band() arms it (a no-op when unset).
-        lower, upper = clamp_to_safety(lower, upper, config)
-
-        # Issue #786: TOU pre-conditioning override — additive, applied after whichever
-        # branch above computed the base band (see docstring).
-        if tou_precondition_window is not None:
-            _window_start, _window_end, _tou_target, _tou_mode = tou_precondition_window
-            if _window_start <= ts < _window_end:
-                if _tou_mode == "cool":
-                    lower = _tou_target
-                elif _tou_mode == "heat":
-                    upper = _tou_target
-
-        result.append({"ts": ts.isoformat(), "lower": round(lower, 1), "upper": round(upper, 1)})
-
-    return result
 
 
 def _find_ceiling_breach_time(
@@ -9084,9 +7517,9 @@ def _build_predicted_indoor_future(
     - off days: outdoor + 2°F buffer, floored at setback_heat
 
     Args:
-        band_schedule: Pre-computed _compute_target_band_schedule() output (Issue #470).
+        band_schedule: Pre-computed compute_target_band_schedule() output (Issue #470).
             When provided, reused directly instead of recomputing pre-cool trigger/target
-            and calling _compute_target_band_schedule() again — the caller (get_chart_data())
+            and calling compute_target_band_schedule() again — the caller (get_chart_data())
             already computes it once via the canonical self._compute_pre_cool_trigger_time().
             When omitted (e.g. direct unit tests of this function), falls back to computing
             it internally as before, for full backward compatibility.
@@ -9261,7 +7694,7 @@ def _build_predicted_indoor_future(
                 _ode_pc_trigger_h = _wake_h_raw - PRE_COOL_WAKE_OFFSET_HOURS
             _ode_pc_target = compute_pre_cool_target(config, _ode_pc_modifier)
 
-        _computed_band_schedule = _compute_target_band_schedule(
+        _computed_band_schedule = compute_target_band_schedule(
             _future_timestamps_for_band,
             config,
             occupancy_mode,
@@ -9888,28 +8321,6 @@ def _build_future_forecast_outdoor(
             result.append({"ts": future_dt.isoformat(), "temp": round(float(entry["temp"]), 1)})
     result.sort(key=lambda x: x["ts"])
     return result
-
-
-def _band_entry_at(schedule: list[dict], now: datetime) -> dict:
-    """The band-schedule entry in force at ``now``: the latest ``ts`` at or before ``now``, else the first entry.
-
-    Shared by ``_target_band_lower_upper_now()`` (chart_log ``lower``/``upper``) and
-    ``ChartLive._hold_now()`` (``hold_lower``/``hold_upper``, Issue #1406) so both read the same bucket.
-    ``schedule`` must be non-empty.
-    """
-    best: tuple[datetime, dict] | None = None
-    for entry in schedule:
-        ts_str = entry.get("ts")
-        if not ts_str:
-            continue
-        try:
-            ts_dt = datetime.fromisoformat(ts_str)
-            ts_dt = dt_util.as_local(ts_dt) if ts_dt.tzinfo else ts_dt
-        except ValueError, TypeError:
-            continue
-        if ts_dt <= now and (best is None or ts_dt > best[0]):
-            best = (ts_dt, entry)
-    return best[1] if best is not None else schedule[0]
 
 
 def _parse_time(time_str: str) -> time:

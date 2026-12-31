@@ -41,7 +41,7 @@ class ComfortScoreHost(ZoneHost):
 
     def target_band_now(self) -> tuple[float | None, float | None]:
         """The range the chart draws now; (None, None) before the first one is worked out."""
-        return self._c._target_band_lower_upper_now()
+        return self._c.target_band.edges_now()
 
     def live_setpoint(self) -> float | None:
         """The thermostat's setpoint now, None when unreadable."""
@@ -97,7 +97,7 @@ class ComfortScoreLive(ZonePart):
         """The (low, high) range the Comfort Score judges indoor against right now (Issue #1107).
 
         Occupant outcome: a planned sleep/away setback the person configured is not counted
-        as discomfort. Uses this cycle's resolved target band (``_target_band_lower_upper_now()``
+        as discomfort. Uses this cycle's resolved target band (``target_band.edges_now()``
         -- the same band the chart draws, Issue #514), so a minute only counts as a
         violation when indoor is outside the range Climate Advisor is actually holding.
         Falls back to the static ``comfort_heat``/``comfort_cool`` while no band has been

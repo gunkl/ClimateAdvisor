@@ -39,7 +39,7 @@ the normal 30-minute cycle already re-arms exactly the right "coast until this e
 command for free. This module therefore only ever needs to decide when to *start*
 pre-conditioning — there is no ``COASTING`` state to model.
 
-**Midnight/day-of-week resolution.** ``_compute_target_band_schedule()``
+**Midnight/day-of-week resolution.** ``compute_target_band_schedule()``
 (``coordinator.py``) already solves midnight wraparound for a single wake/sleep pair via
 an ``h_n = h + 24 if (night_owl and h < wake_h) else h`` numeric shift — but that idiom
 alone is insufficient once day-of-week is added: shifting the hour by +24 silently
@@ -355,7 +355,7 @@ class TOUPhaseResolution:
     ``now`` sits inside ``[precondition_start, schedule_start)``). The other fields are
     populated whenever a qualifying upcoming ``high`` schedule was found within the
     lookahead window, REGARDLESS of ``phase`` — a caller rendering a chart's future band
-    (coordinator.py's ``_compute_target_band_schedule()``) needs the full window shape for
+    (``target_band.compute_target_band_schedule()``) needs the full window shape for
     timestamps that aren't "now", not just the current instant's act-or-not answer."""
 
     phase: TOUPhase
@@ -532,7 +532,7 @@ def is_schedule_active_at(schedule: Schedule, now: datetime) -> bool:
     """Is ``schedule`` active at ``now`` — civil-time, day-of-week aware, midnight-safe.
 
     All hour comparisons use local wall-clock ``now.hour + now.minute/60.0`` on an
-    already-``dt_util``-local-aware timestamp, matching ``_compute_target_band_schedule``'s
+    already-``dt_util``-local-aware timestamp, matching ``compute_target_band_schedule``'s
     civil-time convention (schedule boundaries are civil-time definitions, not elapsed
     durations).
     """

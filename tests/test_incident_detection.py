@@ -68,9 +68,9 @@ def _make_coordinator_stub(config: dict | None = None):
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
     coord.watch = WatchLive(coord)
     # Issue #481: detect_incidents()/_emit_incident() now resolve the active
-    # comfort band via _resolve_active_comfort_band() (which routes through
+    # comfort band via target_band.comfort_band_now() (which routes through
     # select_comfort_band() when a real DayClassification is present). Since `coord` is a
-    # bare MagicMock (not a real coordinator), binding the REAL _resolve_active_comfort_band
+    # bare MagicMock (not a real coordinator), binding the REAL target_band.comfort_band_now
     # here would read coord.current_classification as an auto-generated MagicMock attribute
     # (truthy, not None) and feed it into select_comfort_band() — exercising the real,
     # wall-clock-dependent sleep-window branch these tests aren't about and were never
@@ -80,14 +80,14 @@ def _make_coordinator_stub(config: dict | None = None):
     # pre-#481 test semantics for the behavior under test here. select_comfort_band()'s own
     # sleep/away/vacation-aware resolution is covered separately by
     # tools/simulations/pending/issue-481-sleep-band-no-false-undertemp-incident.json.
-    coord._resolve_active_comfort_band = lambda: (
+    coord.target_band.comfort_band_now = lambda: (
         coord.config.get("comfort_heat"),
         coord.config.get("comfort_cool"),
     )
     # Issue #918: detect_incidents() now reads indoor temp via
     # self.readings.indoor_temp() (fresh) instead of self.data["indoor_temp"] (cached, up to
     # 30-min stale) — see coordinator.py for why. `coord` is a bare MagicMock, so stub this
-    # seam the same way _resolve_active_comfort_band is stubbed above: these tests are about
+    # seam the same way target_band.comfort_band_now is stubbed above: these tests are about
     # detect_incidents()'s own threshold/dedup/tolerance logic, not about the real
     # sleep-window-aware sensor resolution (covered separately by
     # tests/test_incident_detection.py::TestSleepWakeBoundaryFreshness). Each test sets
@@ -337,7 +337,7 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
     # The comfort band itself is not what this class is testing (Issue #481 already
     # covers sleep-aware band resolution) — hold it static so only the indoor-reading
     # side varies between assertions.
-    coord._resolve_active_comfort_band = lambda: (
+    coord.target_band.comfort_band_now = lambda: (
         coord.config.get("comfort_heat"),
         coord.config.get("comfort_cool"),
     )
@@ -351,7 +351,7 @@ def _make_ha_state(state_value: str) -> SimpleNamespace:
 class TestSleepWakeBoundaryFreshness:
     """Regression tests for Issue #918: detect_incidents() previously read
     indoor temp from self.data["indoor_temp"] (cached, up to 30 min stale — refreshed only
-    once per the coordinator's 30-minute update_interval) while _resolve_active_comfort_band()
+    once per the coordinator's 30-minute update_interval) while target_band.comfort_band_now()
     resolved the sleep/wake-aware comfort band FRESH on every call. Right at the sleep_time/
     wake_time boundary this compared a stale, wrong-sensor indoor reading against an
     already-updated comfort band, producing false comfort_undertemp/comfort_violation

@@ -47,9 +47,14 @@ def test_describe_zone_names_the_limit_while_a_limited_bank_holds() -> None:
         current_hold_payload=lambda: {"kind": "tou_bank", "mode": "heat", "target": 22.0, "limited": True}
     )
     assert llm._tou_bank_limited(coord) == {"preheat_limited_to": 22.0}
-    coord.current_hold_payload = lambda: {"kind": "tou_bank", "mode": "cool", "target": 23.0, "limited": True}
+    coord.target_band.current_hold_payload = lambda: {
+        "kind": "tou_bank",
+        "mode": "cool",
+        "target": 23.0,
+        "limited": True,
+    }
     assert llm._tou_bank_limited(coord) == {"precool_limited_to": 23.0}
-    coord.current_hold_payload = lambda: {"kind": "tou_bank", "mode": "cool", "target": 23.0}
+    coord.target_band.current_hold_payload = lambda: {"kind": "tou_bank", "mode": "cool", "target": 23.0}
     assert llm._tou_bank_limited(coord) is None
-    coord.current_hold_payload = MagicMock(side_effect=RuntimeError)
+    coord.target_band.current_hold_payload = MagicMock(side_effect=RuntimeError)
     assert llm._tou_bank_limited(coord) is None

@@ -12,7 +12,7 @@ what they do with the resolved coordinator afterward (already covered by
 their own existing per-view tests, unaffected by this change). Sampled here:
 
 - ClimateAdvisorAutomationStateView (GET) — a simple GET view (one field
-  passthrough from coordinator.get_debug_state()).
+  passthrough from coordinator.debug.state()).
 - ClimateAdvisorEnginesView (GET) — a second GET view with its own extra
   gating (hasattr checks) before reading from the resolved coordinator.
 - ClimateAdvisorForceReclassifyView (POST) — a POST view with a coordinator
@@ -107,8 +107,8 @@ class TestEntryIdResolutionAcrossZones:
 
     def test_automation_state_view_resolves_named_zone(self):
         zone_a, zone_b = _zone(), _zone()
-        zone_a.get_debug_state.return_value = {"zone": "a"}
-        zone_b.get_debug_state.return_value = {"zone": "b"}
+        zone_a.debug.state.return_value = {"zone": "a"}
+        zone_b.debug.state.return_value = {"zone": "b"}
 
         resp = _get(
             ClimateAdvisorAutomationStateView,
@@ -116,8 +116,8 @@ class TestEntryIdResolutionAcrossZones:
             entry_id="entry_b",
         )
         assert resp.json_data == {"zone": "b"}
-        zone_b.get_debug_state.assert_called_once()
-        zone_a.get_debug_state.assert_not_called()
+        zone_b.debug.state.assert_called_once()
+        zone_a.debug.state.assert_not_called()
 
     def test_force_reclassify_view_acts_only_on_named_zone(self):
         from unittest.mock import AsyncMock
@@ -160,7 +160,7 @@ class TestEntryIdResolutionAcrossZones:
         )
         assert resp.status == 503
         assert resp.json_data["error"] == "Climate Advisor not loaded"
-        zone_a.get_debug_state.assert_not_called()
+        zone_a.debug.state.assert_not_called()
 
 
 class TestEntryIdAbsentBackwardCompat:
@@ -168,12 +168,12 @@ class TestEntryIdAbsentBackwardCompat:
 
     def test_single_zone_no_entry_id_resolves_the_one_zone(self):
         zone_a = _zone()
-        zone_a.get_debug_state.return_value = {"only": "zone"}
+        zone_a.debug.state.return_value = {"only": "zone"}
 
         resp = _get(ClimateAdvisorAutomationStateView, {"entry_a": zone_a}, entry_id=None)
 
         assert resp.json_data == {"only": "zone"}
-        zone_a.get_debug_state.assert_called_once()
+        zone_a.debug.state.assert_called_once()
 
     def test_single_zone_no_entry_id_post_view_acts_on_the_one_zone(self):
         zone_a = _zone()
@@ -258,8 +258,8 @@ class TestAmbiguousZonePostRefusal:
         """A GET (display-only) view keeps the pre-existing degrade-with-warning
         behavior — only POST/action views are made strict by this change."""
         zone_a, zone_b = _zone(), _zone()
-        zone_a.get_debug_state.return_value = {"zone": "a"}
-        zone_b.get_debug_state.return_value = {"zone": "b"}
+        zone_a.debug.state.return_value = {"zone": "a"}
+        zone_b.debug.state.return_value = {"zone": "b"}
 
         view = ClimateAdvisorAutomationStateView()
         request = self._make_ambiguous_request({"entry_a": zone_a, "entry_b": zone_b})
@@ -287,14 +287,14 @@ class TestZoneParam:
         from unittest.mock import patch
 
         zone_a, zone_b = _zone(), _zone()
-        zone_a.get_debug_state.return_value = {"zone": "a"}
-        zone_b.get_debug_state.return_value = {"zone": "b"}
+        zone_a.debug.state.return_value = {"zone": "a"}
+        zone_b.debug.state.return_value = {"zone": "b"}
         req = self._request({"entry_a": zone_a, "entry_b": zone_b}, {"zone": "entry_b"})
         with patch("custom_components.climate_advisor.zone_registry.ir.async_create_issue") as mock_create:
             resp = asyncio.run(ClimateAdvisorAutomationStateView().get(req))
         assert resp.status == 200
-        zone_b.get_debug_state.assert_called_once()
-        zone_a.get_debug_state.assert_not_called()
+        zone_b.debug.state.assert_called_once()
+        zone_a.debug.state.assert_not_called()
         mock_create.assert_not_called()
 
     def test_zone_param_post_acts_only_on_named_zone(self):
@@ -311,7 +311,7 @@ class TestZoneParam:
         req = self._request({"entry_a": zone_a, "entry_b": zone_b}, {"zone": "entry_b", "entry_id": "entry_b"})
         resp = asyncio.run(ClimateAdvisorAutomationStateView().get(req))
         assert resp.status == 200
-        zone_b.get_debug_state.assert_called_once()
+        zone_b.debug.state.assert_called_once()
 
     def test_conflicting_params_refused_and_nothing_actuated(self):
         zone_a, zone_b = _zone(), _zone()
@@ -328,5 +328,5 @@ class TestZoneParam:
         req = self._request({"entry_a": zone_a, "entry_b": zone_b}, {"zone": "entry_a", "entry_id": "entry_b"})
         resp = asyncio.run(ClimateAdvisorAutomationStateView().get(req))
         assert resp.status == 400
-        zone_a.get_debug_state.assert_not_called()
-        zone_b.get_debug_state.assert_not_called()
+        zone_a.debug.state.assert_not_called()
+        zone_b.debug.state.assert_not_called()

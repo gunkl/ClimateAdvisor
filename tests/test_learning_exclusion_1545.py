@@ -879,7 +879,7 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c.readings.weather_attrs_and_down = lambda: ({}, False)  # type: ignore[method-assign]
     c.fan.status = lambda: "disabled"  # type: ignore[method-assign]
     c.automation_engine = None
-    c._target_band_lower_upper_now = lambda: (68.0, 74.0)  # type: ignore[method-assign]
+    c.target_band.edges_now = lambda: (68.0, 74.0)  # type: ignore[method-assign]
     c._occupancy_mode = "home"
     c.readings.indoor_temp = lambda: 70.0  # type: ignore[method-assign]
     c.readings.outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
@@ -890,7 +890,7 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c.fan.physically_running = lambda fs: False  # type: ignore[method-assign]
     c.chart.setpoint = lambda: 68.0  # type: ignore[method-assign]
     c.chart.comfort_target = lambda: None  # type: ignore[method-assign]
-    c._nat_vent_target_now = lambda: None  # type: ignore[method-assign]
+    c.target_band.nat_vent_target_now = lambda: None  # type: ignore[method-assign]
     c.chart.indoor_sensors = lambda: None  # type: ignore[method-assign]
     c.chart.room_temps = lambda: None  # type: ignore[method-assign]
     c.chart.row_context = lambda **kw: {}  # type: ignore[method-assign]

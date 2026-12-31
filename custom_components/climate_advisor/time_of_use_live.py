@@ -311,7 +311,7 @@ class TimeOfUseLive(ZonePart):
         )
 
     def bank_window(self) -> tuple[datetime, datetime, float, str] | None:
-        """Build the ``tou_precondition_window`` tuple ``_compute_target_band_schedule()`` expects from the cached
+        """Build the ``tou_precondition_window`` tuple ``compute_target_band_schedule()`` expects from the cached
         ``_phase`` (Issue #786), or ``None`` if no upcoming ``high`` schedule was resolved this cycle. Shared by both
         call sites (chart band builder, ODE curve builder) so they always agree — mandatory Chart Coverage rule.
         """

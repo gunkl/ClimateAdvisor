@@ -717,7 +717,11 @@ class TestBriefing:
             {"time": "2026-07-15T19:10:00+00:00", "type": "nat_vent_humid_skip"},
         ]
         # Issue #1694 added the humid-overcool count (none here)
-        assert coord.humid_decisions_today(now) == {"fan_starts_held": 2, "close_notices": 1, "overcool_runs": 0}
+        assert coord.outdoor_air.humid_decisions_today(now) == {
+            "fan_starts_held": 2,
+            "close_notices": 1,
+            "overcool_runs": 0,
+        }
 
 
 class TestAIContext:
@@ -726,12 +730,14 @@ class TestAIContext:
 
         coord = SimpleNamespace(
             config={"temp_unit": "fahrenheit"},
-            humidity_display=lambda: {
-                "indoor": {"dp_f": 55.0, "rh": 50.0, "source": "x"},
-                "outdoor": {"dp_f": 66.93, "rh": 90.0, "source": "y"},
-                "guard": {"blocks": True, "reason": "ceiling", "ceiling_f": 65.0},
-            },
-            humid_decisions_today=lambda: {"fan_starts_held": 3, "close_notices": 1},
+            outdoor_air=SimpleNamespace(
+                humidity_display=lambda: {
+                    "indoor": {"dp_f": 55.0, "rh": 50.0, "source": "x"},
+                    "outdoor": {"dp_f": 66.93, "rh": 90.0, "source": "y"},
+                    "guard": {"blocks": True, "reason": "ceiling", "ceiling_f": 65.0},
+                },
+                humid_decisions_today=lambda: {"fan_starts_held": 3, "close_notices": 1},
+            ),
         )
         lines = "\n".join(m._moisture_lines(coord))
         assert "indoor_dew_point:    55.0°F (RH 50%)" in lines
@@ -858,7 +864,9 @@ class TestEdges:
         def _coord(guard: dict, indoor: dict) -> Any:
             return SimpleNamespace(
                 config={"temp_unit": "celsius"},
-                humidity_display=lambda: {"indoor": indoor, "outdoor": {"dp_f": None}, "guard": guard},
+                outdoor_air=SimpleNamespace(
+                    humidity_display=lambda: {"indoor": indoor, "outdoor": {"dp_f": None}, "guard": guard}
+                ),
             )
 
         clear = "\n".join(m._moisture_lines(_coord({"blocks": False, "ceiling_f": 65.0}, {"dp_f": 55.0, "rh": None})))
@@ -870,13 +878,15 @@ class TestEdges:
         def _raise():
             raise RuntimeError("no facts")
 
-        assert m._moisture_lines(SimpleNamespace(humidity_display=_raise)) == []
-        assert m._moisture_lines(SimpleNamespace(humidity_display=lambda: "not a dict")) == []
+        assert m._moisture_lines(SimpleNamespace(outdoor_air=SimpleNamespace(humidity_display=_raise))) == []
+        assert (
+            m._moisture_lines(SimpleNamespace(outdoor_air=SimpleNamespace(humidity_display=lambda: "not a dict"))) == []
+        )
 
     def test_humidity_display_reads_the_decision_facts(self):
         with _session() as session:
             _air(session, "17:06", HUMID, hold_min=16)
-            shown = session.coordinator.humidity_display()
+            shown = session.coordinator.outdoor_air.humidity_display()
             assert shown["outdoor"]["dp_f"] == pytest.approx(dew_point_f(70.0, 90.0), abs=0.05)
             assert shown["outdoor"]["rh"] == pytest.approx(90.0)
             assert shown["indoor"]["dp_f"] == pytest.approx(dew_point_f(75.0, 50.0), abs=0.05)
@@ -904,7 +914,7 @@ class TestEdges:
             c.briefing._nat_vent_cutoff = plan.get("nat_vent_cutoff")
             c.briefing._nat_vent_cutoff_reason = plan.get("nat_vent_cutoff_reason")
             c.briefing._evening_open_time = plan.get("evening_open_time")
-            c.briefing._tou_bank = _tou_bank_key(c.current_hold())
+            c.briefing._tou_bank = _tou_bank_key(c.target_band.current_hold())
             c.briefing._humid_blocking = False
             assert c.briefing.regenerate_if_stale() is False  # dry: nothing to rewrite
             _air(session, "17:20", HUMID, hold_min=16)

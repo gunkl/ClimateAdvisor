@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.util import dt as dt_util
 
+from . import emitter_limiter as el
 from . import i18n
 from .automation import (
     AutomationEngine,
@@ -31,18 +32,36 @@ from .automation import (
 from .classifier import DayClassification
 from .comfort_periods import comfort_setting
 from .const import (
+    ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
+    ATTR_COMPLIANCE_SCORE,
+    ATTR_CONTACT_STATUS,
+    ATTR_DAY_TYPE,
     ATTR_EFFECTIVE_TARGET_TEMP,
     ATTR_FAN_OVERRIDE_SINCE,
+    ATTR_FAN_RUNNING,
+    ATTR_FAN_RUNTIME,
     ATTR_FAN_STATUS,
+    ATTR_FORECAST_HIGH,
+    ATTR_FORECAST_HIGH_TOMORROW,
+    ATTR_FORECAST_LOW,
+    ATTR_FORECAST_LOW_TOMORROW,
+    ATTR_HVAC_ACTION,
     ATTR_HVAC_FAN_STATUS,
+    ATTR_HVAC_RUNTIME_TODAY,
+    ATTR_INDOOR_TEMP,
     ATTR_LAST_ACTION_REASON,
     ATTR_LAST_ACTION_TIME,
+    ATTR_LEARNING_SUGGESTION_MSGS,
+    ATTR_LEARNING_SUGGESTIONS,
     ATTR_NEXT_ACTION,
     ATTR_NEXT_AUTOMATION_ACTION,
     ATTR_NEXT_AUTOMATION_TIME,
     ATTR_OCCUPANCY_MODE,
     ATTR_OUTDOOR_TEMP,
+    ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY,
+    ATTR_TREND,
+    ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
     CONF_FAN_MODE,
     DAY_TYPE_COLD,
@@ -72,10 +91,12 @@ from .timeline_surfaces import (
 from .zone_part import ZoneHost, ZonePart
 
 if TYPE_CHECKING:
+    from .briefing_live import BriefingLive
     from .comfort_stall_live import ComfortStallLive
-    from .coordinator import ClimateAdvisorCoordinator
+    from .coordinator import ClimateAdvisorCoordinator, _ThermostatNow
     from .early_start_live import EarlyStartLive
     from .humidity_facts import HumidAirVerdict
+    from .watch_live import WatchLive
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -278,6 +299,36 @@ def comfort_hold_label(ae: Any, now: datetime, unit: str = "fahrenheit") -> str 
     return i18n.render_en(msg) if msg is not None else None
 
 
+def _msg_wire(msg: Any) -> dict | None:
+    """``Msg.to_wire()`` of a row's message, or None (a row without one, or an older row type; Issue #1341)."""
+    return msg.to_wire() if isinstance(msg, i18n.Msg) else None
+
+
+def _invariant_rows(violations: Any) -> list[dict[str, Any]]:
+    """Status-payload rows for the invariant violations, with the ``detail_msg`` wire sibling (Issue #1341)."""
+    return [
+        {"invariant": v.name, "detail": v.detail, "detail_msg": _msg_wire(getattr(v, "detail_msg", None))}
+        for v in violations
+    ]
+
+
+def _entity_health_rows(issues: Any) -> list[dict[str, Any]]:
+    """Status-payload rows for the entity-health issues, with ``friendly_name_msg`` / ``detail_msg`` siblings."""
+    return [
+        {
+            "config_key": i.config_key,
+            "entity_id": i.entity_id,
+            "friendly_name": i.friendly_name,
+            "friendly_name_msg": _msg_wire(getattr(i, "friendly_name_msg", None)),
+            "criticality": i.criticality,
+            "status": i.status,
+            "detail": i.detail,  # Issue #1181: what Climate Advisor is doing about it
+            "detail_msg": _msg_wire(getattr(i, "detail_msg", None)),
+        }
+        for i in issues
+    ]
+
+
 class StatusHost(ZoneHost):
     """What only this part asks of its zone. All of it is read, except the published card values (``show``)."""
 
@@ -327,7 +378,7 @@ class StatusHost(ZoneHost):
 
     def linked_note(self) -> tuple[str, dict[str, Any]] | None:
         """What this zone does for the zones it is linked with."""
-        return self._c._linked_note()
+        return self._c.target_band.linked_note()
 
     @property
     def early(self) -> EarlyStartLive:
@@ -382,9 +433,34 @@ class StatusHost(ZoneHost):
         self, *, hvac_mode: str | None, target_temp: float | None, fan_status: Any
     ) -> tuple[float | None, str | None]:
         """What the house aims for now, and which source says so."""
-        return self._c._compute_effective_target_now(
+        return self._c.target_band.effective_target_now(
             hvac_mode=hvac_mode, target_temp=target_temp, fan_status=fan_status
         )
+
+    @property
+    def briefing(self) -> BriefingLive:
+        return self._c.briefing
+
+    @property
+    def watch(self) -> WatchLive:
+        return self._c.watch
+
+    def blower_balance(self) -> dict[str, Any] | None:
+        """Whether the fan runs to even out the rooms, and why; None while that is not set up."""
+        return self._c._blower_balance_attribute()
+
+    def learning_status(self) -> dict[str, Any]:
+        """The Thermal learning switch and why learning is excluded now."""
+        return self._c.learning_pause.status()
+
+    def ai_status(self) -> str:
+        """What the AI service last did, or "disabled" without one."""
+        client = self._c.ai_client
+        return client.get_status()["status"] if client else "disabled"
+
+    def coast_view(self) -> dict[str, Any] | None:
+        """How the thermostat coasts on the radiators' stored heat now; None while it does not."""
+        return el.coast_view_of(self._c)
 
 
 class StatusLive(ZonePart):
@@ -453,7 +529,7 @@ class StatusLive(ZonePart):
             return _status("windows_planned")
         if self.host.engine.natural_vent_active:
             # Issue #415: no numeric target here. This string is cached for up to
-            # update_interval (30 min), but api.py recomputes compute_nat_vent_cycling_band()
+            # update_interval (30 min), but api.py recomputes target_band.nat_vent_cycling_band()
             # live on every dashboard poll for the cycling-band line — so a number embedded
             # here can silently drift from the live band across a sleep-window boundary
             # (e.g. cached "71°F" vs. live "64°F–66°F"). The live band is the only place
@@ -1468,7 +1544,7 @@ class StatusLive(ZonePart):
 
         # Nat-vent/WHF start prediction (Issue #528). Uses the real activation gate
         # (decide_nat_vent_gate(), the same pure function automation.py's
-        # check_natural_vent_conditions() calls) — not compute_nat_vent_cycling_band(),
+        # check_natural_vent_conditions() calls) — not target_band.nat_vent_cycling_band(),
         # which describes the fan's cycling band once ALREADY active, a different
         # threshold entirely (see docs/08-COMPUTATION-REFERENCE.md's #528 note).
         # Gated on a door/window already being open, mirroring
@@ -1567,6 +1643,100 @@ class StatusLive(ZonePart):
         return msg.to_wire() if msg is not None else None
 
     # ---- the cards follow at once, between planning cycles ----
+
+    def cycle_values(
+        self,
+        c: DayClassification | None,
+        thermostat: _ThermostatNow,
+        *,
+        fan_status: str,
+        suggestions: list[str],
+        suggestion_msgs: list[i18n.Msg],
+        compliance: dict[str, Any],
+        invariant_violations: list[Any],
+        hvac_control_issues: list[dict[str, Any]],
+        entity_health_issues: list[Any],
+        hvac_runtime_today: float,
+        thermostat_fan_only_runtime_today: float,
+        indoor_temp: float | None,
+        sleep_sensor_active: bool,
+        outdoor_temp: float | None,
+    ) -> dict[str, Any]:
+        """What the sensors, the dashboard and the assistant read (``coordinator.data``)."""
+        next_auto = self.next_automation_action(c)
+        fan_running = self.host.engine._fan_active
+
+        # Issue #998: always-populated "what is the house aiming for right now"
+        # value — see target_band.effective_target_now()'s docstring for the 3-tier
+        # priority (HVAC setpoint -> fan cycling target -> passive comfort-band
+        # edge). fan_status is already computed above for the HVAC-off/
+        # hvac_action contradiction check — reused here rather than recomputed.
+        # The "source" tier ("hvac"/"whf"/"passive") is discarded here — it is
+        # not exposed as a sensor (Issue #1001) and has no other consumer.
+        _effective_target_temp, _ = self.host.effective_target(
+            hvac_mode=thermostat.hvac_mode,
+            target_temp=thermostat.target_temp_f,
+            fan_status=fan_status,
+        )
+
+        result = {
+            ATTR_DAY_TYPE: c.day_type if c else "unknown",
+            ATTR_TREND: c.trend_direction if c else "unknown",
+            ATTR_TREND_MAGNITUDE: c.trend_magnitude if c else 0,
+            **self.host.briefing.sensor_data(),
+            ATTR_NEXT_ACTION: self.next_action(
+                c,
+                indoor_temp=indoor_temp,
+                outdoor_temp=outdoor_temp,
+                windows_physically_open=self.host.any_sensor_open(),
+                ae=self.host.engine,
+            ),
+            ATTR_AUTOMATION_STATUS: self.automation_status(),
+            ATTR_LEARNING_SUGGESTIONS: suggestions,
+            ATTR_LEARNING_SUGGESTION_MSGS: suggestion_msgs,
+            ATTR_COMPLIANCE_SCORE: compliance.get("comfort_score", 1.0),
+            ATTR_NEXT_AUTOMATION_ACTION: next_auto[0],
+            ATTR_NEXT_AUTOMATION_TIME: next_auto[1],
+            ATTR_OCCUPANCY_MODE: self.host.occupancy_mode,
+            ATTR_LAST_ACTION_TIME: self.host.engine._last_action_time,
+            ATTR_LAST_ACTION_REASON: self.host.engine._last_action_reason,
+            ATTR_FAN_STATUS: self.host.fan.status(),
+            ATTR_WHF_STATUS: self.host.fan.with_blind_note(self.host.fan.whf_status(), card="whf"),
+            ATTR_HVAC_FAN_STATUS: self.host.fan.with_blind_note(self.host.fan.hvac_status(), card="hvac"),
+            ATTR_FAN_RUNTIME: self.host.engine._get_fan_runtime_minutes(),
+            ATTR_FAN_OVERRIDE_SINCE: self.host.engine._fan_override_time,
+            "blower_balance": self.host.blower_balance(),  # Issue #1587 step 4: the Fan Status attribute
+            ATTR_FAN_RUNNING: fan_running,
+            ATTR_HVAC_ACTION: thermostat.hvac_action,
+            "invariant_violations": _invariant_rows(invariant_violations),
+            "promise_summary": self.host.watch.summary(),  # Issue #1128 I8: Debug tab, null when none missed
+            "hvac_control_issues": hvac_control_issues,
+            "entity_health_issues": _entity_health_rows(entity_health_issues),
+            "hvac_mode": thermostat.hvac_mode,
+            "target_temp": thermostat.target_temp,
+            "target_temp_low": thermostat.target_temp_low,
+            "target_temp_high": thermostat.target_temp_high,
+            ATTR_HVAC_RUNTIME_TODAY: hvac_runtime_today,
+            ATTR_THERMOSTAT_FAN_ONLY_RUNTIME_TODAY: thermostat_fan_only_runtime_today,
+            ATTR_CONTACT_STATUS: self.contact_status(),
+            ATTR_AI_STATUS: self.host.ai_status(),
+            ATTR_INDOOR_TEMP: indoor_temp,
+            ATTR_EFFECTIVE_TARGET_TEMP: _effective_target_temp,
+            "coast_adjusted": el.coast_adjusted_attr(self.host.coast_view()),  # Issue #1956: None unless acting
+            "sleep_indoor_sensor_active": sleep_sensor_active,
+            "thermostat_recalibration": self.host.recalibration.status(),
+            "thermal_learning": self.host.learning_status(),  # Issue #1545
+            ATTR_OUTDOOR_TEMP: outdoor_temp,
+            ATTR_FORECAST_HIGH: c.today_high if c else None,
+            ATTR_FORECAST_LOW: c.today_low if c else None,
+            ATTR_FORECAST_HIGH_TOMORROW: c.tomorrow_high if c else None,
+            ATTR_FORECAST_LOW_TOMORROW: c.tomorrow_low if c else None,
+            "pre_cool_status": self.pre_cool_status(),
+            # Issue #1699: the Status line while an outdoor lockout or the season setting takes a side away.
+            "zone_lockout_status": self.zone_lockout(),
+            **self.host.fan.command_fields(),  # Issue #361: WHF command-only mode status fields
+        }
+        return result
 
     def refresh_after_override(self) -> None:
         """Re-render the override/grace card fields of the zone's entities and notify the entities (Issue #1264).

@@ -19,9 +19,9 @@ from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, Arriva
 from custom_components.climate_advisor.automation import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
 from custom_components.climate_advisor.const import HEATING_SYSTEM_OPTIONS
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.early_start import ARRIVAL_LEAD_BY_SYSTEM, arrival_lead_minutes
 from custom_components.climate_advisor.linked_zones_live import follow_arrival
+from custom_components.climate_advisor.target_band import compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.early_start_plant import Home, simulate
 from tests.test_start_early_live import CONFIG, _day
@@ -479,7 +479,7 @@ def test_the_chart_draws_the_arrival_hours():
     zone.set(6 * H, 8 * H)
     hours = [START + n * H for n in range(12)]
     with zone.clock.installed():
-        rows = _compute_target_band_schedule(
+        rows = compute_target_band_schedule(
             hours, zone.c.config, "away", START, classification=zone.c._current_classification
         )
     lows = [row["lower"] for row in rows]

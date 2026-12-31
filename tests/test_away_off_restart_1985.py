@@ -609,7 +609,7 @@ def test_every_surface_gives_the_temperature_it_is_set_to_and_where_it_stops():
     coord, hass, scheduler = _one(**config)
     _occupancy(coord, scheduler, "vacation")
     _read(coord, hass, scheduler, 59.0, state="off")
-    hold = coord.current_hold()
+    hold = coord.target_band.current_hold()
     assert hold.band.floor == pytest.approx(65.4) and hold.band.active == "floor"
     # the briefing's line, in both units
     assert [i18n.render_en(safety_hold_sentence_msg(hold, u)) for u in ("fahrenheit", "celsius")] == [

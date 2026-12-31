@@ -164,7 +164,7 @@ async def test_heat_only_thermostat_is_not_held_at_low_confidence(radiator_house
     house = await radiator_house(automation=False)
     assert _state(house).attributes["hvac_modes"] == ["off", "heat"]
     await _nightly_fit(house, monkeypatch)
-    debug = house.coordinator.get_debug_state()["v4_model"]
+    debug = house.coordinator.debug.state()["v4_model"]
     assert debug["has_model"] and debug["confidence"] == "ok", debug.get("grade")
     assert debug["served_modes"] == ["heat"]
     assert "cooling not available on this thermostat" in debug["grade"]["by_mode"], debug["grade"]
@@ -180,7 +180,7 @@ async def test_the_same_history_on_a_thermostat_that_can_cool_stays_low(make_sim
     await house.set_automation(False)
     assert _state(house).attributes["hvac_modes"] == ["off", "heat", "cool"]
     await _nightly_fit(house, monkeypatch)
-    debug = house.coordinator.get_debug_state()["v4_model"]
+    debug = house.coordinator.debug.state()["v4_model"]
     assert debug["confidence"] == "low" and "cooling not seen" in debug["grade"]["by_mode"], debug["grade"]
 
 

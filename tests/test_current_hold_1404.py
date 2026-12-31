@@ -3,7 +3,7 @@
 Occupant view: while the house pre-cools or pre-heats for a high-cost period (a "bank") the thermostat is told the
 bank target (e.g. cool 77 F) but Status, the briefing, Next Action, Next Automation, the plan list and the reading
 cards described the schedule band (e.g. "Away band 60-80 F"), so the person could not tell what the house was held to
-or when it went back. ``ClimateAdvisorCoordinator.current_hold()`` is the ONE display resolver every surface reads;
+or when it went back. ``TargetBandLive.current_hold()`` is the ONE display resolver every surface reads;
 these tests pin its answer for each bank kind, a deferred bank, a range thermostat, Celsius and the bank's end time,
 and that it never feeds a decision.
 """
@@ -182,7 +182,7 @@ def _coordinator(
 
 class TestCurrentHold:
     def test_away_pre_cool_holds_the_bank_and_names_the_schedule_band(self) -> None:
-        hold = _coordinator().current_hold(NOW)
+        hold = _coordinator().target_band.current_hold(NOW)
         assert hold is not None and hold.bank is not None
         assert (hold.band.floor, hold.band.ceiling, hold.band.context) == (60.0, 77.0, BAND_CONTEXT_TOU_BANK)
         assert (hold.schedule_band.floor, hold.schedule_band.ceiling) == (60.0, 80.0)
@@ -191,19 +191,19 @@ class TestCurrentHold:
         assert (hold.after_band.floor, hold.after_band.ceiling) == (60.0, 83.0)
 
     def test_away_pre_heat(self) -> None:
-        hold = _coordinator(mode="heat", target=63.0).current_hold(NOW)
+        hold = _coordinator(mode="heat", target=63.0).target_band.current_hold(NOW)
         assert (hold.band.floor, hold.band.ceiling, hold.band.active) == (63.0, 80.0, "floor")
         assert (hold.after_band.floor, hold.after_band.ceiling) == (57.0, 80.0)
 
     def test_home_pre_cool_and_pre_heat(self) -> None:
-        cool = _coordinator(occupancy=OCCUPANCY_HOME, target=68.0).current_hold(NOW)
+        cool = _coordinator(occupancy=OCCUPANCY_HOME, target=68.0).target_band.current_hold(NOW)
         assert (cool.band.floor, cool.band.ceiling) == (68.0, 68.0)
         assert (cool.after_band.floor, cool.after_band.ceiling) == (68.0, 76.0) and cool.bank.period_end is None
-        heat = _coordinator(occupancy=OCCUPANCY_HOME, mode="heat", target=76.0).current_hold(NOW)
+        heat = _coordinator(occupancy=OCCUPANCY_HOME, mode="heat", target=76.0).target_band.current_hold(NOW)
         assert (heat.band.floor, heat.band.ceiling) == (76.0, 76.0)
 
     def test_vacation_bank(self) -> None:
-        hold = _coordinator(occupancy=OCCUPANCY_VACATION, target=80.0).current_hold(NOW)
+        hold = _coordinator(occupancy=OCCUPANCY_VACATION, target=80.0).target_band.current_hold(NOW)
         assert hold.bank is not None and hold.band.ceiling == 80.0
         assert hold_band_label(hold.after_band, OCCUPANCY_VACATION) == "Vacation band"
 
@@ -221,24 +221,24 @@ class TestCurrentHold:
         """Something holds the thermostat instead of the bank: the hold is the schedule band (what the cycle writes)."""
         coord = _coordinator()
         defer(coord.automation_engine)
-        hold = coord.current_hold(NOW)
+        hold = coord.target_band.current_hold(NOW)
         assert hold is not None and hold.bank is None
         assert (hold.band.floor, hold.band.ceiling) == (60.0, 80.0)
-        assert coord.current_hold_payload(NOW) is None
+        assert coord.target_band.current_hold_payload(NOW) is None
 
     def test_bank_ends_at_the_high_cost_period_start(self) -> None:
         coord = _coordinator()
-        assert coord.current_hold(PEAK - timedelta(seconds=1)).bank is not None
-        assert coord.current_hold(PEAK).bank is None
-        assert coord.current_hold(OPEN - timedelta(seconds=1)).bank is None
+        assert coord.target_band.current_hold(PEAK - timedelta(seconds=1)).bank is not None
+        assert coord.target_band.current_hold(PEAK).bank is None
+        assert coord.target_band.current_hold(OPEN - timedelta(seconds=1)).bank is None
 
     def test_no_bank_outside_preconditioning(self) -> None:
-        hold = _coordinator(phase=TOUPhase.NONE).current_hold(NOW)
+        hold = _coordinator(phase=TOUPhase.NONE).target_band.current_hold(NOW)
         assert hold.bank is None and hold.band == hold.schedule_band
 
     def test_range_thermostat_gets_the_same_hold(self) -> None:
         """The hold is what CA tells the thermostat; a heat/cool-range device's own attributes do not change it."""
-        single = _coordinator().current_hold(NOW)
+        single = _coordinator().target_band.current_hold(NOW)
         ranged = _coordinator(
             thermostat_attrs={
                 "hvac_modes": ["off", "heat", "cool", "heat_cool"],
@@ -247,11 +247,11 @@ class TestCurrentHold:
                 "target_temp_high": 80.0,
                 "current_temperature": 76.0,
             }
-        ).current_hold(NOW)
+        ).target_band.current_hold(NOW)
         assert (ranged.band, ranged.bank) == (single.band, single.bank)
 
     def test_celsius_payload_is_in_the_display_unit(self) -> None:
-        payload = _coordinator(unit="celsius").current_hold_payload(NOW)
+        payload = _coordinator(unit="celsius").target_band.current_hold_payload(NOW)
         assert payload["target"] == pytest.approx(25.0, abs=0.1)
         assert payload["cool"] == pytest.approx(25.0, abs=0.1) and payload["heat"] == pytest.approx(15.6, abs=0.1)
         assert payload["text"].startswith("Pre-cooling to 25°C until the 4:15 PM high-cost period")
@@ -269,7 +269,7 @@ class TestCurrentHold:
     def test_a_resolver_fault_returns_none_so_callers_keep_their_path(self) -> None:
         coord = _coordinator()
         coord.automation_engine._resolved_comfort_band = MagicMock(side_effect=RuntimeError("boom"))
-        assert coord.current_hold(NOW) is None
+        assert coord.target_band.current_hold(NOW) is None
 
     def test_status_says_the_same_sentence(self) -> None:
         coord = _coordinator()
@@ -387,13 +387,13 @@ def _chart_coord(*, owns: bool = True) -> ClimateAdvisorCoordinator:
             out.append({"ts": ts.isoformat(), "lower": lower, "upper": upper})
         return out
 
-    coord._build_target_band_for = types.MethodType(build, coord)
+    coord.target_band.build = types.MethodType(build, coord)
     return coord
 
 
 def test_chart_draws_the_bank_hours_as_the_hold() -> None:
     coord = _chart_coord()
-    raw = coord._build_target_band_for(NOW, None)
+    raw = coord.target_band.build(NOW, None)
     shown = {e["ts"][11:16]: (e["lower"], e["upper"]) for e in coord.chart.display_band(NOW, None, raw_band=raw)}
     assert shown["11:00"] == (60.0, 80.0)  # before the window: untouched
     assert shown["13:00"] == shown["14:00"] == shown["15:00"] == shown["16:00"] == (60.0, 77.0)
@@ -422,14 +422,14 @@ def test_next_automation_label_for_the_bank_end_is_ontology_clean() -> None:
 def test_armed_family_follows_the_selector_for_an_awake_home_only() -> None:
     coord = _coordinator(occupancy=OCCUPANCY_HOME, phase=TOUPhase.NONE)
     coord.automation_engine._last_resolved_family = "heating"
-    assert coord._armed_family(NOW) == "heat"
-    assert coord.current_hold(NOW).family == "heat"
+    assert coord.target_band._armed_family(NOW) == "heat"
+    assert coord.target_band.current_hold(NOW).family == "heat"
     coord.config.update({"sleep_time": "13:00", "wake_time": "15:00"})  # asleep at 14:00: the day's mode stands
-    assert coord._armed_family(NOW) is None
+    assert coord.target_band._armed_family(NOW) is None
     away = _coordinator(phase=TOUPhase.NONE)
     away.automation_engine._last_resolved_family = "heating"
-    assert away._armed_family(NOW) is None
-    assert _coordinator().current_hold(NOW).family == "cool"  # a bank: its own mode
+    assert away.target_band._armed_family(NOW) is None
+    assert _coordinator().target_band.current_hold(NOW).family == "cool"  # a bank: its own mode
 
 
 def test_chart_draws_the_widened_away_period() -> None:

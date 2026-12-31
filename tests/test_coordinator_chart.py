@@ -366,8 +366,8 @@ class TestBandScheduleReuse:
     Issue #514 completed the consolidation this class originally motivated: all 3
     production callers of _build_predicted_indoor_future() (main cycle, briefing,
     get_chart_data()) now ALWAYS pass band_schedule= from a single canonical
-    computation (coordinator._build_target_band_for(), cached once per cycle on
-    self._target_band_schedule by _resolve_target_band_schedule() — see
+    computation (coordinator.target_band.build(), cached once per cycle on
+    target_band.schedule by _resolve_target_band_schedule() — see
     TestSingleChokePointBandConsolidation below for the coordinator-level proof).
     The internal recompute this class exercises directly (band_schedule=None) is no
     longer reachable from any production call site — only from a direct/standalone
@@ -462,7 +462,7 @@ class TestBandScheduleReuse:
 class TestSingleChokePointBandConsolidation:
     """Issue #514: single-choke-point band resolution — coordinator-level proof.
 
-    ``_build_target_band_for()`` (the new shared implementation behind both
+    ``target_band.build()`` (the new shared implementation behind both
     ``get_chart_data()``'s on-demand call and ``_resolve_target_band_schedule()``'s
     once-per-cycle cache) must agree with the OLD internal recompute inside
     ``_build_predicted_indoor_future()`` (``band_schedule=None``, still present only
@@ -498,7 +498,7 @@ class TestSingleChokePointBandConsolidation:
         return c
 
     def _make_coordinator(self, config, classification, hourly_forecast_temps, occupancy_mode="home"):
-        """Bare ClimateAdvisorCoordinator bound to the real _build_target_band_for /
+        """Bare ClimateAdvisorCoordinator bound to the real target_band.build /
         _compute_pre_cool_trigger_time method —
         object.__new__() + types.MethodType() (the established partial-instantiation
         pattern, see test_contact_status.py / test_daily_record_accuracy.py)."""
@@ -511,7 +511,6 @@ class TestSingleChokePointBandConsolidation:
         coord._occupancy_mode = occupancy_mode
         coord.weather.hourly = hourly_forecast_temps
         coord.tou._phase = None
-        coord._build_target_band_for = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)
         coord._compute_pre_cool_trigger_time = types.MethodType(
             ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
         )
@@ -519,8 +518,8 @@ class TestSingleChokePointBandConsolidation:
 
     def _capture_old_internal_band(self, coord_mod, **build_kwargs) -> dict:
         """Invoke the OLD internal-fallback path (band_schedule omitted) and capture the
-        band _compute_target_band_schedule() actually computed inside it, keyed by ts."""
-        original = coord_mod._compute_target_band_schedule
+        band compute_target_band_schedule() actually computed inside it, keyed by ts."""
+        original = coord_mod.compute_target_band_schedule
         captured: list = []
 
         def _spy(*args, **kwargs):
@@ -528,17 +527,17 @@ class TestSingleChokePointBandConsolidation:
             captured.append(result)
             return result
 
-        with patch.object(coord_mod, "_compute_target_band_schedule", side_effect=_spy):
+        with patch.object(coord_mod, "compute_target_band_schedule", side_effect=_spy):
             coord_mod._build_predicted_indoor_future(**build_kwargs)
 
-        assert captured, "internal fallback must have called _compute_target_band_schedule()"
+        assert captured, "internal fallback must have called compute_target_band_schedule()"
         return {b["ts"]: b for b in captured[-1]}
 
     def test_new_resolution_matches_old_fallback_when_no_divergent_input_is_exercised(self):
         """Baseline: when none of the 4 known divergences would actually change the
         result (sleep_heat/sleep_cool explicit, setback_modifier=0, all forecast
         timestamps already future, pre-cool ineligible so the trigger-time formula
-        never runs on either path), the new canonical _build_target_band_for() and the
+        never runs on either path), the new canonical target_band.build() and the
         old internal fallback must produce bit-identical lower/upper at every
         overlapping timestamp."""
         from datetime import datetime
@@ -579,7 +578,7 @@ class TestSingleChokePointBandConsolidation:
                 occupancy_mode="home",
                 classification=classification,
             )
-            new_band = {b["ts"]: b for b in coord._build_target_band_for(now, None)}
+            new_band = {b["ts"]: b for b in coord.target_band.build(now, None)}
 
         assert old_band, "fixture must produce a non-empty band"
         overlapping = set(old_band) & set(new_band)
@@ -591,7 +590,7 @@ class TestSingleChokePointBandConsolidation:
     def test_resolve_target_band_schedule_caches_same_value_build_target_band_for_returns(self):
         """_resolve_target_band_schedule() (the once-per-cycle cache consumed by the
         main-cycle and briefing calls to _build_predicted_indoor_future()) must store
-        exactly what _build_target_band_for(dt_util.now(), coordinator._thermal_model)
+        exactly what target_band.build(dt_util.now(), coordinator._thermal_model)
         would return — proving the cache is not a second, independently-computed copy."""
         import types
         from datetime import datetime
@@ -627,9 +626,9 @@ class TestSingleChokePointBandConsolidation:
             ),
         ):
             coord._resolve_target_band_schedule()
-            expected = coord._build_target_band_for(now, thermal_model)
+            expected = coord.target_band.build(now, thermal_model)
 
-        assert coord._target_band_schedule == expected
+        assert coord.target_band.schedule == expected
 
 
 # ---------------------------------------------------------------------------
@@ -940,8 +939,8 @@ class TestVentBarStateContract:
 
 
 class TestTargetBandLowerUpperNow:
-    """Tests for ``_target_band_lower_upper_now()`` — the write-site helper that
-    extracts this cycle's cached ``self._target_band_schedule`` entry for the
+    """Tests for ``target_band.edges_now()`` — the write-site helper that
+    extracts this cycle's cached ``target_band.schedule`` entry for the
     current instant, so ``chart_log.append()`` call sites persist the same
     single-choke-point value every other consumer reads this cycle, never a fresh
     independent recompute."""
@@ -949,16 +948,14 @@ class TestTargetBandLowerUpperNow:
     def _make_coord(self):
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._target_band_lower_upper_now = types.MethodType(
-            ClimateAdvisorCoordinator._target_band_lower_upper_now, coord
-        )
+        coord.config = {}
         return coord
 
     def test_picks_latest_entry_at_or_before_now(self):
         from datetime import datetime
 
         coord = self._make_coord()
-        coord._target_band_schedule = [
+        coord.target_band.schedule = [
             {"ts": "2026-01-13T10:00:00+00:00", "lower": 65.0, "upper": 75.0},
             {"ts": "2026-01-13T11:00:00+00:00", "lower": 66.0, "upper": 76.0},
             {"ts": "2026-01-13T13:00:00+00:00", "lower": 68.0, "upper": 78.0},  # future — must not be picked
@@ -969,14 +966,14 @@ class TestTargetBandLowerUpperNow:
             patch.object(coord_mod.dt_util, "now", return_value=now),
             patch.object(coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            lower, upper = coord._target_band_lower_upper_now()
+            lower, upper = coord.target_band.edges_now()
         assert (lower, upper) == (66.0, 76.0)
 
     def test_falls_back_to_earliest_entry_when_now_precedes_all(self):
         from datetime import datetime
 
         coord = self._make_coord()
-        coord._target_band_schedule = [
+        coord.target_band.schedule = [
             {"ts": "2026-01-13T13:00:00+00:00", "lower": 68.0, "upper": 78.0},
             {"ts": "2026-01-13T14:00:00+00:00", "lower": 69.0, "upper": 79.0},
         ]
@@ -986,21 +983,21 @@ class TestTargetBandLowerUpperNow:
             patch.object(coord_mod.dt_util, "now", return_value=now),
             patch.object(coord_mod.dt_util, "as_local", side_effect=lambda x: x),
         ):
-            lower, upper = coord._target_band_lower_upper_now()
+            lower, upper = coord.target_band.edges_now()
         assert (lower, upper) == (68.0, 78.0)
 
     def test_returns_none_none_when_no_schedule_resolved_yet(self):
         coord = self._make_coord()
-        coord._target_band_schedule = None
-        lower, upper = coord._target_band_lower_upper_now()
+        coord.target_band.schedule = None
+        lower, upper = coord.target_band.edges_now()
         assert (lower, upper) == (None, None)
 
     def test_returns_none_none_when_schedule_attribute_absent(self):
         """Partially-instantiated test coordinators (object.__new__() without
-        __init__) may never have set self._target_band_schedule at all — must not
+        __init__) may never have set target_band.schedule at all — must not
         raise AttributeError."""
         coord = self._make_coord()
-        lower, upper = coord._target_band_lower_upper_now()
+        lower, upper = coord.target_band.edges_now()
         assert (lower, upper) == (None, None)
 
 
@@ -1026,9 +1023,7 @@ class TestMidDayBandChangePersistedImmutably:
 
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._target_band_lower_upper_now = types.MethodType(
-            ClimateAdvisorCoordinator._target_band_lower_upper_now, coord
-        )
+        coord.config = {}
         coord_mod = _get_coordinator_module()
         log = ChartStateLog(tmp_path)
         # chart_log.py's own dt_util.now() (used by append()'s _maybe_prune()) is a
@@ -1046,14 +1041,14 @@ class TestMidDayBandChangePersistedImmutably:
             # Cycle 1 (10:00): occupancy=home — comfort band resolved by
             # _resolve_target_band_schedule() for this cycle.
             cycle1_now = datetime(2026, 1, 13, 10, 0, 0, tzinfo=UTC)
-            coord._target_band_schedule = [
+            coord.target_band.schedule = [
                 {"ts": "2026-01-13T10:00:00+00:00", "lower": 68.0, "upper": 76.0},
             ]
             with (
                 patch.object(coord_mod.dt_util, "now", return_value=cycle1_now),
                 patch.object(coord_mod.dt_util, "as_local", side_effect=lambda x: x),
             ):
-                lower1, upper1 = coord._target_band_lower_upper_now()
+                lower1, upper1 = coord.target_band.edges_now()
             log.append(
                 hvac="heat",
                 fan=False,
@@ -1067,16 +1062,16 @@ class TestMidDayBandChangePersistedImmutably:
             # User leaves partway through the day. Occupancy flips to "away" and the
             # NEXT cycle's _resolve_target_band_schedule() resolves a different
             # (setback) band — simulated here by swapping the cached schedule, the
-            # same way a real cycle would overwrite self._target_band_schedule.
+            # same way a real cycle would overwrite target_band.schedule.
             cycle2_now = datetime(2026, 1, 13, 14, 0, 0, tzinfo=UTC)
-            coord._target_band_schedule = [
+            coord.target_band.schedule = [
                 {"ts": "2026-01-13T14:00:00+00:00", "lower": 60.0, "upper": 82.0},
             ]
             with (
                 patch.object(coord_mod.dt_util, "now", return_value=cycle2_now),
                 patch.object(coord_mod.dt_util, "as_local", side_effect=lambda x: x),
             ):
-                lower2, upper2 = coord._target_band_lower_upper_now()
+                lower2, upper2 = coord.target_band.edges_now()
             log.append(
                 hvac="off",
                 fan=False,

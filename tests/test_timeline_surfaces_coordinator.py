@@ -18,9 +18,9 @@ import pytest
 
 from custom_components.climate_advisor.api import API_VIEWS, ClimateAdvisorTimelineView
 from custom_components.climate_advisor.const import API_TIMELINE
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.operation_timeline import build_timeline, detail_dict, to_dict
 from custom_components.climate_advisor.temperature import display_temp
+from custom_components.climate_advisor.timeline_live import TimelineLive
 from custom_components.climate_advisor.timeline_surfaces import timeline_api_payload
 from tests.timeline_fixtures import TZ, make_snapshot
 from tools.sim_harness.ha_stubs import set_loaded_zones
@@ -97,7 +97,7 @@ def test_the_payload_converts_temperatures_to_the_display_unit_and_keeps_the_con
     assert set(raw) <= set(f), "the frozen contract keys are all still there"
 
 
-def _plan_coord(tl):
+def _plan_timeline(tl):
     coord = MagicMock()
     base = {
         "date": "2026-11-05",
@@ -111,15 +111,16 @@ def _plan_coord(tl):
         "expected_high": 80,
         "expected_low": 58,
     }
-    coord._tomorrow_classification_plan = lambda: dict(base)
-    coord.timeline.shown = lambda: tl
-    return coord
+    timeline = TimelineLive(coord)
+    timeline.tomorrow_classified = lambda: dict(base)  # type: ignore[method-assign]
+    timeline.shown = lambda: tl  # type: ignore[method-assign]
+    return timeline
 
 
 def test_tomorrows_plan_reads_the_timeline_for_its_window_times(monkeypatch: pytest.MonkeyPatch) -> None:
     tl = _timeline()
-    monkeypatch.setattr("custom_components.climate_advisor.coordinator.dt_util.now", lambda: NOW)
-    out = ClimateAdvisorCoordinator.tomorrow_plan.fget(_plan_coord(tl))
+    monkeypatch.setattr("custom_components.climate_advisor.timeline_live.dt_util.now", lambda: NOW)
+    out = _plan_timeline(tl).tomorrow_plan()
     tomorrow = (NOW + timedelta(days=1)).date()
     steps = [s for s in tl.steps if s.actor == "you" and s.ts.date() == tomorrow]
     assert steps, "fixture: the timeline holds tomorrow's window plan"
@@ -131,14 +132,14 @@ def test_tomorrows_plan_reads_the_timeline_for_its_window_times(monkeypatch: pyt
 
 def test_tomorrows_plan_shows_no_windows_when_the_timeline_holds_none(monkeypatch: pytest.MonkeyPatch) -> None:
     tl = build_timeline(make_snapshot("mild", now=NOW, tomorrow="cold"))
-    monkeypatch.setattr("custom_components.climate_advisor.coordinator.dt_util.now", lambda: NOW)
-    coord = _plan_coord(tl)
-    out = ClimateAdvisorCoordinator.tomorrow_plan.fget(coord)
+    monkeypatch.setattr("custom_components.climate_advisor.timeline_live.dt_util.now", lambda: NOW)
+    timeline = _plan_timeline(tl)
+    out = timeline.tomorrow_plan()
     assert out["windows_recommended"] is False and out["window_open_time"] is None and out["window_close_time"] is None
 
 
 def test_without_a_timeline_tomorrows_plan_is_the_classification_projection(monkeypatch: pytest.MonkeyPatch) -> None:
-    coord = _plan_coord(None)
-    out = ClimateAdvisorCoordinator.tomorrow_plan.fget(coord)
+    timeline = _plan_timeline(None)
+    out = timeline.tomorrow_plan()
     assert out["window_open_time"] == "06:00:00" and out["windows_recommended"] is True
     assert functools  # (import kept for parity with test_daily_record's binding helper)

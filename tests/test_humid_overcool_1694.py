@@ -828,7 +828,7 @@ def test_briefing_and_ai_name_todays_overcooled_runs():
         {"time": "2026-07-12T13:00:00+00:00", "type": "overcool_started"},
         {"time": "2026-07-11T13:00:00+00:00", "type": "overcool_started"},  # yesterday
     ]
-    assert coord.humid_decisions_today(T0)["overcool_runs"] == 1
+    assert coord.outdoor_air.humid_decisions_today(T0)["overcool_runs"] == 1
 
 
 # ── review W3A fixes ────────────────────────────────────────────────────────────────────────────────────────────────

@@ -93,7 +93,6 @@ _COORDINATOR_WIRING = {
     "_persist_on_ha_stop",
     "_flush_prediction_files",  # the same write for both: v3's archive, then each model's files
     "_async_run_shadow_models",
-    "get_debug_state",
     # Issue #1230: the engine status block; control never reads it
     # (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
     "primary_engine_id",
@@ -231,6 +230,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
                 "emitter_live.py",
                 "timeline_live.py",
                 "chart_live.py",
+                "debug_live.py",
             }  # each checked method by method below
         ):
             continue
@@ -365,6 +365,15 @@ def test_the_chart_part_mentions_v4_only_where_it_displays_it() -> None:
     assert stray == [], "chart code outside its display methods references v4:\n" + "\n".join(stray)
 
 
+def test_the_debug_part_mentions_v4_only_in_the_debug_state() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "debug_live.py"))
+        if where and where[0] != "DebugHost" and where[-1] != "state"
+    ]
+    assert stray == [], "debug code outside the debug state references v4:\n" + "\n".join(stray)
+
+
 def test_the_timeline_part_references_v4_only_in_its_display_and_advice_methods() -> None:
     stray = [
         f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
@@ -399,9 +408,9 @@ def test_the_cycle_hook_is_a_discarded_await_and_the_debug_field_is_output_only(
     # method level, so no compound statement inside the cycle may mention v4 outside that one expression
     assert all(_only_contains_the_hook(c, simple[0]) for c in compound)
 
-    debug = _method("get_debug_state")
+    debug = _method("state", module="debug_live.py", owner="DebugLive")
     uses = [n for n in ast.walk(debug) if isinstance(n, ast.Attribute) and _is_v4(ast.unparse(n.value))]
-    assert [ast.unparse(u) for u in uses] == ["self.v4.model_summary"]
+    assert [ast.unparse(u) for u in uses] == ["self.host.v4.model_summary"]
 
 
 def _only_contains_the_hook(container: ast.AST, hook: ast.AST) -> bool:
@@ -498,7 +507,6 @@ _SELECTION_MODULES = {
 # orchestration of v4 itself (is v4 the primary or shadow? then fit/predict/archive it), and (Issue #1230 R6b) the
 # two CONTROL FEED methods that hand the PRIMARY's prediction and rates to the decisions as plain values.
 _SELECTION_COORDINATOR_METHODS = {
-    "decision_rates_summary",  # Issue #1468: Debug tab only (which engine each decision rate comes from)
     # Issue #1529: AI investigator only - the engine block's read-only "last refit unusable; decisions still use the
     # model from <date>" line. No decision reads it.
     "prediction_refit_note",
@@ -515,11 +523,15 @@ _SELECTION_COORDINATOR_METHODS = {
 }
 # The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
 _SELECTION_PART_METHODS = {
+    # Issue #1468: Debug tab only (which engine each decision rate comes from), with the two host members it asks
+    ("debug_live.py", "decision_rates"),
+    ("debug_live.py", "primary_ready"),
+    ("debug_live.py", "primary_scalars"),
     ("chart_live.py", "get_chart_data"),  # display only: the engine block of the chart's payload
     ("chart_live.py", "capabilities"),  # Issue #1459: display only (the chart key's v4_running flag)
     # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
     # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
-    # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
+    # debug.decision_rates reads it instead of an identity probe of control_thermal_model.
     ("cycle_recording_live.py", "_primary_is_v3"),
     # What the coordinator's own ``engine_running`` / ``primary_engine_id`` / ``shadow_engine_id`` /
     # ``prediction_engines_payload`` (above) answer, for the two forecast parts (``ForecastHost`` / ``V4Host``).

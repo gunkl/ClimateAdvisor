@@ -443,7 +443,7 @@ class TestGetChartDataHistoricalTargetBand:
 
     def test_live_target_band_still_uses_current_config_when_not_historical(self, tmp_path):
         """Regression: a non-historical (live/"now") request must still compute the
-        band from today's live config via _build_target_band_for() — proving the
+        band from today's live config via target_band.build() — proving the
         is_historical branch didn't accidentally become the only path."""
         coord, _t_old, _t_recent = self._make_coord_with_banded_chart_log(tmp_path)
 
@@ -460,11 +460,11 @@ class TestGetChartDataHistoricalTargetBand:
             result = coord.chart.get_chart_data("24h")
 
         target_band = result.get("target_band", [])
-        # With no hourly forecast temps, _build_target_band_for() has nothing to
+        # With no hourly forecast temps, target_band.build() has nothing to
         # iterate — the live path returns an empty band, distinctly NOT the
         # persisted historical 66.0/74.0 values (proving it didn't read state_log).
         assert target_band == [], (
-            f"Live (non-historical) target_band must come from _build_target_band_for() "
+            f"Live (non-historical) target_band must come from target_band.build() "
             f"(empty here — no forecast timestamps), not the persisted historical "
             f"entries; got {target_band!r}"
         )

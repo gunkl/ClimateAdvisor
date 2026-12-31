@@ -168,7 +168,7 @@ async def async_get_diagnostics_payload(hass: HomeAssistant, entry: ConfigEntry)
             hvac_events = None
         payload.update(
             {
-                "debug_state": coordinator.get_debug_state(),
+                "debug_state": coordinator.debug.state(),
                 "thermostat_snapshot": thermostat_snapshot,
                 "recent_hvac_events": hvac_events,
                 # Issue #1699: what the zone can do right now (equipment narrowed by the outdoor lockouts and the
@@ -227,7 +227,7 @@ def _personal_names(config: Any, other_zones: list[str]) -> dict[str, str]:
 
 def _zone_capability(coordinator: Any) -> dict[str, Any] | None:
     """The coordinator's zone capability snapshot (None when it cannot say), never raising."""
-    return _call_dict(coordinator, "zone_capability_snapshot")
+    return _call_dict(getattr(coordinator, "equipment", None), "capability_snapshot")
 
 
 def _call_dict(coordinator: Any, name: str) -> dict[str, Any] | None:

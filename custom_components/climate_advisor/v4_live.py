@@ -108,17 +108,17 @@ class ForecastHost(ZoneHost):
 
     def observe_only_thermostat(self) -> tuple[str, float | None] | None:
         """The thermostat's own ``(mode, setpoint_f)`` while automation is off, None while the plan applies."""
-        return self._c._observe_only_thermostat()
+        return self._c.target_band.observed_thermostat()
 
     def setpoint_of(self, entity: str | None) -> float | None:
         return self._c.readings.setpoint_of(entity)
 
     def target_band_now(self) -> tuple[float | None, float | None]:
-        return self._c._target_band_lower_upper_now()
+        return self._c.target_band.edges_now()
 
     @property
     def band_schedule(self) -> list[dict[str, Any]]:
-        return getattr(self._c, "_target_band_schedule", None) or []
+        return self._c.target_band.schedule or []
 
     def tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)``."""
@@ -162,12 +162,6 @@ class V4Host(ForecastHost):
     @property
     def automation_enabled(self) -> bool:
         return getattr(self._c, "_automation_enabled", True) is not False
-
-    def zone_service(self) -> zc.ZoneService:
-        """Whether the zone heats and cools now, and why not."""
-        from .coordinator import _zone_service_of
-
-        return _zone_service_of(self._c)
 
     @property
     def companion_in_use(self) -> str | None:

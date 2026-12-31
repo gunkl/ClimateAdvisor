@@ -35,6 +35,8 @@ from .const import (
     CONF_FAN_MODE,
     FAN_MODE_DISABLED,
 )
+from .fan_status import is_ca_fan_running
+from .hvac_action import is_hvac_action_active
 from .incident_payload import build_incident_payload
 from .invariant_watchdog import (
     LEVEL_ALERT,
@@ -66,7 +68,7 @@ from .zone_part import ZoneHost, ZonePart
 if TYPE_CHECKING:
     from .automation import AutomationEngine
     from .comfort_stall_live import ComfortStallLive
-    from .coordinator import ClimateAdvisorCoordinator
+    from .coordinator import ClimateAdvisorCoordinator, _ThermostatNow
     from .remote_offset import RemoteLoopComfortView
 
 _LOGGER = logging.getLogger(__name__)
@@ -162,7 +164,7 @@ class WatchHost(ZoneHost):
 
     def comfort_band_now(self) -> tuple[float | None, float | None]:
         """The (heat, cool) comfort edges in force now: asleep, awake or away."""
-        return self._c._resolve_active_comfort_band()
+        return self._c.target_band.comfort_band_now()
 
     def tolerates_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether a reading outside the comfort range is expected behaviour, not a comfort failure."""
@@ -531,7 +533,7 @@ class WatchLive(ZonePart):
         """Emit an incident_detected event into the event log.
 
         ``comfort_heat``/``comfort_cool`` default to the currently-active band (Issue #481,
-        via ``_resolve_active_comfort_band()``) rather than the static daytime config values,
+        via ``target_band.comfort_band_now()``) rather than the static daytime config values,
         so the persisted incident record reflects the band that was actually active — not
         always the flat daytime numbers — for anyone reviewing incident history later. Callers
         that already resolved the active band (e.g. ``detect_incidents()``) may pass
@@ -730,7 +732,7 @@ class WatchLive(ZonePart):
         # 30-minute-stale self.data["indoor_temp"] cache. self.data["indoor_temp"] is only
         # refreshed once per coordinator update_interval (30 min), via
         # readings.indoor_reading(), which resolves _in_sleep_window() AT WRITE
-        # TIME. _resolve_active_comfort_band() below resolves _in_sleep_window() FRESH on
+        # TIME. comfort_band_now() below resolves _in_sleep_window() FRESH on
         # every call (Issue #481) — pairing a stale sleep/wake-aware indoor reading against
         # an already-fresh comfort band produced false comfort_undertemp/comfort_violation
         # incidents right at the sleep_time/wake_time boundary. readings.indoor_temp() is the
@@ -805,4 +807,51 @@ class WatchLive(ZonePart):
                     },
                     comfort_heat=comfort_heat,
                     comfort_cool=comfort_cool,
+                )
+
+    # ---- a contradiction to report ----
+
+    def report_running_while_off(self, thermostat: _ThermostatNow, fan_status: str) -> None:
+        """Record equipment that runs while the thermostat says Off, unless Climate Advisor's own fan explains it."""
+        # Emit a structured warning event when the HVAC entity reports an active action
+        # (heating/cooling/fan) while hvac_mode is "off".  This surfaces the contradiction
+        # in the investigator event log so it is not invisible outside the AI narrative.
+        # Suppress when Climate Advisor itself activated fan-only mode (natural ventilation).
+        # Issue #1546: the zone action comes from whichever source runs, so it is judged against that source's mode
+        # (the most active source), not the lead's: a source run by hand while the lead is off is no contradiction.
+        _contradiction_mode = thermostat.hvac_mode
+        if self.host.sources.router is not None:
+            _contradiction_mode = str(getattr(self.host.engine.zone_guard_state(), "state", thermostat.hvac_mode) or "")
+        if _contradiction_mode == "off" and is_hvac_action_active(thermostat.hvac_action):
+            # Suppress when CA's own fan activity explains the reading (Issue #458 —
+            # is_ca_fan_running() is the single source of truth for this, consolidating
+            # what was a separate ad hoc flag check here). _natural_vent_active is kept
+            # as an explicit extra condition — it covers the nat-vent-armed-but-idle
+            # moment between cycles, a distinct state fan.status() reports as
+            # "nat-vent (session active, fan idle)" (not one of the four active values,
+            # since the physical fan genuinely isn't running then).
+            #
+            # Consolidating onto is_ca_fan_running() also fixes a second latent gap this
+            # issue found: previously a manual fan override confirmed running via physical
+            # state (ae._fan_override_active=True, ae._fan_active=False) was NOT suppressed
+            # here, even though ai_skills_activity.py's independent check already treated
+            # "running (manual override)" as expected — the two sites had silently
+            # disagreed on this case.
+            _ca_fan_running = self.host.engine._natural_vent_active or is_ca_fan_running(fan_status)
+            _is_expected_fan = str(thermostat.hvac_action).lower() == "fan" and (
+                _ca_fan_running or self.host.day_record.overrun_fan_linked  # #1512: Off mid-run, overrun
+            )
+            # Issue #591: migrated onto the shared AutomationEngine._recent_duplicate() helper,
+            # keeping the original 30-minute window (event-only, no side-effecting action here —
+            # Issue #591/#590 Finding C). Short-circuits before _recent_duplicate() when
+            # _is_expected_fan is True so the expected-fan case never records a signature —
+            # otherwise a real contradiction right after an expected-fan window ends could be
+            # wrongly suppressed as "already recorded."
+            _contradiction_sig = (_contradiction_mode, str(thermostat.hvac_action).lower())
+            if not _is_expected_fan and not self.host.engine._recent_duplicate(
+                "state_contradiction_warning", _contradiction_sig, window_seconds=1800
+            ):
+                self.host.emit_event(
+                    "state_contradiction_warning",
+                    {"hvac_mode": _contradiction_mode, "hvac_action": thermostat.hvac_action},
                 )

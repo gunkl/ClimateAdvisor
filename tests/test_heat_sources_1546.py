@@ -1787,16 +1787,16 @@ def test_the_other_sources_unavailable_report_or_an_odd_context_is_handled_safel
 
 def test_the_capability_snapshot_is_none_without_an_engine_or_when_it_fails(monkeypatch):
     coord, hass, scheduler, _ = _coordinator(selection="second")
-    snap = coord.zone_capability_snapshot()
+    snap = coord.equipment.capability_snapshot()
     assert isinstance(snap, dict)
 
     def boom():
         raise RuntimeError("no states")
 
     monkeypatch.setattr(coord.automation_engine, "zone_capability_snapshot", boom)
-    assert coord.zone_capability_snapshot() is None
+    assert coord.equipment.capability_snapshot() is None
     monkeypatch.setattr(coord, "automation_engine", None)
-    assert coord.zone_capability_snapshot() is None
+    assert coord.equipment.capability_snapshot() is None
 
 
 # ------------------------------------------------------- the HVAC fan uses the forced-air thermostat (post-wave I1)

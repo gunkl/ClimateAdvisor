@@ -233,7 +233,7 @@ def test_learning_suggestions_carry_text_msg_and_render_in_hass_language():
     coordinator = MagicMock()
     coordinator.config = {}
     coordinator.day_record.record = None
-    coordinator.tomorrow_plan = None
+    coordinator.timeline.tomorrow_plan.return_value = None
     coordinator.learning.generate_suggestions.return_value = ["text"]
     coordinator.learning.get_last_suggestion_keys.return_value = ["low_window_compliance"]
     coordinator.learning.get_last_suggestion_msgs.return_value = [msg]

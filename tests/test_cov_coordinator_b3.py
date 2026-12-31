@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util  # noqa: E402
 
 from custom_components.climate_advisor import coordinator as _coord_mod  # noqa: E402
 from custom_components.climate_advisor.forecast_source import daily_entry_date, unexpired_hourly_forecast  # noqa: E402
+from custom_components.climate_advisor.target_band import band_entry_at  # noqa: E402
 
 # Issue #1982: hourly forecast moments are placed on the household's calendar (Home Assistant's zone) and the chart
 # points come back in that zone; daily entries stay UTC-midnight day labels (Issue #190). The tests build their hours
@@ -164,4 +165,4 @@ class TestBandEntryAt:
             {"ts": "2026-01-02T11:00:00", "lower": 4},
             {"ts": "2026-01-02T13:00:00", "lower": 5},
         ]
-        assert _coord_mod._band_entry_at(schedule, now)["lower"] == 4
+        assert band_entry_at(schedule, now)["lower"] == 4

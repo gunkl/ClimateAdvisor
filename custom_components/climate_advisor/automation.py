@@ -1853,8 +1853,8 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
     classification = coordinator.current_classification
     if classification is not None:
         # Issue #1404: while a time-of-use bank owns the setpoint the thermostat is told the bank target, so the
-        # thresholds quote it (the shared display resolver, coordinator.current_hold()). No bank: unchanged below.
-        _hold_fn = getattr(coordinator, "current_hold", None)
+        # thresholds quote it (the shared display resolver, target_band.current_hold()). No bank: unchanged below.
+        _hold_fn = getattr(getattr(coordinator, "target_band", None), "current_hold", None)
         _current = _hold_fn(now) if callable(_hold_fn) else None
         if isinstance(_current, CurrentHold) and (_current.bank is not None or _current.fireplace):
             # Issue #1545: the fireplace hold is what the thermostat is told too
@@ -1905,7 +1905,7 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
 # Occupant view: while the house pre-cools or pre-heats for a time-of-use high-cost period (a "bank"), the thermostat
 # is told the bank target, not the schedule band. Status, the briefing, Next Action, Next Automation, Next 24 hours,
 # the reading cards and the chart all quote ONE answer, built here (pure) and assembled live by
-# ``ClimateAdvisorCoordinator.current_hold()``. DISPLAY ONLY: no decision path reads it; ``_resolved_comfort_band()``
+# ``TargetBandLive.current_hold()``. DISPLAY ONLY: no decision path reads it; ``_resolved_comfort_band()``
 # stays the schedule band every restore, adoption and offset cap resolves against.
 
 # Not in BAND_CONTEXTS (the select_comfort_band() contexts): a bank is laid over the schedule band by the display

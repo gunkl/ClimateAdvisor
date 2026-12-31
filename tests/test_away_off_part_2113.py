@@ -66,11 +66,11 @@ def test_one_thermostat_is_never_held_for_another():
 def test_status_says_nothing_about_sources_without_a_hold_or_a_thermostat_that_works(monkeypatch):
     coord, *_ = _two(away_strategy_main="off_vacation")
     _view(coord, monkeypatch, {"sources_off": [BOILER], "full_off": [], "restart": None})
-    monkeypatch.setattr(coord, "current_hold", lambda _now=None: None)
+    monkeypatch.setattr(coord.target_band, "current_hold", lambda _now=None: None)
     assert coord.away_off.status_line() is None  # nothing is held: no line
     band = SimpleNamespace(floor=68.0, ceiling=75.0)
     hold = SimpleNamespace(band=band, bank=None, fireplace=False, linked=None, safety_hold=None)
-    monkeypatch.setattr(coord, "current_hold", lambda _now=None: hold)
+    monkeypatch.setattr(coord.target_band, "current_hold", lambda _now=None: hold)
     _view(coord, monkeypatch, {"sources_off": [BOILER, DAIKIN], "full_off": [], "restart": None})
     assert coord.away_off.status_line() is None  # no thermostat left that keeps the band
 

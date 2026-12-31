@@ -1026,29 +1026,29 @@ def _debug_lists() -> tuple[set[str], set[str], set[str], set[str]]:
 
 
 def _get_debug_state_keys() -> set[str]:
-    """Every top-level key of coordinator.get_debug_state()'s returned dict, read from the source (no HA needed)."""
+    """Every top-level key of coordinator.debug.state()'s returned dict, read from the source (no HA needed)."""
     import ast
 
-    src = (ROOT / "custom_components" / "climate_advisor" / "coordinator.py").read_text(encoding="utf-8")
-    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "get_debug_state")
+    src = (ROOT / "custom_components" / "climate_advisor" / "debug_live.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "state")
     ret = [n for n in ast.walk(fn) if isinstance(n, ast.Return) and isinstance(n.value, ast.Dict)][-1]
     keys = {k.value for k in ret.value.keys if isinstance(k, ast.Constant)}
-    assert len(keys) == len(ret.value.keys), "get_debug_state() returns a non-literal key"
+    assert len(keys) == len(ret.value.keys), "debug.state() returns a non-literal key"
     return keys
 
 
 def test_every_debug_state_key_is_in_a_named_group_or_download_only():
-    """Issue #1399: the Debug tab has no on-screen catch-all ("Other"). Instead every key get_debug_state() returns is
+    """Issue #1399: the Debug tab has no on-screen catch-all ("Other"). Instead every key debug.state() returns is
     placed in a named Debug group (or expanded/moved), or listed in DOWNLOAD_ONLY (kept only in Download diagnostics).
     A key added to the backend that is in none of these lists fails here, so a field can never silently vanish."""
     placed, nested, moved, download_only = _debug_lists()
     assert nested == {"classification", "thermal_pipeline"} and moved == {"promise_summary"}
     keys = _get_debug_state_keys()
     missing = sorted(keys - (placed | nested | moved | download_only))
-    assert not missing, f"get_debug_state() keys in no Debug group and not in DOWNLOAD_ONLY: {missing}"
+    assert not missing, f"debug.state() keys in no Debug group and not in DOWNLOAD_ONLY: {missing}"
     assert not download_only & (placed | nested | moved), "a key is both shown and download-only"
     stale = sorted((placed | download_only) - keys)
-    assert not stale, f"nd_debug.js names keys get_debug_state() no longer returns: {stale}"
+    assert not stale, f"nd_debug.js names keys debug.state() no longer returns: {stale}"
 
 
 def test_debug_tab_has_no_other_group_and_no_raw_json():

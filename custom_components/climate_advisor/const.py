@@ -1153,7 +1153,7 @@ ATTR_CONTACT_STATUS = "contact_status"
 # Issue #998: always-populated "what is the house actually aiming for right now"
 # value, regardless of which mechanism (HVAC, WHF/fan, or a passive comfort band
 # with nothing running) is responsible — never None during normal operation. See
-# coordinator._compute_effective_target_now() for the 3-tier priority.
+# TargetBandLive.effective_target_now() for the 3-tier priority.
 ATTR_EFFECTIVE_TARGET_TEMP = "effective_target_temp"
 # Issue #1345: the heat / cool thresholds in force (band floor / ceiling of resolve_active_band(),
 # the same numbers as the status API's ca_target_heat / ca_target_cool). Sensor keys only: the

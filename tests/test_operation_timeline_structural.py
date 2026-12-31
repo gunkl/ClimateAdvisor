@@ -177,7 +177,7 @@ _ONE_READ = {
     (
         "v4_live.py",
         "tomorrow_plan",
-    ),  # ``tomorrow_classified``: worked out from the day's classification, never the plan
+    ),  # worked out from the day's classification, never the plan
 }
 
 

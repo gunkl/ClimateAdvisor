@@ -68,7 +68,7 @@ def test_a_fan_that_will_not_stop_is_tried_three_times_then_left_for_five_minute
     assert home.sent == [FAN_OFF] * 4
 
 
-def test_a_fan_whose_switch_already_reads_off_is_reported_at_the_first_retry(monkeypatch):
+def test_a_fan_whose_switch_already_reads_off_is_reported_at_the_first_retry(monkeypatch, caplog):
     home = _sealed(monkeypatch)
     home.states[WHF].state = "off"
     home.run(home.engine.enforce_whf_safety("tick"))
@@ -78,7 +78,8 @@ def test_a_fan_whose_switch_already_reads_off_is_reported_at_the_first_retry(mon
     assert "control entity already reads off" in home.messages[-1]
     home.elapse(VERIFY_S)
     home.elapse(VERIFY_S)
-    assert home.sent == [FAN_OFF] * 3 and home.notified == [STOPPED, FAILED]  # told once per episode
+    assert home.sent == [FAN_OFF] * 3 and home.notified == [STOPPED, FAILED]
+    assert caplog.text.count("could not be stopped") == 1  # told once per episode
 
 
 def test_unloading_cancels_every_safety_timer(monkeypatch):
@@ -164,20 +165,23 @@ def test_a_fireplace_stop_ten_minutes_later_is_told_again(monkeypatch):
 # ---- heating or cooling beside the fan
 
 
-def test_heating_that_came_on_after_the_fan_stops_the_fan(monkeypatch):
+def test_heating_that_came_on_after_the_fan_stops_the_fan(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     home = _heating_beside_the_fan(monkeypatch, mode_age_s=60)
     home.run(home.engine.enforce_whf_safety("tick"))
     assert home.sent == [FAN_OFF] and home.notified == [STOPPED]
+    assert "Action recorded: Whole-house fan stopped (fan and heating/cooling were both running)" in caplog.text
     assert ("whf_rule2_backstop", {"stopped": "fan", "trigger": "tick", "thermostat_mode": "heat"}) in home.payloads
 
 
-def test_a_fan_that_came_on_after_the_heating_stops_the_heating(monkeypatch):
+def test_a_fan_that_came_on_after_the_heating_stops_the_heating(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     home = _heating_beside_the_fan(monkeypatch, mode_age_s=6000)
     home.run(home.engine.enforce_whf_safety("tick"))
     assert home.sent == [HVAC_MODE] and home.data[-1]["hvac_mode"] == "off"
     assert home.notified == [HVAC_OFF]
     assert ("whf_rule2_backstop", {"stopped": "hvac", "trigger": "tick", "thermostat_mode": "heat"}) in home.payloads
-    assert "heating/cooling" in (home.engine._last_action_reason or "").lower()
+    assert "Action recorded: Heating/cooling turned off (whole-house fan running)" in caplog.text
     home.now += timedelta(seconds=60)
     home.run(home.engine.enforce_whf_safety("tick"))  # sent again, told once in ten minutes
     assert home.sent == [HVAC_MODE] * 2 and home.notified == [HVAC_OFF]

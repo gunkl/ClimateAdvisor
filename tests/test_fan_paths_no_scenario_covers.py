@@ -79,7 +79,10 @@ def test_bad_outdoor_air_defers_the_cycle(monkeypatch):
     home.engine._outdoor_air_blocks_fan_start = lambda *, starter: starter == "min_runtime"
     home.run(home.engine._fan_cycle_on())
     assert home.sent == [] and home.engine._fan_min_runtime_active is False
-    assert len(home.timers) == 1
+    assert [d for d, _ in home.timers] == [300]
+    home.engine._outdoor_air_blocks_fan_start = lambda *, starter: False
+    home.elapse(300)
+    assert home.sent == START and home.engine._fan_min_runtime_active is True
 
 
 def test_the_occupants_fan_off_defers_the_cycle_until_its_end(monkeypatch):
@@ -339,6 +342,45 @@ def test_a_blower_left_on_by_the_old_settings_is_handed_back_once(monkeypatch):
     assert ("fan_orphan_released", {"old_fan_mode": "on", "command_sent": "auto"}) in home.payloads
 
 
+@pytest.mark.parametrize("why", ["already idle", "no idle value", "no thermostat", "observe-only", "unloaded"])
+def test_a_blower_that_cannot_be_handed_back_is_left_alone(monkeypatch, why):
+    home = Home(monkeypatch, fan_mode="disabled")
+    attributes = home.states[MAIN].attributes
+    attributes["fan_mode"] = "auto" if why == "already idle" else "on"
+    if why == "no idle value":
+        attributes["fan_modes"] = ["on"]
+    if why == "no thermostat":
+        del home.states[MAIN]
+    home.engine.dry_run = why == "observe-only"
+    home.engine._shut_down = why == "unloaded"
+    home.run(home.engine._release_orphaned_hvac_fan())
+    told = [("fan_orphan_released", {"old_fan_mode": "on", "command_sent": None, "dry_run": True})]
+    assert home.sent == [] and home.payloads == (told if why == "observe-only" else [])
+
+
+def test_observe_only_logs_what_it_would_do_once_in_half_an_hour(monkeypatch, caplog):
+    home = Home(monkeypatch)
+    home.engine.dry_run = True
+    levels = []
+    for reason, wait_s in [("a: 1", 0), ("a: 2", 1799), ("b", 0), ("a: 3", 1)]:
+        home.now += timedelta(seconds=wait_s)
+        caplog.clear()
+        with caplog.at_level(logging.DEBUG):
+            assert home.run(home.engine._activate_fan(reason=reason)) is FanCommandResult.DRY_RUN
+        levels += [r.levelname for r in caplog.records if "Would activate fan" in r.getMessage()]
+    assert levels == ["INFO", "DEBUG", "INFO", "INFO"] and home.sent == []
+
+
+@pytest.mark.parametrize(
+    ("sensors", "window_open", "why"),
+    [([], False, "no door/window sensors"), (["a"], True, "is open"), (["a"], False, "unreadable")],
+)
+def test_the_reason_a_house_is_not_called_sealed(monkeypatch, sensors, window_open, why):
+    home = Home(monkeypatch, door_window_sensors=sensors)
+    home.engine._any_monitored_sensor_open = lambda: window_open
+    assert why in home.engine._whf_unsealed_reason()
+
+
 # ---- a start or stop that waits for the five-minute floor
 
 
@@ -361,6 +403,9 @@ def test_a_pause_that_ends_drops_only_the_start_it_was_waiting_for(monkeypatch):
     due = engine._fan_rate_limited_until
     engine._raise_fan_manual_origin_pending("test", "rate_limited")
     assert engine._fan_manual_origin_pending == (due, engine._fan_start_seq)
+    engine._fan_start_seq += 1
+    engine._raise_fan_manual_origin_pending("test", "rate_limited")  # the same wait keeps its first note
+    assert engine._fan_manual_origin_pending == (due, engine._fan_start_seq - 1)
     engine._fan_rate_limited_until = due + timedelta(minutes=5)  # a newer one took its place
     engine._discard_fan_manual_origin_pending("door_pause_ended")
     assert engine._fan_manual_origin_pending is None
@@ -473,7 +518,7 @@ def test_the_run_ends_when_its_pause_cannot_be_started_again(monkeypatch):
     assert home.engine._fan_override_active is False
 
 
-@pytest.mark.parametrize("held", ["run", "pause"])
+@pytest.mark.parametrize("held", ["run", "pause", "pause alone"])
 def test_the_fan_cards_cancel_leaves_the_thermostat_change_alone(monkeypatch, held):
     home = Home(monkeypatch)
     engine = home.engine
@@ -485,12 +530,28 @@ def test_the_fan_cards_cancel_leaves_the_thermostat_change_alone(monkeypatch, he
     else:
         home.ask(engine.on_fan_turned_off, "on", "off")
         assert engine._fan_off_hold_active() is True
+    if held == "pause alone":  # its timer was replaced by the thermostat change's, which has ended
+        engine._grace_active = False
+        engine._last_grace_trigger = None
     engine._override_confirm_pending = True
-    armed = len(home.cancelled)
+    cancelled = len(home.cancelled)
     assert home.ask(engine.cancel_override, "user_cancel_fan_override") is True
     assert engine._override_confirm_pending is True
     assert (engine._fan_override_active, engine._fan_off_hold_active(), engine._grace_active) == (False, False, False)
-    assert len(home.cancelled) > armed and told == ["fan check", "refresh"]
+    assert (len(home.cancelled) > cancelled) is (held != "pause alone")
+    assert engine._last_grace_trigger is None and told == ["fan check", "refresh"]
+    assert home.ask(engine.cancel_override, "user_cancel_fan_override") is False
+    assert engine._override_confirm_pending is True and told == ["fan check", "refresh"]
+
+
+@pytest.mark.parametrize("observe_only", [True, False])
+def test_observe_only_keeps_the_occupants_run_when_they_also_switch_on_the_cooling(monkeypatch, observe_only):
+    home = Home(monkeypatch)
+    _pressed(home, 1)
+    home.engine.dry_run = observe_only
+    home.engine._get_fan_physical_state_callback = lambda: False
+    home.run(home.engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=78.0, event_source=None))
+    assert home.engine._fan_override_active is observe_only and ("fan", "turn_off", WHF) not in home.sent
 
 
 @pytest.mark.parametrize(

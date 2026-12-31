@@ -13,10 +13,9 @@ import pytest
 from custom_components.climate_advisor import automation as am
 from custom_components.climate_advisor import source_router as sr
 from custom_components.climate_advisor import zone_capability as zc
-from custom_components.climate_advisor.automation import (
-    BAND_CONTEXT_SAFETY_HOLD,
-    AutomationEngine,
-    ComfortBand,
+from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_SAFETY_HOLD, ComfortBand
+from custom_components.climate_advisor.current_hold import (
     CurrentHold,
     TouBankHold,
     hold_band_label_msg,

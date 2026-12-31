@@ -2895,7 +2895,7 @@ class TestBriefingShowsSavingsBand:
     @pytest.mark.parametrize("savings", [False, True])
     @pytest.mark.parametrize(("day_type", "high", "edge"), [("hot", 92, "ceiling"), ("cold", 30, "floor")])
     def test_home_row_matches_select_comfort_band(self, savings, day_type, high, edge):
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
         from custom_components.climate_advisor.temperature import format_temp
 
         c = _make_classification(day_type, today_high=high, today_low=50)
@@ -3275,7 +3275,7 @@ class TestAwayHvacModeRowShowsHeldBand1253:
         assert _row(_ref(cold, occupancy_mode=occupancy), "HVAC Mode").startswith("HVAC Mode: Heat at ")
 
     def test_row_band_matches_the_body_band_and_the_armed_band(self):
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
 
         c = _make_classification("warm", today_high=84, today_low=60)
         text = _ref(c, occupancy_mode="away")

@@ -21,7 +21,6 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.const import (
     CONF_MAIN_SENSOR_LOCATION,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
@@ -35,6 +34,7 @@ from custom_components.climate_advisor.const import (
     THERMOSTAT_SOURCE_MAIN,
     THERMOSTAT_SOURCE_SECOND,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading, main_sensor_remote, steering_sensor
 from custom_components.climate_advisor.remote_offset import context_label
 from tests.test_remote_offset_1194a import _classification

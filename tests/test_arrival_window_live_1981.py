@@ -16,7 +16,7 @@ import pytest
 from custom_components.climate_advisor import ai_skills_context as asc
 from custom_components.climate_advisor import i18n
 from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalWindowError
-from custom_components.climate_advisor.automation import resolve_active_band
+from custom_components.climate_advisor.comfort_band import resolve_active_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, saved_config
 from custom_components.climate_advisor.const import HEATING_SYSTEM_OPTIONS
 from custom_components.climate_advisor.early_start import ARRIVAL_LEAD_BY_SYSTEM, arrival_lead_minutes

@@ -753,7 +753,7 @@ class TestComfortIncidentThermostatContext:
         return ae
 
     def test_undertemp_incident_carries_thermostat_context(self) -> None:
-        from custom_components.climate_advisor.automation import HvacCommandResult
+        from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
         coord = _make_coordinator_stub({"comfort_heat": 70})
         coord.readings.indoor_temp.return_value = 66.0

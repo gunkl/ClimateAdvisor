@@ -33,7 +33,7 @@ def _frozen_now_value():
 
 
 # Patch targets
-_PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+_PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _PATCH_CALLBACK = "custom_components.climate_advisor.automation.callback"
 _PATCH_DT_NOW = "custom_components.climate_advisor.automation.dt_util.now"
 

@@ -12,8 +12,8 @@ import pytest
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.climate_advisor import config_flow
-from custom_components.climate_advisor.automation import active_thresholds_for
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY
+from custom_components.climate_advisor.current_hold import active_thresholds_for
 from tests_ha.house.builder import CA_DOMAIN
 from tests_ha.test_assistant_helper_1864 import CHECK, DESCRIBE, _call, _house, _ours
 

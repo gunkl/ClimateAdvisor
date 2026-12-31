@@ -21,7 +21,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor import i18n  # noqa: E402
-from custom_components.climate_advisor.automation import BAND_CONTEXT_TOU_PEAK_LOWER, ComfortBand  # noqa: E402
+from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_TOU_PEAK_LOWER, ComfortBand  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_VACATION  # noqa: E402
 from custom_components.climate_advisor.engine_inputs import TOU_PEAK_NONE  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution  # noqa: E402

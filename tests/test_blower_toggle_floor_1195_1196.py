@@ -83,7 +83,7 @@ def _close_windows(engine: AutomationEngine, timers: list):
 
     with (
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
-        patch(f"{_AUTOMATION}.async_call_later", side_effect=_capture),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_capture),
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
     ):
         _run(engine.handle_all_doors_windows_closed())
@@ -96,7 +96,7 @@ def _fire_exit_retry(engine: AutomationEngine, timers: list, *, at: datetime) ->
     delay, fn = timers[-1]
     with (
         patch(f"{_AUTOMATION}.dt_util.now", return_value=at),
-        patch(f"{_AUTOMATION}.async_call_later", return_value=lambda: None),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=lambda: None),
     ):
         fn(None)
         for coro in tasks:
@@ -169,7 +169,7 @@ class TestDeferredClosedExitIsRetried:
 
         with (
             patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
-            patch(f"{_AUTOMATION}.async_call_later", side_effect=_capture),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_capture),
         ):
             _run(engine.handle_all_doors_windows_closed())
             engine.cleanup()
@@ -304,7 +304,7 @@ def _scheduled_retry(engine: AutomationEngine):
 
     with (
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
-        patch(f"{_AUTOMATION}.async_call_later", side_effect=_capture),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_capture),
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
     ):
         _run(engine.handle_all_doors_windows_closed())
@@ -370,7 +370,7 @@ class TestRetryCarriesTheOriginalExit:
 
         with (
             patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
-            patch(f"{_AUTOMATION}.async_call_later", side_effect=_capture),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_capture),
             patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
         ):
             result = _run(
@@ -457,7 +457,7 @@ class TestRetryLatchAndErrors:
         engine._fan_rate_limited_until = _DAY + timedelta(seconds=100)
         with (
             patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
-            patch(f"{_AUTOMATION}.async_call_later", return_value=lambda: None),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=lambda: None),
         ):
             engine._schedule_deferred_closed_exit_retry("first", "nat_vent_outdoor_rise_exit", {"a": 1})
             engine._schedule_deferred_closed_exit_retry("second", None, None)

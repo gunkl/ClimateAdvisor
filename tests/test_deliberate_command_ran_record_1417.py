@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import HvacCommandResult
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_ceiling_guard_state_skip_r6 import _NOW as _CG_NOW
 from tests.test_ceiling_guard_state_skip_r6 import _run as _run_ceiling_guard
 from tests.test_pre_cool import _make_classification

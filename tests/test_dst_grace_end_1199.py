@@ -28,8 +28,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.climate_advisor.automation import PreCoolDecision
 from custom_components.climate_advisor.const import CONF_MANUAL_GRACE_PERIOD
+from custom_components.climate_advisor.pre_cool import PreCoolDecision
 from custom_components.climate_advisor.time_utils import instant_after
 from tests.test_restore_resolved_band import _make_engine
 from tests.test_stale_fan_marker_1205 import _MODES, _Home, _unrelated_ordinary_ca_start

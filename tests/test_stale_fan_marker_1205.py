@@ -1088,7 +1088,7 @@ def test_min_runtime_cycle_waits_out_the_occupants_hold_and_retries_when_it_ends
     calls_before = len(_fan_on_commands(home))
     remaining = (datetime.fromisoformat(engine._grace_end_time) - home.clock.now).total_seconds()
 
-    with patch(f"{_AUTOMATION}.async_call_later") as later:
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
         asyncio.run(engine._fan_cycle_on())
 
     assert len(_fan_on_commands(home)) == calls_before and not engine._fan_active
@@ -1286,7 +1286,7 @@ class _Sched:
 def sched(clock):
     sch = _Sched(clock)
     with (
-        patch(f"{_AUTOMATION}.async_call_later", side_effect=sch.later),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=sch.later),
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
     ):
         yield sch
@@ -1538,7 +1538,7 @@ def test_min_runtime_cycle_retries_just_after_the_hold_even_when_the_override_re
     remaining = (hold_end - home.clock.now).total_seconds()
     assert remaining > 60
 
-    with patch(f"{_AUTOMATION}.async_call_later") as later:
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
         asyncio.run(engine._fan_cycle_on())
 
     assert len(_fan_on_commands(home)) == calls_before and not engine._fan_active
@@ -1616,7 +1616,7 @@ def test_c_b_refused_min_runtime_start_sets_no_running_flag_and_retries_next_hou
     engine._test_state.attributes["fan_modes"] = ["auto"]  # no 'on' value, no named speed tier
     assert not engine._fan_active
 
-    with patch(f"{_AUTOMATION}.async_call_later") as later:
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
         asyncio.run(engine._fan_cycle_on())
 
     assert engine._fan_min_runtime_active is False and not engine._fan_active
@@ -1636,7 +1636,7 @@ def test_c_b_applied_min_runtime_start_still_sets_the_flag_and_schedules_the_off
     engine = home.engine
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
 
-    with patch(f"{_AUTOMATION}.async_call_later") as later:
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
         asyncio.run(engine._fan_cycle_on())
     delays = [c.args[1] for c in later.call_args_list]
 

@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.climate_advisor.automation import ComfortBand
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from tools.sim_harness.build_engine import build_headless_engine
 from tools.sim_harness.device_profiles import apply_to_fake_hass
 from tools.sim_harness.fake_hass import FakeHomeAssistantError

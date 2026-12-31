@@ -26,7 +26,7 @@ from custom_components.climate_advisor import config_flow as cf  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS, _fireplace_line  # noqa: E402
-from custom_components.climate_advisor.automation import ComfortBand  # noqa: E402
+from custom_components.climate_advisor.comfort_band import ComfortBand  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     CONF_FIREPLACE_HEAT_HOLD,
     CONFIG_METADATA,

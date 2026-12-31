@@ -21,11 +21,15 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api as api_mod
 from custom_components.climate_advisor import i18n, status_live
-from custom_components.climate_advisor.automation import (
+from custom_components.climate_advisor.comfort_band import (
     BAND_CONTEXT_AWAY,
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_TOU_EXPANSION,
     ComfortBand,
+)
+from custom_components.climate_advisor.const import OCCUPANCY_AWAY
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.current_hold import (
     CurrentHold,
     TouBankHold,
     hold_after_msg,
@@ -35,8 +39,6 @@ from custom_components.climate_advisor.automation import (
     hold_sentence_msg,
     tou_bank_band,
 )
-from custom_components.climate_advisor.const import OCCUPANCY_AWAY
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 from custom_components.climate_advisor.remote_offset import (
     ClampLimit,

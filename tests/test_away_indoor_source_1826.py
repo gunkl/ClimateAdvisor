@@ -21,15 +21,15 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import operation_timeline as ot
 from custom_components.climate_advisor.ai_skills_context import build_state_cross_validation_context
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    _in_sleep_window,
+from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.indoor_temp import (
     indoor_resolver_kwargs,
+    resolve_indoor_temp_with_provenance,
     sleep_sensor_counts,
 )
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-from custom_components.climate_advisor.indoor_temp import resolve_indoor_temp_with_provenance
 from custom_components.climate_advisor.learning import DailyRecord
+from custom_components.climate_advisor.schedule_times import _in_sleep_window
 from tests.test_remote_offset_gates_1194b import BEDROOM, Night
 from tests.test_thermostat_recal_1676 import CLIMATE, SLEEP, T0, _active_recal, _hass, _house
 

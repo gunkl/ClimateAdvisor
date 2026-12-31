@@ -12,11 +12,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    should_defer_to_occupancy_setback,
-)
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import should_defer_to_occupancy_setback
 from custom_components.climate_advisor.const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_GUEST,

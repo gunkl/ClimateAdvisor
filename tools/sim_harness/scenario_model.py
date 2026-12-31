@@ -507,7 +507,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
 
     from homeassistant.util import dt as _dt  # noqa: PLC0415
 
-    from custom_components.climate_advisor.automation import active_thresholds_for  # noqa: PLC0415
+    from custom_components.climate_advisor.current_hold import active_thresholds_for  # noqa: PLC0415
 
     th = active_thresholds_for(coordinator)
     payload_fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)

@@ -24,12 +24,8 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import assistant_helper as ah  # noqa: E402
 from custom_components.climate_advisor import comfort_period_runtime as runtime  # noqa: E402
 from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    awake_comfort_edges,
-    band_resolver_for,
-    resolve_active_band,
-)
 from custom_components.climate_advisor.briefing import generate_briefing  # noqa: E402
+from custom_components.climate_advisor.comfort_band import awake_comfort_edges, band_resolver_for, resolve_active_band  # noqa: E402
 from custom_components.climate_advisor.comfort_periods import (  # noqa: E402
     EARLY_KEY,
     LIVE_KEY,

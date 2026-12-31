@@ -146,7 +146,7 @@ def _break_pre_cool_target():
     # Capture the real implementation directly from its SOURCE module (automation.py),
     # not via a lazy re-import inside _broken() — the latter would resolve to whichever
     # of the two patches below is applied at call time and recurse infinitely.
-    from custom_components.climate_advisor.automation import compute_pre_cool_target as original  # noqa: PLC0415
+    from custom_components.climate_advisor.pre_cool import compute_pre_cool_target as original  # noqa: PLC0415
 
     def _broken(config: dict, setback_modifier: float) -> float:
         # A large, obviously-wrong offset — not a sign flip (which could coincidentally

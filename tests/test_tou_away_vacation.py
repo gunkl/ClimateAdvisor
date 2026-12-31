@@ -11,8 +11,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.climate_advisor.automation import ComfortBand, select_comfort_band
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand, select_comfort_band
 from custom_components.climate_advisor.const import (
     DAY_TYPE_COLD,
     DAY_TYPE_HOT,

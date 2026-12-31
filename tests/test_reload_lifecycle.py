@@ -229,11 +229,8 @@ def _daily_forecast() -> list[dict]:
 
 
 def _refusal_cases():
-    from custom_components.climate_advisor.automation import (
-        ClimateCallOutcome,
-        FanCommandResult,
-        HvacCommandResult,
-    )
+    from custom_components.climate_advisor.automation import ClimateCallOutcome, FanCommandResult
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     def _is(expected):
         return lambda r: r is expected

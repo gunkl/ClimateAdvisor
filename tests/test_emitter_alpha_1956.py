@@ -424,8 +424,8 @@ class TestEngine:
 
 # ── the shared outputs: Heat Threshold, heating group demand, Target Temperature ──────────────────────────────────
 def test_thresholds_follow_the_coast_and_only_with_the_alpha_on():
-    from custom_components.climate_advisor.automation import active_thresholds_for
     from custom_components.climate_advisor.classifier import DayClassification
+    from custom_components.climate_advisor.current_hold import active_thresholds_for
 
     def coordinator_for(env):
         c = DayClassification(

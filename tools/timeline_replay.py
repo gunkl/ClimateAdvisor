@@ -64,7 +64,7 @@ def _install_stubs() -> None:
 
 
 def _modules() -> tuple[Any, Any, Any, Any]:
-    """(operation_timeline, automation, classifier, indoor_prediction) with Home Assistant stubbed."""
+    """(operation_timeline, comfort_band, classifier, indoor_prediction) with Home Assistant stubbed."""
     global _V3  # noqa: PLW0603
     import importlib  # noqa: PLC0415
 
@@ -74,7 +74,7 @@ def _modules() -> tuple[Any, Any, Any, Any]:
         _V3 = importlib.import_module(f"{pkg}.indoor_prediction")
     return (
         importlib.import_module(f"{pkg}.operation_timeline"),
-        importlib.import_module(f"{pkg}.automation"),
+        importlib.import_module(f"{pkg}.comfort_band"),
         importlib.import_module(f"{pkg}.classifier"),
         _V3,
     )
@@ -281,7 +281,7 @@ def _hm(text: str) -> float:
 
 
 def build_snapshot(zone: ZoneData, day: date, cfg: dict[str, Any], mods: tuple[Any, Any, Any, Any], *, with_v3: bool):
-    ot, automation, classifier, v3 = mods
+    ot, comfort_band, classifier, v3 = mods
     rec = zone.records.get(day)
     if rec is None:
         return None
@@ -328,7 +328,7 @@ def build_snapshot(zone: ZoneData, day: date, cfg: dict[str, Any], mods: tuple[A
         sleep_time=_t(cfg["sleep_time"]),
         fan_mode="whole_house_fan",
         sleep_sensor_label=None,
-        band_at=automation.band_resolver_for(c, cfg),
+        band_at=comfort_band.band_resolver_for(c, cfg),
         occupancy_mode=_occupancy_at_day_start(zone, day),
         day_modes={day: c.hvac_mode, day + timedelta(days=1): (nxt.get("hvac_mode_recommended") or c.hvac_mode)},
         day_type=c.day_type,

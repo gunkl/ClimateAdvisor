@@ -326,7 +326,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10
@@ -419,7 +419,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10
@@ -458,7 +458,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10

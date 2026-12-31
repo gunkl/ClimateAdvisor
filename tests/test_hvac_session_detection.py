@@ -325,8 +325,8 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     # Suppress violation tracking helper
     coord.comfort_score._last_check = None
     coord._check_comfort_violations = MagicMock()
-    coord._last_predicted_indoor = []
-    coord._pred_archive = {}
+    coord.predictions.last_predicted_indoor = []
+    coord.predictions.pred_archive = {}
 
     coord._startup_retries_remaining = 0
     coord.day_record._late_start_done = False

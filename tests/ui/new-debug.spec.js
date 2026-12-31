@@ -65,7 +65,7 @@ async function openDebug(page, opts) {
     },
     comfort_family_last_switch: { ts: at(5, 10), from: 'heating', to: 'cooling', reason: 'warm afternoon' },
   });
-  // coordinator.decision_rates_summary(): v4 primary with a usable fit -> its rate scalars, v3's vent/solar observations
+  // coordinator.predictions.decision_rates_summary(): v4 primary with a usable fit -> its rate scalars, v3's vent/solar observations
   const decisions = opts.decisions || [
     { key: 'confidence', kind: 'grade', value: 'low', source: 'v4' },
     { key: 'k_passive', kind: 'per_hour', value: -0.034, source: 'v4' },

@@ -2578,7 +2578,7 @@ document.
   between coordinator cycles) is preserved exactly as designed: neither
   caller was changed to route through a coordinator-passed parameter, and
   the helper itself does no caching.
-- `_build_predicted_indoor_future()` is DEFINED at `coordinator.py:9179-9188` (not
+- `_build_predicted_indoor_future()` is DEFINED in `indoor_prediction.py` (not
   a call site); real call sites are `coordinator.py:2384-2395`, `3423` (both in
   already-async contexts), and `8224` (inside `get_chart_data()`,
   `coordinator.py:8099`, whose only caller `api.py:357-359` (was `:343-345`

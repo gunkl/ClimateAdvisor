@@ -334,7 +334,7 @@ class TestFanCancelCoordinator:
         classification.day_type = "warm"
         classification.hvac_mode = "cool"
         coord._current_classification = classification
-        coord._last_predicted_indoor = 72.0
+        coord.predictions.last_predicted_indoor = 72.0
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
 
         ae.apply_classification = AsyncMock()

@@ -121,6 +121,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | What the thermostat was seen to do: whether it reports heating and cooling, and what its fan settings mean | `thermostat` |
 | Comfort Score: the minutes that count, and what is no failure | `comfort_score` |
 | The day's record, the runs under way and their minutes | `day_record` |
+| Predictions: the learned house model, the predicted indoor curve and what was predicted before, the primary engine's curve and rates for the decisions | `predictions` |
 | Standard model (v4): files, nightly fit, forecasts | `v4` |
 | Household promises, hard-invariant watchdog, incidents | `watch` |
 | Comfort stall alert (off target for hours, nothing running) | `comfort_stall` |
@@ -136,5 +137,5 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Awake schedule, blower balancing, comfort periods, linked zones, room steering | own modules; switch to `ZonePart` when next worked on |
 | What the zone says: Status, "For you" (next action), the next automation step, their reasons, the thermostat's control issues, door and window text | `status` |
 | Sensor readings: the room, the outdoors, the dew point, the thermostat's setpoint and step, the unit checks | `readings` |
-| Whether outdoor air may come in: the Humid-Air Guard and its latches, the "Outdoor air not suitable" entity, the outdoor-air ventilation plan | `outdoor_air` |
+| Whether outdoor air may come in: the Humid-Air Guard and its latches, the "Outdoor air not suitable" entity, the outdoor-air ventilation plan, and what the ventilator is expected to do in the forecast | `outdoor_air` |
 | The last outdoor reading and its history, occupancy, `current_hold` | in the coordinator |

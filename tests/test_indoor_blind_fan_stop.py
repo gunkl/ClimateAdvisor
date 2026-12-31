@@ -594,7 +594,7 @@ class TestWiring:
         ae.comfort_family_temperature_check = AsyncMock()
         coord.automation_engine = ae
         coord._last_outdoor_temp = 60.0
-        coord._last_predicted_indoor = None
+        coord.predictions.last_predicted_indoor = None
         coord._async_run_temp_reactive_checks = types.MethodType(cls._async_run_temp_reactive_checks, coord)
 
         coord.readings.indoor_temp = MagicMock(return_value=None)

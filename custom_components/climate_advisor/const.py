@@ -885,7 +885,7 @@ EMITTER_POST_EVENT_HOURS = 2.0  # the bias window after a heating start / stop
 # The nightly / first / retry emitter fit: the same ceiling as a v4 fit (21-24 s on x86; the emitter fit is lighter).
 WORKER_TIMEOUT_EMITTER_FIT_S = 900
 # Issue #1492: v3's own first-write-wins archive (same format as v4's) at 1/4/12/24 h, so the live scorecard can compare
-# v3 at every look-ahead. The 4 h chart-log ``pred_indoor`` (``_pred_archive``) stays, read first at 4 h.
+# v3 at every look-ahead. The 4 h chart-log ``pred_indoor`` (``pred_archive``) stays, read first at 4 h.
 # Live evidence 2026-11-09: v3's curve had 95 points from a 48-entry hourly forecast (~47 h), so 24 h is reached while
 # the weather source forecasts at least that far; a shorter forecast simply leaves the longer columns empty.
 V3_ARCHIVE_FILE = "climate_advisor_v3_archive.json"

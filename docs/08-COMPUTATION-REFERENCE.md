@@ -322,11 +322,11 @@ From Issue #114, when the thermal model has confidence ≥ `"low"` and `k_passiv
 T(t+dt) = T_outdoor + (T - T_outdoor) * exp(k_p * dt) + (Q/k_p) * (exp(k_p * dt) - 1)
 ```
 
-`_simulate_indoor_physics()` in `coordinator.py` implements one ODE time step. `_build_predicted_indoor_future()` drives the simulation forward through the schedule, switching `Q` between `k_active_heat`, `k_active_cool`, and `0` depending on the HVAC mode in each period.
+`_simulate_indoor_physics()` in `indoor_prediction.py` implements one ODE time step. `_build_predicted_indoor_future()` drives the simulation forward through the schedule, switching `Q` between `k_active_heat`, `k_active_cool`, and `0` depending on the HVAC mode in each period.
 
 `_build_predicted_indoor_future()` accepts `occupancy_mode` (default `OCCUPANCY_HOME`) and `classification` parameters. It pre-computes the band schedule once via `_compute_target_band_schedule()` before iterating forecast hours. This means the predicted indoor curve uses the same sleep setpoints as the automation engine, and correctly targets setback temperatures on away/vacation days. Vacation mode propagates setback to all forecast days; away mode applies setback to today only.
 
-**Nearest-edge arming in the predicted curve (Issue #1067), heating direction only:** the real thermostat defends whichever comfort edge the house is outside of (`decide_comfort_family()`, `docs/comfort-edge-selection-spec.md`), not just the day-level mode. On a cool mild morning (day mode `off`) that starts under the floor, the engine heats; before #1067 the curve instead drifted down with `Q=0`. Per forecast hour on the **physics path** (hours that use the ODE; the leaf is not called on setpoint-schedule fallback hours), `_build_predicted_indoor_future()` calls the same pure leaf with the running ODE state (`_t_current`), that hour's band edges from the displayed band schedule (no band math duplicated), and `COMFORT_MIN_ARMING_MARGIN_F`. Only a **below-floor breach** overrides the day mode: heat mode, the floor setpoint and `k_active_heat` are used. Inside the band the day-mode behaviour is unchanged (an armed edge exerts no force there in the ODE). **The above-ceiling (cooling) direction of this function is deliberately unchanged and stays day-mode driven** (the curve is never clamped at the ceiling). **However, downstream outcomes are NOT unchanged:** after a morning floor-heating the curve's later hours start from the floor instead of drifting below it, so they are higher. The same curve (`_last_predicted_indoor`) feeds the ODE ceiling guard (`decide_ode_ceiling_guard`, with the 1.0 F bridge tolerance, section 6c), which may therefore predict an afternoon ceiling breach sooner or for the first time (measured example: band 70/75, k_passive -0.12, k_solar 0.3, outdoor peak 78, mild `off` day starting below the floor: before, `NO_BREACH_PREDICTED` with max about 74 F; after, `STANDING_BY` with max 75.6 F; hotter days breach roughly 1.5-2 h earlier). This is deliberate and more realistic (the real thermostat does heat). It also shifts the nat-vent plan cutoff, the briefing, the chart-log archive and control_quality `prediction_error`. Pinned by `tests/test_predicted_indoor_arming.py::TestCeilingGuardOutcomeShift`. The leaf is not applicable, so the day mode stands, in open-window (nat-vent) hours and during an active TOU precondition window. Documented divergences: (a) the **settling guard** (Issue #1073) is left disabled (`recency_window_min=0`), because a forecast has no equipment-run clock; (b) the setpoint-schedule **fallback** path (no calibrated model) is unchanged. Mirror not yet fixed (tracked in Issue #1079): `chart_data.walk_forward_regime()` still uses the day-mode-only shape.
+**Nearest-edge arming in the predicted curve (Issue #1067), heating direction only:** the real thermostat defends whichever comfort edge the house is outside of (`decide_comfort_family()`, `docs/comfort-edge-selection-spec.md`), not just the day-level mode. On a cool mild morning (day mode `off`) that starts under the floor, the engine heats; before #1067 the curve instead drifted down with `Q=0`. Per forecast hour on the **physics path** (hours that use the ODE; the leaf is not called on setpoint-schedule fallback hours), `_build_predicted_indoor_future()` calls the same pure leaf with the running ODE state (`_t_current`), that hour's band edges from the displayed band schedule (no band math duplicated), and `COMFORT_MIN_ARMING_MARGIN_F`. Only a **below-floor breach** overrides the day mode: heat mode, the floor setpoint and `k_active_heat` are used. Inside the band the day-mode behaviour is unchanged (an armed edge exerts no force there in the ODE). **The above-ceiling (cooling) direction of this function is deliberately unchanged and stays day-mode driven** (the curve is never clamped at the ceiling). **However, downstream outcomes are NOT unchanged:** after a morning floor-heating the curve's later hours start from the floor instead of drifting below it, so they are higher. The same curve (`last_predicted_indoor`) feeds the ODE ceiling guard (`decide_ode_ceiling_guard`, with the 1.0 F bridge tolerance, section 6c), which may therefore predict an afternoon ceiling breach sooner or for the first time (measured example: band 70/75, k_passive -0.12, k_solar 0.3, outdoor peak 78, mild `off` day starting below the floor: before, `NO_BREACH_PREDICTED` with max about 74 F; after, `STANDING_BY` with max 75.6 F; hotter days breach roughly 1.5-2 h earlier). This is deliberate and more realistic (the real thermostat does heat). It also shifts the nat-vent plan cutoff, the briefing, the chart-log archive and control_quality `prediction_error`. Pinned by `tests/test_predicted_indoor_arming.py::TestCeilingGuardOutcomeShift`. The leaf is not applicable, so the day mode stands, in open-window (nat-vent) hours and during an active TOU precondition window. Documented divergences: (a) the **settling guard** (Issue #1073) is left disabled (`recency_window_min=0`), because a forecast has no equipment-run clock; (b) the setpoint-schedule **fallback** path (no calibrated model) is unchanged. Mirror not yet fixed (tracked in Issue #1079): `chart_data.walk_forward_regime()` still uses the day-mode-only shape.
 
 **No gate bridge (removed in Issue #1512):** earlier versions promoted `k_vent_window` to stand in for an unlearned `k_passive` (Issue #126 Phase A). The open-window rate is not the closed-house leak rate, so that stand-in overstated the leak and mis-shaped the forecast. `physics_eligibility` now needs a real closed-house `k_passive < 0`; it returns `(eligible, k_passive)` (the `via_bridge` third value and the `k_passive_via_bridge` flag were removed in Issue #1512). `_build_predicted_indoor_future` has no bridge branch and `operation_timeline.model_rates` does not promote `k_vent_window`. Window-open forecast hours still use `k_vent_window` as the window rate. A home without a closed-house rate yet uses the ramp fallback below until passive windows or the duty-balance fit (§5e-vi) learn one.
 
@@ -1139,7 +1139,7 @@ The ODE ceiling guard's dormancy check (condition 3, above) treats `ceiling_thre
 | `k_active_cool` not learned (None) | Guard fires with `CEILING_PRECOOL_FALLBACK_MIN = 120` min lead time |
 | All conditions met | Evaluate lead time; fire if breach is within window |
 
-#### `_find_ceiling_breach_time()` — module-level helper in `coordinator.py`
+#### `_find_ceiling_breach_time()` — module-level helper in `indoor_prediction.py`
 
 Scans `predicted_indoor` (a list of `{"ts": ISO-string, "temp": float}` dicts from the ODE curve) for the first entry where `temp > comfort_cool + tolerance`. Returns the `datetime` of that entry, or `None` if no entry exceeds the threshold or the curve is empty.
 
@@ -3161,7 +3161,7 @@ three fields to catch instead of a direct log grep.
 
 **Feature, built on the same primitive:** `status.next_automation_action()` gained three new
 candidate types, none of which existed before this issue:
-- **Nat-vent/WHF start prediction** — scans `self._last_predicted_indoor` against a freshly-built
+- **Nat-vent/WHF start prediction** — scans `self.predictions.last_predicted_indoor` against a freshly-built
   outdoor forecast curve (`_build_future_forecast_outdoor()`) using `decide_nat_vent_gate()` from
   `nat_vent_gate.py` as the comparator — the same pure, already-production-validated activation gate
   `automation.py`'s `check_natural_vent_conditions()` calls (formerly differentially tested against
@@ -4243,7 +4243,7 @@ The temperature forecast chart displays four activity bars fed by `ChartStateLog
 5. Occupancy moment (`chart.add_occupancy_row()`, Issue #1425): `event=occupancy_change` when the occupancy changes (leaving, coming home, guest/vacation) and `event=occupancy_setback` when the away timer expires and the setback is applied or skipped. The band schedule is re-resolved first, so the row carries the new occupancy's band; the Away strip and the band then change at the real moment, not at the next poll.
 
 The 30-minute poll site's `pred_indoor` selection is covered by real-code tests that
-call `ClimateAdvisorCoordinator._select_pred_indoor()` and the real chart-log append
+call `PredictionsLive.select_pred_indoor()` and the real chart-log append
 (see §20 Test coverage); the remaining sites are covered by the other
 `tests/test_coordinator_chart.py` classes.
 
@@ -4264,9 +4264,9 @@ available. The code in `_async_update_data()` (the `chart_log append: event=30mi
 block) does not do that: when `indoor_temp is None` it emits only a `DEBUG` line
 (`"chart log: indoor_temp unavailable — indoor logged as null; pred_indoor still written ..."`;
 before Issue #1039 the wording said "skipping pred_indoor write", which was false), then
-calls `ClimateAdvisorCoordinator._select_pred_indoor(now_dt) -> (value, source)`, which
+calls `PredictionsLive.select_pred_indoor(now_dt) -> (value, source)`, which
 returns the first-write-wins prediction archive value (`_lookup_pred_archive`, source
-`"archive"`), else, only during warm-up, `_last_predicted_indoor[0]["temp"]` (source
+`"archive"`), else, only during warm-up, `last_predicted_indoor[0]["temp"]` (source
 `"ode-warmup"`), else `(None, "none")`. The 30-minute append and its later source-tag
 DEBUG both use this one method. The value is written regardless of `indoor_temp`, so
 during a sensor outage the chart log holds `indoor=null` with a real `pred_indoor`; this

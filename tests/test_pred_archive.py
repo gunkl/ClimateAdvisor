@@ -44,26 +44,26 @@ class TestPredArchiveContract:
         """Archive entry written first must not be overwritten by later ticks.
 
         Mirrors the coordinator's setdefault call:
-          self._pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
+          self.pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
 
         A second call with the same key and a different value must leave the
         original value intact.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._pred_archive = {}
+        coord.predictions.pred_archive = {}
 
         slot_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
-        key = coord._pred_archive_key(slot_dt)
+        key = coord.predictions._pred_archive_key(slot_dt)
 
         # First write — simulates ODE tick at T-4h predicting 76.0°F for this slot
-        coord._pred_archive.setdefault(key, 76.0)
-        assert coord._pred_archive[key] == 76.0, "First write must be 76.0"
+        coord.predictions.pred_archive.setdefault(key, 76.0)
+        assert coord.predictions.pred_archive[key] == 76.0, "First write must be 76.0"
 
         # Second write — simulates ODE tick at T-2h predicting 78.0°F for the same slot
-        coord._pred_archive.setdefault(key, 78.0)
-        assert coord._pred_archive[key] == 76.0, (
-            f"First-write-wins violated: expected 76.0, got {coord._pred_archive[key]!r}"
+        coord.predictions.pred_archive.setdefault(key, 78.0)
+        assert coord.predictions.pred_archive[key] == 76.0, (
+            f"First-write-wins violated: expected 76.0, got {coord.predictions.pred_archive[key]!r}"
         )
 
     # ------------------------------------------------------------------
@@ -73,34 +73,34 @@ class TestPredArchiveContract:
     def test_chart_log_uses_archive_not_current_ode(self):
         """When archive has an entry for now_dt, it wins over current ODE[0].
 
-        Calls the real ``_select_pred_indoor`` (the chart_log pred_indoor selection).
+        Calls the real ``PredictionsLive.select_pred_indoor`` (the chart_log pred_indoor selection).
 
         The archive value (76.0) was written by an ODE 4h ago; the current ODE[0]
         (74.1) was re-seeded from actual and would collapse to actual if used.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._pred_archive = {}
+        coord.predictions.pred_archive = {}
 
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
 
         # Pre-populate archive: the 4h-old ODE predicted 76.0°F for this slot
-        coord._pred_archive[coord._pred_archive_key(now_dt)] = 76.0
+        coord.predictions.pred_archive[coord.predictions._pred_archive_key(now_dt)] = 76.0
 
         # Current ODE[0] re-seeds from actual and produces a different value
-        coord._last_predicted_indoor = [{"ts": now_dt.isoformat(), "temp": 74.1}]
+        coord.predictions.last_predicted_indoor = [{"ts": now_dt.isoformat(), "temp": 74.1}]
 
         # Real selection method (Issue #1039) - not a copy of its branching
-        _archived_pred = coord._lookup_pred_archive(now_dt)
-        _pred_indoor_val, _source = coord._select_pred_indoor(now_dt)
+        _archived_pred = coord.predictions._lookup_pred_archive(now_dt)
+        _pred_indoor_val, _source = coord.predictions.select_pred_indoor(now_dt)
         assert _source == "archive"
 
         assert _pred_indoor_val == 76.0, (
             f"Archive must win: expected 76.0, got {_pred_indoor_val!r} "
-            f"(archive={_archived_pred!r}, ode[0]={coord._last_predicted_indoor[0]['temp']!r})"
+            f"(archive={_archived_pred!r}, ode[0]={coord.predictions.last_predicted_indoor[0]['temp']!r})"
         )
         # The two values differ — confirming the archive produces non-trivial divergence
-        assert _pred_indoor_val != coord._last_predicted_indoor[0]["temp"], (
+        assert _pred_indoor_val != coord.predictions.last_predicted_indoor[0]["temp"], (
             "Archive value must differ from ODE[0] to demonstrate meaningful divergence"
         )
 
@@ -111,18 +111,18 @@ class TestPredArchiveContract:
     def test_warmup_falls_back_to_current_ode(self):
         """During warmup (first 4h after restart), archive is empty; use ODE[0].
 
-        Calls the real ``_select_pred_indoor``; the archive is empty so ODE[0] is used.
+        Calls the real ``PredictionsLive.select_pred_indoor``; the archive is empty so ODE[0] is used.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._pred_archive = {}  # empty — simulates fresh restart
+        coord.predictions.pred_archive = {}  # empty — simulates fresh restart
 
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
-        coord._last_predicted_indoor = [{"ts": now_dt.isoformat(), "temp": 71.5}]
+        coord.predictions.last_predicted_indoor = [{"ts": now_dt.isoformat(), "temp": 71.5}]
 
         # Real selection method (Issue #1039) - not a copy of its branching
-        _archived_pred = coord._lookup_pred_archive(now_dt)
-        _pred_indoor_val, _source = coord._select_pred_indoor(now_dt)
+        _archived_pred = coord.predictions._lookup_pred_archive(now_dt)
+        _pred_indoor_val, _source = coord.predictions.select_pred_indoor(now_dt)
         assert _source == "ode-warmup"
 
         assert _archived_pred is None, "Archive must be empty during warmup"
@@ -135,9 +135,9 @@ class TestPredArchiveContract:
     def test_archive_expiry_removes_old_entries(self):
         """Expiry pass removes entries with keys older than 7 days, keeps recent ones.
 
-        Mirrors the expiry block from _async_update_data:
+        Mirrors the ``PredictionsLive.expire_old``:
           _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
-          self._pred_archive = {k: v for k, v in self._pred_archive.items()
+          self.pred_archive = {k: v for k, v in self.pred_archive.items()
                                 if k >= _archive_expire_cutoff}
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
@@ -149,22 +149,26 @@ class TestPredArchiveContract:
         old_dt = now - timedelta(days=8)
         recent_dt = now - timedelta(hours=1)
 
-        old_key = coord._pred_archive_key(old_dt)
-        recent_key = coord._pred_archive_key(recent_dt)
+        old_key = coord.predictions._pred_archive_key(old_dt)
+        recent_key = coord.predictions._pred_archive_key(recent_dt)
 
-        coord._pred_archive = {
+        coord.predictions.pred_archive = {
             old_key: 65.0,
             recent_key: 70.0,
         }
 
         # Run expiry logic
         cutoff = int((now - timedelta(days=7)).timestamp())
-        coord._pred_archive = {k: v for k, v in coord._pred_archive.items() if k >= cutoff}
+        coord.predictions.pred_archive = {k: v for k, v in coord.predictions.pred_archive.items() if k >= cutoff}
 
-        assert old_key not in coord._pred_archive, f"Old entry (8 days ago, key={old_key}) must be purged after expiry"
-        assert recent_key in coord._pred_archive, f"Recent entry (1h ago, key={recent_key}) must survive expiry"
-        assert coord._pred_archive[recent_key] == 70.0, (
-            f"Recent entry value must be preserved: expected 70.0, got {coord._pred_archive[recent_key]!r}"
+        assert old_key not in coord.predictions.pred_archive, (
+            f"Old entry (8 days ago, key={old_key}) must be purged after expiry"
+        )
+        assert recent_key in coord.predictions.pred_archive, (
+            f"Recent entry (1h ago, key={recent_key}) must survive expiry"
+        )
+        assert coord.predictions.pred_archive[recent_key] == 70.0, (
+            f"Recent entry value must be preserved: expected 70.0, got {coord.predictions.pred_archive[recent_key]!r}"
         )
 
     # ------------------------------------------------------------------
@@ -174,19 +178,19 @@ class TestPredArchiveContract:
     def test_archive_does_not_exceed_horizon(self):
         """Archive population skips ODE entries beyond PRED_ARCHIVE_HORIZON_HOURS.
 
-        Mirrors the archive population loop in _async_update_data:
+        Mirrors the archive population loop of ``PredictionsLive.async_archive``:
           _archive_cutoff = dt_util.now() + timedelta(hours=PRED_ARCHIVE_HORIZON_HOURS)
-          for _ae in self._last_predicted_indoor:
+          for _ae in self.last_predicted_indoor:
               _ae_dt = datetime.fromisoformat(_ae["ts"])
               if _ae_dt > _archive_cutoff:
                   break
-              self._pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
+              self.pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
 
         With PRED_ARCHIVE_HORIZON_HOURS=4, entries at hours 5, 6, ... must not appear.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._pred_archive = {}
+        coord.predictions.pred_archive = {}
 
         now = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
 
@@ -206,10 +210,10 @@ class TestPredArchiveContract:
                 continue
             if ae_dt > archive_cutoff:
                 break
-            coord._pred_archive.setdefault(coord._pred_archive_key(ae_dt), ae["temp"])
+            coord.predictions.pred_archive.setdefault(coord.predictions._pred_archive_key(ae_dt), ae["temp"])
 
         # Verify: all written entries are within horizon
-        for key in coord._pred_archive:
+        for key in coord.predictions.pred_archive:
             # Convert key (Unix epoch) back to datetime for assertion
             key_dt = datetime.fromtimestamp(key, tz=UTC)
             assert key_dt <= archive_cutoff, (
@@ -219,48 +223,48 @@ class TestPredArchiveContract:
 
         # Verify: hour 5+ entries are absent (their keys should not appear)
         hour5_dt = now + timedelta(hours=5)
-        hour5_key = coord._pred_archive_key(hour5_dt)
-        assert hour5_key not in coord._pred_archive, (
+        hour5_key = coord.predictions._pred_archive_key(hour5_dt)
+        assert hour5_key not in coord.predictions.pred_archive, (
             f"Entry at hour+5 ({hour5_dt.isoformat()}) must not be in archive "
             f"(horizon is {PRED_ARCHIVE_HORIZON_HOURS}h)"
         )
 
         # Verify: at least the within-horizon entries are present (sanity check)
-        assert len(coord._pred_archive) > 0, "Archive must contain at least some entries within horizon"
-        assert len(coord._pred_archive) <= PRED_ARCHIVE_HORIZON_HOURS + 1, (
-            f"Archive contains {len(coord._pred_archive)} entries — "
+        assert len(coord.predictions.pred_archive) > 0, "Archive must contain at least some entries within horizon"
+        assert len(coord.predictions.pred_archive) <= PRED_ARCHIVE_HORIZON_HOURS + 1, (
+            f"Archive contains {len(coord.predictions.pred_archive)} entries — "
             f"expected at most {PRED_ARCHIVE_HORIZON_HOURS + 1} for a {PRED_ARCHIVE_HORIZON_HOURS}h horizon"
         )
 
 
 class TestSelectPredIndoor:
-    """Issue #1039: the real ``_select_pred_indoor`` (value, source) contract."""
+    """Issue #1039: the real ``PredictionsLive.select_pred_indoor`` (value, source) contract."""
 
     def _coord(self, archive, predicted):
         coord = object.__new__(_get_coordinator_class())
-        coord._pred_archive = archive
-        coord._last_predicted_indoor = predicted
+        coord.predictions.pred_archive = archive
+        coord.predictions.last_predicted_indoor = predicted
         return coord
 
     def test_archive_wins_over_warmup(self):
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
         coord = self._coord({}, [{"temp": 74.1}])
-        coord._pred_archive[coord._pred_archive_key(now_dt)] = 76.0
-        assert coord._select_pred_indoor(now_dt) == (76.0, "archive")
+        coord.predictions.pred_archive[coord.predictions._pred_archive_key(now_dt)] = 76.0
+        assert coord.predictions.select_pred_indoor(now_dt) == (76.0, "archive")
 
     def test_warmup_when_archive_empty(self):
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
         coord = self._coord({}, [{"temp": 71.5}])
-        assert coord._select_pred_indoor(now_dt) == (71.5, "ode-warmup")
+        assert coord.predictions.select_pred_indoor(now_dt) == (71.5, "ode-warmup")
 
     def test_none_when_both_empty(self):
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
         coord = self._coord({}, [])
-        assert coord._select_pred_indoor(now_dt) == (None, "none")
+        assert coord.predictions.select_pred_indoor(now_dt) == (None, "none")
 
     def test_archived_zero_is_still_archive(self):
         """A falsy archived value (0.0) must still win (is-not-None check, not truthiness)."""
         now_dt = datetime(2026, 5, 14, 10, 0, 0, tzinfo=UTC)
         coord = self._coord({}, [{"temp": 74.1}])
-        coord._pred_archive[coord._pred_archive_key(now_dt)] = 0.0
-        assert coord._select_pred_indoor(now_dt) == (0.0, "archive")
+        coord.predictions.pred_archive[coord.predictions._pred_archive_key(now_dt)] = 0.0
+        assert coord.predictions.select_pred_indoor(now_dt) == (0.0, "archive")

@@ -18,10 +18,13 @@ def _stub(day_type: str):
     stub._current_classification = types.SimpleNamespace(
         day_type=day_type, window_opportunity_morning_start=None, window_open_time=None
     )
-    stub.control_predicted_indoor = MagicMock(return_value=[{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}])
-    stub.control_house_stepper = MagicMock(return_value=None)
-    stub.control_thermal_model = MagicMock(return_value={"k_active_cool": -3.2, "k_passive": -0.05})
-    stub._thermal_model = {}
+    stub.predictions = types.SimpleNamespace()
+    stub.predictions.control_predicted_indoor = MagicMock(
+        return_value=[{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}]
+    )
+    stub.predictions.control_house_stepper = MagicMock(return_value=None)
+    stub.predictions.control_thermal_model = MagicMock(return_value={"k_active_cool": -3.2, "k_passive": -0.05})
+    stub.predictions.thermal_model = {}
     stub.weather = types.SimpleNamespace(hourly=[])
     stub.config = {"comfort_cool": 76, "comfort_heat": 68}
     return stub

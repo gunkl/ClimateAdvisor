@@ -26,8 +26,8 @@ Advisor's multi-zone support, built for GitHub issue #809.
 A `climate` entity (`SimulatedThermostat`) whose indoor temperature evolves
 using the **real** Climate Advisor thermal ODE — it imports and calls
 `_simulate_indoor_physics` directly from
-`custom_components/climate_advisor/coordinator.py` (a pure, module-level
-function, `coordinator.py:9313-9363`) rather than reimplementing the physics.
+`custom_components/climate_advisor/indoor_prediction.py` (a pure, module-level
+function) rather than reimplementing the physics.
 This means the simulator can never drift out of sync with production's
 actual thermal model, but it also means **this integration only works when
 `climate_advisor` is installed on the same HA instance** — if the import

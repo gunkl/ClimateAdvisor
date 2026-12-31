@@ -292,7 +292,7 @@ def pin_scenario_thermal_model(coordinator: Any, model: dict) -> None:
     """Make a coordinator-mode run use the scenario's ``thermal_model`` through every refresh (Issue #1211).
 
     A scenario's ``thermal_model`` used to be written only to ``engine._thermal_model`` (Issue #1443: now the
-    coordinator's ``_thermal_model``, the single owner). In production that attribute is whatever
+    zone's ``predictions.thermal_model``, the single owner). In production that attribute is whatever
     ``learning.get_thermal_model()`` last returned, and ``_async_update_data_impl``
     rewrites it from that call every 30-minute cycle -- so in coordinator mode the first refresh silently
     replaced the scenario's model with the harness's empty learning store, and the two runner modes diverged.
@@ -526,7 +526,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
         chart.display_band if chart else getattr(coordinator, "_chart_display_band", coordinator._build_target_band_for)
     )
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
-    model = coordinator._thermal_model if hasattr(engine, "inputs") else engine._thermal_model
+    model = coordinator.predictions.thermal_model if hasattr(engine, "inputs") else engine._thermal_model
     band = builder(now, model, hourly_forecast_override=hourly)
     current = [e for e in band if _dt.parse_datetime(str(e["ts"])) <= now]
     chart_now = None

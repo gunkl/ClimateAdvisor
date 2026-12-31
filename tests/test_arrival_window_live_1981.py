@@ -565,7 +565,7 @@ def test_the_fixed_lead_grows_with_the_degrees_and_is_never_shorter_than_start_e
 def test_every_heating_system_has_an_arrival_lead_and_it_starts_at_most_four_hours_ahead():
     assert set(ARRIVAL_LEAD_BY_SYSTEM) == set(HEATING_SYSTEM_OPTIONS)
     zone = Zone({"heating_system": "radiators"}, indoor=50.0)
-    zone.c._thermal_model = {}
+    zone.c.predictions.thermal_model = {}
     zone.set(8 * H, 9 * H)
     assert timedelta(0) <= zone.arrival.plan.start_at - (START + 4 * H) <= timedelta(minutes=5)
 
@@ -589,7 +589,7 @@ def test_a_home_that_is_not_learned_yet_calls_its_times_estimates():
 
 def test_the_expected_time_holds_steady_while_an_unlearned_home_warms_as_expected():
     zone = Zone(indoor=60.0)
-    zone.c._thermal_model = {}
+    zone.c.predictions.thermal_model = {}
     late = []
     for room, passed in ((60.0, 0), (62.0, 30), (64.0, 60)):
         zone.c.readings.indoor_temp = lambda room=room: room

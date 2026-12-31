@@ -196,12 +196,12 @@ class TestWeatherIndependentCycle:
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
         for name in (
-            "_refresh_thermal_model_cache",
             "_resolve_target_band_schedule",
             "_check_stuck_grace",
             "_check_orphaned_grace",
         ):
             setattr(coord, name, MagicMock())
+        coord.predictions.refresh_thermal_model = MagicMock()
         coord.readings.check_climate_unit = MagicMock()
         coord.readings.check_unit_sources = MagicMock()
         coord.day_record.ensure = MagicMock()

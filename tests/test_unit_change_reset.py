@@ -32,6 +32,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.diagnostics import _chart_data_summary  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.temperature import (  # noqa: E402
     CELSIUS,
     FAHRENHEIT,
@@ -43,6 +44,7 @@ from custom_components.climate_advisor.weather_live import WeatherLive
 pytestmark = pytest.mark.unit_sensitive
 
 _COORD_LOGGER = "custom_components.climate_advisor.coordinator"
+_PREDICTIONS = "custom_components.climate_advisor.predictions_live"
 _READINGS_LOGGER = "custom_components.climate_advisor.readings_live"  # the unit check
 _FIXED_NOW = datetime(2026, 10, 6, 12, 0, 0)
 _TODAY_STR = _FIXED_NOW.strftime("%Y-%m-%d")
@@ -262,7 +264,7 @@ def _make_coordinator(unit: str):
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None
     coord.ai_client = None
-    coord._pred_archive = {}
+    coord.predictions = PredictionsLive(coord)
     coord.history_fits._passive_k_backfilled = False
     coord.history_fits._vent_window_k_backfilled = False
     coord.history_fits._vent_fan_k_backfilled = False
@@ -320,7 +322,7 @@ def _run_restore(coord, state: dict) -> None:
 
     coord.hass = MagicMock()
     coord.hass.async_add_executor_job = _fake_executor
-    with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+    with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
         asyncio.run(coord.async_restore_state())
 
 
@@ -350,7 +352,7 @@ class TestRestoredWindowsFlag:
         c = coord._current_classification
         assert c.windows_recommended is True
         assert c.low_is_estimated is True
-        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
             saved = coord._build_state_dict()["classification"]
         assert saved["windows_recommended"] is True
         assert saved["forecast_windows_recommended"] is True
@@ -376,13 +378,13 @@ class TestRestoredHysteresisSeed:
     def test_same_day_stamp_restores_and_seeds_the_first_classification(self):
         coord = self._restored(_FIXED_NOW.replace(hour=9))
         assert coord._classification_fetched_at == _FIXED_NOW.replace(hour=9)
-        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
             assert coord._classify_kwargs()["previous_windows_recommended"] is True
 
     def test_yesterdays_stamp_is_dropped_and_never_seeds_today(self):
         coord = self._restored(_FIXED_NOW - timedelta(days=1))
         assert getattr(coord, "_classification_fetched_at", None) is None
-        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
             assert coord._classify_kwargs()["previous_windows_recommended"] is False
 
     def test_old_state_without_the_stamp_restores_unseeded(self):
@@ -392,7 +394,7 @@ class TestRestoredHysteresisSeed:
     def test_the_stamp_is_saved(self):
         coord = _make_coordinator(FAHRENHEIT)
         coord._classification_fetched_at = _FIXED_NOW.replace(hour=9)
-        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
             assert coord._build_state_dict()["classification_fetched_at"] == _FIXED_NOW.replace(hour=9).isoformat()
 
 
@@ -400,7 +402,7 @@ class TestSaveIncludesUnit:
     @pytest.mark.parametrize("unit", [FAHRENHEIT, CELSIUS])
     def test_build_state_dict_has_temp_unit(self, unit):
         coord = _make_coordinator(unit)
-        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()):
+        with patch(f"{_COORD_LOGGER}.dt_util", _make_dt_mock()) as dt, patch(f"{_PREDICTIONS}.dt_util", dt):
             assert coord._build_state_dict()["temp_unit"] == unit
 
 
@@ -410,7 +412,7 @@ class TestRestoreUnitChange:
         _run_restore(coord, _saved_state(unit=FAHRENHEIT))
         assert len(coord._outdoor_temp_history) == 2
         assert len(coord._indoor_temp_history) == 1
-        assert coord._pred_archive == _ARCH_RESTORED
+        assert coord.predictions.pred_archive == _ARCH_RESTORED
         assert coord._current_classification is not None
         assert not any(e["type"] == "unit_changed" for e in coord._event_log)
 
@@ -424,7 +426,7 @@ class TestRestoreUnitChange:
             _run_restore(coord, _saved_state(unit=saved))
         assert coord._outdoor_temp_history == []
         assert coord._indoor_temp_history == []
-        assert coord._pred_archive == {}
+        assert coord.predictions.pred_archive == {}
         assert coord._current_classification is None
         # Kept
         assert coord.day_record.record is not None
@@ -503,7 +505,7 @@ class TestRestoreUnitChange:
         coord = _make_coordinator(CELSIUS)
         _run_restore(coord, _saved_state(unit=bad))
         assert len(coord._outdoor_temp_history) == 2
-        assert coord._pred_archive == _ARCH_RESTORED
+        assert coord.predictions.pred_archive == _ARCH_RESTORED
         assert not any(e["type"] == "unit_changed" for e in coord._event_log)
 
     def test_stub_without_config_is_noop(self):

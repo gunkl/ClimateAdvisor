@@ -395,7 +395,7 @@ def _build_predicted_indoor_future(
 ) -> list[dict]:
     """Build future predicted indoor temps from the automation plan.
 
-    ``ventilation`` (Issue #1914): what the zone's mechanical ventilator is expected to do (``_ventilation_forecast``).
+    ``ventilation`` (Issue #1914): what the zone's mechanical ventilator is expected to do (``ventilation_forecast``).
     With the windows closed, an hour expected in outdoor-air (bypass) mode uses the learned ``k_vent_bypass`` and an
     hour expected in heat recovery ``k_vent_mech`` in place of ``k_passive`` (each only once learned: until then the
     closed-house rate). Each step is judged by the hour it starts in. None = no ventilator (unchanged).
@@ -507,8 +507,8 @@ def _build_predicted_indoor_future(
     _k_vent_bypass: float | None = None
     # _phase_offset: when model has a learned value use it; otherwise 0.0 preserves
     # pre-feature behavior for callers that do not supply solar_phase_offset_h.
-    # (THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT=2 is applied by the coordinator's
-    # self._solar_phase_offset instance attribute, not by this standalone function.)
+    # (THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT=2 is applied through
+    # predictions.solar_phase_offset, not by this standalone function.)
     _phase_offset: float = 0.0
     if thermal_model and current_indoor_temp is not None:
         _conf = thermal_model.get("confidence", "none")

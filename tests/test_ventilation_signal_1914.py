@@ -227,14 +227,14 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     none = _coordinator(config={})
     none.outdoor_air.plan_ventilation(snap)
     assert none.outdoor_air._ventilation_plan is None and none.ventilation_recommendation() is None
-    assert none.planned_ventilation_hours() == []
+    assert none.outdoor_air.planned_ventilation_hours() == []
     c = _coordinator(bypass_state="on")
     c.outdoor_air.plan_ventilation(snap)
     assert c.outdoor_air._ventilation_plan is not None and c.outdoor_air._ventilation_plan.running is True
     c.hass.states.get.assert_called_with(_BYPASS)
     plan_spans = c.outdoor_air._ventilation_plan.spans()
     assert plan_spans != []
-    planned = c.planned_ventilation_hours()
+    planned = c.outdoor_air.planned_ventilation_hours()
     # the recommendation's periods, plus the hour now because outdoor-air mode is on (it carries on this hour)
     assert all(span in planned for span in plan_spans) and len(planned) == len(plan_spans) + 1
     assert c.ventilation_recommendation() is not None
@@ -245,7 +245,7 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     # the live hour is the household's whole hour (Home Assistant's zone, Issue #1982): 21:30 in Los Angeles is
     # 11:00 in Kolkata, whose hours start at :30 past a Los Angeles hour
     live_hour = dt_util.as_local(later).replace(minute=0, second=0, microsecond=0)
-    assert [a for a, _b in c.planned_ventilation_hours()] == [live_hour]
+    assert [a for a, _b in c.outdoor_air.planned_ventilation_hours()] == [live_hour]
 
 
 def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_plan(monkeypatch) -> None:
@@ -261,7 +261,7 @@ def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_pla
         and not c.outdoor_air._ventilation_plan.ready
         and not c.outdoor_air._ventilation_plan.running
     )
-    assert c.planned_ventilation_hours() == []
+    assert c.outdoor_air.planned_ventilation_hours() == []
     assert c.ventilation_recommendation().reason == "learning"  # type: ignore[union-attr]
     kept = c.outdoor_air._ventilation_plan
     monkeypatch.setattr(outdoor_air_live, "evaluate_ventilation", MagicMock(side_effect=RuntimeError("boom")))

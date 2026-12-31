@@ -28,7 +28,6 @@ if "homeassistant" not in sys.modules:
 
 import pytest  # noqa: E402
 
-from custom_components.climate_advisor import coordinator as coordinator_mod  # noqa: E402
 from custom_components.climate_advisor import (
     emitter_shadow,  # noqa: E402
     fireplace_live,  # noqa: E402
@@ -381,7 +380,7 @@ def _with_models(coord, *, main: dict | None, second: dict | None, kind: str = "
 
 
 def _heat_rate(coord) -> float | None:
-    return coord.control_thermal_model({}).get("heating_rate_f_per_hour")
+    return coord.predictions.control_thermal_model({}).get("heating_rate_f_per_hour")
 
 
 def test_a_one_thermostat_zone_is_unchanged():
@@ -393,8 +392,8 @@ def test_a_one_thermostat_zone_is_unchanged():
     )
     coord.v4.store.v4_model = _model(7.0)
     assert coord.source_learning._active_store() is None and coord.source_learning.status() is None
-    assert coord.control_thermal_model({"x": 1}) == pe.control_model(coord, coord.config, {"x": 1})
-    plain = coord.control_house_stepper()
+    assert coord.predictions.control_thermal_model({"x": 1}) == pe.control_model(coord, coord.config, {"x": 1})
+    plain = coord.predictions.control_house_stepper()
     assert plain is not None and plain.heat_gain == 7.0
     coord.source_learning.observe(NOW)
     assert coord.source_learning.store.runs.since is None  # nothing recorded, no file
@@ -405,8 +404,8 @@ def test_old_single_model_files_load_as_the_main_source():
     # a zone that had only the main source's models: with Main selected, planning is exactly the main model's
     coord, hass, scheduler, _ = _coordinator(selection="main", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(7.0), second=None)
-    assert coord.control_thermal_model({}) == pe.control_model(coord, coord.config, {})
-    stepper = coord.control_house_stepper()
+    assert coord.predictions.control_thermal_model({}) == pe.control_model(coord, coord.config, {})
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 7.0
     assert coord.v4.store.v4_model["house"]["q_h"] == 7.0  # the main source's file is the main source's model
 
@@ -419,7 +418,9 @@ def test_planning_follows_the_selected_source_and_a_switch_re_plans(monkeypatch)
         coord.sources.apply_heat_source("second")
     second_rate = _heat_rate(coord)
     assert second_rate is not None and main_rate is not None and second_rate > main_rate * 2
-    assert coord.control_house_stepper().heat_gain == 12.0  # the lead's house model carries the split's gain
+    assert (
+        coord.predictions.control_house_stepper().heat_gain == 12.0
+    )  # the lead's house model carries the split's gain
     plan = coord.source_learning._planning()
     assert plan["heat"] == sl.PlanningChoice("second") and plan["cool"] == sl.PlanningChoice("second")
     calls: list[str] = []
@@ -446,19 +447,19 @@ def test_cooling_is_planned_from_the_split_even_with_the_boiler_selected():
     _with_models(coord, main=_model(5.0), second=_model(12.0, q_c=11.0))
     plan = coord.source_learning._planning()
     assert plan["heat"].source == "main" and plan["cool"].source == "second"
-    rates = coord.control_thermal_model({})
+    rates = coord.predictions.control_thermal_model({})
     assert rates["cooling_rate_f_per_hour"] == sl.model_rates(_model(12.0, q_c=11.0))["cooling_rate_f_per_hour"]
 
 
 def test_a_source_that_has_not_learned_its_mode_plans_on_the_defaults():
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=_model(12.0, 9.0, modes={"heat": "unseen", "cool": "ok"}))
-    model = coord.control_thermal_model({})
+    model = coord.predictions.control_thermal_model({})
     assert model["heating_rate_f_per_hour"] is None and model["k_active_heat"] is None  # still learning: the defaults
     assert model["cooling_rate_f_per_hour"] is not None
     # per mode: the house model stays for cooling (the split's own gain); heating has none, so its lead time falls
     # back to the formula on the starting values, never the boiler's gain
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 0.0 and stepper.cool_gain == 9.0
     from custom_components.climate_advisor.thermal_lead_time import stepper_lead_minutes  # noqa: PLC0415
 
@@ -489,7 +490,7 @@ def test_both_is_planned_from_the_slower_source_then_the_combined_effect():
     choice = coord.source_learning._planning()["heat"]
     assert choice.basis == "combined" and choice.source == "main"
     assert _heat_rate(coord) == pytest.approx(main_r + second_r - 1.0, abs=0.02)
-    assert coord.control_house_stepper().heat_gain == pytest.approx(5.0 * choice.scale)
+    assert coord.predictions.control_house_stepper().heat_gain == pytest.approx(5.0 * choice.scale)
 
 
 def test_attribution_and_the_mask_with_a_radiator_second_source():
@@ -898,8 +899,10 @@ def test_the_second_sources_rates_roll_out_on_the_shared_house(monkeypatch):
     _with_models(coord, main=_model(5.0), second=own)
     shared = sl.overlay_house(_model(5.0), {"heat": (own, 1.0), "cool": (own, 1.0)}, heat_tau_e=None)
     assert coord.source_learning._rates() == sl.model_rates(shared) != sl.model_rates(own)
-    assert coord.control_house_stepper().heat_gain == 12.0  # the stepper steps the same house with the same gain
-    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda source, config: None)
+    assert (
+        coord.predictions.control_house_stepper().heat_gain == 12.0
+    )  # the stepper steps the same house with the same gain
+    monkeypatch.setattr(pe, "control_state", lambda source, config: None)
     assert coord.source_learning._rates() == sl.model_rates(own)  # no main house model: its own fit's terms
 
 
@@ -964,10 +967,10 @@ def test_models_learned_for_another_thermostat_or_no_store_plan_from_the_main_so
 def test_the_second_sources_rates_use_its_own_fit_while_the_main_source_has_no_house(monkeypatch):
     coord, hass, scheduler = _two()
     shared = coord.source_learning._rates()
-    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: None)
+    monkeypatch.setattr(pe, "control_state", lambda *a, **k: None)
     own = coord.source_learning._rates()
     assert own == sl.model_rates(coord.source_learning._model()) and own is not None
-    monkeypatch.setattr(coordinator_mod.prediction_engines, "control_state", lambda *a, **k: {"house": {}})
+    monkeypatch.setattr(pe, "control_state", lambda *a, **k: {"house": {}})
     monkeypatch.setattr(sl, "overlay_house", lambda *a, **k: {"house": {}})
     calls: list[Any] = []
     real = sl.model_rates
@@ -1149,29 +1152,29 @@ def test_the_served_modes_need_a_second_thermostat():
 def test_a_planning_failure_reads_the_main_sources_models(monkeypatch, caplog):
     coord, hass, scheduler = _two()
     main_only = pe.control_model(coord, coord.config, {})
-    assert coord.control_thermal_model({}) != main_only  # the split plans heating
+    assert coord.predictions.control_thermal_model({}) != main_only  # the split plans heating
 
     def boom(router):
         raise RuntimeError("bad view")
 
     monkeypatch.setattr(coord.automation_engine, "_source_views", boom)
     assert coord.source_learning._planning() is None
-    assert coord.control_thermal_model({}) == main_only
+    assert coord.predictions.control_thermal_model({}) == main_only
     assert coord.source_learning._planning_model(coord.v4.store.v4_model) is coord.v4.store.v4_model
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None and stepper.heat_gain == 5.0  # the main source's own house model
     assert coord.source_learning.status()["planning"] == {}
 
 
 def test_a_stepper_failure_falls_back_to_the_formula(monkeypatch):
     coord, hass, scheduler = _two()
-    assert coord.control_house_stepper() is not None
+    assert coord.predictions.control_house_stepper() is not None
 
     def boom(main_dict):
         raise RuntimeError("bad gains")
 
     monkeypatch.setattr(coord.source_learning, "planning_gains", boom)
-    assert coord.control_house_stepper() is None  # no house model: the leak-aware formula applies
+    assert coord.predictions.control_house_stepper() is None  # no house model: the leak-aware formula applies
 
 
 def test_the_chart_model_overlay_failure_draws_the_main_model(monkeypatch):
@@ -1265,7 +1268,7 @@ def test_a_combined_rate_scales_the_main_sources_gain_in_the_lead_times(monkeypa
         "_planning",
         lambda: {"heat": sl.PlanningChoice("main", "combined", 1.5), "cool": sl.PlanningChoice("main")},
     )
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper.heat_gain == pytest.approx(7.5) and stepper.cool_gain == pytest.approx(7.0)
 
 
@@ -1314,7 +1317,7 @@ def test_a_coordinator_without_a_per_source_store_restores_cycles_and_flushes_wi
 def test_a_split_that_has_not_learned_cooling_plans_cooling_on_the_formula_and_heating_on_its_gain():
     coord, hass, scheduler, _ = _coordinator(selection="second", main_modes=SPLIT_MODES)
     _with_models(coord, main=_model(5.0), second=_model(12.0, modes={"heat": "ok", "cool": "unseen"}))
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper.heat_gain == 12.0  # learned: the split's own heating
     assert stepper.cool_gain == 0.0  # not learned: cooling lead times use the starting values
 

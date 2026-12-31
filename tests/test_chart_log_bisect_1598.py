@@ -263,10 +263,10 @@ class TestCoordinatorCycleDoesNotRescanTheWeek:
         import ast
         import inspect
 
-        from custom_components.climate_advisor import coordinator as coordinator_mod
+        from custom_components.climate_advisor import coordinator, predictions_live
 
-        tree = ast.parse(inspect.getsource(coordinator_mod))
-        classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+        trees = [ast.parse(inspect.getsource(mod)) for mod in (coordinator, predictions_live)]
+        classes = [n for tree in trees for n in tree.body if isinstance(n, ast.ClassDef)]
         offenders = [
             f"{cls.name}:{node.lineno}"
             for cls in classes

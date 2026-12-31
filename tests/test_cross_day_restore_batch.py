@@ -34,6 +34,7 @@ from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordina
 from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive  # noqa: E402
 
@@ -127,6 +128,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.observations._rejection_log = {}
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
@@ -153,7 +155,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     for flag in _BACKFILL_FLAGS:
         setattr(coord.history_fits, f"_{flag}", False)
     coord.history_fits._last_solar_phase_fit_date = None
-    coord._pred_archive = {}
+    coord.predictions.pred_archive = {}
     coord.weather = WeatherLive(coord)
     coord.async_restore_state = types.MethodType(ClimateAdvisorCoordinator.async_restore_state, coord)
     coord._classify_restart_and_mark = types.MethodType(ClimateAdvisorCoordinator._classify_restart_and_mark, coord)
@@ -253,7 +255,7 @@ class TestKeptForecastAndPredArchive1359:
         old = _epoch(timedelta(days=8))
         archive = {str(recent): 70.5, str(old): 66.0, "junk": 1.0}
         coord = _restore(_base(saved_date, pred_archive=archive))
-        assert coord._pred_archive == {recent: 70.5}
+        assert coord.predictions.pred_archive == {recent: 70.5}
 
     @_CROSS_DAY
     def test_unit_change_drops_forecast_and_archive(self, saved_date):
@@ -266,7 +268,7 @@ class TestKeptForecastAndPredArchive1359:
         )
         coord = _restore(state, config={"climate_entity": "c", "temp_unit": "fahrenheit"})
         assert coord.weather.daily == []
-        assert coord._pred_archive == {}
+        assert coord.predictions.pred_archive == {}
 
 
 class TestEventLogAndRestartMarker1357:

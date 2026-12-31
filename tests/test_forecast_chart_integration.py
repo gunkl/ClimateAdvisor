@@ -20,7 +20,7 @@ Four groups, matching the plan's "Tests" section:
    day, generalized so it would catch a *future* forgotten field, not just
    today's known 7.
 2. ``TestRegressionGuardAutomationPathsUnaffected`` — the scope-boundary table
-   made executable: ``self._last_predicted_indoor``,
+   made executable: ``predictions.last_predicted_indoor``,
    ``self._target_band_schedule`` (via ``_resolve_target_band_schedule()``),
    ``window_advice.plan`` (via ``compute_plan()``), and
    the nat-vent gate's forecast input (``coordinator.py`` ~line 9494) are
@@ -151,12 +151,12 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord.tou._phase = None
     coord._pre_cool_trigger_dt = None
     coord._pre_cool_target = None
-    coord._last_predicted_indoor = []
+    coord.predictions.last_predicted_indoor = []
     coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
 
     ae = MagicMock()
-    coord._thermal_model = None
+    coord.predictions.thermal_model = None
     ae._manual_override_active = False
     ae._manual_override_mode = None
     ae._natural_vent_active = False
@@ -339,7 +339,7 @@ class TestDayModesWiringAffectsRegimeValue:
 
 class TestRegressionGuardAutomationPathsUnaffected:
     """The plan's scope-boundary table claims the extended forecast is
-    chart-only: self._last_predicted_indoor, self._target_band_schedule (via
+    chart-only: predictions.last_predicted_indoor, self._target_band_schedule (via
     _resolve_target_band_schedule()), window_advice.plan (via
     compute_plan()), and the nat-vent gate's forecast
     input (coordinator.py ~line 9494) must never see it. This makes that
@@ -365,7 +365,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
     def test_nat_vent_plan_cache_unaffected_by_daily_forecast_full(self):
         coord_mod = _get_coordinator_module()
-        # compute_plan() requires a non-empty _last_predicted_indoor
+        # compute_plan() requires a non-empty last_predicted_indoor
         # to do anything other than short-circuit to None — give it a minimal real-shaped
         # curve so the comparison actually exercises compute_nat_vent_plan().
         predicted_indoor = [
@@ -374,9 +374,9 @@ class TestRegressionGuardAutomationPathsUnaffected:
         ]
 
         coord_without = _make_full_chart_coord(daily_forecast_full=None)
-        coord_without._last_predicted_indoor = predicted_indoor
+        coord_without.predictions.last_predicted_indoor = predicted_indoor
         coord_with = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
-        coord_with._last_predicted_indoor = predicted_indoor
+        coord_with.predictions.last_predicted_indoor = predicted_indoor
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
@@ -392,7 +392,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
         )
 
     def test_last_predicted_indoor_source_untouched_by_daily_forecast_full(self):
-        """self._last_predicted_indoor is populated by the main 30-min cycle /
+        """predictions.last_predicted_indoor is populated by the main 30-min cycle /
         briefing pipeline via _build_predicted_indoor_future(self.weather.hourly, ...)
         — never self.weather.daily or an extended list. Proven directly:
         calling _build_predicted_indoor_future() with the same real hourly forecast

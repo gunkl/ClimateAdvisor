@@ -454,7 +454,7 @@ class TestReviewFixes:
             fake = SimpleNamespace(
                 automation_engine=engine,
                 config=engine.config,
-                control_predicted_indoor=lambda: [("t", 76.0)],
+                predictions=SimpleNamespace(control_predicted_indoor=lambda: [("t", 76.0)]),
                 _any_sensor_open=lambda: True,
                 weather=SimpleNamespace(hourly=[]),
             )

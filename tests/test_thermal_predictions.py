@@ -64,7 +64,7 @@ def _entry(dt: datetime, temp: float) -> dict:
 
 def _call(entries, *, now=_NOW, indoor=None, model=None, config=None):
     cfg = config or _PRED_CONFIG
-    with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+    with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
         return _build_predicted_indoor_future(
             entries,
             cfg,
@@ -294,7 +294,7 @@ def _call_vc(
 ):
     """Call _build_predicted_indoor_future with optional classification arg."""
     cfg = config or _PRED_CONFIG
-    with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+    with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
         return _build_predicted_indoor_future(
             entries,
             cfg,

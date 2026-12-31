@@ -55,7 +55,7 @@ def _settings(config: dict) -> dict[str, dict]:
     coord = MagicMock()
     coord.config = config
     coord.sensor_health.outdoor_reason = None
-    coord.effective_engines.side_effect = lambda: {
+    coord.predictions.effective_engines.side_effect = lambda: {
         "primary_engine": prediction_engines.primary_id(config),
         "shadow_engine": prediction_engines.shadow_id(config),
     }
@@ -209,7 +209,7 @@ def test_the_investigator_context_reads_the_servers_numbers():
     coord.observations.learning_health.return_value = h
     coord.learning.get_thermal_model.return_value = {"k_active_heat": 1.0, "k_active_cool": 1.0}
     coord.observations.pipeline_summary.return_value = {"pending": [], "rejection_log_counts": {}}
-    coord.decision_rates_summary.return_value = []
+    coord.predictions.decision_rates_summary.return_value = []
     ctx = asyncio.run(asc.build_thermal_pipeline_context(MagicMock(), coord))
     block = ctx.split("passive_decay:")[1].split("solar_gain")[0]
     assert "1 committed, 2 rejected" in block

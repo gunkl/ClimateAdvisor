@@ -74,7 +74,7 @@ list-of-lines English views of them. See [i18n-spec.md](i18n-spec.md#briefing).
 | `debounce_seconds`/`manual_grace_seconds`/`automation_grace_seconds` | `self.config`, falling back to `DEFAULT_*` constants |
 | `grace_active`/`grace_source` | `self.automation_engine._grace_active` / `._last_resume_source` |
 | `adaptive_thermal_active` | `thermal_model.get("confidence", "none") != "none"` from `self.learning.get_thermal_model()` |
-| `predicted_indoor_future`/`predicted_outdoor_future` | `self._last_predicted_indoor` / `_build_future_forecast_outdoor()` |
+| `predicted_indoor_future`/`predicted_outdoor_future` | `self.predictions.last_predicted_indoor` / `_build_future_forecast_outdoor()` |
 | `occupancy_mode` | `self._occupancy_mode` |
 | `now` (optional) | defaults to `dt_util.now()`; dates the close/breach facts (Issue #1231) |
 

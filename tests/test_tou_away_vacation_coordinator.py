@@ -85,7 +85,7 @@ def _build_coordinator(occupancy_mode: str) -> ClimateAdvisorCoordinator:
     coord.tou._away_was_active = False
 
     ae = MagicMock()
-    coord._thermal_model = {}
+    coord.predictions.thermal_model = {}
     coord.automation_engine = ae
 
     import types

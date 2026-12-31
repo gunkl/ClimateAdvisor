@@ -14,7 +14,7 @@ Bug A (Issue #120) originally gated the chart-log pred_indoor write on
 and the old Bug A tests only exercised a copy of it (Issue #1039).  Production now
 writes pred_indoor regardless of indoor (the archived value was recorded ~4h earlier
 while healthy; only ``indoor`` is logged as null).  The real selection method
-``_select_pred_indoor`` is tested below and in tests/test_pred_archive.py; the real
+``PredictionsLive.select_pred_indoor`` is tested below and in tests/test_pred_archive.py; the real
 30-min append with indoor=None is tested in tests/test_temperature_sensors.py.
 """
 
@@ -251,22 +251,22 @@ class TestPredIndoorIntegration:
     Three tests:
       1. Thermal model refresh unblocks physics (model dict is populated).
       2. ODE cache diverges after model refresh (physics != constant fallback).
-      3. pred_indoor warmup path: archive miss falls back to _last_predicted_indoor[0]["temp"].
+      3. pred_indoor warmup path: archive miss falls back to last_predicted_indoor[0]["temp"].
          (Issue #139: updated to reflect first-write-wins archive semantics.)
     """
 
     def test_thermal_model_refresh_unblocks_physics(self):
-        """After get_thermal_model() returns a solid model, _thermal_model is populated.
+        """After get_thermal_model() returns a solid model, thermal_model is populated.
 
         Verifies that assigning the result of get_thermal_model() to
-        coordinator._thermal_model replaces the empty dict so physics
+        coordinator.predictions.thermal_model replaces the empty dict so physics
         prediction is unblocked on the same 30-min cycle.
         """
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
 
         ae = MagicMock()
-        coord._thermal_model = {}
+        coord.predictions.thermal_model = {}
         coord.automation_engine = ae
 
         solid_model = {
@@ -275,15 +275,17 @@ class TestPredIndoorIntegration:
             "k_active_heat": 3.5,
             "k_active_cool": -3.0,
         }
-        assert coord._thermal_model == {}, "Pre-condition: model must start empty"
+        assert coord.predictions.thermal_model == {}, "Pre-condition: model must start empty"
 
         # Simulate the coordinator assignment (get_thermal_model returns solid_model)
         result = solid_model  # mirrors: self.learning.get_thermal_model(outdoor_temp_f=56.0, solar_factor=0.3)
-        coord._thermal_model = result
+        coord.predictions.thermal_model = result
 
-        assert coord._thermal_model != {}, "_thermal_model must not be empty after get_thermal_model() assignment"
-        assert coord._thermal_model.get("k_passive") == -0.05, (
-            f"Expected k_passive=-0.05, got {coord._thermal_model.get('k_passive')!r}"
+        assert coord.predictions.thermal_model != {}, (
+            "thermal_model must not be empty after get_thermal_model() assignment"
+        )
+        assert coord.predictions.thermal_model.get("k_passive") == -0.05, (
+            f"Expected k_passive=-0.05, got {coord.predictions.thermal_model.get('k_passive')!r}"
         )
 
     def test_ode_cache_diverges_after_model_refresh(self):
@@ -333,9 +335,9 @@ class TestPredIndoorIntegration:
         )
 
     def test_pred_indoor_warmup_fallback_uses_real_select_pred_indoor(self):
-        """pred_indoor warmup path: archive miss falls back to _last_predicted_indoor[0]['temp'].
+        """pred_indoor warmup path: archive miss falls back to last_predicted_indoor[0]['temp'].
 
-        Drives the REAL ``_select_pred_indoor`` (Issue #139 archive, Issue #1039 extraction)
+        Drives the REAL ``PredictionsLive.select_pred_indoor`` (Issue #139 archive, Issue #1039 extraction)
         rather than a copy of its branching.  During the first 4h after a restart the
         archive is empty, so pred_indoor is sourced from the current ODE curve's [0] entry.
         """
@@ -343,14 +345,13 @@ class TestPredIndoorIntegration:
 
         now = datetime(2026, 5, 13, 14, 30, 0, tzinfo=UTC)
         coord = object.__new__(_get_coordinator_class())
-        coord._pred_archive = {}
-        coord._last_predicted_indoor = [{"temp": 71.5, "ts": "2026-05-13T15:00:00"}]
-        select = types.MethodType(_get_coordinator_class()._select_pred_indoor, coord)
+        coord.predictions.pred_archive = {}
+        coord.predictions.last_predicted_indoor = [{"temp": 71.5, "ts": "2026-05-13T15:00:00"}]
 
-        value, source = select(now)
+        value, source = coord.predictions.select_pred_indoor(now)
 
         assert (value, source) == (71.5, "ode-warmup")
-        assert coord._pred_archive == {}, "warmup fallback must not populate the archive"
+        assert coord.predictions.pred_archive == {}, "warmup fallback must not populate the archive"
 
 
 # ---------------------------------------------------------------------------
@@ -590,7 +591,7 @@ class TestSingleChokePointBandConsolidation:
     def test_resolve_target_band_schedule_caches_same_value_build_target_band_for_returns(self):
         """_resolve_target_band_schedule() (the once-per-cycle cache consumed by the
         main-cycle and briefing calls to _build_predicted_indoor_future()) must store
-        exactly what _build_target_band_for(dt_util.now(), coordinator._thermal_model)
+        exactly what _build_target_band_for(dt_util.now(), coordinator.predictions.thermal_model)
         would return — proving the cache is not a second, independently-computed copy."""
         import types
         from datetime import datetime
@@ -611,7 +612,7 @@ class TestSingleChokePointBandConsolidation:
 
         coord = self._make_coordinator(config, classification, hourly_forecast)
         coord.automation_engine = MagicMock()
-        coord._thermal_model = thermal_model
+        coord.predictions.thermal_model = thermal_model
         coord._resolve_target_band_schedule = types.MethodType(
             ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
         )

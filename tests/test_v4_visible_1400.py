@@ -165,7 +165,7 @@ class TestChartCaLine:
             _entry_id="zone1",
             hass=types.SimpleNamespace(config=types.SimpleNamespace(config_dir=str(tmp_path))),
             config={"sleep_indoor_temp_entity": BED, "sleep_time": "22:30", "wake_time": "07:00"},
-            engine_running=lambda _e: True,
+            predictions=types.SimpleNamespace(engine_running=lambda _e: True),
         )
         coord.chart = ChartLive(coord)
         v4 = V4Live(coord)
@@ -316,8 +316,9 @@ class TestAccuracyEachEngineOnItsOwn:
             chart=types.SimpleNamespace(
                 indoor_sensors=lambda: [HALL], history=types.SimpleNamespace(raw_entries=lambda: [])
             ),
-            primary_engine_id=lambda: "v4",
-            shadow_engine_id=lambda: "none",
+            predictions=types.SimpleNamespace(
+                primary_engine_id=lambda: "v4", shadow_engine_id=lambda: "none", v3_archive=None
+            ),
         )
         v4 = V4Live(coord)
         v4.store = types.SimpleNamespace(v4_model={"primary": "_ca", "sensors": ["_ca"]})

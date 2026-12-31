@@ -572,7 +572,7 @@ class FakeHassSession:
         # Issue #1443: in coordinator mode they are seeded into the COORDINATOR, the single owner production reads
         # them from (the coordinator passes them in at each engine decision); a bare engine got them at construction.
         if "thermal_model" in scenario and isinstance(scenario["thermal_model"], dict) and coordinator is not None:
-            coordinator._thermal_model = scenario["thermal_model"]
+            coordinator.predictions.thermal_model = scenario["thermal_model"]
             pin_scenario_thermal_model(coordinator, scenario["thermal_model"])
         # Issue #1230 R6b: ``v4_model`` is a compact spec of the zone's FITTED v4 model (see v4_model_from_spec). The
         # primary engine (``config.primary_engine``, harness default v3) reads it for the decisions' rates and path.
@@ -1480,13 +1480,13 @@ def _handle_temp_update(
         _feed_outdoor_temp(engine, coordinator, float(outdoor_f))
 
     # Issue #1193 (same class as _feed_outdoor_temp): in production the coordinator
-    # owns the predicted-indoor curve (_last_predicted_indoor, rebuilt each cycle) and
+    # owns the predicted-indoor curve (predictions.last_predicted_indoor, rebuilt each cycle) and
     # its indoor-change listener passes it to comfort_family_temperature_check(). The
     # old harness gave the event's curve only to the engine, so in coordinator mode the
     # listener ran with an empty curve, a state production never has once a curve
     # exists. Give the coordinator the same curve the engine gets.
     if coordinator is not None and event.get("predicted_indoor"):
-        coordinator._last_predicted_indoor = event["predicted_indoor"]
+        coordinator.predictions.last_predicted_indoor = event["predicted_indoor"]
 
     if indoor_f is not None:
         _inject_indoor_temp(fake_hass, climate_entity, float(indoor_f), dispatch=coordinator is not None)
@@ -1537,8 +1537,8 @@ def _handle_temp_update(
             # In production the decisions read the PRIMARY engine's curve (control_predicted_indoor), refreshed by the
             # cycle just before them. With the harness default (primary v3) that is the event's own curve, injected
             # into the coordinator above: byte-identical to passing it to the engine directly.
-            run_coro(coordinator._refresh_control_prediction())
-            predicted = coordinator.control_predicted_indoor()
+            run_coro(coordinator.predictions.refresh_control_prediction())
+            predicted = coordinator.predictions.control_predicted_indoor()
             if plan_cycle:
                 # The rest of the production sequence (coordinator._async_update_data_impl): the nat-vent plan is
                 # computed from that curve and its cutoff handed to apply_classification. Only for ``plan_cycle``:

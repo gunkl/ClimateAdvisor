@@ -1228,8 +1228,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         crow = [
             r
             for r in (
-                coordinator.decision_rates_summary()
-                if callable(getattr(coordinator, "decision_rates_summary", None))
+                coordinator.predictions.decision_rates_summary()
+                if callable(getattr(getattr(coordinator, "predictions", None), "decision_rates_summary", None))
                 else []
             )
             if isinstance(r, dict) and r.get("source") in ("cycle", "notice")
@@ -1313,7 +1313,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
 
     # Issue #1529: the primary prediction engine's refits came back unusable while its learned model stays in use
     try:
-        fn = getattr(coordinator, "prediction_refit_note", None)
+        fn = getattr(getattr(coordinator, "predictions", None), "prediction_refit_note", None)
         note = fn() if callable(fn) else ""
         if note:
             lines.append(f"Prediction model: {note}")
@@ -1324,8 +1324,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # learner's above; say which value is in use and where it comes from.
     try:
         rows = (
-            coordinator.decision_rates_summary()
-            if callable(getattr(coordinator, "decision_rates_summary", None))
+            coordinator.predictions.decision_rates_summary()
+            if callable(getattr(getattr(coordinator, "predictions", None), "decision_rates_summary", None))
             else []
         )
         vent = [r for r in rows if r.get("key") in ("k_passive", "k_vent_window", "k_vent_fan")]

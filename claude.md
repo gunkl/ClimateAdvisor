@@ -218,7 +218,7 @@ The same audit turned up a third surface of the identical defect class: the Debu
 
 Any automation phase that changes the thermostat setpoint (even temporarily) MUST be reflected in the chart's Target Band:
 
-- The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth
+- The `_compute_target_band_schedule()` function in `target_band.py` is the single source of truth
 - A setpoint that applies at a specific time window → the band must show the corresponding ceiling/floor change during that window
 - The ODE prediction curve (`_build_predicted_indoor_future()`) must also receive the same setpoint so the predicted indoor curve tracks the actual intended setpoint
 - Never let the chart show a band that conflicts with what the engine is actually doing
@@ -275,7 +275,7 @@ Short work (under about 0.5 s on x86) stays in `_executor_job`. To add a job, fo
 
 #### Canonical Examples
 
-- `_build_predicted_indoor_future()` in `coordinator.py` — ODE integration + OLS math (~400 lines). Called from `_async_update_data()` and `_async_plan_day_for_briefing()` via executor. Fixed in Issue #376 (the CPU-bound case this section was originally written for).
+- `_build_predicted_indoor_future()` in `indoor_prediction.py` — ODE integration + OLS math (~400 lines). Called from `PredictionsLive` (`predictions_live.py`) for `_async_update_data()` and `_async_plan_day_for_briefing()` via executor. Fixed in Issue #376 (the CPU-bound case this section was originally written for).
 - OLS regression functions in `learning.py` (`compute_k_passive`, `compute_k_active`, etc.) — called from synchronous commit helpers that are themselves invoked via `async_add_executor_job`. Already correct.
 - `V4Live._run_fit()`, `V4Live._run_display_fit()`, `V4Live._run_night_replay()` in `v4_live.py` and `CycleRecordingLive._refit()` in `cycle_recording_live.py` — the **long pure-Python case**. Each builds its payload in the executor and runs the fit through `_process_job()` in a worker process (`process_offload.py`). Fixed in Issue #1722; a thread-based version of the same fit had frozen Home Assistant for up to 90 s on a Raspberry Pi 4.
 - `ChartStateLog.load()`/`save()` in `chart_log.py` — plain synchronous `tempfile`/`os.replace`/`os.chmod`/`Path.read_text` calls, zero CPU-bound math. Called from `coordinator.py`'s `__init__` (moved to `async_restore_state()`) and two `async` methods. Fixed in Issue #543 — this is the **I/O case**, and it shipped unwrapped and passed review for months precisely because nothing about it looked like "heavy computation": no loop, no math, just `self.chart.log.save()`. If you're checking whether your code needs offloading, don't just ask "is this slow" — ask "does the thing I'm calling touch disk."
@@ -823,9 +823,6 @@ retired (kept read-only; never deleted, no tag touched).
   (it would roll the house back to 0.8, possibly across storage changes; `--allow-maintenance-branch` overrides).
   `python tools/deploy.py --rollback` restores the last backup.
 
-**Conflict resolution**: coordinator.py conflicts between the ODE section (`_build_predicted_indoor_future()`,
-module-level near the end of the file) and the briefing/daily-record section (class methods) are independent — accept all changes from both.
-
 **Choosing the staging base**: if two branches touch the same file, use the one whose
 changes on that file are logically "first" as the base; merge the other on top.
 
@@ -1123,7 +1120,7 @@ The dashboard is `frontend/new_dashboard.html` plus the plain scripts `nd_core.j
 
 **Status chart v2 (Issue #1230 R2):** the chart reads one series catalog (`_buildSeries()`): charts, key, hover readout and table view all use it, so add a line there, never in one place only. v4 lines are gated server-side (`v4.ready`); never draw a v4 value the payload withheld. Choices persist in `localStorage` (`ca_chart_v2:<zone>`) inside try/catch. Static checks: `tests/test_status_chart_v2_page.py`.
 
-**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
+**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `_compute_target_band_schedule()` function in `target_band.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
 
 `_compute_target_band_schedule()` full signature: `(hourly_timestamps, config, occupancy_mode, now, thermal_model=None, classification=None, pre_cool_trigger_h=None, pre_cool_target=None, tou_precondition_window=None, restore_hold=False)`. Key behaviors:
 - Sleep temps are the configured `sleep_heat` / `sleep_cool` within the safe temperatures (`temperature_setting_f()`), what the engine arms (`select_comfort_band()`); `thermal_model` is accepted but not read (Issue #2058). The awake edges (incl. the aggressive-savings margin) come from `automation.awake_comfort_edges()`, shared with the engine (Issue #1087).

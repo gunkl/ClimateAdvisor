@@ -503,11 +503,11 @@ class TestDailyRecordBriefingPreservation:
         coord._current_classification = None
         coord._classification_fetched_at = None
         coord._occupancy_mode = "home"
-        coord._last_predicted_indoor = []
+        coord.predictions.last_predicted_indoor = []
         coord.briefing._full = ""
         coord.briefing._short = ""
         coord.briefing._day_type = None
-        coord._solar_phase_offset = 0.0
+        coord.predictions.solar_phase_offset = 0.0
         coord.config = {
             "learning_enabled": False,
             "push_briefing": False,
@@ -540,8 +540,9 @@ class TestDailyRecordBriefingPreservation:
 
         with (
             patch("custom_components.climate_advisor.coordinator.classify_day", return_value=cls),
-            patch("custom_components.climate_advisor.coordinator._build_predicted_indoor_future", return_value=[]),
+            patch("custom_components.climate_advisor.predictions_live._build_predicted_indoor_future", return_value=[]),
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
+            patch("custom_components.climate_advisor.predictions_live.dt_util", mock_dt_util),
         ):
             mock_dt_util.now.return_value = _fake_now
             asyncio.run(coord.briefing.send(_fake_now))
@@ -577,11 +578,11 @@ class TestDailyRecordBriefingPreservation:
         coord._current_classification = None
         coord._classification_fetched_at = None
         coord._occupancy_mode = "home"
-        coord._last_predicted_indoor = []
+        coord.predictions.last_predicted_indoor = []
         coord.briefing._full = ""
         coord.briefing._short = ""
         coord.briefing._day_type = None
-        coord._solar_phase_offset = 0.0
+        coord.predictions.solar_phase_offset = 0.0
         coord.config = {
             "learning_enabled": False,
             "push_briefing": False,
@@ -614,8 +615,9 @@ class TestDailyRecordBriefingPreservation:
 
         with (
             patch("custom_components.climate_advisor.coordinator.classify_day", return_value=cls),
-            patch("custom_components.climate_advisor.coordinator._build_predicted_indoor_future", return_value=[]),
+            patch("custom_components.climate_advisor.predictions_live._build_predicted_indoor_future", return_value=[]),
             patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
+            patch("custom_components.climate_advisor.predictions_live.dt_util", mock_dt_util),
         ):
             mock_dt_util.now.return_value = _fake_now
             asyncio.run(coord.briefing.send(_fake_now))

@@ -236,16 +236,16 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
 
 class TestChartMachineryNonRegressionGuardrail:
-    """Issue #511 must not touch _pred_archive, chart_log, _build_predicted_indoor_future,
+    """Issue #511 must not touch pred_archive, chart_log, _build_predicted_indoor_future,
     or _compute_target_band_schedule — the outdoor-temp refresh path is a fully separate
     code path from chart-prediction machinery (verified during design; this test guards
     against future accidental coupling)."""
 
     def test_apply_outdoor_temp_does_not_touch_pred_archive(self):
         coord = _make_coordinator()
-        coord._pred_archive = {"sentinel": 123.0}
+        coord.predictions.pred_archive = {"sentinel": 123.0}
         coord._apply_outdoor_temp(70.0, record_history=False)
-        assert coord._pred_archive == {"sentinel": 123.0}
+        assert coord.predictions.pred_archive == {"sentinel": 123.0}
 
     def test_refresh_outdoor_temp_does_not_call_build_predicted_indoor_future(self):
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_WEATHER_SERVICE)
@@ -254,8 +254,9 @@ class TestChartMachineryNonRegressionGuardrail:
         coord.hass.states.get = MagicMock(return_value=weather_state)
         coord.weather.hourly = []
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        predictions_live = importlib.import_module("custom_components.climate_advisor.predictions_live")
         with (
-            patch.object(mod, "_build_predicted_indoor_future") as mock_ode,
+            patch.object(predictions_live, "_build_predicted_indoor_future") as mock_ode,
             patch.object(mod, "_compute_target_band_schedule") as mock_band,
         ):
             coord.readings.refresh_outdoor_temp()

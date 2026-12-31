@@ -52,6 +52,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed  # noqa: E402
 
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.thermostat_profile_live import ThermostatProfileLive  # noqa: E402
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
@@ -76,6 +77,7 @@ def _make_coord_stub():
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
 
     coord.last_update_error = None
@@ -105,6 +107,7 @@ def _make_restore_coord_stub(persisted_state: dict):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
 
     coord.config = {"climate_entity": "climate.thermostat"}
@@ -261,7 +264,7 @@ class TestBuildStateDictIncludesHealthFields:
         coord._occupancy_mode = "home"
         coord._occupancy_away_since = None
         coord.ai_client = None
-        coord._pred_archive = {}
+        coord.predictions.pred_archive = {}
         coord.history_fits._passive_k_backfilled = False
         coord._vent_k_backfilled = False
         coord.history_fits._passive_k_backfill_v2 = False

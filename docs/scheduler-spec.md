@@ -27,7 +27,8 @@
   - `custom_components/climate_advisor/scheduler.py` — schedule storage shape, resolution, banking-phase decision (the whole module)
   - `custom_components/climate_advisor/thermal_lead_time.py` — shared lead-time-from-rate helper (the whole module)
   - `custom_components/climate_advisor/time_of_use_live.py` — the live side, `coordinator.tou` ([zone parts](zone-parts-spec.md)): `resolve()`, `async_apply_bank()`, `bank_window()`, the period's timers and Activity events, the enable-entity and hours listeners, the Status values
-  - `custom_components/climate_advisor/coordinator.py` — the `_compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter, the `status.automation_status()` TOU branch, `current_hold()`
+  - `custom_components/climate_advisor/target_band.py` / `indoor_prediction.py` — the `_compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter
+  - `custom_components/climate_advisor/coordinator.py` — the `status.automation_status()` TOU branch, `current_hold()`
   - `custom_components/climate_advisor/automation.py` — `apply_tou_precondition()` (L7502), `_set_temperature_for_mode()`'s `target_override` parameter (L3100)
   - `custom_components/climate_advisor/config_flow.py` — `async_step_scheduler()` (L1518), `async_step_scheduler_edit()` (L1543)
   - `custom_components/climate_advisor/nat_vent_gate.py` — `resolve_comfort_cool()` (the cool-side counterpart to the pre-existing `resolve_comfort_heat()`), reused (not reimplemented) by `scheduler.py`
@@ -110,7 +111,7 @@ Until Issue #1984 no temperature field existed in this shape, deliberately (see 
 
 ## Midnight & Day-of-Week Resolution
 
-`_compute_target_band_schedule()` (`coordinator.py`) already solves midnight wraparound for a single wake/sleep pair via `h_n = h + 24 if (night_owl and h < wake_h) else h`. This idiom alone is **insufficient** once day-of-week is added: shifting the hour by +24 silently attributes the post-midnight portion of a window to *whatever calendar day `now` actually is* — wrong for a schedule like "Friday 11pm–1am" evaluated at 12:30am Saturday, where the post-midnight portion is still Friday's schedule.
+`_compute_target_band_schedule()` (`target_band.py`) already solves midnight wraparound for a single wake/sleep pair via `h_n = h + 24 if (night_owl and h < wake_h) else h`. This idiom alone is **insufficient** once day-of-week is added: shifting the hour by +24 silently attributes the post-midnight portion of a window to *whatever calendar day `now` actually is* — wrong for a schedule like "Friday 11pm–1am" evaluated at 12:30am Saturday, where the post-midnight portion is still Friday's schedule.
 
 `is_schedule_active_at()` (`scheduler.py:139`) instead tests two explicit calendar days when `end_h <= start_h` (spans midnight):
 

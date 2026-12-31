@@ -101,7 +101,7 @@ The vacation fields use `suggested_value` (blank = derived) and are cleared thro
 - Consumers of `vacation_edges()`:
   - `automation.select_comfort_band()`
   - `scheduler.resolve_tou_away_vacation_phase()`
-  - `coordinator._compute_target_band_schedule()`
+  - `target_band._compute_target_band_schedule()`
 - Tests:
   - `tests/test_setpoint_combinations_1347.py`
   - `tests_ha/test_setpoint_warnings_1347.py`

@@ -577,7 +577,7 @@ class TestCoarseSensorNotice:
         coord.config = {"temp_unit": "fahrenheit"}
         notice = cm.coarse_sensor_notice({"resolution_f": 1.0, "n_cycles": 5, "ne": 0}, "heat")
         # the production row shape (coordinator.cycles.model_rows): every field on the row itself
-        coord.decision_rates_summary.return_value = [
+        coord.predictions.decision_rates_summary.return_value = [
             {
                 "key": "cycle_heat",
                 "mode": "heat",
@@ -965,7 +965,7 @@ def test_ai_context_names_a_thermostat_that_never_reports_runs():
 
     coord = _make_coordinator({})
     coord.config = {"temp_unit": "fahrenheit"}
-    coord.decision_rates_summary.return_value = [
+    coord.predictions.decision_rates_summary.return_value = [
         {
             "key": "thermostat_reports",
             "kind": "notice",

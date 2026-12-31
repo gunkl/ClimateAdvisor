@@ -323,7 +323,7 @@ def read_chart_band(session: Any) -> Shown | None:
     chart = getattr(coord, "chart", None)  # trees before the chart part: the coordinator has it
     builder = chart.display_band if chart else getattr(coord, "_chart_display_band", coord._build_target_band_for)
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
-    model = coord._thermal_model if hasattr(engine, "inputs") else engine._thermal_model
+    model = coord.predictions.thermal_model if hasattr(engine, "inputs") else engine._thermal_model
     sched = builder(now, model, hourly_forecast_override=hourly)
     previous = getattr(coord, "_target_band_schedule", None)
     coord._target_band_schedule = sched

@@ -492,7 +492,7 @@ class RealHASession:
             if isinstance(self.scenario.get("hourly_forecast"), list):
                 self.engine._hourly_forecast_temps = self.scenario["hourly_forecast"]
         if isinstance(self.scenario.get("thermal_model"), dict):
-            self.coordinator._thermal_model = self.scenario["thermal_model"]
+            self.coordinator.predictions.thermal_model = self.scenario["thermal_model"]
             pin_scenario_thermal_model(self.coordinator, self.scenario["thermal_model"])
         if isinstance(self.scenario.get("hourly_forecast"), list):
             # an older tree (scripts/revert_proof.py) has no weather part: the coordinator holds the forecast itself
@@ -693,13 +693,13 @@ class RealHASession:
             if event.get("plan_cycle") and getattr(engine, "_current_classification", None) is not None:
                 # Issue #1230 R6b: the plan cycle (same sequence as run_production's ``plan_cycle``): the primary engine
                 # predicts, the nat-vent plan is computed from what the decisions read, the classification re-applied.
-                coordinator._last_predicted_indoor = predicted or []
-                await coordinator._refresh_control_prediction()
+                coordinator.predictions.last_predicted_indoor = predicted or []
+                await coordinator.predictions.refresh_control_prediction()
                 coordinator.window_advice.compute_plan()
                 plan = coordinator.window_advice.plan or {}
                 await engine.apply_classification(
                     engine._current_classification,
-                    predicted_indoor=coordinator.control_predicted_indoor(),
+                    predicted_indoor=coordinator.predictions.control_predicted_indoor(),
                     indoor_temp=float(indoor_f) if indoor_f is not None else None,
                     nat_vent_cutoff=plan.get("nat_vent_cutoff"),
                     nat_vent_cutoff_already_reached=bool(plan.get("nat_vent_cutoff_already_reached", False)),

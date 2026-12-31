@@ -24,6 +24,7 @@ from custom_components.climate_advisor.cycle_recording_live import CycleRecordin
 from custom_components.climate_advisor.observations_live import (
     REJECTION_LOG_CAP,  # noqa: E402
 )
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.thermostat_profile_live import ThermostatProfileLive
 
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
@@ -97,9 +98,10 @@ class TestDecisionRates:
     _V4 = {"k_passive": -0.034, "k_active_heat": 4.52, "k_active_cool": -5.0, "confidence": "low"}
 
     def _rows(self, monkeypatch, *, primary: str, ready: bool) -> dict:
-        coord = SimpleNamespace(config={"primary_engine": primary, "temp_unit": "fahrenheit"}, _thermal_model=self._V3)
+        coord = SimpleNamespace(config={"primary_engine": primary, "temp_unit": "fahrenheit"})
         coord.sources = SimpleNamespace(router=None)  # one thermostat
-        coord.control_thermal_model = lambda base: ClimateAdvisorCoordinator.control_thermal_model(coord, base)
+        coord.predictions = PredictionsLive(coord)
+        coord.predictions.thermal_model = self._V3
         # Issue #1512: decision_rates_summary also appends the cycle model's rows (real method, no learning on the stub)
         coord.cycles = CycleRecordingLive(coord)
         coord.thermostat = ThermostatProfileLive(coord)
@@ -107,7 +109,7 @@ class TestDecisionRates:
         v4 = prediction_engines.ENGINES["v4"]
         monkeypatch.setattr(v4, "state_of", lambda source: {})
         monkeypatch.setattr(v4, "control_model", lambda state, base: {**dict(base or {}), **self._V4})
-        rows = ClimateAdvisorCoordinator.decision_rates_summary(coord)
+        rows = coord.predictions.decision_rates_summary()
         return {r["key"]: (r["value"], r["source"]) for r in rows}
 
     def test_the_coarse_sensor_notice_names_the_engine_actually_in_control(self, monkeypatch):

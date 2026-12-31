@@ -751,7 +751,12 @@ def test_chart_activity_never_shows_cooling_on_a_heat_only_zone():
         coord.weather.hourly = [
             {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 98.0} for h in range(1, 30)
         ]
-        coord._thermal_model = {"confidence": "high", "k_passive": -0.2, "k_active_heat": 2.0, "k_active_cool": -3.0}
+        coord.predictions.thermal_model = {
+            "confidence": "high",
+            "k_passive": -0.2,
+            "k_active_heat": 2.0,
+            "k_active_cool": -3.0,
+        }
         data = coord.chart.get_chart_data("24h")
     modes = {e.get("hvac_mode") for e in data.get("predicted_activity") or []}
     assert data["predicted_activity"], "no forward activity to judge"
@@ -946,7 +951,7 @@ class TestReviewCurrentHour:
                 {"datetime": (NOW + timedelta(minutes=30 + 60 * h)).isoformat(), "temperature": 98.0}
                 for h in range(0, 30)
             ]
-            coord._thermal_model = {
+            coord.predictions.thermal_model = {
                 "confidence": "high",
                 "k_passive": -0.2,
                 "k_active_heat": 2.0,

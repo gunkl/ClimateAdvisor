@@ -8,7 +8,7 @@
 
 | Question | Short answer (≤2 sentences) | → Full answer |
 |---|---|---|
-| Is v3 still the model that drives the house (0.9.4)? | Only when it is the zone's PRIMARY prediction engine (Settings -> Prediction engine; the default is v4). v3's learned observations (the learning database, swing, solar phase, vent rates) are always collected and stay the inputs every engine's control model is laid over; its own curve (`_last_predicted_indoor`) and 4 h `pred_archive` are built only while v3 is the primary or comparison engine. With v4 primary the rate decisions read v4's scalars over this model, or blanked "not learned yet" values, never v3's rates. v3's curve follows the same planned-window rule as v4, including tomorrow's planned period (`window_span.py`, `tomorrow_window=`, Issue #1391). | [Prediction Engines Spec](prediction-engines-spec.md), [08 §5b-i](08-COMPUTATION-REFERENCE.md#5b-i-which-prediction-engine-feeds-each-decision-issue-1230-r6b) |
+| Is v3 still the model that drives the house (0.9.4)? | Only when it is the zone's PRIMARY prediction engine (Settings -> Prediction engine; the default is v4). v3's learned observations (the learning database, swing, solar phase, vent rates) are always collected and stay the inputs every engine's control model is laid over; its own curve (`last_predicted_indoor`) and 4 h `pred_archive` are built only while v3 is the primary or comparison engine. With v4 primary the rate decisions read v4's scalars over this model, or blanked "not learned yet" values, never v3's rates. v3's curve follows the same planned-window rule as v4, including tomorrow's planned period (`window_span.py`, `tomorrow_window=`, Issue #1391). | [Prediction Engines Spec](prediction-engines-spec.md), [08 §5b-i](08-COMPUTATION-REFERENCE.md#5b-i-which-prediction-engine-feeds-each-decision-issue-1230-r6b) |
 | What triggers a `passive_decay` observation and what does it measure? | Starts when HVAC off, fan off, windows closed, and `\|T_indoor − T_outdoor\| ≥ 3°F`; measures `k_passive` (envelope decay rate, hr⁻¹, always negative). Requires 30 samples minimum (long-window path) or 5 samples (rolling-window path). | [§Observation Types](#observation-types) |
 | Is there a gate bridge (`k_vent_window` standing in for `k_passive`)? | No. Removed in Issue #1512: the open-window rate is not the closed-house rate. Physics prediction needs a real closed-house `k_passive` (passive windows). The `k_passive_via_bridge` flag and its plumbing were removed in Issue #1512. | [§Gate Bridge (removed)](#gate-bridge-removed-in-issue-1512) |
 | How is a heating or cooling rate (`k_active`) learned? | By the pooled cycle model (Issues #1512, #1516, `cycle_model.fit_cycles`): all recent heating (or cooling) cycles are fitted together with a prior (typical house, or the home's stored rate weighted by its evidence), so the rate, the leak and the coast after the equipment stops are separated. A cycle counts only when the room moved at least three sensor steps; a whole-degree sensor therefore grades `low` and never `high`; old cycles give way only to newer ones (weight halves per 20 newer informative cycles, never with time alone; owner decision 2026-11-11). On a v3-primary zone decisions read `q`; on v4 the fit is shown beside v4's rate. | [§HVAC Types](#hvac-types-hvac_heat-hvac_cool) |
@@ -28,7 +28,7 @@
 | What happens to thermal learning while the indoor sensor is unavailable? | `_current_sample()` returns `None` (no fake `0.0`); event-driven samples are skipped (DEBUG), and an HVAC session that starts during the outage is not started and records an `indoor_unavailable` rejection (INFO `Thermal HVAC observation not started`). Operational interruption, not a quality failure (Issue #1035). | [Indoor-sensor outage handling](#indoor-sensor-outage-handling-issue-1035) |
 | What rejection codes indicate normal operation vs. pipeline failure for HVAC obs types? | Operational (normal): `new_session_started`, `fan_activated`, `hvac_mode_switch`, `indoor_unavailable`, `cycle_gap_restart`, `cycle_thermostat_unavailable`. Quality (worth a look when frequent): `cycle_too_short`, `cycle_signal_below_resolution` (expected on whole-degree sensors), `cycle_excluded_window_fan`, `cycle_setpoint_change`, `ols_bounds`. `hvac_run_too_short`, `hvac_signal_below_resolution`, `no_k_passive` are historical (retired per-run estimator) and only age out of stored history. | [§Known Rejection Patterns](#known-rejection-patterns) |
 
-**Data sources for fitting (Issue #1230 R0, 0.9.1):** the chart_log fits below read `indoor`/`outdoor` per row. Rows written from 0.9.1 also carry `indoor_sensors` (`{entity_id: °F | null}` for every configured indoor sensor, independent of the sleep window; also the way to recover `indoor_primary` between `hvac_action_change` rows) - see [Chart Log Spec](chart-log-spec.md#indoor-sensors-field-issue-1230-r0). What the hourly weather forecast said at each point in time (for scoring forecast error by lead time) is archived by [Forecast Archive Spec](forecast-archive-spec.md), read through `ForecastArchive.get_snapshots()`. No fit in this spec reads either yet; they are R0 data foundations. **Prediction engine v4 (Issue #1230 R1):** a second, separate predictor ([Predictor v4 Spec](predictor-v4-spec.md)) trains on the same chart_log rows (and the forecast archive) and runs in shadow beside this model ([v4 Shadow Spec](v4-shadow-spec.md)). This spec's v3 model (`_build_predicted_indoor_future`, `_pred_archive`, chart `pred_indoor`) remains the ONLY decision model; no code in this spec reads v4, and v4 never writes `LearningState`.
+**Data sources for fitting (Issue #1230 R0, 0.9.1):** the chart_log fits below read `indoor`/`outdoor` per row. Rows written from 0.9.1 also carry `indoor_sensors` (`{entity_id: °F | null}` for every configured indoor sensor, independent of the sleep window; also the way to recover `indoor_primary` between `hvac_action_change` rows) - see [Chart Log Spec](chart-log-spec.md#indoor-sensors-field-issue-1230-r0). What the hourly weather forecast said at each point in time (for scoring forecast error by lead time) is archived by [Forecast Archive Spec](forecast-archive-spec.md), read through `ForecastArchive.get_snapshots()`. No fit in this spec reads either yet; they are R0 data foundations. **Prediction engine v4 (Issue #1230 R1):** a second, separate predictor ([Predictor v4 Spec](predictor-v4-spec.md)) trains on the same chart_log rows (and the forecast archive) and runs in shadow beside this model ([v4 Shadow Spec](v4-shadow-spec.md)). This spec's v3 model (`_build_predicted_indoor_future`, `pred_archive`, chart `pred_indoor`) remains the ONLY decision model; no code in this spec reads v4, and v4 never writes `LearningState`.
 
 ---
 
@@ -38,7 +38,7 @@
 - `learning.py` — OLS functions (`compute_k_passive`, `compute_k_passive_blocks`, `compute_k_passive_endpoint`, `compute_k_env_solar`, `compute_k_active`, `compute_k_active_single_point`, `compute_k_solar`), RK4 helpers (`_interp_outdoor`, `_integrate_indoor_rk4`), commit routing (`_commit_event_from_dict`), EWMA update (`_update_thermal_model_cache`), confidence grading (`_grade_passive_confidence`), model output (`get_thermal_model`, `record_thermal_observation`), solar phase learning (`update_solar_phase_offset`), engine visibility (`get_engine_status`)
 - `history_fits_live.py` (zone part `history_fits`) — the chart_log fits (`fit_passive`, `fit_windows`, `fit_fan`, `fit_ventilator`, `fit_solar_phase`, `fit_solar_phase_ac`) and their one-time backfill flags; `history_fits.py` — their pure rules (`ventilation_row_states`, `select_estimator`, `passive_endpoint_estimate`, `vent_endpoint_estimate` (renamed from `_ventilated_endpoint_estimate`), `estimate_solar_phase_offset`)
 - `observations_live.py` (zone part `observations`) — observation orchestration (`sample`, `start_hvac`, `_start_decay`, `end_hvac`, `_evaluate_rolling_window`, `_commit_rolling_window`, `_commit_if_sufficient`, `abandon`, `_commit`, `_evaluate_vent_split`)
-- `coordinator.py` — ODE prediction (`_build_predicted_indoor_future`, `_simulate_indoor_physics`, `_simulate_indoor_physics_v3`), solar factor (`_solar_factor`)
+- `indoor_prediction.py` — ODE prediction (`_build_predicted_indoor_future`, `_simulate_indoor_physics`, `_simulate_indoor_physics_v3`), solar factor (`_solar_factor`)
 - `cycle_model.py` (pure fit), `cycle_recorder.py` (pure state machine), `cycle_store.py` (`climate_advisor_cycles.json`) — the pooled heating/cooling cycle model (Issues #1512/#1516)
 
 **Issue #587 (k_vent/fan_only_decay retirement + vent split), and the two accompanying calculation-defect fixes, landed together** — see [§k_vent / fan_only_decay retirement](#k_vent--fan_only_decay-retirement-issue-587) for the combined summary. Tracking issues: [#587](https://github.com/gunkl/ClimateAdvisor/issues/587) (structural split), [#851](https://github.com/gunkl/ClimateAdvisor/issues/851) (endpoint estimator time-varying-outdoor bias), [#852](https://github.com/gunkl/ClimateAdvisor/issues/852) (solar_gain conduction attribution). Known-gap follow-ups filed alongside, not fixed in this round: [#853](https://github.com/gunkl/ClimateAdvisor/issues/853) (vent-observation sensor-causality gap), [#854](https://github.com/gunkl/ClimateAdvisor/issues/854) (post-deploy monitoring).
@@ -82,11 +82,11 @@
 | `_commit_if_sufficient` | observations_live.py | — |
 | `_evaluate_rolling_window` | observations_live.py | — |
 | `_commit_rolling_window` | observations_live.py | — |
-| `_simulate_indoor_physics` | coordinator.py | 16674 |
+| `_simulate_indoor_physics` | indoor_prediction.py | — |
 | `estimate_solar_phase_offset` | history_fits.py | — |
-| `_simulate_indoor_physics_v3` | coordinator.py | 16923 |
-| `_build_predicted_indoor_future` | coordinator.py | 17369 |
-| `_solar_factor` | coordinator.py | 16736 |
+| `_simulate_indoor_physics_v3` | indoor_prediction.py | — |
+| `_build_predicted_indoor_future` | indoor_prediction.py | — |
+| `_solar_factor` | indoor_prediction.py | — |
 
 Line numbers shifted substantially from the pre-#587 table (coordinator.py grew ~2000 lines across this and other intervening changes) — re-verify with grep rather than trusting a cached line number if this table goes stale again.
 
@@ -615,7 +615,7 @@ This is a real, intentional behavior change: houses that previously got confiden
 
 ### Forecast-ODE scope boundary — k_vent_fan is learned/displayed but not wired into per-hour forecast selection
 
-`k_vent_fan` is learned (via `vent_fan_decay` observations) and displayed (dashboard, `get_thermal_model()`, engine diagnostics) exactly like `k_vent_window`. However, `_build_predicted_indoor_future()`'s per-hour selection logic is **unchanged** from before Issue #587: window-open forecast hours still substitute `k_vent_window` only (`_k_passive_for_hour = _k_vent_window if (_hour_windows_open and not _k_passive_via_bridge) else _k_passive`, `coordinator.py` ~L10647-10650). `k_vent_fan` has no equivalent per-hour substitution slot.
+`k_vent_fan` is learned (via `vent_fan_decay` observations) and displayed (dashboard, `get_thermal_model()`, engine diagnostics) exactly like `k_vent_window`. However, `_build_predicted_indoor_future()`'s per-hour selection logic is **unchanged** from before Issue #587: window-open forecast hours still substitute `k_vent_window` only (`_k_passive_for_hour = _k_vent_window if (_hour_windows_open and not _k_passive_via_bridge) else _k_passive`, `indoor_prediction.py`). `k_vent_fan` has no equivalent per-hour substitution slot.
 
 **This is a deliberate scope boundary, not an oversight.** There is genuinely no forecast-time fan/WHF schedule to key a per-hour fan-active computation off — `classification`'s window fields are `window_open_time`/`window_close_time`/`windows_recommended` only; no fan/WHF-schedule field exists anywhere in the classification or config model. Retrofitting a forecast fan-schedule concept (predicting *when* the WHF will run, not just *that* it has run historically) is its own future "dedicated design pass," out of scope for #587. A regression test confirms `k_vent_fan`'s mere presence in the thermal model dict doesn't change any current forecast output — its only live consumers today are display surfaces, not the ODE.
 
@@ -745,7 +745,7 @@ Backfill flags renamed on upgrade (deliberate, not just additive — see [§k_ve
 
 ## Solar Factor
 
-**Scope:** `_solar_factor(local_hour, phase_offset_h)` in `coordinator.py`. Determines how much solar gain to add to the ODE at a given local hour. Used by `_simulate_indoor_physics_v3`, `_build_predicted_indoor_future`, ventilated-decay sample injection, and the `solar_gain` observation trigger.
+**Scope:** `_solar_factor(local_hour, phase_offset_h)` in `indoor_prediction.py`. Determines how much solar gain to add to the ODE at a given local hour. Used by `_simulate_indoor_physics_v3`, `_build_predicted_indoor_future`, ventilated-decay sample injection, and the `solar_gain` observation trigger.
 
 ### Signature
 
@@ -803,12 +803,12 @@ This is the scientific proof for test `test_peak_at_15_with_offset_two` (and all
 All existing `_solar_factor(hour)` calls must be updated to pass `phase_offset_h`. The coordinator reads the offset once per prediction cycle:
 
 ```python
-_phase_offset = self._solar_phase_offset  # float; updated each _async_update_data
+_phase_offset = self.predictions.solar_phase_offset  # float; updated each _async_update_data
 # … per-hour loop:
 sf = _solar_factor(h, _phase_offset)
 ```
 
-`self._solar_phase_offset` is an instance attribute initialised to `THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT` and refreshed from `get_thermal_model()["solar_phase_offset_h"]` on each coordinator update cycle.
+`self.predictions.solar_phase_offset` is an instance attribute initialised to `THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT` and refreshed from `get_thermal_model()["solar_phase_offset_h"]` on each coordinator update cycle.
 
 ### Invariants
 

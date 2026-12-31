@@ -423,7 +423,7 @@ class TestCoordinatorPlanCacheReadsTheArmedCeiling:
             "primary_engine": "v3",
         }
         coord._current_classification = _fc_classification(hvac_mode="off")
-        coord._last_predicted_indoor = [
+        coord.predictions.last_predicted_indoor = [
             {"ts": (base + timedelta(hours=i)).isoformat(), "temp": t} for i, t in enumerate(temps)
         ]
         now_p, as_local_p = _patched_dt_util(_get_coordinator_module())

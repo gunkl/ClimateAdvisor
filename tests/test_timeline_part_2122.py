@@ -53,7 +53,7 @@ def test_every_surface_reads_the_same_plan(zone) -> None:
 def test_the_predicted_path_of_this_cycle_reaches_the_plan(zone) -> None:
     coord, scheduler = zone
     now = scheduler.now()
-    coord._last_predicted_indoor = [
+    coord.predictions.last_predicted_indoor = [
         {"ts": now.isoformat(), "temp": 69.0},
         {"ts": now.isoformat(), "temp": None},
         {"ts": "not a time", "temp": 70.0},

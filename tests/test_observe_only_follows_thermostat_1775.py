@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 from custom_components.climate_advisor import coordinator as coord_mod
-from custom_components.climate_advisor import v4_shadow
+from custom_components.climate_advisor import indoor_prediction, v4_shadow
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
@@ -135,7 +135,7 @@ def _v3(observed, model=_V3_MODEL):
     dtm = MagicMock()
     dtm.now.return_value = _V3_NOW
     dtm.as_local.side_effect = lambda dt: dt
-    with patch.object(coord_mod, "dt_util", dtm):
+    with patch.object(indoor_prediction, "dt_util", dtm):
         out = _build_predicted_indoor_future(
             entries,
             _V3_CONFIG,

@@ -284,7 +284,7 @@ During the Phase 5 migration (Issues #613-#731), a shadow `AutomationEngine` ins
 
 ## Coordinator Chart Helper Functions
 
-Pure module-level functions called by `get_chart_data()` to build the dashboard temperature forecast payload.
+Pure module-level functions behind the dashboard's temperature forecast and the decisions' curve: the target band in `target_band.py`, the outdoor curves in `outdoor_curve.py`, the indoor prediction in `indoor_prediction.py`. The zone's own predictions (what is learned, this cycle's curve, what was predicted before) are the part `predictions` (`predictions_live.py`).
 
 | Function | Role |
 |----------|------|

@@ -183,11 +183,11 @@ def _window_plan(monkeypatch, config: dict, day_type: str = "warm") -> dict:
     monkeypatch.setattr(zone_part, "_build_future_forecast_outdoor", lambda *_a: outdoor)
     coord = MagicMock()
     coord.config = config
-    coord._thermal_model = {}
+    coord.predictions.thermal_model = {}
     coord._current_classification = classification(day_type)
-    coord.control_predicted_indoor.return_value = curve
-    coord.control_house_stepper.return_value = None
-    coord.control_thermal_model.return_value = {}
+    coord.predictions.control_predicted_indoor.return_value = curve
+    coord.predictions.control_house_stepper.return_value = None
+    coord.predictions.control_thermal_model.return_value = {}
     part = window_advice_live.WindowAdviceLive(coord)
     part.compute_plan()
     return part.plan

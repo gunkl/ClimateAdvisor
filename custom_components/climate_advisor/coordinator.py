@@ -43,11 +43,9 @@ from . import (
     linked_group_live,  # Issue #1986
     linked_zones,  # Issue #1986
     log_capture,
-    prediction_engines,
     process_offload,
     self_measure,
 )
-from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
 from .ai_settings_sync import is_ai_configured
 from .arrival_window_live import ArrivalWindowLive
@@ -161,7 +159,6 @@ from .const import (
     DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS,
     DROPPED_CHANGE_RECHECK_S,
     ECONOMIZER_TEMP_DELTA,
-    ENGINE_V3,
     EVENT_LOG_CAP,
     EVENT_LOG_MAX_AGE_HOURS,
     FAN_MODE_BOTH,
@@ -177,17 +174,14 @@ from .const import (
     OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
     OCCUPANCY_TOGGLE_KEYS,
     OCCUPANCY_VACATION,
-    PRED_ARCHIVE_HORIZON_HOURS,
     REMOTE_OFFSET_CHECK_INTERVAL_S,
     TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     TEMP_SOURCE_WEATHER_SERVICE,
-    THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT,
     THERMOSTAT_SOURCE_SECOND,
     TREND_THRESHOLD_MODERATE,
     TREND_THRESHOLD_SIGNIFICANT,
-    V3_ARCHIVE_SAVE_MIN_INTERVAL_S,
     VERSION,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
@@ -229,7 +223,6 @@ from .hvac_action import (
     is_hvac_compressor_active,
     is_session_running,
 )
-from .indoor_prediction import _build_predicted_indoor_future, _solar_factor
 from .indoor_temp import (
     main_sensor_remote,
 )
@@ -248,9 +241,9 @@ from .nat_vent_cycling import NatVentBand, nat_vent_band
 from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .outdoor_air_live import OutdoorAirLive
-from .outdoor_curve import _build_future_forecast_outdoor
 from .override_confirm_split import ca_expected_mode
 from .peak_arrival import PeakArrival
+from .predictions_live import PredictionsLive
 from .readings_live import ReadingsLive
 from .recalibration_live import RecalibrationLive
 from .record_text import split_msg_fields
@@ -312,7 +305,6 @@ from .timeline_surfaces import (
     timeline_windows,
 )
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
-from .v4_archive import V3Archive
 from .v4_live import V4Live
 from .ventilation_signal import (
     VentilationRecommendation,
@@ -534,6 +526,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "cycles",
         "v4",
         "emitter",
+        "predictions",
         "recalibration",
         "learning_pause",
         "thermostat",
@@ -568,6 +561,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     cycles = PartSlot(CycleRecordingLive)  # Issues #1512 / #1516: heating and cooling runs, and the rates from them
     v4 = PartSlot(V4Live)  # Issue #1230: the Standard model: its files, nightly fit and forecasts
     emitter = PartSlot(EmitterLive)  # Issues #1775 / #1956: radiators and underfloor heating
+    predictions = PartSlot(PredictionsLive)  # Issues #137 / #1230: the predicted temperatures and their model
     recalibration = PartSlot(RecalibrationLive)  # Issue #1676: the thermostat reads falsely high after a shutdown
     learning_pause = PartSlot(LearningPauseLive)  # Issue #1545: may Climate Advisor learn now, and the switch for it
     thermostat = PartSlot(ThermostatProfileLive)  # Issues #1566-#1569: what this thermostat was seen to do
@@ -597,7 +591,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # Issue #1443: the coordinator is the single owner of the facts the engine's decisions read (it passes them in at
     # each decision call, see engine_facts and engine_inputs.decide; no engine copy). Class-level defaults so
     # object.__new__ stubs work.
-    _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
     # Loop-computed once per cycle; read (never recomputed) by the executor-thread chart path.
     _occupancy_restore_held_cache: bool = False
     # Issue #1102: shut-down latch. Set once, first thing in async_shutdown(); a dead
@@ -656,23 +649,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # async_restore_state() where it can be awaited via the executor.
         self.chart.open_file(Path(hass.config.config_dir), self._entry_id)
         self.weather.open_files(Path(hass.config.config_dir), self._entry_id)
-        # Issue #1492: what v3 said 1/4/12/24 h ahead, same first-write-wins format in its own file, so the live
-        # scorecard can compare v3 at every look-ahead. Written only while v3's curve is built; read by nothing that
-        # decides. load() is blocking -> async_restore_state().
-        self._v3_archive = V3Archive(Path(hass.config.config_dir), entry_id=self._entry_id)
-        self._v3_last_archive_save: float | None = None
+        self.predictions.open_files(Path(hass.config.config_dir), self._entry_id)
         self.v4.open_files(Path(hass.config.config_dir), self._entry_id)
         self.emitter.open_files(Path(hass.config.config_dir), self._entry_id)
         self.cycles.open_files(Path(hass.config.config_dir), self._entry_id)
-        # Issue #1230 R6b: the primary engine drives the decisions. ``_control_path`` is what they read as the predicted
-        # indoor curve (None = v3's own ``_last_predicted_indoor``, read live); ``_control_cyclers`` maps an engine id
-        # to its pre-decision cycle.
-        self._control_path: list[dict] | None = None
-        self._control_mode: str | None = None  # last logged: "defaults" | "<engine id>"
-        self._control_cyclers: dict[str, Any] = {
-            "v4": self.v4.control_cycle,
-            "emitter": self.emitter.control_cycle,
-        }
         self.timeline.enable()
         # Issue #1749: the Windows recommended entities' refresh callbacks (the tick and the planning steps call them)
         self._windows_reco_listeners: list[Callable[[], None]] = []
@@ -714,10 +694,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
         # Issue #1230 R6b: the engine reads the primary engine's thermal-model scalars through this live provider (it
         # never names an engine); None on a bare engine (headless tools) = its own ``_thermal_model``.
-        self.automation_engine._control_model_provider = self.control_thermal_model
+        self.automation_engine._control_model_provider = self.predictions.control_thermal_model
         self.automation_engine.set_bedtime_advice_provider(self.window_advice.bedtime_advice_holds_at)  # Issue #1876
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
-        self.automation_engine._control_stepper_provider = self.control_house_stepper
+        self.automation_engine._control_stepper_provider = self.predictions.control_house_stepper
         # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
         self.automation_engine.set_emitter_alpha_hooks(
             el.EmitterAlphaHooks(
@@ -820,9 +800,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Temperature history for dashboard chart (cleared at end of day)
         self._outdoor_temp_history: list[tuple[str, float]] = []
         self._indoor_temp_history: list[tuple[str, float]] = []
-        self._thermal_model: dict = {}
-        self._last_predicted_indoor: list[dict] = []
-        self._pred_archive: dict[int, float] = {}
 
         # Observe-only mode: when disabled, automation still runs but skips actions
         self._automation_enabled: bool = True
@@ -838,8 +815,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.automation_engine.welcome_zone_name = self._welcome_zone_name
         with contextlib.suppress(Exception):
             self.readings.companion_temp_sensors()  # resolve the candidates now so the first reading already knows them
-        # Solar phase offset (Issue #147)
-        self._solar_phase_offset: float = THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
 
         # GitHub issues cache — separate TTL for open vs closed issues
         self._github_open_cache: list[dict] | None = None
@@ -1888,10 +1863,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #543: chart_log.load() does blocking file I/O — offload to executor.
         await self.chart.async_load()
         await self.weather.async_load()  # Issue #1230 R0: never raises (corrupt/missing file -> empty archive)
-        # getattr: partially built coordinators (tests via __new__) have no archive. Kept in the self.<attr>.<method>
-        # shape so the tests/test_executor_offload.py AST guard still sees it.
-        if getattr(self, "_v3_archive", None) is not None:  # Issue #1492: same contract (load() never raises)
-            await self._executor_job(self._v3_archive.load)
+        await self.predictions.async_load()  # Issue #1492: same contract
         await self.cycles.async_load()  # Issue #1512: same contract
         await self.v4.async_load()  # Issue #1230 R1: same contract
         await self.emitter.async_load()  # Issue #1775: a no-op for a forced-air zone
@@ -2061,19 +2033,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Grace state is cleared by restore_state() (clean-slate design, Issue #282).
         # The coordinator does not reschedule grace timers on restart.
 
-        # Prediction archive (Issue #1359): time-stamped (epoch keys) and self-expiring, so restored on any
-        # restart. Entries older than the 7-day expiry used in the update cycle are dropped.
-        raw_archive = None if unit_changed else state.get("pred_archive")
+        # Prediction archive (Issue #1359): restored on any restart, except one that changed the temperature unit.
         with _restored_part("prediction archive"):
-            if isinstance(raw_archive, dict):
-                restored: dict[int, float] = {}
-                for k, v in raw_archive.items():
-                    try:
-                        restored[int(k)] = float(v)
-                    except ValueError, TypeError:
-                        continue
-                _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
-                self._pred_archive = {k: v for k, v in restored.items() if k >= _archive_expire_cutoff}
+            self.predictions.restore_archive(None if unit_changed else state.get("pred_archive"))
 
         # Issue #1015: emitted after the event-log restore above (which replaces the
         # in-memory buffer) so the event survives into the persisted log.
@@ -2283,7 +2245,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "occupancy_mode": self._occupancy_mode,
             "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
             "ai_stats": self.ai_client.get_persistent_stats() if self.ai_client else {},
-            "pred_archive": {str(k): v for k, v in self._pred_archive.items()},
+            "pred_archive": self.predictions.archive_to_state(),
             "hvac_action_report": self.thermostat.reports_to_state(),
             "thermostat_profiles": self.thermostat.profiles_to_state(),  # Issues #1566-#1568
             # Issue #1587: today's comfort minutes per room. Additive; older versions ignore it.
@@ -2616,7 +2578,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self,
             self.automation_engine.apply_classification,
             self._current_classification,
-            predicted_indoor=self.control_predicted_indoor(),
+            predicted_indoor=self.predictions.control_predicted_indoor(),
             indoor_temp=self.readings.indoor_temp(),
             tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
             nat_vent_cutoff=self.window_advice.cutoff,
@@ -3222,7 +3184,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self,
                 engine.comfort_family_temperature_check,
                 indoor,
-                predicted_indoor=self.control_predicted_indoor(),
+                predicted_indoor=self.predictions.control_predicted_indoor(),
             )
         await self.async_request_refresh()
 
@@ -3338,31 +3300,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     },
                 )
 
-    def _refresh_thermal_model_cache(self) -> None:
-        """Refresh the engine's thermal model from the last outdoor reading (30-min cycle; no weather fetch, #1337)."""
-        # Refresh the thermal model on every 30-min cycle, not just at the daily
-        # briefing. get_thermal_model() is a pure computation (no I/O), so calling it
-        # 48×/day is negligible. Refreshing here:
-        #   1. Restores the model after HA restart (daily briefing is the only other
-        #      writer, so _thermal_model is {} for the rest of the day after a restart)
-        #   2. Keeps thermal_equilibrium_f current as outdoor_temp and solar_factor
-        #      change through the day (6 AM conditions are wrong by afternoon)
-        #   3. Applies mid-day observation commits to same-day automation decisions
-        if self.config.get("learning_enabled", True) and self.automation_engine:
-            self._thermal_model = self.learning.get_thermal_model(
-                outdoor_temp_f=self._last_outdoor_temp,
-                solar_factor=_solar_factor(dt_util.now().hour),
-            )
-            self._solar_phase_offset = (
-                self._thermal_model.get("solar_phase_offset_h") or THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
-            )
-            _LOGGER.debug(
-                "thermal model refreshed (30-min cycle): confidence=%s k_passive=%s solar_phase_offset=%.1f",
-                self._thermal_model.get("confidence", "none"),
-                self._thermal_model.get("k_passive"),
-                self._solar_phase_offset,
-            )
-
     async def _run_weather_independent_cycle(self) -> None:
         """The 30-minute cycle's work that needs no forecast, for a cycle with none at all (Issue #1337).
 
@@ -3381,7 +3318,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # getattr: several tests build the coordinator via object.__new__ (bypassing __init__).
         if getattr(self, "_startup_timer_fired", False) is True and getattr(self, "_startup_coalesce_active", False):
             await self._do_startup_coalesce()
-        self._refresh_thermal_model_cache()
+        self.predictions.refresh_thermal_model()
         if c is not None:
             self.tou.resolve()
             self._resolve_target_band_schedule()
@@ -3475,7 +3412,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self,
                 self.automation_engine.apply_classification,
                 c,
-                predicted_indoor=self.control_predicted_indoor(),
+                predicted_indoor=self.predictions.control_predicted_indoor(),
                 indoor_temp=indoor_temp,
                 nat_vent_cutoff=self.window_advice.cutoff,
                 nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
@@ -3779,7 +3716,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1598: the cycle no longer recomputes ``_thermal_factors`` here. Nothing has read them since #132
         # removed their last consumer, and the recompute scanned the whole chart log on the event loop every cycle.
 
-        self._expire_old_predictions()
+        self.predictions.expire_old()
         await self._async_run_shadow_models()
 
         # Issue #1983: a held backup thermostat may have to start (never raises; no-op without holds)
@@ -3829,7 +3766,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # on the same cycle when a fresh install runs both blocks back-to-back.
         self.history_fits.daily_solar_fit()
 
-        self._refresh_thermal_model_cache()
+        self.predictions.refresh_thermal_model()
 
         # Issue #786: resolve TOU schedule state before the ODE prediction executor
         # call below, which computes its own internal band (see
@@ -3840,12 +3777,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # band instead of falling through to its own divergent internal recompute.
         self._resolve_target_band_schedule()
 
-        await self._async_predict_with_v3()
+        await self.predictions.async_predict_with_v3()
         # Issue #1230 R6b: the primary engine's own prediction, computed now (before any decision this cycle).
-        await self._refresh_control_prediction()
+        await self.predictions.refresh_control_prediction()
         self.window_advice.compute_plan()
 
-        await self._async_archive_predictions()
+        await self.predictions.async_archive()
 
         self._check_stuck_grace()
 
@@ -3925,52 +3862,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("[coalesce-diag] after _do_startup_coalesce()")
         return already_classified
 
-    async def _async_predict_with_v3(self) -> None:
-        """The indoor temperature ahead by the v3 model, for the ceiling guard and the chart."""
-        # Compute and cache ODE prediction for ceiling guard + chart reuse.
-        # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
-        # Issue #1230 R6 (X5): v3's modelled curve (and its archive below) exist only while v3 is the primary or
-        # the shadow; with v4 primary and no v3 comparison nothing reads it and nothing may act on it.
-        if self._v3_curve_wanted():
-            self._last_predicted_indoor = await self._executor_job(
-                functools.partial(
-                    _build_predicted_indoor_future,
-                    self.weather.hourly,
-                    self.config,
-                    dt_util.now(),
-                    current_indoor_temp=self.readings.indoor_temp(),
-                    thermal_model=self._thermal_model if self.automation_engine else {},
-                    occupancy_mode=self._occupancy_mode,
-                    classification=self._current_classification,
-                    band_schedule=self._target_band_schedule,
-                    tou_precondition_window=self.tou.bank_window(),
-                    zone_service=_zone_service_of(self),
-                    ventilation=self._ventilation_forecast(),  # Issue #1914
-                )
-            )
-        else:
-            self._last_predicted_indoor = []
-        _LOGGER.debug(
-            "Caching predicted indoor curve: %d points, [0]=%s",
-            len(self._last_predicted_indoor),
-            f"{self._last_predicted_indoor[0]['temp']:.1f}°F" if self._last_predicted_indoor else "none",
-        )
-
-    async def _async_archive_predictions(self) -> None:
-        """Keep what was predicted, to compare with what the house does."""
-        # Populate first-write-wins prediction archive (PRED_ARCHIVE_HORIZON_HOURS lookahead).
-        # setdefault ensures the earliest (most advance) prediction is kept per 30-min slot.
-        _archive_cutoff = instant_after(PRED_ARCHIVE_HORIZON_HOURS * 3600)
-        for _ae in self._last_predicted_indoor:
-            try:
-                _ae_dt = datetime.fromisoformat(_ae["ts"])
-            except ValueError, KeyError:
-                continue
-            if _ae_dt > _archive_cutoff:
-                break
-            self._pred_archive.setdefault(self._pred_archive_key(_ae_dt), _ae["temp"])
-        await self._record_v3_archive(dt_util.now())
-
     async def _async_apply_day_plan(self, *, already_classified: bool) -> None:
         """Bring the house in line with today's classification, unless the startup did or still will."""
         if already_classified:
@@ -3989,7 +3880,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self,
                 self.automation_engine.apply_classification,
                 self._current_classification,
-                predicted_indoor=self.control_predicted_indoor(),
+                predicted_indoor=self.predictions.control_predicted_indoor(),
                 indoor_temp=self.readings.indoor_temp(),
                 tou_bank_owns_setpoint=self.tou.bank_owns_setpoint(),
                 nat_vent_cutoff=self.window_advice.cutoff,
@@ -4272,12 +4163,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         }
         return result
 
-    def _expire_old_predictions(self) -> None:
-        """Forget archived predictions after a week."""
-        # Purge archive entries older than 7 days (bounded at ≤336 entries at 30-min resolution).
-        _archive_expire_cutoff = int((dt_util.now() - timedelta(days=7)).timestamp())
-        self._pred_archive = {k: v for k, v in self._pred_archive.items() if k >= _archive_expire_cutoff}
-
     async def _async_run_shadow_models(self) -> None:
         """Let the models predict and learn beside the cycle; none of them can break it."""
         # Issue #1230 R1: v4 predicts and archives its values. Runs after the cycle's decisions and the chart row (it
@@ -4458,102 +4343,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """Persist the learning state off the event loop (for sync callbacks that cannot await)."""
         await self._executor_job(self.learning.save_state)
 
-    # ---- Issue #1914: mechanical ventilation (ERV / HRV) as an input; Climate Advisor never commands it ----
-
-    def _ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
-        """``(heat_recovery, outdoor_air)``, each 0..1, from the zone's ventilation entities as they read now.
-
-        The one reading the chart columns, the learning, the forecast and the outdoor-air recommendation share
-        (``ventilation.ventilation_fractions``: recovery = ventilator on and outdoor-air mode not on; outdoor air =
-        outdoor-air entity on; both scaled by the level entity / 100 when readable; unknown or unavailable = 0).
-        ``now`` is accepted so callers can pass the cycle's time; the entities' current states are read. Never raises.
-        """
-        del now
-        hass = getattr(self, "hass", None)
-        states = getattr(hass, "states", None)
-        if states is None:
-            return 0.0, 0.0
-        return vent_input.ventilation_fractions(states.get, getattr(self, "config", None))
-
-    def planned_ventilation_hours(self, now: datetime | None = None) -> list[tuple[datetime, datetime]]:
-        """The periods the forecast expects outdoor-air (bypass) ventilation in: a sorted list of ``(start, end)``.
-
-        The single injection point for the outdoor-air plan: the recommendation's own periods
-        (``outdoor_air.recommended_ventilation_hours()``, when the zone has one), plus the hour now while outdoor-air
-        mode is on (the live state carries on for the current hour). Climate Advisor never commands the ventilator, so
-        nothing else is assumed.
-        """
-        local_now = dt_util.as_local(now or dt_util.now())
-        spans: list[tuple[datetime, datetime]] = []
-        recommended = getattr(getattr(self, "outdoor_air", None), "recommended_ventilation_hours", None)
-        if callable(recommended):
-            try:
-                spans.extend(
-                    (a, b)
-                    for a, b in (recommended() or [])
-                    if isinstance(a, datetime) and isinstance(b, datetime) and b > a
-                )
-            except Exception:  # noqa: BLE001 - the forecast falls back to the live state
-                _LOGGER.debug("ventilation: recommended periods read failed", exc_info=True)
-        if self._ventilation_fractions(local_now)[1] > 0.0:
-            start = vent_input.hour_start(local_now)
-            spans.append((start, start + timedelta(hours=1)))
-        return sorted(spans)
-
-    def _usual_recovery_hours(self, now: datetime) -> frozenset[int]:
-        """The heat-recovery usual daily pattern (``ventilation.usual_recovery_hours``), recomputed once an hour."""
-        key = vent_input.hour_start(now)
-        cached = getattr(self, "_vent_pattern_cache", None)
-        if isinstance(cached, tuple) and cached[0] == key:
-            return cast(frozenset, cached[1])
-        rows = list(getattr(self.chart.log, "_entries", None) or [])
-        try:
-            hours = vent_input.usual_recovery_hours(rows, now)
-        except Exception:  # noqa: BLE001 - a bad row never breaks the forecast
-            _LOGGER.debug("ventilation: usual pattern read failed", exc_info=True)
-            hours = frozenset()
-        self._vent_pattern_cache = (key, hours)
-        return hours
-
-    def _ventilation_forecast(self, now: datetime | None = None) -> vent_input.VentilationForecast | None:
-        """What the v3 forecast assumes about the ventilator (None when no ventilation entity is set).
-
-        Heat recovery: the usual daily pattern of the last 14 days; the hour now follows the live state. Outdoor air:
-        ``planned_ventilation_hours``. Built on the event loop (it reads states), read in the executor (immutable).
-        """
-        if not vent_input.ventilation_configured(getattr(self, "config", None)):
-            return None
-        local_now = dt_util.as_local(now or dt_util.now())
-        try:
-            recovery, outdoor_air = self._ventilation_fractions(local_now)
-            return vent_input.VentilationForecast(
-                recovery_hours=self._usual_recovery_hours(local_now),
-                outdoor_air_hours=vent_input.span_hours(self.planned_ventilation_hours(local_now)),
-                current_hour=vent_input.hour_start(local_now),
-                live_recovery=recovery,
-                live_outdoor_air=outdoor_air,
-            )
-        except Exception:  # noqa: BLE001 - the forecast falls back to the closed-house rate
-            _LOGGER.debug("ventilation: forecast plan failed", exc_info=True)
-            return None
-
-    def _ventilation_forecast_shares(
-        self, hours: Iterable[datetime], now: datetime | None = None
-    ) -> list[tuple[datetime, float, float]]:
-        """Expected ventilator shares per forecast hour (Issue #1914): ``[(local hour start, recovery, outdoor air)]``.
-
-        One entry per given hour, each share 0..1, from the same plan the v3 forecast uses
-        (``_ventilation_forecast``: the usual recovery pattern, ``planned_ventilation_hours`` and the live state for
-        the hour now). All zeros when no ventilation entity is set. Hour starts are timezone-aware local times.
-        """
-        plan = self._ventilation_forecast(now)
-        out: list[tuple[datetime, float, float]] = []
-        for h in hours:
-            start = vent_input.hour_start(dt_util.as_local(h))
-            recovery, outdoor_air = plan.shares_at(start) if plan is not None else (0.0, 0.0)
-            out.append((start, recovery, outdoor_air))
-        return out
-
     @cached_property
     def linked_group(self) -> LinkedGroupRunner:
         """The shared decision of a main zone and its rooms (Issue #1986); idle in a zone without rooms."""
@@ -4650,7 +4439,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             return linked_zones.forecast(
                 now=now,
                 reading_f=main.readings.indoor_reading().primary_value,
-                path=main.control_predicted_indoor(),
+                path=main.predictions.control_predicted_indoor(),
                 rows=self.chart.history.raw_entries(),
                 band=main._target_band_schedule,
                 can=main.families_now(),
@@ -4819,54 +4608,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             out.append("outdoor_air")
         return out
 
-    def _tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
-        """Tomorrow's planned window period ``(recommended, open, close)`` for the prediction engines' inputs (Issue
-        #1391: ``plan_days[1]``'s source, ``_tomorrow_classification_plan``), or None when unknown (windows closed)."""
-        try:
-            tm = self._tomorrow_classification_plan()
-            if tm is None:
-                return None
-            return (
-                bool(tm["windows_recommended"]),
-                _parse_time(tm["window_open_time"]) if tm["window_open_time"] else None,
-                _parse_time(tm["window_close_time"]) if tm["window_close_time"] else None,
-            )
-        except Exception:  # noqa: BLE001 - optional context: tomorrow stays windows-closed
-            return None
-
-    async def _record_v3_archive(self, now: datetime) -> None:
-        """Archive v3's curve 1/4/12/24 h ahead (Issue #1492), first write wins; save at most hourly. Never raises.
-
-        Occupant view: the scorecard on the Prediction accuracy page compares v4 against v3 at each look-ahead; before
-        this only the 4 h value was kept, so v3's 1, 12 and 24 h cells could never fill in. Record-only: no decision
-        reads this archive. Nothing is written while v3's curve is not built (v3 neither primary nor shadow).
-        """
-        archive = getattr(self, "_v3_archive", None)
-        if archive is None or not self._last_predicted_indoor:
-            return
-        try:
-            curve: list[tuple[datetime, float]] = []
-            for entry in self._last_predicted_indoor:
-                try:
-                    curve.append((datetime.fromisoformat(entry["ts"]), float(entry["temp"])))
-                except KeyError, TypeError, ValueError:
-                    continue
-            if curve:
-                archive.record(now, {"_ca": curve}, "_ca")
-            mono = _monotonic()
-            last = self._v3_last_archive_save
-            if archive.dirty and (last is None or mono - last >= V3_ARCHIVE_SAVE_MIN_INTERVAL_S):
-                self._v3_last_archive_save = mono
-                await self._executor_job(self._v3_archive.save)
-        except Exception:  # noqa: BLE001 - record-only data must never break a coordinator cycle
-            _LOGGER.warning("v3 archive: could not record this cycle's curve", exc_info=True)
-
     async def _flush_prediction_files(self) -> None:
         """Write the prediction archives and model files once more on unload if they changed. Never raises."""
-        v3_archive = getattr(self, "_v3_archive", None)  # Issue #1492: v3's look-ahead archive, same once-more write
         try:
-            if v3_archive is not None and v3_archive.dirty and not await self._executor_job(self._v3_archive.save):
-                _LOGGER.warning("v3 archive: could not be written at shutdown; the last hour of v3 predictions is lost")
+            await self.predictions.async_flush()  # Issue #1492: v3's look-ahead archive
             await self.v4.flush()
         except Exception:  # noqa: BLE001 - shutdown must continue
             _LOGGER.warning("v4: could not flush on shutdown", exc_info=True)
@@ -4874,14 +4619,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if isinstance(self.source_learning, SourceLearningLive):
             await self.source_learning.async_flush()  # Issue #1546 (part 2): own try/except; no-op with one thermostat
 
-    # ------------------------------------------------------------------------------------------------------------
-    # Issue #1230 R6b: the PRIMARY prediction engine drives the prediction-dependent decisions.
-    #
-    # Occupant view: pre-heat/setback timing, the time-of-use bank's lead time, the nat-vent plan's close time and
-    # the ceiling guard's "turn the AC on ahead of the heat" all read the prediction engine chosen in Settings (v4 by
-    # default). While that engine has not finished learning your home they behave exactly as they do on a fresh
-    # install; they never borrow the other engine. The optional comparison (shadow) engine is never read here.
-    # ------------------------------------------------------------------------------------------------------------
     # ------------------------------------------------------------------
     # Issue #1443: the facts the engine's decisions read are passed IN at the decision call. The coordinator owns
     # them, computes one frozen snapshot at the call (engine_facts) and runs the engine call inside it
@@ -4915,307 +4652,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1872: the fresh classification's forecast highs (classified before startup coalescing runs).
             day_highs=_classification_day_highs(getattr(self, "_current_classification", None)),
         )
-
-    def control_house_stepper(self) -> Any:
-        """The primary engine's own house model for lead times (Issue #1517): an engine-neutral ``HouseStepper``, or
-        None on a v3 zone or while the primary is still learning (the leak-aware formula then applies). Never raises."""
-        if self.sources.router is None:
-            main = self._neighbour_forecast(dt_util.now())  # Issue #1986: None for a zone without a link
-            if main is None:
-                return prediction_engines.control_stepper(self, self.config)
-            return prediction_engines.control_stepper(self, self.config, near=main.at_hour)
-        # Issue #1546 (part 2): the shared house with the planning sources' own gains and after-heat
-        try:
-            planned = self.source_learning.planning_gains(prediction_engines.control_state(self, self.config))
-        except Exception:  # noqa: BLE001 - the formula then applies
-            _LOGGER.debug("Heat sources: planning stepper failed", exc_info=True)
-            planned = None
-        if planned is None:
-            return None
-        gains, tau = planned
-        return prediction_engines.control_stepper(self, self.config, gains=gains or None, heat_tau_e=tau)
-
-    def control_thermal_model(self, base: dict | None) -> dict | None:
-        """The thermal-model dict the RATE decisions read (``base`` = the v3 model the learning engine holds).
-
-        v3 primary: ``base`` itself. A usable primary: ``base`` with that engine's rate/confidence scalars laid over it.
-        No usable fit: ``base`` with them blanked (a home that has not finished learning). Live, per call, so a fit that
-        lands between cycles takes effect at the next decision. Never raises: a failure reads as "not learned"."""
-        try:
-            model: dict | None = prediction_engines.control_model(self, self.config, base)
-            # Issue #1546 (part 2): each mode's rates from the source it is planned from (one thermostat: unchanged)
-            return self.source_learning.overlay_rates(model) if self.sources.router is not None else model
-        except Exception:  # noqa: BLE001 - a decision never crashes on the engine layer; defaults apply
-            _LOGGER.debug("control_thermal_model failed", exc_info=True)
-            return {**dict(base or {}), **prediction_engines.CONTROL_BLANK_MODEL}
-
-    def decision_rates_summary(self) -> list[dict[str, Any]]:
-        """Debug tab: each rate the decisions read now, in the user's unit, and where it comes from.
-
-        ``source`` is the primary engine's id for the scalars it lays over the v3 model (``control_model`` with an
-        empty base returns exactly those), ``"v3"`` for a value the learning observations hold, ``"default"`` for a
-        rate blanked while the primary is still learning, ``"none"`` when nothing is learned yet. Never raises."""
-        try:
-            unit = self.config.get("temp_unit", "fahrenheit")
-            base = dict(self._thermal_model or {})
-            model = dict(self.control_thermal_model(dict(base)) or {})
-            engine = prediction_engines.primary_id(self.config)
-            ready = prediction_engines.control_ready(self, self.config)
-            v3 = engine == ENGINE_V3
-            own = set() if v3 or not ready else set(prediction_engines.control_model(self, self.config, {}) or {})
-            blank = set() if v3 or ready else set(prediction_engines.CONTROL_BLANK_MODEL)
-            rows: list[dict[str, Any]] = []
-            for key, kind in (
-                ("confidence", "grade"),
-                ("k_passive", "per_hour"),
-                ("k_active_heat", "rate"),
-                ("k_active_cool", "rate"),
-                ("k_solar", "rate"),
-                ("solar_phase_offset_h", "hours"),
-                ("k_vent_window", "per_hour"),
-                ("k_vent_fan", "per_hour"),
-            ):
-                raw = model.get(key)
-                value = display_delta(raw, unit, 3) if kind == "rate" and isinstance(raw, (int, float)) else raw
-                if key in own:
-                    source = engine
-                elif key in blank:
-                    source = "default"
-                elif raw is None or (key == "confidence" and raw == "none"):
-                    source = "none"
-                else:
-                    source = ENGINE_V3
-                rows.append({"key": key, "kind": kind, "value": value, "source": source})
-            # the notices name the rates the decisions actually use (display only): another primary engine's own while
-            # it is in control (ready); while it is still learning the blank default model (CONTROL_BLANK_MODEL), so
-            # the defaults; on a v3 zone v3's rates, which hold the cycle fit
-            in_control = engine if engine != ENGINE_V3 and ready else None
-            learning_engine = engine if engine != ENGINE_V3 and not ready else None
-            rows.extend(
-                self.cycles.model_rows(
-                    unit, decisions=in_control, fit_applied=engine == ENGINE_V3, engine_learning=learning_engine
-                )
-            )
-            # owner decision 2026-11-13: a thermostat that never reports heating/cooling is told so (display only)
-            no_report = self.thermostat.no_report_notice(in_control, learning_engine)
-            if no_report:
-                rows.append(
-                    {"key": "thermostat_reports", "kind": "notice", "source": "notice", "value": None, **no_report}
-                )
-            return rows
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("decision_rates_summary failed", exc_info=True)
-            return []
-
-    def control_predicted_indoor(self) -> list[dict] | None:
-        """The predicted indoor curve every decision reads (``predicted_indoor=``): the primary engine's, this cycle's.
-
-        ``_control_path`` is ``None`` while v3 is the primary: v3's own curve, ``_last_predicted_indoor``, read live.
-        Otherwise it is the primary's path (resampled to v3's hourly + 30-minute grid, in degrees F) or, while the
-        primary has no usable fit, the engine-agnostic no-model schedule estimate. Before the first refresh with another
-        engine primary there is no curve (``None``: the ceiling guard has nothing to judge) -- never v3's (Issue #1230
-        R6, X2)."""
-        path: list[dict] | None = getattr(self, "_control_path", None)
-        if path is not None:
-            return path
-        try:
-            primary_is_v3 = prediction_engines.primary_id(self.config) == ENGINE_V3
-        except Exception:  # noqa: BLE001
-            primary_is_v3 = True
-        last_predicted: list[dict] | None = getattr(self, "_last_predicted_indoor", None)
-        return last_predicted if primary_is_v3 else None
-
-    def _control_grid(self) -> list[datetime]:
-        """The timestamps a decision's curve is read on: the hourly forecast times plus each pair's midpoint (v3's)."""
-        hourly: list[datetime] = []
-        for entry in _build_future_forecast_outdoor(self.weather.hourly, None):
-            try:
-                hourly.append(datetime.fromisoformat(entry["ts"]))
-            except KeyError, ValueError:
-                continue
-        grid: list[datetime] = []
-        for i, t in enumerate(hourly):
-            grid.append(t)
-            if i + 1 < len(hourly):
-                grid.append(t + (hourly[i + 1] - t) / 2)
-        return grid
-
-    async def _build_no_model_path(self) -> list[dict]:
-        """The plain schedule estimate: ``_build_predicted_indoor_future`` with no model (v3's no-model path)."""
-        no_model_path: list[dict] = await self._executor_job(
-            functools.partial(
-                _build_predicted_indoor_future,
-                self.weather.hourly,
-                self.config,
-                dt_util.now(),
-                current_indoor_temp=self.readings.indoor_temp(),
-                thermal_model={},
-                occupancy_mode=self._occupancy_mode,
-                classification=self._current_classification,
-                band_schedule=self._target_band_schedule,
-                tou_precondition_window=self.tou.bank_window(),
-                zone_service=_zone_service_of(self),
-            )
-        )
-        return no_model_path
-
-    async def _refresh_control_prediction(self) -> None:
-        """Before the decisions of a cycle: bring the primary engine's path up to date (never raises).
-
-        Order matters (decisions read the result): v3's curve and the target band are already built; this runs the
-        primary's own pre-decision prediction, resamples it to the grid the decisions expect and stores it as
-        ``_control_path``. While the primary has no usable fit the path is the schedule estimate and the rate decisions
-        read the blanked model (``control_thermal_model``): today's "learning not finished" behaviour, logged once per
-        episode, never the other engine."""
-        try:
-            engine_id = prediction_engines.primary_id(self.config)
-            now = dt_util.now()
-            if engine_id == ENGINE_V3:
-                self._control_path = None
-                self._note_control_mode(engine_id, "")
-                return
-            ready = prediction_engines.control_ready(self, self.config)
-            path: list[dict] | None = None
-            if ready:
-                cycler = self._control_cyclers.get(engine_id)
-                if cycler is not None:
-                    await cycler()
-                pts = prediction_engines.control_path(self, self.config, now)
-                grid = self._control_grid()
-                if pts and grid:
-                    reading = self.readings.indoor_temp()
-                    anchor = (now, float(reading)) if reading is not None else None
-                    path = prediction_engines.resample_path(pts, grid, anchor)
-                elif not grid:
-                    path = []  # no forecast: no curve, exactly as the v3 curve is empty without one
-            if path is None:
-                # Not ready, or ready but nothing computed this cycle (reading missing, predict failed): the schedule
-                # estimate. With a usable model the rate decisions still read the engine's scalars.
-                path = await self._build_no_model_path()
-            self._control_path = path
-            self._note_control_mode(engine_id, "" if ready else "no usable fit")
-        except asyncio.CancelledError:
-            raise
-        except Exception:  # noqa: BLE001 - never crash the cycle
-            _LOGGER.warning("Primary prediction for decisions failed; using the schedule estimate", exc_info=True)
-            # Issue #1230 R6 (X2): the decisions never borrow the other engine. With v4 primary a failure in this
-            # step leaves the schedule estimate as the cycle's curve (and no curve at all if even that fails), never
-            # v3's modelled curve. ``None`` is v3's own curve and is only ever right while v3 is the primary.
-            try:
-                primary_is_v3 = prediction_engines.primary_id(self.config) == ENGINE_V3
-            except Exception:  # noqa: BLE001
-                primary_is_v3 = False
-            if primary_is_v3:
-                self._control_path = None
-            else:
-                try:
-                    self._control_path = await self._build_no_model_path()
-                except asyncio.CancelledError:
-                    raise
-                except Exception:  # noqa: BLE001
-                    _LOGGER.debug("schedule estimate for decisions failed; no curve this cycle", exc_info=True)
-                    self._control_path = []
-
-    def _note_control_mode(self, engine_id: str, reason: str) -> None:
-        """One INFO line per episode: decisions run on the primary engine, or on the learning-not-finished defaults."""
-        mode = engine_id if not reason else "defaults"
-        if mode == self._control_mode:
-            return
-        previous = self._control_mode
-        self._control_mode = mode
-        if mode == "defaults":
-            _LOGGER.info(
-                "Prediction engine %s has no usable fit yet (%s): pre-heat, the ceiling guard and the time-of-use "
-                "bank use their default behaviour until it has learned",
-                engine_id,
-                reason,
-            )
-        elif previous is None and engine_id == ENGINE_V3:
-            _LOGGER.debug("Decisions use prediction engine %s", engine_id)
-        else:
-            _LOGGER.info("Decisions now use prediction engine %s (was: %s)", engine_id, previous or "startup")
-
-    def primary_engine_id(self) -> str:
-        """The engine whose line is the DISPLAY's main prediction (Settings -> Prediction engine; default v4).
-
-        DISPLAY ONLY (Issue #1230): no decision path calls this; control uses v3 in 0.9.4
-        (``tests/test_v4_shadow_structural.py`` guards it). Never raises."""
-        try:
-            return prediction_engines.primary_id(self.config)
-        except Exception:  # noqa: BLE001 - display only
-            return "v4"
-
-    def shadow_engine_id(self) -> str:
-        """The optional comparison engine ("none" when unset or equal to the primary). Display only. Never raises."""
-        try:
-            return prediction_engines.shadow_id(self.config)
-        except Exception:  # noqa: BLE001 - display only
-            return "none"
-
-    def effective_engines(self) -> dict[str, str]:
-        """The engines in force, keyed by their setting name, for the read-only Settings view (Issue #1775): the stored
-        choice may be unavailable for this heating system or equal to the primary. Display only. Never raises."""
-        return {"primary_engine": self.primary_engine_id(), "shadow_engine": self.shadow_engine_id()}
-
-    def engine_running(self, engine_id: str) -> bool:
-        """True when ``engine_id`` is the primary or the shadow (at most two engines run, Issue #1230 O3).
-
-        An engine that is neither primary nor shadow is not fitted, predicted or archived (v3's learning observations
-        are inputs and always collected: ``prediction_engines.observations_running()``). Orchestration only: the
-        answer never reaches a decision. A broken config reads as "running" for v3 and the default for v4."""
-        try:
-            return prediction_engines.is_running(self.config, engine_id)
-        except Exception:  # noqa: BLE001 - display/orchestration only
-            return engine_id in ("v3", "v4")
-
-    def _v3_curve_wanted(self) -> bool:
-        """Whether v3's modelled curve and 4 h archive are built this cycle: only while v3 is the primary or the shadow
-        (Issue #1230 R6, X5). v3's learning observations are collected regardless. Orchestration only."""
-        return self.engine_running("v3")
-
-    def prediction_engines_payload(self) -> dict[str, Any]:
-        """The chart payload's engine block: primary/shadow, per-engine status, and the learning/fallback state.
-
-        Logs once per episode when the primary has no usable fit (the display shows the schedule estimate)."""
-        try:
-            out = prediction_engines.engine_state(self, self.config)
-        except Exception:  # noqa: BLE001 - display only
-            _LOGGER.debug("prediction engines payload failed", exc_info=True)
-            return {"primary": "v4", "shadow": "none", "engines": [], "primary_state": "ready", "fallback": False}
-        if out["fallback"]:
-            if not getattr(self, "_engine_fallback_logged", False):
-                self._engine_fallback_logged = True
-                _LOGGER.info(
-                    "Prediction engine %s has no usable fit yet: the display shows the schedule estimate, and "
-                    "pre-heat, the ceiling guard and the time-of-use bank use their default "
-                    "behaviour until it has learned (Issue #1398)",
-                    out["primary"],
-                )
-        else:
-            self._engine_fallback_logged = False
-        # Issue #1512: the pooled cycle model's fit beside the engines (source "cycle"); display only.
-        try:
-            cache = self.learning._state.thermal_model_cache
-            out["cycle_model"] = {
-                "source": "cycle",
-                "heat": dict(cache["cycle_fit_heat"])
-                if isinstance(cache, dict) and cache.get("cycle_fit_heat")
-                else None,
-                "cool": dict(cache["cycle_fit_cool"])
-                if isinstance(cache, dict) and cache.get("cycle_fit_cool")
-                else None,
-            }
-        except Exception:  # noqa: BLE001 - display only
-            out["cycle_model"] = {"source": "cycle", "heat": None, "cool": None}
-        return out
-
-    def prediction_refit_note(self) -> str:
-        """Issue #1529, for the AI investigator: the primary engine's last refit(s) came back unusable while its learned
-        model stays in use ("" otherwise). Read-only diagnostics; the engine block computes it. Never raises."""
-        try:
-            return str(self.prediction_engines_payload().get("refit_note") or "")
-        except Exception:  # noqa: BLE001 - diagnostics only
-            return ""
 
     async def _async_plan_day_for_briefing(self, now: datetime) -> DayClassification | None:
         """The planning step of a briefing send: classify the day, plan it and arm it as the regular cycle does.
@@ -5261,30 +4697,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Daily incremental solar phase re-fit (Issue #310/#312)
         self.history_fits.daily_solar_fit()
 
-        # Inject thermal model into automation engine for adaptive scheduling
-        if self.config.get("learning_enabled", True):
-            thermal_model = self.learning.get_thermal_model(
-                learning_health=self.observations.learning_health(),
-                # self._last_outdoor_temp: same reading forecast.current_outdoor_temp
-                # would give this cycle — set by _apply_outdoor_temp() above on a real
-                # fetch, or by the regular update cycle moments earlier when reusing.
-                outdoor_temp_f=self._last_outdoor_temp,
-                solar_factor=_solar_factor(now.hour),
-            )
-            self._thermal_model = thermal_model
-            self._solar_phase_offset = thermal_model.get("solar_phase_offset_h") or THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
-        else:
-            thermal_model = {}
-            self._thermal_model = {}
-        confidence = thermal_model.get("confidence", "none")
-        obs_count = thermal_model.get("observation_count_heat", 0) + thermal_model.get("observation_count_cool", 0)
-        _LOGGER.debug(
-            "Thermal model: confidence=%s observations=%d heat_rate=%s cool_rate=%s",
-            confidence,
-            obs_count,
-            thermal_model.get("heating_rate_f_per_hour"),
-            thermal_model.get("cooling_rate_f_per_hour"),
-        )
+        # The thermal model the decisions and the forecast below read
+        self.predictions.refresh_thermal_model_for_briefing(now)
         # Issue #786: refresh TOU schedule state before this executor call, same
         # ordering reason as the main update cycle (tou.resolve()'s
         # docstring) — this path recomputes classification/thermal_model locally above,
@@ -5296,38 +4710,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._resolve_target_band_schedule()
 
         # Update cached ODE prediction for ceiling guard.
-        # thermal_model is already computed from self.learning.get_thermal_model() above.
-        # Offloaded to executor — ODE integration + OLS math blocks the event loop otherwise.
-        if self._v3_curve_wanted():  # Issue #1230 R6 (X5): see the main cycle's build
-            self._last_predicted_indoor = await self._executor_job(
-                functools.partial(
-                    _build_predicted_indoor_future,
-                    self.weather.hourly,
-                    self.config,
-                    dt_util.now(),
-                    current_indoor_temp=self.readings.indoor_temp(),
-                    thermal_model=thermal_model,
-                    occupancy_mode=self._occupancy_mode,
-                    band_schedule=self._target_band_schedule,
-                    classification=classification,
-                    tou_precondition_window=self.tou.bank_window(),
-                    zone_service=_zone_service_of(self),
-                    ventilation=self._ventilation_forecast(),  # Issue #1914
-                )
-            )
-        else:
-            self._last_predicted_indoor = []
-        _LOGGER.debug(
-            "Caching predicted indoor curve (briefing): %d points",
-            len(self._last_predicted_indoor),
-        )
-        await self._refresh_control_prediction()
+        await self.predictions.async_predict_with_v3(briefing=True)
+        await self.predictions.refresh_control_prediction()
         self.window_advice.compute_plan()
         await decide(
             self,
             self.automation_engine.apply_classification,
             classification,
-            predicted_indoor=self.control_predicted_indoor(),
+            predicted_indoor=self.predictions.control_predicted_indoor(),
             indoor_temp=self.readings.indoor_temp(),
             nat_vent_cutoff=self.window_advice.cutoff,
             nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
@@ -5735,7 +5125,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         update_parts(self)  # the band below shows what they plan
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
-            self.control_thermal_model(self._thermal_model if self.automation_engine else None),
+            self.predictions.control_thermal_model(self.predictions.thermal_model if self.automation_engine else None),
         )
 
     def _target_band_lower_upper_now(self) -> tuple[float | None, float | None]:
@@ -5767,7 +5157,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if live_periods(getattr(self, "config", None)) is not None:
             # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
             now = dt_util.now()
-            model = self.control_thermal_model(self._thermal_model if self.automation_engine else None)
+            model = self.predictions.control_thermal_model(
+                self.predictions.thermal_model if self.automation_engine else None
+            )
             chosen = next(iter(self._build_target_band_for(now, model, [{"datetime": now.isoformat()}])), chosen)
         return chosen.get("lower"), chosen.get("upper")
 
@@ -6427,7 +5819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self,
             self.automation_engine.comfort_family_temperature_check,
             indoor,
-            predicted_indoor=self.control_predicted_indoor(),
+            predicted_indoor=self.predictions.control_predicted_indoor(),
         )
 
     async def _on_sleep_indoor_temp_changed(self, event: Event) -> None:
@@ -7466,7 +6858,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 self,
                 self.automation_engine.apply_classification,
                 classification,
-                predicted_indoor=self.control_predicted_indoor(),
+                predicted_indoor=self.predictions.control_predicted_indoor(),
                 indoor_temp=self.readings.indoor_temp(),
                 nat_vent_cutoff=self.window_advice.cutoff,
                 nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
@@ -7729,31 +7121,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if ok and self.outdoor_air.blocked():
             return False  # Issue #1867: outdoor air the user marked not suitable never helps either
         return ok
-
-    @staticmethod
-    def _pred_archive_key(dt: datetime) -> int:
-        """Return Unix timestamp floored to nearest 30-min boundary (UTC-safe)."""
-        ts = int(dt.timestamp())
-        return ts - (ts % 1800)
-
-    def _lookup_pred_archive(self, now_dt: datetime) -> float | None:
-        """Return first-written ODE prediction for this 30-min slot (None on cache miss)."""
-        return self._pred_archive.get(self._pred_archive_key(now_dt))
-
-    def _select_pred_indoor(self, now_dt: datetime) -> tuple[float | None, str]:
-        """Select the pred_indoor value for the chart-log 30-min poll plus its source label.
-
-        First-write-wins archive: pred_indoor reflects the ODE made ~4h ago ("archive").
-        Falls back to current ODE[0] only during warmup, the first 4h after restart/install
-        ("ode-warmup"). Returns (None, "none") when neither is available. Independent of
-        the current indoor reading (Issue #1039).
-        """
-        archived = self._lookup_pred_archive(now_dt)
-        if archived is not None:
-            return archived, "archive"
-        if self._last_predicted_indoor:
-            return self._last_predicted_indoor[0].get("temp"), "ode-warmup"
-        return None, "none"
 
     @property
     def current_classification(self) -> DayClassification | None:
@@ -8039,9 +7406,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1230 R6b: what runs the decisions this cycle (output only). "mode" is the engine id, or "defaults"
             # while the primary has no usable fit; "path_points" is the length of the curve the decisions read.
             "control_feed": {
-                "mode": getattr(self, "_control_mode", None),
-                "path_points": len(self.control_predicted_indoor() or []),
-                "own_path": getattr(self, "_control_path", None) is not None,
+                "mode": self.predictions.control_mode,
+                "path_points": len(self.predictions.control_predicted_indoor() or []),
+                "own_path": self.predictions.control_path is not None,
             },
             # Issue #1230 R3a: the operation timeline (shadow, debug only: nothing reads it for a decision or display).
             "operation_timeline": self.timeline.debug(),

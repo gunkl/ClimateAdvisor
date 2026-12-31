@@ -40,7 +40,7 @@ command for free. This module therefore only ever needs to decide when to *start
 pre-conditioning — there is no ``COASTING`` state to model.
 
 **Midnight/day-of-week resolution.** ``_compute_target_band_schedule()``
-(``coordinator.py``) already solves midnight wraparound for a single wake/sleep pair via
+(``target_band.py``) already solves midnight wraparound for a single wake/sleep pair via
 an ``h_n = h + 24 if (night_owl and h < wake_h) else h`` numeric shift — but that idiom
 alone is insufficient once day-of-week is added: shifting the hour by +24 silently
 attributes the post-midnight portion to *whatever calendar day "now" is*, which is wrong
@@ -355,7 +355,7 @@ class TOUPhaseResolution:
     ``now`` sits inside ``[precondition_start, schedule_start)``). The other fields are
     populated whenever a qualifying upcoming ``high`` schedule was found within the
     lookahead window, REGARDLESS of ``phase`` — a caller rendering a chart's future band
-    (coordinator.py's ``_compute_target_band_schedule()``) needs the full window shape for
+    (target_band.py's ``_compute_target_band_schedule()``) needs the full window shape for
     timestamps that aren't "now", not just the current instant's act-or-not answer."""
 
     phase: TOUPhase

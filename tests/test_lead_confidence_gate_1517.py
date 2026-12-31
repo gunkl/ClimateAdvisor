@@ -220,14 +220,14 @@ class TestCoordinatorPassesTheDecisionsConfidence:
     def test_plan_gets_the_grade_the_decisions_see(self):
         stub = MagicMock()
         stub._current_classification = MagicMock(day_type="hot", window_opportunity_morning_start=None)
-        stub.control_predicted_indoor.return_value = [{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}]
-        stub.control_house_stepper.return_value = None
-        stub.control_thermal_model.return_value = {
+        stub.predictions.control_predicted_indoor.return_value = [{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}]
+        stub.predictions.control_house_stepper.return_value = None
+        stub.predictions.control_thermal_model.return_value = {
             "k_active_cool": -3.2,
             "k_passive": -0.05,
             "confidence_k_passive": "low",
         }
-        stub._thermal_model = {}
+        stub.predictions.thermal_model = {}
         stub.weather.hourly = []
         stub.config = {"comfort_cool": 76, "comfort_heat": 68}
         part = window_advice_live.WindowAdviceLive(stub)

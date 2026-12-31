@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
 from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
-from .const import ENGINE_EMITTER, THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT
+from .const import ENGINE_EMITTER
 from .engine_inputs import decide, decide_sync
 from .indoor_prediction import _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
@@ -336,7 +336,7 @@ class ZoneHost:
 
     def forecast_model(self) -> Mapping[str, Any] | None:
         """The learned house model the indoor forecast uses now; None before the first usable fit."""
-        emitter = self._c.primary_engine_id() == ENGINE_EMITTER
+        emitter = self._c.predictions.primary_engine_id() == ENGINE_EMITTER
         return self._c.emitter.model if emitter else self._c.v4.model
 
     @property
@@ -360,14 +360,14 @@ class ZoneHost:
 
     def predicted_indoor(self) -> list[dict[str, Any]] | None:
         """The predicted indoor curve every decision of this cycle reads."""
-        return self._c.control_predicted_indoor()
+        return self._c.predictions.control_predicted_indoor()
 
     def learned_model(self) -> dict[str, Any] | None:
         """The learned rates that lead times may use now."""
-        return self._c.control_thermal_model(self._c._thermal_model)
+        return self._c.predictions.control_thermal_model(self._c.predictions.thermal_model)
 
     def house_stepper(self) -> Any:
-        return self._c.control_house_stepper()
+        return self._c.predictions.control_house_stepper()
 
     # ---- learning ----
 
@@ -403,7 +403,7 @@ class ZoneHost:
     def primary_rates(self) -> dict[str, Any] | None:
         """The main source's learned rates alone, before another source is planned from."""
         rates: dict[str, Any] | None = prediction_engines.control_model(
-            self._c, self._c.config, dict(self._c._thermal_model or {})
+            self._c, self._c.config, dict(self._c.predictions.thermal_model or {})
         )
         return rates
 
@@ -432,11 +432,11 @@ class ZoneHost:
 
     def ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
         """How much the mechanical ventilator runs now: with heat recovery, and bringing outdoor air in (0 to 1)."""
-        return self._c._ventilation_fractions(now)
+        return self._c.outdoor_air.ventilation_fractions(now)
 
     def sun_strength(self, local_hour: int) -> float:
         """How strongly the sun warms the house at this hour (0 to 1), with the delay learned for it."""
-        return _solar_factor(local_hour, getattr(self._c, "_solar_phase_offset", THERMAL_SOLAR_PHASE_OFFSET_H_DEFAULT))
+        return _solar_factor(local_hour, self._c.predictions.solar_phase_offset)
 
     # ---- learning from the history ----
 

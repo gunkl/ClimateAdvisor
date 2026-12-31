@@ -411,6 +411,15 @@ SAVED_READS = {
     "timeline_live.py:_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
 }
 
+_SAVED_READ_MODULES = (
+    "automation.py",
+    *zone_files(),
+    "chart_data.py",
+    "scheduler.py",
+    "indoor_prediction.py",
+    "target_band.py",
+)
+
 
 def _saved_reads(module: str) -> set[str]:
     path = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor" / module
@@ -433,7 +442,7 @@ def _saved_reads(module: str) -> set[str]:
 
 
 def test_every_reader_of_the_saved_comfort_setting_is_a_decision():
-    found = set().union(*(_saved_reads(m) for m in ("automation.py", *zone_files(), "chart_data.py", "scheduler.py")))
+    found = set().union(*(_saved_reads(m) for m in _SAVED_READ_MODULES))
     assert found == set(SAVED_READS), sorted(found ^ set(SAVED_READS))
 
 

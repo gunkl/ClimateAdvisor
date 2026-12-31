@@ -35,7 +35,7 @@ def _build(*, classified: bool = True):
         climate_attributes={"current_temperature": 69, "temperature": 68},
     )
     coord.weather.hourly = _hourly(scheduler.now())
-    coord._thermal_model = {
+    coord.predictions.thermal_model = {
         "k_passive": -0.03,
         "k_active_heat": 5.5,
         "k_active_cool": -6.0,

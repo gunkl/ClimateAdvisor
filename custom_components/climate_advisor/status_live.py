@@ -1436,7 +1436,7 @@ class StatusLive(ZonePart):
             )
             candidates.append((self.host.pre_cool_at, pc_desc))
 
-        # Issue #528: self._last_predicted_indoor is always set in __init__() in
+        # Issue #528: predictions.last_predicted_indoor is always set in __init__() in
         # production, but several test files build a coordinator via object.__new__()
         # without running __init__() — getattr() keeps those minimal stubs working
         # rather than requiring every one of them to know about this new attribute.

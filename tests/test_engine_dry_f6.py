@@ -140,7 +140,12 @@ def test_only_a_house_model_engine_gets_a_stepper() -> None:
     assert (
         pe.control_stepper(_emitter_source(), {"primary_engine": "emitter", "heating_system": "radiators"}) is not None
     )
-    assert pe.control_stepper(SimpleNamespace(_thermal_model={"confidence": "high"}), {"primary_engine": "v3"}) is None
+    assert (
+        pe.control_stepper(
+            SimpleNamespace(predictions=SimpleNamespace(thermal_model={"confidence": "high"})), {"primary_engine": "v3"}
+        )
+        is None
+    )
 
 
 def test_the_unusable_fit_notes_are_v4s_only() -> None:

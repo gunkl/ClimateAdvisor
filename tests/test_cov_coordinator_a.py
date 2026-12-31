@@ -26,6 +26,7 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import (  # noqa: E402
     briefing,
     i18n,
+    prediction_engines,
     status_live,  # noqa: E402
     v4_live,
     whf_safety_live,
@@ -37,6 +38,7 @@ from custom_components.climate_advisor.day_record_live import DayRecordLive  # n
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
 from custom_components.climate_advisor.status_text import fan_status_compound  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
@@ -134,6 +136,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.briefing = BriefingLive(coord)
     coord.day_record = DayRecordLive(coord)
@@ -470,41 +473,39 @@ class TestDisplaySurfacesNeverRaise:
     def test_engine_id_fallbacks(self):
         coord = _coord()
         with (
-            patch.object(coord_mod.prediction_engines, "primary_id", side_effect=_BOOM),
-            patch.object(coord_mod.prediction_engines, "shadow_id", side_effect=_BOOM),
+            patch.object(prediction_engines, "primary_id", side_effect=_BOOM),
+            patch.object(prediction_engines, "shadow_id", side_effect=_BOOM),
         ):
-            assert coord.primary_engine_id() == "v4"
-            assert coord.shadow_engine_id() == "none"
+            assert coord.predictions.primary_engine_id() == "v4"
+            assert coord.predictions.shadow_engine_id() == "none"
 
     def test_prediction_engines_payload_fallbacks(self):
         coord = _coord()
-        with patch.object(coord_mod.prediction_engines, "engine_state", side_effect=_BOOM):
-            out = coord.prediction_engines_payload()
+        with patch.object(prediction_engines, "engine_state", side_effect=_BOOM):
+            out = coord.predictions.prediction_engines_payload()
         assert out["engines"] == [] and out["fallback"] is False
         coord.learning = SimpleNamespace()  # no _state: the cycle-model block falls back
-        with patch.object(
-            coord_mod.prediction_engines, "engine_state", return_value={"fallback": False, "primary": "v4"}
-        ):
-            out = coord.prediction_engines_payload()
+        with patch.object(prediction_engines, "engine_state", return_value={"fallback": False, "primary": "v4"}):
+            out = coord.predictions.prediction_engines_payload()
         assert out["cycle_model"] == {"source": "cycle", "heat": None, "cool": None}
 
     def test_prediction_refit_note_fallback(self):
         coord = _coord()
-        coord.prediction_engines_payload = MagicMock(side_effect=_BOOM)
-        assert coord.prediction_refit_note() == ""
+        coord.predictions.prediction_engines_payload = MagicMock(side_effect=_BOOM)
+        assert coord.predictions.prediction_refit_note() == ""
 
     def test_control_thermal_model_fallback_uses_blank_model(self):
         coord = _coord()
-        with patch.object(coord_mod.prediction_engines, "control_model", side_effect=_BOOM):
-            out = coord.control_thermal_model({"k_passive": -0.1})
-        assert out["k_passive"] == coord_mod.prediction_engines.CONTROL_BLANK_MODEL.get("k_passive", -0.1)
-        for k, v in coord_mod.prediction_engines.CONTROL_BLANK_MODEL.items():
+        with patch.object(prediction_engines, "control_model", side_effect=_BOOM):
+            out = coord.predictions.control_thermal_model({"k_passive": -0.1})
+        assert out["k_passive"] == prediction_engines.CONTROL_BLANK_MODEL.get("k_passive", -0.1)
+        for k, v in prediction_engines.CONTROL_BLANK_MODEL.items():
             assert out[k] == v
 
     def test_decision_rates_summary_fallback(self):
-        coord = _coord(_thermal_model={})
-        coord.control_thermal_model = MagicMock(side_effect=_BOOM)
-        assert coord.decision_rates_summary() == []
+        coord = _coord()
+        coord.predictions.control_thermal_model = MagicMock(side_effect=_BOOM)
+        assert coord.predictions.decision_rates_summary() == []
 
     def test_night_strategy_payload_error(self):
         coord = _coord()
@@ -529,7 +530,7 @@ class TestDisplaySurfacesNeverRaise:
     def test_v4_chart_series_error_reports_reason(self):
         coord = _coord(_entry_id="e1")
         coord.v4.store, coord.v4.archive = SimpleNamespace(v4_model=None), object()
-        coord.engine_running = MagicMock(return_value=True)
+        coord.predictions.engine_running = MagicMock(return_value=True)
         with patch("custom_components.climate_advisor.v4_live.load_backtest", side_effect=_BOOM):
             out = coord.v4.chart_series(
                 now=_NOW,
@@ -833,7 +834,7 @@ class TestV4Guards:
 
     def test_night_replay_spawn_failure_resets_flag(self):
         coord = _coord(_shut_down=False)
-        coord.engine_running = MagicMock(return_value=True)
+        coord.predictions.engine_running = MagicMock(return_value=True)
         coord._spawn = MagicMock(side_effect=_BOOM)
         with patch.object(v4_live.v4_shadow, "predictor_available", return_value=True), pytest.raises(RuntimeError):
             coord.v4._start_night_replay("upgrade")
@@ -869,12 +870,14 @@ class TestRecordOnlyPaths:
     def test_v3_archive_skips_bad_points_and_never_raises(self, caplog):
         archive = MagicMock()
         archive.record = MagicMock(side_effect=_BOOM)
-        coord = _coord(
-            _v3_archive=archive,
-            _last_predicted_indoor=[{"ts": "bad", "temp": 70.0}, {"ts": _NOW.isoformat(), "temp": 71.0}],
-        )
+        coord = _coord()
+        coord.predictions.v3_archive = archive
+        coord.predictions.last_predicted_indoor = [
+            {"ts": "bad", "temp": 70.0},
+            {"ts": _NOW.isoformat(), "temp": 71.0},
+        ]
         with caplog.at_level(logging.WARNING):
-            asyncio.run(coord._record_v3_archive(_NOW))
+            asyncio.run(coord.predictions._record_v3_archive(_NOW))
         curve = archive.record.call_args.args[1]["_ca"]
         assert curve == [(_NOW, 71.0)]
         assert "v3 archive: could not record" in caplog.text

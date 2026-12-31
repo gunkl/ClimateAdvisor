@@ -193,7 +193,7 @@ def test_a_first_fit_is_not_asked_for_while_one_runs(
 
 def test_a_chart_block_that_cannot_be_built_says_so(zone, monkeypatch: pytest.MonkeyPatch) -> None:
     coord, scheduler = zone
-    monkeypatch.setattr(coord, "engine_running", lambda _engine: True)
+    monkeypatch.setattr(coord.predictions, "engine_running", lambda _engine: True)
     monkeypatch.setattr(emitter_shadow, "model_summary", _broken)
     now = scheduler.now()
     span = {"start": now.timestamp() - 3600, "end": now.timestamp(), "range_str": "24h", "historical": False}

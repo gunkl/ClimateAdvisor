@@ -142,8 +142,8 @@ def test_the_chart_opens_without_the_plan_and_without_the_schedule_line(zone) ->
     """The strips fall back to the hourly walk; the optional line is empty; every other line is there."""
     whole = zone.chart.get_chart_data("24h")
     zone.timeline.shown = _broken
-    zone._tomorrow_window_plan = MagicMock(side_effect=[None, RuntimeError("broken")])
-    zone.prediction_engines_payload = lambda: {"fallback": True}
+    zone.predictions.tomorrow_window_plan = MagicMock(side_effect=[None, RuntimeError("broken")])
+    zone.predictions.prediction_engines_payload = lambda: {"fallback": True}
     chart = zone.chart.get_chart_data("24h")
     assert chart["schedule_estimate"] == []
     assert chart["predicted_indoor"] and chart["predicted_activity"]

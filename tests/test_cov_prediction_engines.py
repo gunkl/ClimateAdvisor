@@ -31,6 +31,10 @@ class _Boom:
         raise RuntimeError("boom")
 
 
+def _v3_source(**predictions):
+    return SimpleNamespace(predictions=SimpleNamespace(**predictions))
+
+
 def _ready_v4_source(**extra):
     return SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model={"confidence": "medium"}), **extra))
 
@@ -74,16 +78,16 @@ def test_v3_confidence_control_model_and_control_path() -> None:
     assert v3.confidence("not a mapping") == "none"
     assert v3.control_model({"a": 1}, None) == {"a": 1}  # no base: its own state
     assert v3.control_model({"a": 1}, {"b": 2}) == {"b": 2}
-    src = SimpleNamespace(_last_predicted_indoor=[{"ts": NOW.isoformat(), "temp": 69.0}])
+    src = _v3_source(last_predicted_indoor=[{"ts": NOW.isoformat(), "temp": 69.0}])
     assert v3.control_path(src, NOW) == {"_ca": [(NOW, 69.0)]}
     assert v3.future_path(SimpleNamespace()) == {}
-    assert v3.state_of(SimpleNamespace(_thermal_model="bad")) == {}
+    assert v3.state_of(_v3_source(thermal_model="bad")) == {}
 
 
 def test_v3_past_merges_its_own_archive_for_other_leads_and_ignores_other_sensors() -> None:
     v3 = pe.ENGINES["v3"]
     arch = SimpleNamespace(series=lambda sensor, lead, start, end: {1800: 60.0, 3600: 61.0})
-    src = SimpleNamespace(_pred_archive={1800: 70.0}, _v3_archive=arch)
+    src = _v3_source(pred_archive={1800: 70.0}, v3_archive=arch)
     assert v3.past(src, "_ca", "4h", 0, 7200) == {1800: 70.0, 3600: 61.0}  # the chart-log archive wins
     assert v3.past(src, "_ca", "1h", 0, 7200) == {1800: 60.0, 3600: 61.0}
     assert v3.past(src, "climate.hall", "4h", 0, 7200) == {}
@@ -164,7 +168,7 @@ def test_engine_state_refit_notice_failure_reads_as_no_notice(monkeypatch: pytes
 
 # ------------------------------------------------------------------------------------------------ control feed
 def test_control_stepper_none_for_v3_primary_and_unloadable_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    src = _ready_v4_source(_thermal_model={"confidence": "high"})
+    src = _ready_v4_source(predictions=SimpleNamespace(thermal_model={"confidence": "high"}))
     assert pe.control_stepper(src, {"primary_engine": "v3"}) is None
     monkeypatch.setattr(predictor_v4, "from_dict", lambda d: None)
     assert pe.control_stepper(src, V4_CFG) is None

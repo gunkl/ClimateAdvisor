@@ -51,7 +51,10 @@ async def test_a_linked_room_zone_records_its_main_zone(make_house) -> None:
         expected = room._neighbour_forecast(dt_util.now())
         assert expected is not None
         assert expected.temp_at(dt_util.utcnow().timestamp()) is not None
-        assert room.control_house_stepper() is None or room.control_house_stepper().step is not None
+        assert (
+            room.predictions.control_house_stepper() is None
+            or room.predictions.control_house_stepper().step is not None
+        )
         # the chart the dashboard reads never gets the raw degrees F
         assert all("near_f" not in r for r in room.chart.get_chart_data()["state_log"])
 

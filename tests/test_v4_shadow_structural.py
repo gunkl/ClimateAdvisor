@@ -20,8 +20,8 @@ Allowed to mention v4 (anything named ``v4``/``predictor_v4``):
   constructor, ``async_restore_state`` (archive load), the unload's last write (``_flush_prediction_files``) and the
   HA-stop write task ``_persist_on_ha_stop`` (Issue #1423), the per-cycle call and the Debug payload.
 
-Issue #1230 R6b: the PRIMARY engine now drives the prediction-dependent decisions, through the coordinator's control
-feed (``control_thermal_model``, ``control_predicted_indoor``, ``_refresh_control_prediction``, and the
+Issue #1230 R6b: the PRIMARY engine now drives the prediction-dependent decisions, through the predictions' control
+feed (``control_thermal_model``, ``control_predicted_indoor``, ``refresh_control_prediction``, and the
 ``V4Live.control_cycle`` orchestration). The guards that remain: no decision MODULE names v4, the registry or the
 settings; every ``predicted_indoor=`` handed to a decision is ``control_predicted_indoor()``; the shadow engine is never
 read by a decision path (``test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primary_path``,
@@ -94,12 +94,6 @@ _COORDINATOR_WIRING = {
     "_flush_prediction_files",  # the same write for both: v3's archive, then each model's files
     "_async_run_shadow_models",
     "get_debug_state",
-    # Issue #1230: the engine status block; control never reads it
-    # (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
-    "primary_engine_id",
-    "shadow_engine_id",
-    "engine_running",
-    "prediction_engines_payload",
 }
 # The chart part (chart_live.py).
 _CHART_PART_METHODS = {
@@ -121,6 +115,15 @@ _TIMELINE_PART_METHODS = {
     # Issue #1230: the DISPLAY reads which engine is primary/shadow (the Next 24 hours path source).
     "_snapshot",
 }
+# The predictions' part (predictions_live.py): v4 only through ``PredictionsHost`` and in these methods.
+_PREDICTIONS_PART_METHODS = {
+    # Issue #1230: the engine status block; control never reads it
+    # (test_no_decision_path_reads_the_primary_or_shadow_engine_setting).
+    "primary_engine_id",
+    "shadow_engine_id",
+    "engine_running",
+    "prediction_engines_payload",
+}
 # The radiator / underfloor part (emitter_live.py): v4 only through ``EmitterHost`` (its one list of what it asks v4
 # for) and in these methods, for the same reasons as the coordinator's above. Its checks that stop the heating ahead
 # (``check_early_stop`` / ``check_overshoot_limit``) are decisions and are not listed.
@@ -134,7 +137,7 @@ _EMITTER_PART_METHODS = {
     "_refresh_scores",
     # Issue #1775 phase 3: the radiator / underfloor model as a selectable engine. The same inputs v4's cycles read
     # (``V4Live.prediction_inputs`` / ``V4Live.live_row``), its own filter state, its pre-decision cycle (the control
-    # feed calls it through ``_control_cyclers`` exactly like v4's) and its chart block (display only).
+    # feed calls it through ``PredictionsHost.control_cycles`` exactly like v4's) and its chart block (display only).
     "_filter_state",
     "_sleep_window",  # v4's own rule for adding the bedroom loop (``V4Live.sleep_node``)
     "control_cycle",
@@ -231,6 +234,7 @@ def test_no_module_outside_the_shadow_wiring_mentions_v4() -> None:
                 "emitter_live.py",
                 "timeline_live.py",
                 "chart_live.py",
+                "predictions_live.py",
             }  # each checked method by method below
         ):
             continue
@@ -354,6 +358,15 @@ def test_the_emitter_part_mentions_v4_only_in_its_host_and_the_shadow_methods() 
         if where and where[0] != "EmitterHost" and not set(where) & _EMITTER_PART_METHODS
     ]
     assert stray == [], "radiator / underfloor code outside the shadow methods references v4:\n" + "\n".join(stray)
+
+
+def test_the_predictions_part_mentions_v4_only_in_its_host_and_the_engine_block() -> None:
+    stray = [
+        f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}"
+        for node, name, where in _references(_tree(_PKG / "predictions_live.py"))
+        if where and where[0] != "PredictionsHost" and where[-1] not in _PREDICTIONS_PART_METHODS
+    ]
+    assert stray == [], "predictions code outside the engine block references v4:\n" + "\n".join(stray)
 
 
 def test_the_chart_part_mentions_v4_only_where_it_displays_it() -> None:
@@ -494,35 +507,43 @@ _SELECTION_MODULES = {
     "guide_examples.py",  # Issue #2052: a guide's name as a text key, like assistant_helper.py
     "heating_demand_live.py",  # Issue #1987: a published sensor; nothing decides from it
 }
-# Coordinator methods that may read it. Display (chart payloads, the accuracy tiles' input, the Next 24 hours path),
-# orchestration of v4 itself (is v4 the primary or shadow? then fit/predict/archive it), and (Issue #1230 R6b) the
-# two CONTROL FEED methods that hand the PRIMARY's prediction and rates to the decisions as plain values.
-_SELECTION_COORDINATOR_METHODS = {
-    "decision_rates_summary",  # Issue #1468: Debug tab only (which engine each decision rate comes from)
+# The coordinator's methods that may read it: none, its predictions do (below).
+_SELECTION_COORDINATOR_METHODS: set[str] = set()
+# A zone part's methods that may read it (a part is zone code, never a decision module by its file name alone): display
+# (chart payloads, the accuracy tiles' input, the Next 24 hours path), orchestration of v4 itself (is v4 the primary or
+# shadow? then fit/predict/archive it), and (Issue #1230 R6b) the CONTROL FEED methods that hand the PRIMARY's
+# prediction and rates to the decisions as plain values.
+_SELECTION_PART_METHODS = {
+    # The predictions' part: which engine runs, the CONTROL FEED methods, the engine block and the Debug tab's rates.
     # Issue #1529: AI investigator only - the engine block's read-only "last refit unusable; decisions still use the
     # model from <date>" line. No decision reads it.
-    "prediction_refit_note",
-    "primary_engine_id",
-    "shadow_engine_id",
-    "effective_engines",  # Issue #1775: the read-only Settings view's "engine in force" (display only)
-    "engine_running",
-    "prediction_engines_payload",
-    "control_thermal_model",
-    "control_predicted_indoor",
-    "_refresh_control_prediction",
-    "control_house_stepper",  # Issue #1517: hands the primary's own house model to the lead-time decisions
-    "_v3_curve_wanted",
-}
-# The same for a zone part's methods: a part is zone code, never a decision module by its file name alone.
-_SELECTION_PART_METHODS = {
+    ("predictions_live.py", "prediction_refit_note"),
+    ("predictions_live.py", "effective_engines"),  # Issue #1775: the Settings view's "engine in force" (display only)
+    ("predictions_live.py", "prediction_engines_payload"),
+    # ``PredictionsHost``: the registry reads the zone's models, so the feed asks it there.
+    ("predictions_live.py", "control_ready"),
+    ("predictions_live.py", "control_model"),
+    ("predictions_live.py", "control_stepper"),
+    ("predictions_live.py", "engine_control_path"),
+    ("predictions_live.py", "engine_state"),  # display only: the engine block
+    ("predictions_live.py", "decision_rates_summary"),  # Issue #1468: Debug tab only
+    ("predictions_live.py", "primary_engine_id"),
+    ("predictions_live.py", "shadow_engine_id"),
+    ("predictions_live.py", "engine_running"),
+    ("predictions_live.py", "control_thermal_model"),
+    ("predictions_live.py", "control_predicted_indoor"),
+    ("predictions_live.py", "refresh_control_prediction"),
+    ("predictions_live.py", "control_house_stepper"),  # Issue #1517: the house model for the lead times
+    ("predictions_live.py", "_v3_curve_wanted"),
     ("chart_live.py", "get_chart_data"),  # display only: the engine block of the chart's payload
     ("chart_live.py", "capabilities"),  # Issue #1459: display only (the chart key's v4_running flag)
     # Issue #1512 finding 8: learning bookkeeping, not a decision - whether the cycle model's fit is written into the
     # rates v3 reads (on a v4 zone v4's own rates drive the decisions and the fit is only shown), read the way
     # decision_rates_summary reads it instead of an identity probe of control_thermal_model.
     ("cycle_recording_live.py", "_primary_is_v3"),
-    # What the coordinator's own ``engine_running`` / ``primary_engine_id`` / ``shadow_engine_id`` /
-    # ``prediction_engines_payload`` (above) answer, for the two forecast parts (``ForecastHost`` / ``V4Host``).
+    # What ``engine_running`` / ``primary_engine_id`` / ``shadow_engine_id`` /
+    # ``prediction_engines_payload`` (the predictions) answer, for the two forecast parts (``ForecastHost`` /
+    # ``V4Host``).
     ("v4_live.py", "engine_running"),
     ("v4_live.py", "primary_engine_id"),
     ("v4_live.py", "shadow_engine_id"),
@@ -553,14 +574,15 @@ _SELECTION_PART_METHODS = {
     ("emitter_live.py", "coast_now"),
     ("emitter_live.py", "stepper"),
 }
-# The control feed: the only coordinator methods that decide which engine's numbers the decisions read.
+# The control feed: the only methods of a zone (``predictions_live.py``) that decide which engine's numbers the
+# decisions read.
 # Issue #1517: control_house_stepper joins the feed. It hands the primary's house model (an engine-neutral HouseStepper)
 # to the lead-time decisions exactly as control_thermal_model hands its rates; listing it keeps that read visible (the
 # first #1517 commit hid it behind an import alias, which this rule would not have caught).
 _CONTROL_FEED_METHODS = {
     "control_thermal_model",
     "control_predicted_indoor",
-    "_refresh_control_prediction",
+    "refresh_control_prediction",
     "control_house_stepper",
 }
 _SHADOW_NAMES = {"shadow_id", "shadow_engine_id", "shadow_engine", "CONF_SHADOW_ENGINE", "DEFAULT_SHADOW_ENGINE"}
@@ -638,7 +660,7 @@ def test_the_coordinator_reads_the_engine_setting_only_in_display_and_v4_orchest
 def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primary_path() -> None:
     """Issue #1230 R6b: every ``predicted_indoor=`` handed to a decision is ``control_predicted_indoor()``.
 
-    That method reads either v3's own curve (v3 primary) or the control path ``_refresh_control_prediction`` built from
+    That method reads either v3's own curve (v3 primary) or the control path ``refresh_control_prediction`` built from
     the registry (``prediction_engines.control_path`` -> ``primary_path``), never a v4/shadow name directly.
     """
     seen = 0
@@ -655,7 +677,7 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
             # chart's walk; get_chart_data gives it the control path when the primary is not v3).
             # A zone part asks its host, which hands on that same curve (checked below).
             if src not in (
-                "self.control_predicted_indoor()",
+                "self.predictions.control_predicted_indoor()",
                 "self.host.predicted_indoor()",
                 "_remaining_predicted_indoor",
             ):
@@ -667,21 +689,23 @@ def test_every_predicted_indoor_handed_to_control_comes_from_the_registry_primar
         for n in ast.walk(_tree(_PKG / "zone_part.py"))
         if isinstance(n, ast.FunctionDef) and n.name == "predicted_indoor"
     )
-    assert ast.unparse(host.body[-1]) == "return self._c.control_predicted_indoor()"
+    assert ast.unparse(host.body[-1]) == "return self._c.predictions.control_predicted_indoor()"
 
 
 def test_the_shadow_is_never_read_by_a_decision_path() -> None:
     """Issue #1230 R6b: the comparison (shadow) engine never feeds a decision.
 
-    (1) No decision module names it (``test_no_decision_path_reads_...``). (2) In the coordinator the shadow's id is
+    (1) No decision module names it (``test_no_decision_path_reads_...``). (2) In a zone the shadow's id is
     read only by the display/orchestration methods, never by a control-feed method; (3) the feed methods name no shadow
     identifier at all; (4) the registry's control functions never call ``shadow_id``.
     """
-    tree = _tree(_PKG / "coordinator.py")
     in_feed = []
-    for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "ClimateAdvisorCoordinator"):
+    feed = set()
+    part = _tree(_PKG / "predictions_live.py")
+    for cls in (n for n in ast.walk(part) if isinstance(n, ast.ClassDef) and n.name == "PredictionsLive"):
         for fn in cls.body:
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef) and fn.name in _CONTROL_FEED_METHODS:
+                feed.add(fn.name)
                 for n in ast.walk(fn):
                     names = []
                     if isinstance(n, ast.Name):
@@ -691,15 +715,17 @@ def test_the_shadow_is_never_read_by_a_decision_path() -> None:
                     if isinstance(n, ast.Constant) and isinstance(n.value, str):
                         names.append(n.value)
                     in_feed += [f"{fn.name}:{n.lineno} {x}" for x in names if x in _SHADOW_NAMES]
+    assert feed == _CONTROL_FEED_METHODS, "a control feed method is gone"
     assert in_feed == [], "the control feed reads the shadow engine:\n" + "\n".join(in_feed)
-    for line, name, where in _selection_refs(tree):
-        if name in _SHADOW_NAMES and where:
-            method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-            assert method in {
+    for line, name, where in _selection_refs(part):
+        if name in _SHADOW_NAMES:
+            assert where[-1] in {
                 "shadow_engine_id",
                 "effective_engines",
                 "prediction_engines_payload",
-            }, f"line {line}: shadow name {name} in {method}"
+            }, f"predictions_live.py:{line} {name} in {where}"
+    for line, name, where in _selection_refs(_tree(_PKG / "coordinator.py")):
+        assert name not in _SHADOW_NAMES, f"coordinator.py:{line} {name} in {where}"
     for line, name, where in _selection_refs(_tree(_PKG / "v4_live.py")):
         if name in _SHADOW_NAMES:
             assert where[-1] in {"shadow_engine_id", "accuracy_inputs"}, f"v4_live.py:{line} {name} in {where}"

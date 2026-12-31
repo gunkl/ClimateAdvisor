@@ -29,6 +29,7 @@ from custom_components.climate_advisor.engine_inputs import (
     decide_sync,
     forecast_peak_next_2h,
 )
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive
 from custom_components.climate_advisor.weather_live import WeatherLive
 from custom_components.climate_advisor.zone_part import PartSlot
@@ -46,10 +47,10 @@ class _Coord:
 
     engine_facts = ClimateAdvisorCoordinator.engine_facts
     weather = PartSlot(WeatherLive)
+    predictions = PartSlot(PredictionsLive)
     tou = PartSlot(TimeOfUseLive)  # Issue #1984: the high-cost period in force
 
     def __init__(self) -> None:
-        self._thermal_model: dict = {}
         self._outdoor_temp_history: list[tuple[str, float]] = []
         self.tou._away_window = TOU_AV_INACTIVE
 
@@ -260,7 +261,7 @@ def test_coordinator_installs_the_source_and_owns_the_facts():
     coord = _coordinator()
     ae = coord.automation_engine
     assert isinstance(ae.inputs, CoordinatorEngineInputs)
-    coord._thermal_model = {"confidence": "medium", "k_passive": -0.25}
+    coord.predictions.thermal_model = {"confidence": "medium", "k_passive": -0.25}
     assert ae.inputs.thermal_model()["confidence"] == "medium"
     for attr in _REMOVED:
         assert not hasattr(ae, attr), attr

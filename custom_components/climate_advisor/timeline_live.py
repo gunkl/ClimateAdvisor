@@ -23,7 +23,6 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 
 from . import i18n, prediction_engines, self_measure, v4_shadow
-from . import ventilation as vent_input  # Issue #1914
 from .automation import _in_sleep_window, band_resolver_for, sleep_sensor_counts
 from .classifier import DayClassification, ForecastSnapshot, classify_day
 from .comfort_periods import comfort_setting
@@ -87,11 +86,6 @@ class TimelineHost(ForecastHost):
     # ---- the plan ----
 
     @property
-    def target_band(self) -> list[dict[str, Any]] | None:
-        """The hourly target band of this cycle, None before the first one."""
-        return self._c._target_band_schedule
-
-    @property
     def pre_cool_target(self) -> float | None:
         """What tonight's overnight pre-cool cools to."""
         return self._c._pre_cool_target
@@ -99,10 +93,6 @@ class TimelineHost(ForecastHost):
     def classify_kwargs(self, *, seed_hysteresis: bool) -> dict[str, Any]:
         """The zone's settings that a day is classified with."""
         return self._c._classify_kwargs(seed_hysteresis=seed_hysteresis)
-
-    def tomorrow_plan(self) -> dict[str, Any] | None:
-        """Tomorrow's day type, mode and window period."""
-        return self._c._tomorrow_classification_plan()
 
     def band_at_period_start(self, c: DayClassification, at: datetime, expansion_f: float) -> ComfortBand:
         """The temperatures in force when a high-cost period starts."""
@@ -119,7 +109,7 @@ class TimelineHost(ForecastHost):
     @property
     def v3_path(self) -> list[dict[str, Any]]:
         """The first model's predicted indoor curve of this cycle."""
-        return self._c._last_predicted_indoor or []
+        return self._c.predictions.last_predicted_indoor or []
 
     def primary_path(self) -> list[tuple[datetime, float]]:
         """The primary engine's own predicted path, empty while it is still learning."""
@@ -131,10 +121,6 @@ class TimelineHost(ForecastHost):
     def v3_path_with(self, now: datetime, **inputs: Any) -> list[dict[str, Any]]:
         """The first model's predicted indoor curve for a plan that is being tried out."""
         return _build_predicted_indoor_future(self._c.weather.hourly, self._c.config, now, **inputs)
-
-    def ventilation_forecast(self, now: datetime) -> vent_input.VentilationForecast | None:
-        """What the ventilator is expected to do, None without one."""
-        return self._c._ventilation_forecast(now)
 
     # ---- outdoor air now ----
 

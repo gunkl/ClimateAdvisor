@@ -7,7 +7,7 @@ is only drawn and scored. It is fitted again every night, off the event loop, an
 The pure halves: ``v4_shadow`` (fit, forecast, inputs), ``predictor_v4`` (the house model), ``night_replay`` (recorded
 nights behind the night advice), ``v4_archive`` (the files), ``prediction_accuracy`` (the chart block and the scores).
 Nothing here writes to the thermostat. The decisions read the forecast through the coordinator's control feed
-(``_refresh_control_prediction``), which picks the primary engine; the night advice stays with the timeline.
+(``predictions.refresh_control_prediction``), which picks the primary engine; the night advice stays with the timeline.
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from .linked_zones import NeighbourForecast
     from .timeline_live import TimelineLive
     from .v4_archive import V3Archive
+    from .ventilation import VentilationForecast
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,10 +84,10 @@ class ForecastHost(ZoneHost):
 
     def engine_running(self, engine_id: str) -> bool:
         """Whether this prediction engine is the primary or the comparison one."""
-        return self._c.engine_running(engine_id)
+        return self._c.predictions.engine_running(engine_id)
 
     def primary_engine_id(self) -> str:
-        return self._c.primary_engine_id()
+        return self._c.predictions.primary_engine_id()
 
     @property
     def chart_log(self) -> ChartStateLog:
@@ -118,15 +119,32 @@ class ForecastHost(ZoneHost):
         return self._c._target_band_lower_upper_now()
 
     @property
+    def target_band(self) -> list[dict[str, Any]] | None:
+        """The hourly target band of this cycle, None before the first one."""
+        return self._c._target_band_schedule
+
+    @property
     def band_schedule(self) -> list[dict[str, Any]]:
         return getattr(self._c, "_target_band_schedule", None) or []
 
     def tomorrow_window_plan(self) -> tuple[bool, Any, Any] | None:
         """Tomorrow's planned window period ``(recommended, open, close)``."""
-        return self._c._tomorrow_window_plan()
+        return self._c.predictions.tomorrow_window_plan()
+
+    def tomorrow_plan(self) -> dict[str, Any] | None:
+        """Tomorrow's day type, mode and window period."""
+        return self._c._tomorrow_classification_plan()
+
+    def ventilation_forecast(self, now: datetime | None = None) -> VentilationForecast | None:
+        """What the ventilator is expected to do, None without one."""
+        return self._c.outdoor_air.ventilation_forecast(now)
+
+    def neighbour_forecast(self, now: datetime) -> NeighbourForecast | None:
+        """What the linked zone will be, None for a zone without a link."""
+        return self._c._neighbour_forecast(now)
 
     def prediction_engines_payload(self) -> dict[str, Any]:
-        return self._c.prediction_engines_payload()
+        return self._c.predictions.prediction_engines_payload()
 
     def chart_indoor_sensors(self) -> dict[str, float | None]:
         """Every indoor sensor's reading, as a chart row carries it."""
@@ -193,21 +211,17 @@ class V4Host(ForecastHost):
 
     def ventilation_shares(self, hours: list[datetime], now: datetime) -> Any:
         """How much of each hour the ventilator is expected to run."""
-        return self._c._ventilation_forecast_shares(hours, now)
-
-    def neighbour_forecast(self, now: datetime) -> NeighbourForecast | None:
-        """What the linked zone will be, None for a zone without a link."""
-        return self._c._neighbour_forecast(now)
+        return self._c.outdoor_air.ventilation_shares(hours, now)
 
     # ---- what is shown ----
 
     @property
     def v3_archive(self) -> V3Archive | None:
         """What the first model (v3) said 1/4/12/24 h ahead, for the scorecard."""
-        return getattr(self._c, "_v3_archive", None)
+        return self._c.predictions.v3_archive
 
     def shadow_engine_id(self) -> str:
-        return self._c.shadow_engine_id()
+        return self._c.predictions.shadow_engine_id()
 
 
 class V4Live(ZonePart):

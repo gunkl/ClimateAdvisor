@@ -153,7 +153,7 @@ def _make_build_state_stub(mod, fit_date):
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None
     coord.ai_client = None
-    coord._pred_archive = {}
+    coord.predictions.pred_archive = {}
     coord.history_fits._passive_k_backfilled = True
     coord.history_fits._vent_window_k_backfilled = True
     coord.history_fits._vent_fan_k_backfilled = True
@@ -203,7 +203,7 @@ def _make_restore_coord_stub():
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
     coord._occupancy_away_since = None
-    coord._pred_archive = {}
+    coord.predictions.pred_archive = {}
     coord.ai_client = None
     coord._event_log = []
     coord.history_fits._passive_k_backfilled = False

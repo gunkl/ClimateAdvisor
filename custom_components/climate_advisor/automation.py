@@ -13983,7 +13983,7 @@ class AutomationEngine:
 
         Args:
             current_temp: Current indoor temperature in F.
-            predicted_indoor: Caller-sourced (the coordinator's ``_last_predicted_indoor``),
+            predicted_indoor: Caller-sourced (the zone's ``predictions.last_predicted_indoor``),
                 passed straight through to ``apply_classification()``.
         """
         classification = self._current_classification

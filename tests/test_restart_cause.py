@@ -38,6 +38,7 @@ from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -89,6 +90,7 @@ def _make_coord_stub():
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 

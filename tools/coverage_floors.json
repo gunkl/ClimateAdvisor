@@ -148,6 +148,7 @@
     "peak_arrival.py": 99.0,
     "prediction_accuracy.py": 96.8,
     "prediction_engines.py": 100.0,
+    "predictions_live.py": 95.0,
     "predictor_emitter.py": 96.1,
     "predictor_v4.py": 97.8,
     "process_offload.py": 98.7,

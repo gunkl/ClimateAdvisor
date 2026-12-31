@@ -374,7 +374,7 @@ class TestPersistence:
         c._occupancy_mode = "home"
         c._occupancy_away_since = None
         c.ai_client = None
-        c._pred_archive = {}
+        c.predictions.pred_archive = {}
         for flag in (
             "_passive_k_backfilled",
             "_vent_window_k_backfilled",

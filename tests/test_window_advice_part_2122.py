@@ -41,7 +41,7 @@ def zone() -> SimpleNamespace:
         _occupancy_mode="home",
         _startup_coalesce_active=False,
         weather=SimpleNamespace(hourly=[], points=list),
-        control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}],
+        predictions=SimpleNamespace(control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}]),
         _any_sensor_open=lambda: True,
         _any_sensor_open_and_settled=lambda: True,
         outdoor_air=SimpleNamespace(humid_blocks=lambda _now=None: None),
@@ -183,6 +183,6 @@ def test_without_a_plan_the_engine_gets_no_cutoff(zone):
     assert zone.part.plan is None and zone.part.cutoff is None and zone.part.cutoff_already_reached is False
     zone.part._plan = {"nat_vent_cutoff": CROSSING, "nat_vent_cutoff_already_reached": True}
     assert zone.part.cutoff == CROSSING and zone.part.cutoff_already_reached is True
-    zone.control_predicted_indoor = lambda: []
+    zone.predictions.control_predicted_indoor = lambda: []
     zone.part.compute_plan()
     assert zone.part.plan is None, "no predicted temperatures: an old plan is not kept"

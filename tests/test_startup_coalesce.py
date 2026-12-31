@@ -165,7 +165,7 @@ def _make_thermostat_coord_stub(**overrides):
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
-    coord._last_predicted_indoor = None
+    coord.predictions.last_predicted_indoor = None
     coord._resolved_sensors = []
     coord._is_sensor_open = MagicMock(return_value=False)
     coord.chart.log = MagicMock()
@@ -219,7 +219,7 @@ def _make_coalesce_coord_stub(**overrides):
     coord._is_sensor_open = MagicMock(return_value=False)
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord._last_outdoor_temp = 65.0
-    coord._last_predicted_indoor = None
+    coord.predictions.last_predicted_indoor = None
     coord._emit_event = MagicMock()
     coord._async_save_state = AsyncMock()
 

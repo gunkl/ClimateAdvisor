@@ -90,7 +90,7 @@ class TestEngineReapplyAfterReconnectAsOff:
     def test_family_is_unknown_after_reconnect_as_off(self):
         engine, clock = _reconnected_as_off(day="cold", mode="heat", armed_indoor=71.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            assert engine._current_thermostat_family(clock.now) is None
+            assert engine.heat_or_cool.current_thermostat_family(clock.now) is None
 
     def test_breach_reactive_check_rearms_heat(self):
         """Indoor below the floor: the first temperature tick after the reconnect re-arms heat immediately."""

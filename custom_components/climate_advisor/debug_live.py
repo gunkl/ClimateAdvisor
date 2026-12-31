@@ -268,15 +268,13 @@ class DebugLive(ZonePart):
             "fan_mode_config": ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             # Issue #1066: which comfort edge the thermostat is armed to guard ("heating"/"cooling"),
             # and the last genuine selector switch {ts, from, to, reason} (None until one happens).
-            # Derived from the thermostat's real mode: ``_comfort_mode_family`` is overwritten by
+            # Derived from the thermostat's real mode: ``comfort_mode_family`` is overwritten by
             # nat-vent/WHF/economizer callers and can say "cooling" while the thermostat heats.
             "comfort_family_armed": armed_family_label(ae),
             "comfort_family_hold": self.host.status.comfort_hold_text(ae, dt_util.now(), unit),
             "comfort_family_hold_msg": self.host.status.comfort_hold_wire(ae, dt_util.now(), unit),
             "comfort_family_last_switch": (
-                dict(last_comfort_switch)
-                if (last_comfort_switch := getattr(ae, "_last_comfort_switch", None))
-                else None
+                dict(last_comfort_switch) if (last_comfort_switch := ae.heat_or_cool.last_comfort_switch) else None
             ),
             "economizer_active": ae.window_cooling.session_active,
             "economizer_phase": ae.window_cooling.phase,

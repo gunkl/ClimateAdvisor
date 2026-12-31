@@ -406,7 +406,7 @@ def test_nat_vent_comfort_floor_exit_arms_the_floor_on_every_day_type(day):
         state.attributes["current_temperature"] = 68.0
         mark = len(engine.hass.services.async_call.call_args_list)
         with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
-            asyncio.run(engine.comfort_family_temperature_check(68.0, predicted_indoor=None))
+            asyncio.run(engine.heat_or_cool.comfort_family_temperature_check(68.0, predicted_indoor=None))
         later = [
             c.args[2].get("hvac_mode")
             for c in engine.hass.services.async_call.call_args_list[mark:]
@@ -452,7 +452,7 @@ def test_whole_house_fan_comfort_floor_exit_writes_one_mode_on_off_days(day):
         state.attributes["current_temperature"] = 68.0
         mark = len(engine.hass.services.async_call.call_args_list)
         with patch(_PATCH_CALL_LATER), patch(_DT_NOW_PATH, return_value=_FIXED_NOW):
-            asyncio.run(engine.comfort_family_temperature_check(68.0, predicted_indoor=None))
+            asyncio.run(engine.heat_or_cool.comfort_family_temperature_check(68.0, predicted_indoor=None))
         later = [
             c.args[2].get("hvac_mode")
             for c in engine.hass.services.async_call.call_args_list[mark:]

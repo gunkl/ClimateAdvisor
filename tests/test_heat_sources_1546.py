@@ -1076,8 +1076,11 @@ def test_the_update_cycle_shows_the_watchdog_and_activity_stamps_the_split_cooli
     watchdog = MagicMock(return_value=[])
     coord.watch.check_invariants = watchdog
     stamps: list = []
-    real_note = coord.automation_engine.note_cycle_activity
-    coord.automation_engine.note_cycle_activity = lambda action, now: (stamps.append(action), real_note(action, now))
+    real_note = coord.automation_engine.heat_or_cool.note_cycle_activity
+    coord.automation_engine.heat_or_cool.note_cycle_activity = lambda action, now: (
+        stamps.append(action),
+        real_note(action, now),
+    )
     with scheduler.installed():
         hass.states.async_set(MAIN, "heat", {"hvac_modes": BOILER_MODES, "hvac_action": "idle"})
         hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling"})

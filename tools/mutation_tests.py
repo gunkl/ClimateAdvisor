@@ -4,8 +4,8 @@
 mutmut's stats run executes the test paths it is given against the mutated tree. Running all of ``tests/`` is slow
 (tens of minutes) and trips on tests that read the source text or replay whole scenario corpora, so each job runs
 the test files that import its module (any of its files, ``"modules"`` in the JSON below): a mutant in
-``classifier.py`` can only be caught by a test that reaches ``classifier.py``. The
-choice is computed, not listed by hand, so a new test that imports the module joins by itself.
+``classifier.py`` can only be caught by a test that reaches ``classifier.py``. The choice is
+computed, not listed by hand, so a new test that imports the module joins by itself.
 
 ``tools/mutation_tests.json`` holds the exclusions (regex rules over file text and named files), each with a reason.
 

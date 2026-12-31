@@ -368,6 +368,7 @@ class TestCeilingGuardFires:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -392,6 +393,7 @@ class TestCeilingGuardFires:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -413,6 +415,7 @@ class TestCeilingGuardFires:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -439,6 +442,7 @@ class TestCeilingGuardFires:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -465,6 +469,7 @@ class TestCeilingGuardFires:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -509,6 +514,7 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -534,6 +540,7 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -568,6 +575,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -596,6 +604,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -621,6 +630,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -643,6 +653,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -670,6 +681,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -689,6 +701,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -708,6 +721,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -728,6 +742,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -748,6 +763,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve_breach))
@@ -758,6 +774,7 @@ class TestCeilingGuardSkips:
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = now2
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve_no_breach))

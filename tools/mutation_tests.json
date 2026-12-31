@@ -8,6 +8,7 @@
       "current_hold.py",
       "engine_part.py",
       "fan_owner.py",
+      "heat_or_cool.py",
       "hvac_command_result.py",
       "indoor_temp.py",
       "pre_cool.py",

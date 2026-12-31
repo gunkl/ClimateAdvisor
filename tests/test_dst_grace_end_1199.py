@@ -353,14 +353,17 @@ def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(
     )
     assert trigger == expect and trigger.utcoffset() == timedelta(0)
 
-    class _Ae:
-        _last_comfort_hold = {
+    class _HeatOrCool:
+        last_comfort_hold = {
             "candidate_family": "cooling",
             "depth_f": 1.0,
             "tolerance_f": 1.0,
             "opposite_ran_min_ago": 0,
             "window_min": 90,
         }
+
+    class _Ae:
+        heat_or_cool = _HeatOrCool
 
     label = comfort_hold_label(_Ae, now)
     from custom_components.climate_advisor import i18n

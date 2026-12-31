@@ -29,6 +29,7 @@ from custom_components.climate_advisor.const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.heat_or_cool import HeatOrCool
 from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.whf_safety_decision import WhfSafetyAction, WhfSafetyDecision
 
@@ -389,12 +390,12 @@ class TestParseForecastDt:
 
 class TestMinutesSinceIso:
     def test_none_and_garbage(self):
-        assert AutomationEngine._minutes_since_iso(None, now=_NOW) is None
-        assert AutomationEngine._minutes_since_iso("not a time", now=_NOW) is None
+        assert HeatOrCool._minutes_since_iso(None, now=_NOW) is None
+        assert HeatOrCool._minutes_since_iso("not a time", now=_NOW) is None
 
     def test_naive_timestamp_and_now_are_treated_as_utc(self):
         naive_now = _NOW.replace(tzinfo=None)
-        assert AutomationEngine._minutes_since_iso("2026-07-15T13:30:00", now=naive_now) == pytest.approx(30.0)
+        assert HeatOrCool._minutes_since_iso("2026-07-15T13:30:00", now=naive_now) == pytest.approx(30.0)
 
 
 class TestParseGraceEnd:
@@ -683,30 +684,33 @@ class TestComfortHoldEpisode:
 
     def test_other_candidate_closes_previous_episode(self):
         engine, _ = _make_engine()
-        engine._comfort_holds = None
-        engine._comfort_hold_episode = None
-        assert engine._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
-        assert engine._comfort_holds[0]["candidate_family"] == "cooling"
+        engine.heat_or_cool._comfort_holds = None
+        engine.heat_or_cool._comfort_hold_episode = None
+        assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
+        assert engine.heat_or_cool._comfort_holds[0]["candidate_family"] == "cooling"
         later = _NOW + timedelta(minutes=5)
-        assert engine._track_comfort_hold_episode(self._decision("heating"), later) is False
-        assert engine._comfort_holds[0]["end_reason"] == "lapsed"
-        assert engine._comfort_holds[-1]["candidate_family"] == "heating"
+        assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("heating"), later) is False
+        assert engine.heat_or_cool._comfort_holds[0]["end_reason"] == "lapsed"
+        assert engine.heat_or_cool._comfort_holds[-1]["candidate_family"] == "heating"
 
     def test_bad_end_timestamp_starts_a_new_episode(self):
         engine, _ = _make_engine()
-        engine._comfort_hold_episode = None
-        engine._comfort_holds = [{"candidate_family": "cooling", "end_ts": "not-a-time"}]
-        assert engine._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
-        assert len(engine._comfort_holds) == 2
+        engine.heat_or_cool._comfort_hold_episode = None
+        engine.heat_or_cool._comfort_holds = [{"candidate_family": "cooling", "end_ts": "not-a-time"}]
+        assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
+        assert len(engine.heat_or_cool._comfort_holds) == 2
 
     def test_extending_keeps_deepest_reading(self):
         engine, _ = _make_engine()
-        engine._comfort_holds = []
-        engine._comfort_hold_episode = None
-        engine._track_comfort_hold_episode(self._decision("cooling", depth=0.5), _NOW)
-        assert engine._track_comfort_hold_episode(self._decision("cooling", depth=None, zone="margin"), _NOW) is True
-        assert engine._comfort_hold_episode["max_depth_f"] == 0.5
-        assert engine._comfort_hold_episode["zone"] == "breach"
+        engine.heat_or_cool._comfort_holds = []
+        engine.heat_or_cool._comfort_hold_episode = None
+        engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling", depth=0.5), _NOW)
+        assert (
+            engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling", depth=None, zone="margin"), _NOW)
+            is True
+        )
+        assert engine.heat_or_cool._comfort_hold_episode["max_depth_f"] == 0.5
+        assert engine.heat_or_cool._comfort_hold_episode["zone"] == "breach"
 
 
 # ---------------------------------------------------------------------------

@@ -710,7 +710,7 @@ class RealHASession:
                 # FakeHass hands the scenario's predicted curve to these two calls; the listener has no such curve
                 new_indoor = float(indoor_f) if indoor_f is not None else None
                 if new_indoor is not None:
-                    await engine.comfort_family_temperature_check(new_indoor, predicted_indoor=predicted)
+                    await engine.heat_or_cool.comfort_family_temperature_check(new_indoor, predicted_indoor=predicted)
                 if getattr(engine, "_current_classification", None) is not None:
                     await engine.apply_classification(
                         engine._current_classification, predicted_indoor=predicted, indoor_temp=new_indoor

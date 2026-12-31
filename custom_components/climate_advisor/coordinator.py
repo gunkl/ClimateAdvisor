@@ -2256,7 +2256,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if engine is not None and indoor is not None:
             await decide(
                 self,
-                engine.comfort_family_temperature_check,
+                engine.heat_or_cool.comfort_family_temperature_check,
                 indoor,
                 predicted_indoor=self.predictions.control_predicted_indoor(),
             )
@@ -3386,7 +3386,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             )
         await decide(
             self,
-            self.automation_engine.comfort_family_temperature_check,
+            self.automation_engine.heat_or_cool.comfort_family_temperature_check,
             indoor,
             predicted_indoor=self.predictions.control_predicted_indoor(),
         )

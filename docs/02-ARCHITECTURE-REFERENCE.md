@@ -40,7 +40,7 @@
 | Where is the `incident_detected` payload built, and why is there no second emitter? | `incident_payload.build_incident_payload()` builds the common envelope for the coordinator's `watch._emit_incident()` and the engine's `_emit_engine_incident()`; each owner still emits through its own event callback. Issue #1049. | [Incident Payload Brief](incident-payload-brief.md) |
 | Which pure functions decide an explicit mode switch and the mode read-back? | `desired_state.decide_explicit_mode_switch()` (switch before a heat/cool setpoint write) and `setpoint_verify_decision.decide_mode_alignment()` (10 s / 130 s read-back); the shell lives in `automation.py` `_ensure_hvac_mode_for_write()` / `_check_mode_alignment()`. | [Command shapes since #301](08-COMPUTATION-REFERENCE.md#command-shapes-since-301--explicit-mode-switch-issue-1049-part-of-1048) |
 | What does the diagnostics download / investigator snapshot contain about the thermostat? | `diagnostic_snapshot.build_diagnostic_snapshot()`: live climate attributes, a parsed `capabilities` block, a `last_command` block, plus `recent_hvac_events`, all redacted inside the builder. | [Debugging Guide](09-DEBUGGING-GUIDE.md#reading-the-thermostat-diagnostics-blocks-and-confirming-an-ignored-mode-issue-1049) |
-| Which edge of the comfort band does the thermostat guard (heat or cool), and which modules own that decision? | `comfort_family_decision.decide_comfort_family()` (pure leaf) + `comfort_family_fsm.transition()` (dwell anti-chatter), shelled by `AutomationEngine._resolve_comfort_family_via_fsm()`; reactive on every thermostat temperature change via `comfort_family_temperature_check()`. Nearest-edge arming, Issue #1066 (supersedes the #827 day-type-default-edge / sustain machinery and the ODE floor guard; Issue #1073 then restores a recency-gated against-grain tolerance as the settling guard). | [Comfort Edge Selector](#comfort-edge-selector-issue-1066-settling-guard-issue-1073) |
+| Which edge of the comfort band does the thermostat guard (heat or cool), and which modules own that decision? | `comfort_family_decision.decide_comfort_family()` (pure leaf) + `comfort_family_fsm.transition()` (dwell anti-chatter), shelled by `HeatOrCool.resolve_comfort_family_via_fsm()`; reactive on every thermostat temperature change via `comfort_family_temperature_check()`. Nearest-edge arming, Issue #1066 (supersedes the #827 day-type-default-edge / sustain machinery and the ODE floor guard; Issue #1073 then restores a recency-gated against-grain tolerance as the settling guard). | [Comfort Edge Selector](#comfort-edge-selector-issue-1066-settling-guard-issue-1073) |
 | Where is the history of commanded HVAC mode changes kept, and what reads it? | A 200-entry ring buffer (`AutomationEngine.comfort_mode_changes`, written by `_record_commanded_mode()`, persisted in the state file); `control_quality.py` derives the `control_quality` block of `build_diagnostic_snapshot()` from it. | [Comfort Edge Selector](#comfort-edge-selector-issue-1066-settling-guard-issue-1073) and [Debugging Guide](09-DEBUGGING-GUIDE.md#control-quality-report-issue-1066) |
 | What happens to the old coordinator and engine when a config entry reloads or unloads (settings save, Repairs fix)? | `async_shutdown()` latches both (`_shut_down`), runs HA's base shutdown, saves, then releases every timer and listener it registered; HA calls it a second time from the entry's on_unload, and that call is a no-op. A shut-down instance refuses every command, notification and arm with one WARNING. Issue #1102. | [§Teardown Contract](#teardown-contract-issue-1102) |
 | Which pure function decides the "house off-target, equipment not running" stall alert, and where do the shared notify/reminder helpers live? | `comfort_stall_decision.decide_comfort_stall()` (clock + exclusions; shell `coordinator.comfort_stall.check()`); `coordinator._notify_in_background(title, message, type, *, email=True)` is the one coordinator-side fire-and-forget owner-alert routine (entity health, invariant watchdog, stall; the engine-side indoor-blind alert in `automation.py` still has its own `_push_indoor_blind_alert` / `_notify_indoor_blind`) and `temperature.reminder_due()` its pure reminder predicate; `desired_state.decide_open_sensor_hold()` is the one open-window predicate. | [House-off-target stall alert](08-COMPUTATION-REFERENCE.md#house-off-target-stall-alert-issue-1050-part-of-1048) |
@@ -68,6 +68,7 @@ custom_components/climate_advisor/
 ├── pre_cool.py          # Overnight pre-cool: target, trend modifier and trigger time
 ├── shutdown_guard.py    # The shut-down latch: _refuse_if_shut_down(), _call_later() (Issues #1102, #1580)
 ├── hvac_command_result.py  # What became of a thermostat command: HvacCommandResult and the event fields built from it
+├── heat_or_cool.py      # Engine part HeatOrCool: which side of the comfort range the thermostat guards, and what ran last; docs/comfort-edge-selection-spec.md
 ├── learning.py          # Pattern tracking, suggestion generation, persistence
 ├── entity.py            # Shared base entity and zone device (service device) for sensor.py and switch.py (#1637)
 ├── services.py          # The five zone-scoped services, registered once from async_setup; translated errors (#1637)
@@ -545,7 +546,7 @@ A single-setpoint thermostat guards one comfort edge at a time. Every evaluation
 |---|---|---|
 | Decision | `comfort_family_decision.decide_comfort_family()` | Stateless, no HA imports; heat-only/cool-only thermostats pick their one mode |
 | Anti-chatter | `comfort_family_fsm.transition()` | `comfort_mode_switch_min_interval_s` dwell between non-breach switches; breaches ignore it |
-| Shell | `AutomationEngine._resolve_comfort_family_via_fsm()` | Called by `_apply_comfort_band()` and `_set_temperature_for_mode()`; nat-vent/WHF, pause, override, occupancy and TOU keep their existing priority |
+| Shell | `HeatOrCool.resolve_comfort_family_via_fsm()` | Called by `_apply_comfort_band()` and `_set_temperature_for_mode()`; nat-vent/WHF, pause, override, occupancy and TOU keep their existing priority |
 | Trigger | `comfort_family_temperature_check()` from `coordinator._async_thermostat_changed()` | Every temperature change; re-enters `apply_classification()` only when the selector disagrees with the armed family |
 | Decision memory | The thermostat's real HVAC mode | Restart-safe; only the dwell timestamp is held in memory |
 | Mode-change history | `AutomationEngine.comfort_mode_changes` (cap 200) | Appended by `_record_commanded_mode()`, persisted in the state file; feeds `control_quality` |
@@ -709,14 +710,14 @@ Single facts are computed by the coordinator and passed in at the decision call:
   - `inputs.thermal_model()` then `_control_model_provider`: the whole learned model (with #1432, the per-room v4
     control model) read by many decision helpers.
   - A bare engine (headless engine-only harness, unit tests) gets `StaticEngineInputs`, whose fields its builder owns.
-- **Engine-owned state** stays on the engine and is changed only by the engine. The coordinator reports observations
+- **Engine-owned state** stays on the engine or on the part of it that owns the subject, and is changed only there. The coordinator reports observations
   or requests corrections through public methods: `note_equipment_ran` and `note_cycle_activity` for the persisted
-  `_last_hvac_*_active` / `_last_fan_active` / `_last_natvent_active` stamps (owner: "keep on engine"),
+  `_last_hvac_*_active` / `_last_fan_active` / `_last_natvent_active` stamps (owner: "keep on engine"; both on its part `heat_or_cool`),
   `fan_owner.note_observed_fan_origin`, `fan_owner.clear_stale_fan_ownership`, `fan_owner.clear_stale_hvac_fan_flag`, `mark_ha_stopping`,
   `latch_shutdown`. The condition that decides a correction stays in the coordinator.
 - **Static guards** (`tests/test_engine_state_ownership_static.py`, AST, alias-aware):
   - Any assignment, augmented assignment, `del`, item/nested assignment, mutating method call or `setattr`/`delattr`
-    of an engine private outside `automation.py` fails. Production allowlist: installs only (`_control_model_provider`,
+    of an engine private (or of a private of one of its parts) outside `automation.py` fails. Production allowlist: installs only (`_control_model_provider`,
     `_command_observer`, `_occupancy_bank_write`). The harness has its own allowlist. A stale entry fails too.
   - Any direct call from outside `automation.py` into an engine method that reaches a fact (one not routed through
     `decide`) fails. The host of an engine part (`engine_part.EngineHost`) may: it runs inside the engine's own call.

@@ -116,7 +116,7 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
     ae.nat_vent_temperature_check = AsyncMock()
     ae.fan_thermostat_check = AsyncMock()
-    ae.comfort_family_temperature_check = AsyncMock()
+    ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
     coord.automation_engine = ae
 
     coord._current_classification = None
@@ -197,8 +197,8 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
         coord.automation_engine.fan_thermostat_check.assert_awaited_once()
         assert coord.automation_engine.fan_thermostat_check.call_args[1]["indoor"] == pytest.approx(66.0)
 
-        coord.automation_engine.comfort_family_temperature_check.assert_awaited_once()
-        comfort_call_args = coord.automation_engine.comfort_family_temperature_check.call_args
+        coord.automation_engine.heat_or_cool.comfort_family_temperature_check.assert_awaited_once()
+        comfort_call_args = coord.automation_engine.heat_or_cool.comfort_family_temperature_check.call_args
         assert comfort_call_args[0][0] == pytest.approx(66.0)
 
     def test_no_crash_and_no_check_when_resolved_indoor_missing(self):
@@ -217,7 +217,7 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
 
         coord.automation_engine.nat_vent_temperature_check.assert_not_awaited()
         coord.automation_engine.fan_thermostat_check.assert_not_awaited()
-        coord.automation_engine.comfort_family_temperature_check.assert_not_awaited()
+        coord.automation_engine.heat_or_cool.comfort_family_temperature_check.assert_not_awaited()
 
     def test_no_check_when_current_temperature_attribute_missing(self):
         """current_temperature attribute absent on the triggering event (e.g.

@@ -124,6 +124,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | `fan_owner` | `fan_owner.py` | The fan: every command to it, who runs it, the occupant's own changes, the minimum hourly run, holds after a stop, the blower's test minutes |
 | `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
 | `window_cooling` | `window_cooling.py` | Window cooling (the economizer): when it starts and ends, its phase, the fan it runs for it |
+| `heat_or_cool` | `heat_or_cool.py` | Heat or cool: which side of the comfort range the thermostat guards, what ran last, and the log of held changes |
 
 ## One-way and two-way doors
 

@@ -62,6 +62,7 @@ def _apply_classification(engine) -> None:
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+        patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
         asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -73,6 +74,7 @@ def _guard_shell_with_running_blower(engine) -> None:
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+        patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
         decision = engine._resolve_classification_fsm_state(classification=classification, predicted_indoor=curve)

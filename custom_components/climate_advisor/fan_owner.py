@@ -370,11 +370,11 @@ class FanOwnerHost(EngineHost):
 
     @property
     def last_hvac_cooling_active(self) -> str | None:
-        return self._engine._last_hvac_cooling_active
+        return self._engine.heat_or_cool.last_hvac_cooling_active
 
     @property
     def last_hvac_heating_active(self) -> str | None:
-        return self._engine._last_hvac_heating_active
+        return self._engine.heat_or_cool.last_hvac_heating_active
 
     @property
     def last_outdoor_temp(self) -> float | None:

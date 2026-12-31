@@ -591,7 +591,7 @@ class TestWiring:
         ae.fan_owner.active = False
         ae.nat_vent_temperature_check = AsyncMock()
         ae.fan_thermostat_check = AsyncMock()
-        ae.comfort_family_temperature_check = AsyncMock()
+        ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
         coord.automation_engine = ae
         coord._last_outdoor_temp = 60.0
         coord.predictions.last_predicted_indoor = None

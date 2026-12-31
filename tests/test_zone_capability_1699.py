@@ -811,7 +811,9 @@ def test_engine_relock_waits_for_the_mode_switch_dwell():
     engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8}, state="heat", indoor=80.0)
 
     def decide(indoor):
-        engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=indoor)
+        engine.heat_or_cool.comfort_family_inputs(
+            "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=indoor
+        )
         return engine._zone_safety_released["cool"]
 
     with scheduler.installed():
@@ -829,7 +831,9 @@ class TestRecordedDecision:
         engine, hass, scheduler, events = _engine({"cool_lockout_outdoor_temp": 60.8}, state="heat", indoor=80.0)
         with scheduler.installed():
             engine.update_outdoor_temp(44.6)
-            engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0)
+            engine.heat_or_cool.comfort_family_inputs(
+                "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0
+            )
             assert engine._zone_safety_released["cool"] is True
             result = asyncio.run(engine._set_hvac_mode("cool", reason="t"))
         assert result is not HvacCommandResult.CAPABILITY_BLOCKED
@@ -850,7 +854,9 @@ class TestRecordedDecision:
         engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8}, indoor=80.0)
         with scheduler.installed():
             engine.update_outdoor_temp(44.6)
-            engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0)
+            engine.heat_or_cool.comfort_family_inputs(
+                "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0
+            )
             engine.update_outdoor_temp(70.0)  # lockout releases
             engine.update_outdoor_temp(44.6)  # and engages again: starts locked
         assert engine._zone_safety_released["cool"] is False
@@ -950,7 +956,7 @@ def test_coordinator_runs_the_reactive_check_and_a_refresh_on_a_change():
     engine = coord.automation_engine
     with (
         scheduler.installed(),
-        patch.object(engine, "comfort_family_temperature_check", new=AsyncMock()) as check,
+        patch.object(engine.heat_or_cool, "comfort_family_temperature_check", new=AsyncMock()) as check,
         patch.object(coord, "async_request_refresh", new=AsyncMock()) as refresh,
     ):
         asyncio.run(coord._async_zone_capability_changed())

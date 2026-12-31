@@ -561,15 +561,17 @@ class TestSmallSinks:
 
     def test_comfort_hold_message(self) -> None:
         ae = SimpleNamespace(
-            _last_comfort_hold={
-                "candidate_family": "cooling",
-                "depth_f": 1.5,
-                "tolerance_f": 1.0,
-                "opposite_ran_min_ago": 20,
-                "window_min": 90,
-                "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
-                "zone": "past",
-            }
+            heat_or_cool=SimpleNamespace(
+                last_comfort_hold={
+                    "candidate_family": "cooling",
+                    "depth_f": 1.5,
+                    "tolerance_f": 1.0,
+                    "opposite_ran_min_ago": 20,
+                    "window_min": 90,
+                    "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
+                    "zone": "past",
+                }
+            )
         )
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
             text = status_live.comfort_hold_label(ae, NOW, "fahrenheit")

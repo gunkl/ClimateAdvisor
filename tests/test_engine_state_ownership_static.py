@@ -260,9 +260,9 @@ _engine._p = 3
 other = self._engine
 other._q.append(1)
 setattr(self._engine, "_r", 1)
-engine.steering._t = 1
+engine.heat_or_cool._t = 1
 x = engine._m            # a read: allowed
-engine.steering.note_equipment_ran("heat", now)   # public method: allowed
+engine.heat_or_cool.note_equipment_ran("heat", now)   # public method: allowed
 engine.public = 1        # not private: allowed
 self._own = 1            # not the engine: allowed
 self._engine = engine    # a host keeping its engine: allowed
@@ -311,10 +311,12 @@ def _reaching() -> set[tuple[str, str]]:
     A use is followed to its owner: ``self.x``, ``self.<part>.x`` (the engine asks a part), ``self.host.x`` (a part asks
     its host) and ``self._engine.x`` (a host asks the engine)."""
     uses: dict[tuple[str, str], set[tuple[str, str]]] = {}
+    hosts: set[str] = set()
     for name in engine_files():
         tree = ast.parse((_ENGINE_MODULE.parent / name).read_text(encoding="utf-8"))
         classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
         host = next((c.name for c in classes if any(ast.unparse(b) == _ENGINE_HOST for b in c.bases)), "")
+        hosts |= {host} - {""}
         for cls in classes:
             owners = {"self": cls.name, "self.host": host, "self._engine": "AutomationEngine"}
             if cls.name == "AutomationEngine":
@@ -326,6 +328,9 @@ def _reaching() -> set[tuple[str, str]]:
                         for n in ast.walk(fn)
                         if isinstance(n, ast.Attribute) and (owner := _dotted(n.value)) in owners
                     )
+    for owner, method in [key for key in uses if key[0] == _ENGINE_HOST]:  # what every host inherits
+        for host in hosts:
+            uses.setdefault((host, method), uses[owner, method])
     reach = {("AutomationEngine", "_facts")}
     changed = True
     while changed:
@@ -367,7 +372,8 @@ def _direct_decision_calls(source: str, methods: set[str], rel: str = "") -> lis
     inside_engine = {
         id(node)
         for cls in ast.walk(tree)
-        if isinstance(cls, ast.ClassDef) and any(isinstance(b, ast.Name) and b.id == _ENGINE_HOST for b in cls.bases)
+        if isinstance(cls, ast.ClassDef)
+        and (cls.name == _ENGINE_HOST or any(isinstance(b, ast.Name) and b.id == _ENGINE_HOST for b in cls.bases))
         for node in ast.walk(cls)
     }
     inside_engine |= {
@@ -393,6 +399,9 @@ def _direct_decision_calls(source: str, methods: set[str], rel: str = "") -> lis
 
 def test_only_the_host_of_an_engine_part_may_call_a_decision_without_the_facts():
     src = """
+class EngineHost:
+    def ask(self):
+        self._engine.decide_it()
 class FanEngineHost(EngineHost):
     def check(self):
         self._engine.decide_it()
@@ -400,9 +409,15 @@ class Other:
     def check(self):
         self._engine.decide_it()
         self.host.engine.decide_it()
-        engine.steering.decide_it()
+        engine.heat_or_cool.decide_it()
 """
-    assert _direct_decision_calls(src, {"decide_it"}) == [(7, "decide_it"), (8, "decide_it"), (9, "decide_it")]
+    assert _direct_decision_calls(src, {"decide_it"}) == [(10, "decide_it"), (11, "decide_it"), (12, "decide_it")]
+
+
+def test_what_a_host_inherits_is_followed_too():
+    """A member that all hosts share stands in ``EngineHost``: a part that asks for it still reaches the fact."""
+    assert ("AutomationEngine", "_tou_precondition_active") in _reaching()
+    assert {(f"{part}Host", "tou_precondition_active") for part in _PART_SLOTS.values()} <= _reaching()
 
 
 def test_every_coordinator_decision_call_passes_its_facts_in():
@@ -416,7 +431,8 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
     """
     methods = _decision_methods()
     assert {"handle_door_window_open", "check_natural_vent_conditions", "handle_occupancy_away"} <= methods
-    assert "overcool_check" in methods  # through a part and its host
+    assert "comfort_family_temperature_check" in methods  # through a part and its host
+    assert "overcool_check" in methods
     direct: list[str] = []
     for path in sorted((REPO / "custom_components").rglob("*.py")):
         if path.resolve() == _ENGINE_MODULE.resolve():

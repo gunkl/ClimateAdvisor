@@ -171,14 +171,7 @@ class SetpointSteeringHost(EngineHost):
         """What the engine's decisions resolve the indoor temperature with."""
         return self._engine._indoor_resolver_kwargs()
 
-    def decision_facts(self, facts: EngineFacts) -> contextlib.AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
-
     # The thermostats
-    @property
-    def climate_entity(self) -> str:
-        return self._engine.climate_entity
-
     @property
     def source_router(self) -> SourceRouter | None:
         return self._engine.source_router
@@ -190,10 +183,6 @@ class SetpointSteeringHost(EngineHost):
         return self._engine._live_hvac_action(entity_id)
 
     # Who holds the thermostat now
-    @property
-    def occupancy_mode(self) -> str:
-        return self._engine._occupancy_mode
-
     @property
     def manual_override_active(self) -> bool:
         return self._engine._manual_override_active
@@ -209,26 +198,12 @@ class SetpointSteeringHost(EngineHost):
     def resume_restore_pending(self) -> bool:
         return self._engine.resume_restore_pending
 
-    @property
-    def paused_by_door(self) -> bool:
-        return self._engine._paused_by_door
-
     def any_monitored_sensor_holding_open(self) -> bool:
         return self._engine._any_monitored_sensor_holding_open()
 
     @property
     def sensor_debounce_pending(self) -> bool:
         return self._engine._sensor_debounce_pending
-
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
-
-    def whf_owns_hvac(self) -> bool:
-        return self._engine._whf_owns_hvac()
-
-    def tou_precondition_active(self, now: datetime) -> bool:
-        return self._engine._tou_precondition_active(now)
 
     def pre_cool_band_in_force_now(self) -> ComfortBand | None:
         return self._engine._pre_cool_band_in_force_now()

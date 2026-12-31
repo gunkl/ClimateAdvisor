@@ -160,7 +160,7 @@ class TestFirstEvaluation:
         assert _thermostat_mode(engine) == "heat"
         assert _mode_commands(engine)[0] == "heat"
         assert engine._test_state.attributes["temperature"] == 68.0
-        assert engine._comfort_mode_family == "heating"
+        assert engine.heat_or_cool._comfort_mode_family == "heating"
 
     def test_restart_while_heating_keeps_heat_and_never_writes_cool(self):
         """Fresh engine (no history), live thermostat in heat, indoor in the gap: keeps heat."""
@@ -241,7 +241,7 @@ class TestMixedDayWalk:
             for reading in (68, 70, 71, 72, 73, 75, 73, 71, 70, 67)[:]:
                 clock.advance(minutes=15)
                 _set_indoor(engine, float(reading))
-                _run(engine.comfort_family_temperature_check(float(reading), predicted_indoor=None))
+                _run(engine.heat_or_cool.comfort_family_temperature_check(float(reading), predicted_indoor=None))
                 modes.append(_thermostat_mode(engine))
 
         #           66      68      70      71      72      73      75      73      71      70      67
@@ -264,7 +264,7 @@ class TestReactiveGate:
             patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock),
             patch.object(engine, "apply_classification", new=AsyncMock()) as apply,
         ):
-            _run(engine.comfort_family_temperature_check(72.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(72.0, predicted_indoor=None))
         apply.assert_awaited_once()
 
     def test_does_not_fire_when_the_selector_agrees(self):
@@ -274,49 +274,57 @@ class TestReactiveGate:
             patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock),
             patch.object(engine, "apply_classification", new=AsyncMock()) as apply,
         ):
-            _run(engine.comfort_family_temperature_check(71.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(71.0, predicted_indoor=None))
         apply.assert_not_awaited()
 
     def test_does_not_fire_inside_the_dwell_lock_for_a_non_breach_reading(self):
         engine, clock = self._armed_engine(mode="heat", indoor=69.0)
-        engine._comfort_family_dwell_state = ComfortFamilyDwellState(dwell_since=clock.now - timedelta(seconds=100))
+        engine.heat_or_cool._comfort_family_dwell_state = ComfortFamilyDwellState(
+            dwell_since=clock.now - timedelta(seconds=100)
+        )
         with (
             patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock),
             patch.object(engine, "apply_classification", new=AsyncMock()) as apply,
         ):
-            _run(engine.comfort_family_temperature_check(72.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(72.0, predicted_indoor=None))
         apply.assert_not_awaited()
 
     def test_breach_fires_even_inside_the_dwell_lock(self):
         engine, clock = self._armed_engine(mode="heat", indoor=69.0)
-        engine._comfort_family_dwell_state = ComfortFamilyDwellState(dwell_since=clock.now - timedelta(seconds=100))
+        engine.heat_or_cool._comfort_family_dwell_state = ComfortFamilyDwellState(
+            dwell_since=clock.now - timedelta(seconds=100)
+        )
         with (
             patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock),
             patch.object(engine, "apply_classification", new=AsyncMock()) as apply,
         ):
-            _run(engine.comfort_family_temperature_check(75.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(75.0, predicted_indoor=None))
         apply.assert_awaited_once()
 
     def test_preview_does_not_mutate_engine_state(self):
         engine, clock = self._armed_engine(mode="heat", indoor=69.0)
-        dwell_before = engine._comfort_family_dwell_state
-        family_before = engine._comfort_mode_family
+        dwell_before = engine.heat_or_cool._comfort_family_dwell_state
+        family_before = engine.heat_or_cool._comfort_mode_family
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            would, result = engine._comfort_family_would_switch(
+            would, result = engine.heat_or_cool._comfort_family_would_switch(
                 "cool", floor=68.0, ceiling=74.0, now=clock.now, day_type="mild", indoor=73.0
             )
         assert would is True
         assert result.to_state.value == "cooling"
-        assert engine._comfort_family_dwell_state is dwell_before
-        assert engine._comfort_mode_family == family_before
+        assert engine.heat_or_cool._comfort_family_dwell_state is dwell_before
+        assert engine.heat_or_cool._comfort_mode_family == family_before
 
     def test_locked_out_switch_emits_the_lockout_event(self):
         engine = _make_engine(indoor=69.0, mode="cool")
         events: list = []
         engine._emit_event_callback = lambda n, d: events.append((n, d))
         now = _T0
-        engine._comfort_family_dwell_state = ComfortFamilyDwellState(dwell_since=now - timedelta(seconds=100))
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=74.0, now=now, day_type="mild")
+        engine.heat_or_cool._comfort_family_dwell_state = ComfortFamilyDwellState(
+            dwell_since=now - timedelta(seconds=100)
+        )
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=74.0, now=now, day_type="mild"
+        )
         assert resolved == "cool"
         assert [n for n, _ in events] == ["comfort_family_switch_locked_out"]
         assert events[0][1]["candidate_family"] == "heating"
@@ -367,7 +375,7 @@ class TestOtherBandsAndCapabilities:
 
         _set_indoor(engine, 69.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0 + timedelta(hours=1))):
-            _run(engine.comfort_family_temperature_check(69.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(69.0, predicted_indoor=None))
         assert _thermostat_mode(engine) == "heat"
 
     def test_unavailable_indoor_does_not_switch(self):
@@ -380,7 +388,9 @@ class TestOtherBandsAndCapabilities:
     def test_nat_vent_ownership_does_not_switch(self):
         engine = _make_engine(indoor=66.0, mode="cool")
         engine._natural_vent_active = True
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=74.0, now=_T0, day_type="mild")
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=74.0, now=_T0, day_type="mild"
+        )
         assert resolved == "cool"
 
     def test_nat_vent_ownership_skips_the_reactive_check(self):
@@ -389,13 +399,13 @@ class TestOtherBandsAndCapabilities:
         engine._last_comfort_band = ComfortBand(floor=68.0, ceiling=74.0, active="ceiling", reason="x")
         engine._natural_vent_active = True
         with patch.object(engine, "apply_classification", new=AsyncMock()) as apply:
-            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
         apply.assert_not_awaited()
 
     def test_whf_ownership_does_not_switch(self):
         engine = _make_engine(indoor=66.0, mode="cool")
         with patch.object(engine, "_whf_owns_hvac", return_value=True):
-            resolved = engine._resolve_comfort_family_via_fsm(
+            resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
                 "cool", floor=68.0, ceiling=74.0, now=_T0, day_type="mild"
             )
         assert resolved == "cool"
@@ -445,7 +455,7 @@ class TestOdeCeilingWriteGate:
 class TestModeChangeRingBuffer:
     def test_records_each_commanded_mode_change_with_context(self):
         engine = _make_engine(indoor=66.0, mode="cool")
-        engine._last_selector_margin = None
+        engine.heat_or_cool._last_selector_margin = None
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0)):
             _run(engine.apply_classification(_classification("mild", "off")))
 

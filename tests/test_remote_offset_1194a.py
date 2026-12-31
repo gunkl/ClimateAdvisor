@@ -954,7 +954,7 @@ class TestCoordinatorWiring:
         ae = MagicMock()
         ae._natural_vent_active = False
         ae._fan_active = False
-        ae.comfort_family_temperature_check = AsyncMock()
+        ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
         ae.steering.remote_offset_check = AsyncMock()
         coord.automation_engine = ae
         coord.readings.indoor_temp = MagicMock(return_value=64.0)

@@ -246,7 +246,7 @@ class TestCoordinatorWiring:
             ("coordinator.py", "_async_reassert_setpoint_now"),
             ("api.py", "_apply_after_delay"),
             ("api.py", "_schedule_reclassify_after_cancel"),
-            ("automation.py", "comfort_family_temperature_check"),
+            ("heat_or_cool.py", "classify_again"),
             ("automation.py", "_apply_current_scheduled_state"),
         ],
     )

@@ -227,7 +227,7 @@ class TargetBandLive(ZonePart):
         """
         if self.host.occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or _in_sleep_window(now, self.host.config):
             return None
-        fam = getattr(self.host.engine, "_last_resolved_family", None)
+        fam = self.host.engine.heat_or_cool.last_resolved_family
         return {"heating": "heat", "cooling": "cool"}.get(fam) if isinstance(fam, str) else None
 
     def linked_note(self) -> tuple[str, dict[str, Any]] | None:

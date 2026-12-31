@@ -59,7 +59,7 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran="cool", ran_min=30.0)
         assert "heat" not in _mode_writes(engine), "a shallow dip right after the AC ran must not start the furnace"
         assert _mode(engine) == "cool", "CA arms the side that ran (cool at the ceiling); the AC idles below it"
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None
         assert hold["candidate_family"] == "heating"
         assert hold["current_family"] == "cooling"
@@ -70,7 +70,10 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
         engine, _ = _scene(day="mild", mode=mode, indoor=69.0, ran="cool", ran_min=30.0)
         assert "heat" not in _mode_writes(engine)
         assert _mode(engine) == "cool"
-        assert engine._last_comfort_hold is not None and engine._last_comfort_hold["zone"] == "margin"
+        assert (
+            engine.heat_or_cool._last_comfort_hold is not None
+            and engine.heat_or_cool._last_comfort_hold["zone"] == "margin"
+        )
 
     @pytest.mark.parametrize("mode", _UNKNOWN_MODES)
     @pytest.mark.parametrize(("day", "indoor"), [("mild", 75.0), ("cold", 78.0), ("cool", 75.0)])
@@ -78,7 +81,7 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran="heat", ran_min=30.0)
         assert "cool" not in _mode_writes(engine), "a shallow overshoot right after the furnace ran must not run the AC"
         assert _mode(engine) == "heat"
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None and hold["candidate_family"] == "cooling" and hold["current_family"] == "heating"
 
     def test_the_reproduction_from_issue_1149(self):
@@ -96,7 +99,7 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
         clock.advance(minutes=5)
         _reactive(engine, clock, 67.0)
         assert "heat" not in _mode_writes(engine)
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None and hold["candidate_family"] == "heating" and hold["current_family"] == "cooling"
 
     @pytest.mark.parametrize("mode", _UNKNOWN_MODES)
@@ -106,7 +109,7 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
         clock.advance(minutes=5)  # past COMFORT_RECENT_COMMAND_WINDOW_S: the live family is really unknown
         _reactive(engine, clock, 75.0)
         assert "cool" not in _mode_writes(engine)
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None and hold["candidate_family"] == "cooling" and hold["current_family"] == "heating"
 
 
@@ -115,19 +118,19 @@ class TestUnknownFamilyReleases:
     def test_r1_deeper_than_the_tolerance_heats_at_once(self, mode):
         engine, _ = _scene(day="mild", mode=mode, indoor=65.5, ran="cool", ran_min=30.0)  # depth 2.5 > 2
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     @pytest.mark.parametrize("mode", _UNKNOWN_MODES)
     def test_r1_mirror_cools_at_once(self, mode):
         engine, _ = _scene(day="mild", mode=mode, indoor=76.5, ran="heat", ran_min=30.0)
         assert _mode(engine) == "cool"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     @pytest.mark.parametrize("mode", _UNKNOWN_MODES)
     def test_window_lapsed_heats(self, mode):
         engine, _ = _scene(day="mild", mode=mode, indoor=67.0, ran="cool", ran_min=130.0)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_hold_ends_when_the_window_lapses(self):
         engine, clock = _scene(day="mild", mode="off", indoor=67.0, ran="cool", ran_min=100.0)
@@ -142,20 +145,20 @@ class TestUnknownFamilyReleases:
         # cold day: heat is native (tolerance 0) even though the AC ran 30 min ago
         engine, _ = _scene(day="cold", mode=mode, indoor=67.0, ran="cool", ran_min=30.0)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
         # hot day mirror: cool is native even though the furnace ran 30 min ago
         engine2, _ = _scene(day="hot", mode=mode, indoor=75.0, ran="heat", ran_min=30.0)
         assert _mode(engine2) == "cool"
-        assert engine2._last_comfort_hold is None
+        assert engine2.heat_or_cool._last_comfort_hold is None
 
     def test_nothing_ran_is_todays_behaviour(self):
         engine, _ = _scene(day="mild", mode="off", indoor=67.0, ran=None)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
         # mid-band, nothing ran: the day's default family is adopted (unchanged)
         engine2, _ = _scene(day="hot", mode="off", indoor=71.0, ran=None)
         assert _mode(engine2) == "cool"
-        assert engine2._last_comfort_hold is None
+        assert engine2.heat_or_cool._last_comfort_hold is None
 
 
 class TestBothFamiliesRan:
@@ -175,18 +178,18 @@ class TestBothFamiliesRan:
         _stamp_ran(engine, "heat", 20.0)  # the furnace ran last: heating is not "against" anything
         _apply(engine, clock, "mild", 67.0)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
 
 class TestKnownFamilyUnchanged:
     def test_known_cool_still_holds_and_known_heat_still_adopts_normally(self):
         engine, _ = _scene(day="mild", mode="cool", indoor=67.0, ran="cool", ran_min=30.0)
         assert "heat" not in _mode_writes(engine) and _mode(engine) == "cool"
-        assert engine._last_comfort_hold["current_family"] == "cooling"
+        assert engine.heat_or_cool._last_comfort_hold["current_family"] == "cooling"
         # live heat with only the AC having run: the family being left (heat) did not run -> switch is nothing
         engine2, _ = _scene(day="mild", mode="heat", indoor=67.0, ran="cool", ran_min=30.0)
         assert _mode(engine2) == "heat"
-        assert engine2._last_comfort_hold is None
+        assert engine2.heat_or_cool._last_comfort_hold is None
 
 
 # ---------------------------------------------------------------------------

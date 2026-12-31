@@ -129,7 +129,7 @@ class ComfortStallLive(ZonePart):
         _day_type = getattr(self.host.classification, "day_type", None) if self.host.classification else None
         _heat_margin, _cool_margin = stall_margins(
             _native_family(_day_type),
-            ae._comfort_deadband_for_day_type(_day_type),
+            ae.heat_or_cool.comfort_deadband_for_day_type(_day_type),
             COMFORT_STALL_MARGIN_F,
         )
         decision = decide_comfort_stall(

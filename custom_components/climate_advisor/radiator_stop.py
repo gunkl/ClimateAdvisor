@@ -57,9 +57,6 @@ HEATING_RUNS_MAX = 64
 class RadiatorStopHost(EngineHost):
     """What the radiator stop may ask of the engine."""
 
-    def decision_facts(self, facts: EngineFacts) -> contextlib.AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
-
     @property
     def role(self) -> str:
         return self._engine.role
@@ -81,17 +78,13 @@ class RadiatorStopHost(EngineHost):
         return self._engine._emit_event_callback
 
     # The room and the thermostat
-    @property
-    def climate_entity(self) -> str:
-        return self._engine.climate_entity
-
     def live_hvac_action(self) -> str | None:
         return self._engine._live_hvac_action()
 
     @property
     def last_hvac_heating_active(self) -> str | None:
         """When heating was last seen (ISO)."""
-        return self._engine._last_hvac_heating_active
+        return self._engine.heat_or_cool.last_hvac_heating_active
 
     def get_indoor_temp_f(self) -> float | None:
         return self._engine._get_indoor_temp_f()
@@ -110,10 +103,6 @@ class RadiatorStopHost(EngineHost):
 
     # Who holds the thermostat now
     @property
-    def occupancy_mode(self) -> str:
-        return self._engine._occupancy_mode
-
-    @property
     def manual_override_active(self) -> bool:
         return self._engine._manual_override_active
 
@@ -124,22 +113,8 @@ class RadiatorStopHost(EngineHost):
     def scheduled_routine_waits_for_pending_override(self, routine: str) -> bool:
         return self._engine._scheduled_routine_waits_for_pending_override(routine)
 
-    @property
-    def paused_by_door(self) -> bool:
-        return self._engine._paused_by_door
-
     def sync_paused_by_door_with_live_sensors(self) -> Awaitable[None]:
         return self._engine._sync_paused_by_door_with_live_sensors()
-
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
-
-    def whf_owns_hvac(self) -> bool:
-        return self._engine._whf_owns_hvac()
-
-    def tou_precondition_active(self, now: datetime) -> bool:
-        return self._engine._tou_precondition_active(now)
 
     # The band, the setpoint and its sending
     @property

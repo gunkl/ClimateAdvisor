@@ -22,7 +22,7 @@ Confirmed input shapes (read from the code, Issue #1066):
 * Indoor history (``coordinator._indoor_temp_history``): ``list[(iso_ts, float_F)]``.
 * Mode changes (``AutomationEngine.comfort_mode_changes``): list of dicts, newest last,
   ``{ts, from_mode, to_mode, indoor_f, floor_f, ceiling_f, margin_f, reason}``.
-* Settling-guard holds (``AutomationEngine.comfort_holds``, Issue #1073): list of dicts
+* Settling-guard holds (``HeatOrCool.comfort_holds``, Issue #1073): list of dicts
   ``{start_ts, end_ts|None, end_reason "recovered"|"switched"|"lapsed"|None, candidate_family,
   zone "breach"|"margin"|None, max_depth_f, tolerance_f, model_confidence "none"|"low"|"medium"|"high"|None}``.
   ``zone`` (Issue #1077) is None ("unknown") for rows stored before it was recorded; ``max_depth_f``

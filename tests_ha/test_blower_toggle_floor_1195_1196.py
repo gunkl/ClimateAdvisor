@@ -103,7 +103,7 @@ async def _restricted_house_then_blower_started_by_ca(make_house, *, churn: bool
     await house.advance(minutes=6)
     engine = house.coordinator.automation_engine
     # the house cooled a moment ago (the restriction also holds for 2 h after cooling stops)
-    engine._last_hvac_cooling_active = dt_util.utcnow().isoformat()
+    engine.heat_or_cool._last_hvac_cooling_active = dt_util.utcnow().isoformat()
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)
     assert house.thermostat.fan_mode != "on", "precondition: the restriction refuses the blower"

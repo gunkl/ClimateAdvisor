@@ -1,4 +1,4 @@
-"""Issue #827 prevention (kept current by Issue #1066): registry-enforced coverage of every ``AutomationEngine``
+"""Issue #827 prevention (kept current by Issue #1066): registry-enforced coverage of every ``HeatOrCool``
 method that touches ``self._comfort_mode_family``.
 
 The comfort-family consolidation (Issue #827) replaced three previously
@@ -6,19 +6,19 @@ inconsistent authorities (``select_comfort_band()``'s day-type edge picker, the
 confidence-gated ``_resolve_comfort_family_mode()``, and the separately-armed
 ``_family_switch_locked_out()`` dwell timer) with a single FSM
 (``comfort_family_fsm.transition()``), reached through
-``_resolve_comfort_family_via_fsm()``. Issue #1066 (nearest-edge arming) made the
+``resolve_comfort_family_via_fsm()``. Issue #1066 (nearest-edge arming) made the
 FSM read the THERMOSTAT's live mode as its current state, so
-``_resolve_comfort_family_via_fsm()`` no longer reads the attribute itself and is
-not registered; it only writes it through ``_arm_comfort_family()``.
+``resolve_comfort_family_via_fsm()`` no longer reads the attribute itself and is
+not registered; it only writes it through ``arm_comfort_family()``.
 ``self._comfort_mode_family`` survives as a
 **compatibility attribute** (Design §2 preserved contract) so
 ``tools/sim_harness/outcomes.py``'s ``"comfort_family"`` assertion type and the 7
-out-of-scope legacy callers of ``_arm_comfort_family()`` (nat-vent/WHF activation,
+out-of-scope legacy callers of ``arm_comfort_family()`` (nat-vent/WHF activation,
 ``_exit_nat_vent()``, the away-ceiling exit branches) keep working unchanged.
 
 This module is the durable fix for "how do we know every method touching that
 compatibility attribute stays intentionally classified as new code is added": it
-AST-scans ``automation.py`` for every ``AutomationEngine`` method that reads or
+AST-scans ``heat_or_cool.py`` for every ``HeatOrCool`` method that reads or
 writes ``self._comfort_mode_family`` (a direct attribute access, OR a
 ``getattr``/``setattr`` call keyed by that literal string — this codebase's
 getattr-defensive convention for methods reachable via ``object.__new__()``
@@ -41,7 +41,7 @@ import ast
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).parent.parent
-_AUTOMATION_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "automation.py"
+_PART_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "heat_or_cool.py"
 _FIELD = "_comfort_mode_family"
 
 # Classification meanings:
@@ -55,10 +55,11 @@ _FIELD = "_comfort_mode_family"
 #                            call graph, with a specific reason (never a bare
 #                            "not needed").
 _COVERAGE_REGISTRY: dict[str, str] = {
-    "__init__": "internal — declares self._comfort_mode_family = None at engine construction",
-    "_arm_comfort_family": (
+    "__init__": "internal — declares self._comfort_mode_family = None when the part is built",
+    "comfort_mode_family": "internal — the read-only property the simulation harness reads",
+    "arm_comfort_family": (
         "routed-through-fsm — the single compatibility writer: called by "
-        "_resolve_comfort_family_via_fsm() on every non-locked-out FSM transition, "
+        "resolve_comfort_family_via_fsm() on every non-locked-out FSM transition, "
         "AND by the 7 out-of-scope legacy callers (nat-vent/WHF activation, "
         "_exit_nat_vent() and its bypass branches, the away-ceiling exit branches) "
         "left untouched by Issue #827 per that issue's own explicit scope note"
@@ -67,18 +68,18 @@ _COVERAGE_REGISTRY: dict[str, str] = {
 
 
 def _class_node(tree: ast.AST) -> ast.ClassDef:
-    return next(node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "AutomationEngine")
+    return next(node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "HeatOrCool")
 
 
 def _methods_touching_field(tree: ast.AST) -> list[str]:
-    """AST-scan the ``AutomationEngine`` class body in ``tree`` for every method
+    """AST-scan the ``HeatOrCool`` class body in ``tree`` for every method
     (direct child of the class — matches the nat-vent precedent's own scoping) that
     reads or writes ``self.<_FIELD>``, either via a direct ``ast.Attribute`` access
     or a ``getattr``/``setattr`` call whose string-literal argument equals
     ``_FIELD``. Returns method names, sorted, de-duplicated."""
-    engine_class = _class_node(tree)
+    part_class = _class_node(tree)
     methods: set[str] = set()
-    for node in engine_class.body:
+    for node in part_class.body:
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         for sub in ast.walk(node):
@@ -92,7 +93,7 @@ def _methods_touching_field(tree: ast.AST) -> list[str]:
 
 
 def _find_methods_touching_field_in_file() -> list[str]:
-    tree = ast.parse(_AUTOMATION_PY.read_text(encoding="utf-8"))
+    tree = ast.parse(_PART_PY.read_text(encoding="utf-8"))
     return _methods_touching_field(tree)
 
 
@@ -101,7 +102,7 @@ class TestComfortFamilyCoverageRegistry:
         found = set(_find_methods_touching_field_in_file())
         unregistered = found - set(_COVERAGE_REGISTRY)
         assert not unregistered, (
-            f"New AutomationEngine method(s) found touching self.{_FIELD} but not "
+            f"New HeatOrCool method(s) found touching self.{_FIELD} but not "
             f"classified in _COVERAGE_REGISTRY: {sorted(unregistered)}. Add each as "
             f'"routed-through-fsm", "internal", or "exempted: <reason>" — see Issue '
             f"#827 Design §2's preserved-contract requirement for "
@@ -126,7 +127,7 @@ class TestComfortFamilyCoverageScannerPositiveControl:
 
     def test_scanner_detects_unregistered_direct_attribute_access(self) -> None:
         source = """
-class AutomationEngine:
+class HeatOrCool:
     def __init__(self):
         self._comfort_mode_family = None
 
@@ -148,7 +149,7 @@ class AutomationEngine:
         object.__new__()-partial-instantiated test doubles) must be caught too, not
         just a literal ``self._comfort_mode_family`` attribute node."""
         source = """
-class AutomationEngine:
+class HeatOrCool:
     def _another_new_method(self):
         return getattr(self, "_comfort_mode_family", None)
 """
@@ -160,7 +161,7 @@ class AutomationEngine:
         """A method that never touches the field must not be flagged — proves the
         scanner isn't just returning every method name unconditionally."""
         source = """
-class AutomationEngine:
+class HeatOrCool:
     def _unrelated_method(self):
         return self._some_other_field
 """

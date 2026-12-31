@@ -197,7 +197,7 @@ class TestHeatingRuns:
     def test_runs_survive_a_restart_and_an_open_run_closes_at_last_seen(self) -> None:
         engine = _incident_engine(hourly=None)
         engine.radiator.note_heating_state(True, _DAY - timedelta(minutes=60))
-        engine._last_hvac_heating_active = (_DAY - timedelta(minutes=20)).isoformat()
+        engine.heat_or_cool._last_hvac_heating_active = (_DAY - timedelta(minutes=20)).isoformat()
         state = engine.get_serializable_state()
         fresh = _incident_engine(hourly=None)
         fresh.restore_state(state)

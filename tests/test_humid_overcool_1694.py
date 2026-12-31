@@ -609,7 +609,9 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
     coord.cycles.recorder = CycleRecorder(True)
     coord.automation_engine = SimpleNamespace(
-        steering=SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0), fan_owner=SimpleNamespace()
+        steering=SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0),
+        fan_owner=SimpleNamespace(),
+        natural_vent=SimpleNamespace(),
     )
     coord._last_outdoor_temp = 90.0
     coord.openings.any_open = lambda: False

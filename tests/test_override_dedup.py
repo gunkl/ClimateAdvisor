@@ -282,6 +282,7 @@ class TestOverrideEventDeduplication:
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t0
             engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
@@ -309,6 +310,7 @@ class TestOverrideEventDeduplication:
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t0
             engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
@@ -341,6 +343,7 @@ class TestOverrideEventDeduplication:
             with (
                 patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
                 patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+                patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
             ):
                 mock_dt.now.return_value = t0
                 engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
@@ -673,6 +676,7 @@ class TestDedupSuppressesOnlyIdenticalRepeats1325:
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t
             engine.hass.states.get.return_value.state = mode
@@ -686,6 +690,7 @@ class TestDedupSuppressesOnlyIdenticalRepeats1325:
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t
             asyncio.run(

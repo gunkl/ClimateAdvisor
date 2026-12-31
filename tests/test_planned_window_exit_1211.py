@@ -31,6 +31,7 @@ def test_edge_fires_once_when_the_clock_passes_the_close_time():
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", dt),
+        patch("custom_components.climate_advisor.natural_ventilation.dt_util", dt),
     ):
         dt.now.return_value = _make_dt(9, 0)
         assert engine.consume_planned_window_exit_edge() is False  # period active: first look, no edge
@@ -46,6 +47,7 @@ def test_edge_fires_when_the_recommendation_is_cleared_inside_the_period():
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", dt),
+        patch("custom_components.climate_advisor.natural_ventilation.dt_util", dt),
     ):
         dt.now.return_value = _make_dt(8, 0)
         assert engine.consume_planned_window_exit_edge() is False
@@ -58,6 +60,7 @@ def test_no_edge_when_the_period_was_never_active():
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", dt),
+        patch("custom_components.climate_advisor.natural_ventilation.dt_util", dt),
     ):
         dt.now.return_value = _make_dt(12, 0)
         assert engine.consume_planned_window_exit_edge() is False
@@ -71,6 +74,7 @@ def test_window_left_open_past_the_end_of_the_period_is_paused_without_waiting_f
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", dt),
+        patch("custom_components.climate_advisor.natural_ventilation.dt_util", dt),
     ):
         dt.now.return_value = _make_dt(9, 55)
         # inside the period the lazy reconcile is exempt: the window is expected
@@ -134,6 +138,7 @@ def test_the_real_tick_pauses_a_window_left_open_when_the_period_ends_and_notifi
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", dt),
         ):
             dt.now.return_value = _make_dt(9, 55)
             coord._async_thermal_sample_tick(dt.now.return_value)  # in period: remembers it was active

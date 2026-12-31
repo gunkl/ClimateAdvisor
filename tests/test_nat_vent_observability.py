@@ -32,6 +32,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
 
 _AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
 _FAN_OWNER_LOGGER = "custom_components.climate_advisor.fan_owner"
+_VENT_LOGGER = "custom_components.climate_advisor.natural_ventilation"
 _DT_PATH = "custom_components.climate_advisor.automation.dt_util"
 _NOW = datetime(2026, 10, 11, 21, 15, 0)
 _GRACE_END = "2026-10-11T21:45:34"
@@ -210,6 +211,7 @@ class TestSkippedEvaluationIsLogged:
         engine = _make_engine()
         _arm_fan_off_grace_while_paused(engine)
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -231,6 +233,7 @@ class TestSkippedEvaluationIsLogged:
         engine = _make_engine()
         _arm_fan_off_grace_while_paused(engine)
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
         _run_check(engine)
@@ -242,6 +245,7 @@ class TestSkippedEvaluationIsLogged:
         engine = _make_engine()
         _arm_fan_off_grace_while_paused(engine)
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
         _run_check(engine)
 
         engine._grace_active = False
@@ -260,6 +264,7 @@ class TestSkippedEvaluationIsLogged:
         engine._grace_active = False
         engine._last_outdoor_temp = 80.0
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -281,6 +286,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         _arm_fan_off_grace_while_paused(engine)
         engine._paused_with_hvac_already_off = False
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -299,6 +305,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine._grace_active = False
         engine.fan_owner.override_active = True
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -319,6 +326,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine._paused_with_hvac_already_off = False
         engine._last_outdoor_temp = 80.0  # warmer than indoor: the gate itself says no
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -337,6 +345,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine._paused_with_hvac_already_off = False
         engine._last_outdoor_temp = 60.0  # the gate itself would say yes
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
         caplog.set_level(logging.DEBUG, logger=_FAN_OWNER_LOGGER)
 
         _run_check(engine)
@@ -360,6 +369,7 @@ class TestNotEngagedNamesTheFsmBlocker:
         engine._grace_active = False
         engine._last_outdoor_temp = None
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 
@@ -373,6 +383,7 @@ class TestEvalLogKeyResets:
         engine = _make_engine()
         _arm_fan_off_grace_while_paused(engine)
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
         _run_check(engine)
         _run_check(engine)  # repeat -> DEBUG
 
@@ -403,6 +414,7 @@ class TestGraceStartLog:
         dt_util.now(), and the line's end time is that zone's wall clock: 18:45 + 3 h reads 21:45 in every zone."""
         engine = _make_engine()
         caplog.set_level(logging.INFO, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.INFO, logger=_VENT_LOGGER)
         local_now = datetime(2026, 10, 11, 18, 45, 34, tzinfo=dt_util.DEFAULT_TIME_ZONE)
         with (
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()),
@@ -460,6 +472,7 @@ class TestEndGraceWithoutOverride:
         with patch(f"{_DT_PATH}.now", return_value=_NOW):
             engine.cancel_override(reason="user_cancel_override")
         caplog.set_level(logging.DEBUG, logger=_AUTOMATION_LOGGER)
+        caplog.set_level(logging.DEBUG, logger=_VENT_LOGGER)
 
         _run_check(engine)
 

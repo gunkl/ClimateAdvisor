@@ -495,7 +495,7 @@ _SLEEP_NOW_THERMO = datetime(2026, 7, 21, 1, 0, 0)  # 01:00 — inside 22:30–0
 _AWAKE_NOW_THERMO = datetime(2026, 7, 21, 14, 0, 0)  # 14:00 — outside sleep window
 
 _DT_NOW_THERMO_PATH = "custom_components.climate_advisor.automation.dt_util.now"
-_IN_SLEEP_WINDOW_PATH = "custom_components.climate_advisor.automation._in_sleep_window"
+_IN_SLEEP_WINDOW_PATH = "custom_components.climate_advisor.natural_ventilation._in_sleep_window"
 
 
 def _make_sleep_engine(

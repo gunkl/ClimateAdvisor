@@ -27,15 +27,15 @@ uncovered and fixed a real comparator bug: `_reconstruct_inputs` was capturing
 branch itself had already cleared, producing a false disagreement. Fixed by
 capturing inputs before the real call.
 
-`fan_thermostat_check()` in automation.py now calls `decide_fan_thermostat_check()`
+`fan_thermostat_check()` in natural_ventilation.py now calls `decide_fan_thermostat_check()`
 directly (Issue #435 follow-up extraction) — this comparator's "new_outcome" is
 computed via a local import of the SOURCE module
 (`custom_components.climate_advisor.fan_thermostat_decision`), independent of
-automation.py's own top-level-bound import, so patching the source here still
+natural_ventilation.py's own top-level-bound import, so patching the source here still
 correctly breaks only the comparator's reconstruction, not real production —
 see tools/sim_harness/fan_thermostat_decision_integration.py for the separate
 positive control that breaks REAL production (patched at
-`automation.decide_fan_thermostat_check`, the name automation.py actually
+`natural_ventilation.decide_fan_thermostat_check`, the name natural_ventilation.py actually
 calls) to prove the extraction is load-bearing.
 
 Also includes a POSITIVE CONTROL: proves the comparator can actually detect a
@@ -120,15 +120,15 @@ def test_comparator_positive_control_detects_a_broken_new_function():
     the coverage-gap test above) and confirm the comparator flags every call as
     a disagreement.
     """
-    # Issue #1614: production must be imported BEFORE the patch. fan_fsm.py (the caller) and automation.py bind the
-    # name at import time (``from .fan_thermostat_decision import decide_fan_thermostat_check``); run on its own, this
-    # test was the first to import them, so production bound the forced stub too, both sides returned STOP_DEACTIVATE
-    # and 0/N disagreed.
-    from custom_components.climate_advisor import automation, fan_fsm, fan_thermostat_decision
+    # Issue #1614: production must be imported BEFORE the patch. fan_fsm.py (the caller) and natural_ventilation.py
+    # bind the name at import time (``from .fan_thermostat_decision import decide_fan_thermostat_check``); run on its
+    # own, this test was the first to import them, so production bound the forced stub too, both sides returned
+    # STOP_DEACTIVATE and 0/N disagreed.
+    from custom_components.climate_advisor import fan_fsm, fan_thermostat_decision, natural_ventilation
     from custom_components.climate_advisor.fan_thermostat_decision import FanThermostatOutcome
 
     real_decide = fan_thermostat_decision.decide_fan_thermostat_check
-    production = (fan_fsm, automation)
+    production = (fan_fsm, natural_ventilation)
     assert all(m.decide_fan_thermostat_check is real_decide for m in production), "production must hold the real one"
 
     run = FanThermostatComparisonRun()

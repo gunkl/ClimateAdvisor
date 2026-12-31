@@ -52,7 +52,7 @@ _DECISION_FUNCTIONS: dict[str, str] = {
 # genuine 3rd location this test must catch.
 _UNCAPPED_CALL_SITE_FILE = "fan_fsm.py"
 _MAX_CALL_SITES_IN_LEGACY_FILE = 1
-_LEGACY_FILES = ("automation.py", "fan_owner.py")  # one call site between the two
+_LEGACY_FILES = ("automation.py", "fan_owner.py", "natural_ventilation.py")  # one call site between the three
 
 
 def _all_python_files() -> list[Path]:

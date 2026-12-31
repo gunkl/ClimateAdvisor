@@ -365,7 +365,7 @@ class TestGuardsHoldOnEveryStartSite:
         """The grace-expiry site used to drop the veto silently (the other start sites log it)."""
         engine = _engine(mode="cool")
         guard(engine)
-        with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.automation"):
+        with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.natural_ventilation"):
             _re_check(engine)
         assert any("not engaged" in r.getMessage() and reason in r.getMessage() for r in caplog.records)
 

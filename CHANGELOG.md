@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.30] — 2026-12-31
+
+### Internal
+- **#2153: The functions the engine shares with the rest have files of their own.** The comfort range, overnight pre-cooling, "what is held now" and small helpers were part of `automation.py`, which is 1,284 lines shorter. 123 new tests cover steering, heat or cool, the radiator stop and natural ventilation before they move too. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.29] — 2026-12-31
 
 ### Internal

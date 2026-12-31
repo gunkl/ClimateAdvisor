@@ -835,7 +835,8 @@ class TimeOfUseLive(ZonePart):
     def _holds_bank(self, resolution: Any) -> bool:
         """The thermostat holds the bank target in the bank's mode (Issue #1395).
 
-        Three kinds of device, read in this order: a single setpoint (``temperature``) in the bank's mode; a range-only
+        Three kinds of device, read in this order: a single setpoint (``temperature``) in the bank's mode, or
+        in a heat-only thermostat's ``auto`` holding the heat setpoint Climate Advisor sent (Issue #2151); a range-only
         device (``target_temp_low``/``target_temp_high``, no single setpoint) whose edge for the bank's mode (cool is
         the high edge, heat the low edge) is at the target while it is in the bank's mode or a range mode; a device
         that reports neither, for which the answer is whether OUR last bank write in this window was accepted, so it is
@@ -864,7 +865,11 @@ class TimeOfUseLive(ZonePart):
 
         single = read_state_temp_f(cs, "temperature", unit)
         if single is not None:
-            return bool(cs.state == resolution.mode and _at(single))
+            # Issue #2151: a heat-only thermostat may hold a manual setpoint while it reports ``auto`` (#1756).
+            in_mode = cs.state == resolution.mode or (
+                engine is not None and engine.live_mode_aligned_via_setpoint(resolution.mode) is True
+            )
+            return bool(in_mode and _at(single))
         low = read_state_temp_f(cs, "target_temp_low", unit)
         high = read_state_temp_f(cs, "target_temp_high", unit)
         if low is not None or high is not None:

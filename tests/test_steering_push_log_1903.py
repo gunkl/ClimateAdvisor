@@ -70,7 +70,9 @@ def test_only_the_rooms_offset_counts(state: Any, expected: float) -> None:
 
 
 def test_no_steering_room_is_none_and_observe_only_is_zero() -> None:
-    assert SetpointSteering.steering.room_steering_offset_in_force_f(_engine(rooms=[], state=_state("rooms", 4.0))) is None
+    assert (
+        SetpointSteering.steering.room_steering_offset_in_force_f(_engine(rooms=[], state=_state("rooms", 4.0))) is None
+    )
     observe = _engine(rooms=[ROOM], state=_state("rooms", 4.0), dry_run=True)
     assert SetpointSteering.steering.room_steering_offset_in_force_f(observe) == 0.0, "observe only commands nothing"
 

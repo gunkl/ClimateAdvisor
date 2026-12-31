@@ -23,7 +23,7 @@ Room readings do not enter control, learning, the sleep offset loop or recalibra
 | # | Decision | Door |
 |---|---|---|
 | Q1 | Per room: one ENUM status sensor (`heat_needed` / `cool_needed` / `satisfied`) plus a numeric signed-delta sensor, disabled by default. The delta sensor's device class is `temperature_delta` (owner decision 2026-12-03): HA converts a temperature-class value between units with the 32-degree offset, which is wrong for a difference, while `temperature_delta` converts by scale only, so a unit change in the entity settings (or in statistics) never turns a 2-degree gap into 35.6. It exists in every supported Home Assistant (checked: present in 2025.11 and every later release; `hacs.json` asks for 2026.3) | one-way |
-| Q2 | "Needed" = the room is outside the zone's band in force now (`automation.active_thresholds_for()`, the same edges as the Heat/Cool Threshold sensors). `offset_from_main` and `zone_hvac_action` are attributes | one-way |
+| Q2 | "Needed" = the room is outside the zone's band in force now (`current_hold.active_thresholds_for()`, the same edges as the Heat/Cool Threshold sensors). `offset_from_main` and `zone_hvac_action` are attributes | one-way |
 | Q7 | The main and bedroom sensors keep their current roles. The bedroom sensor may also be listed as a room, to get an output. No migration | two-way |
 | Q13 | R3a under #1353, shipped next | two-way |
 

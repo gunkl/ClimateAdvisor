@@ -163,7 +163,7 @@ def decode_tz(raw: Mapping[str, Any] | None) -> tzinfo:
 def sleep_predicate(sleep_window: Sequence[Any] | None) -> Callable[[datetime], bool] | None:
     """``in_sleep`` rebuilt from the configured ``[sleep, wake]`` "HH:MM" strings (Issue #1722), or ``None`` when no
     window is set. The rule is ``predictor_v4.in_sleep_window`` (hass-free): the same answer as
-    ``automation._in_sleep_window`` for the HH:MM / HH:MM:SS times the config flow accepts; malformed times read as
+    ``schedule_times._in_sleep_window`` for the HH:MM / HH:MM:SS times the config flow accepts; malformed times read as
     awake. A test pins the two together."""
     if not sleep_window:
         return None
@@ -1369,8 +1369,8 @@ def with_armed_band(
     commanded (#1609) then started too late or too early. Per step:
 
     * while ``hold`` is in force: the occupant's setpoint (the other side not armed);
-    * a step whose band (``band_at``: ``automation.band_resolver_for``, the engine's own ``select_comfort_band``) is the
-      comfort, prefer-savings, early-start or sleep band: its floor as the heat setpoint, its ceiling as the cool
+    * a step whose band (``band_at``: ``comfort_band.band_resolver_for``, the engine's own ``select_comfort_band``) is
+      the comfort, prefer-savings, early-start or sleep band: its floor as the heat setpoint, its ceiling as the cool
       setpoint, unless
       the schedule carries a ceiling below every armed ceiling in the horizon (a pre-cool / TOU overlay the engine
       commands on top of the band, as ``operation_timeline.build_segments`` keeps it; the schedule's ramps run

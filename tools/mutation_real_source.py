@@ -1,9 +1,10 @@
 """Tests that read a mutated module as text get the real file (Issue #2101).
 
-A mutation job runs the unit tests inside mutmut's ``mutants/`` copy, where ``automation.py`` or ``classifier.py`` holds
-every changed version of the job's functions at once. A test that reads that text (which events does it send, who reads
-a setting) fails before any mutant runs, and which test fails depends on the functions of the week. Here such a read
-opens the file the copy was made from; imports still run the mutated code, so behaviour tests are not affected.
+A mutation job runs the unit tests inside mutmut's ``mutants/`` copy, where a mutated file (``classifier.py``, the
+engine's files) holds every changed version of the job's functions at once. A test that reads that text (which events
+does it send, who reads a setting) fails before any mutant runs, and which test fails depends on the functions of the
+week. Here such a read opens the file the copy was made from; imports still run the mutated code, so behaviour tests
+are not affected.
 ``inspect.getsource`` does not come through here: tools/mutation_tests.json leaves those files out.
 """
 
@@ -11,11 +12,13 @@ from __future__ import annotations
 
 import builtins
 import io
+import json
 import os
 from collections.abc import Callable
 from pathlib import Path
 
-MODULES = ("automation.py", "classifier.py")
+_LIST = Path(__file__).resolve().parent / "mutation_tests.json"
+MODULES = tuple(f for files in json.loads(_LIST.read_text(encoding="utf-8"))["modules"].values() for f in files)
 PACKAGE = Path("custom_components") / "climate_advisor"
 
 

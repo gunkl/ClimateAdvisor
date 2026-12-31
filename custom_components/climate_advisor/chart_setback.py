@@ -1,7 +1,7 @@
 """The Away / Vacation hours of the chart's target band, drawn as the thermostat holds them (display only, pure).
 
 Occupant view: the chart's band during Away and Vacation is what the house is really kept to. Three things move it, and
-they are applied in the order ``automation.select_comfort_band()`` applies them:
+they are applied in the order ``comfort_band.select_comfort_band()`` applies them:
 
 1. a high-cost period widens the day's edge by the Away/Vacation expansion (Issue #1404 mirror),
 2. "When away: Off" (Issue #1985) and a period set to Off (Issue #1984) hold an edge at the safe temperature,

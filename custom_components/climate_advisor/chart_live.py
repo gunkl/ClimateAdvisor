@@ -902,7 +902,7 @@ class ChartLive(ZonePart):
         raw_band: list[dict] | None = None,
     ) -> list[dict]:
         """The target band the CHART DRAWS (internal °F), Issue #1404: the band schedule with each time-of-use bank
-        hour drawn as the hold the thermostat is told (``automation.tou_bank_band``: pre-cool ceiling = target,
+        hour drawn as the hold the thermostat is told (``current_hold.tou_bank_band``: pre-cool ceiling = target,
         pre-heat floor = target), the same band Status, the briefing and the thresholds quote.
 
         DISPLAY ONLY. ``target_band.build()`` (``raw_band``) is unchanged and still feeds the prediction curve,

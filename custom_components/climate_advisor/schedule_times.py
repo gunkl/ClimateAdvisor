@@ -141,7 +141,7 @@ def holds_until(
     """True when setting ``key`` to ``new`` now would flip the household between awake and asleep.
 
     ``in_window(now, {"sleep_time": ..., "wake_time": ...})`` is the one sleep-window test
-    (``automation._in_sleep_window``). Today's wake-up or bedtime has already happened, so the new value is held
+    (``schedule_times._in_sleep_window``). Today's wake-up or bedtime has already happened, so the new value is held
     for the next one instead (``RELEASED_BY``): applying it now would repeat the event or skip it.
     """
     now_cfg = {k: config.get(k) or DEFAULT_SCHEDULE_TIMES[k] for k in SCHEDULE_TIME_KEYS}

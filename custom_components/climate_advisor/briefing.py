@@ -257,7 +257,7 @@ class _BriefingFacts:
     # and the live direction veto ("heat" or "warm") on a period that is running, so the row says "closed for now".
     open_at: datetime | None = None
     window_veto: str | None = None
-    # Issue #1404: the time-of-use bank holding the house right now (``automation.CurrentHold`` with a bank), or None.
+    # Issue #1404: the time-of-use bank holding the house right now (``current_hold.CurrentHold`` with a bank), or None.
     current_hold: Any = None
     # Issue #1692: the outdoor dew point while the humid-air guard withholds outdoor air (None: not blocking), so the
     # Windows row says why the windows stay closed.

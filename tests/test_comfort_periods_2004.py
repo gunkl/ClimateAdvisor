@@ -45,7 +45,7 @@ from custom_components.climate_advisor.operation_timeline import build_timeline 
 from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
-from tests.helpers.part_files import zone_files  # noqa: E402
+from tests.helpers.part_files import engine_files, zone_files  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.timeline_fixtures import CONFIG, TZ, classification, make_snapshot  # noqa: E402
 
@@ -391,7 +391,7 @@ class TestWatch:
 # Functions of the engine, coordinator and scheduler that read the SAVED comfort setting on purpose. A new reader must
 # use comfort_periods.comfort_setting (the temperature in force), or be added here with the reason.
 SAVED_READS = {
-    "automation.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
+    "comfort_band.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
     "automation.py:handle_bedtime": "the logged setback depth, from the normal temperature",
     "coordinator.py:__init__": "startup log line",
     "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
@@ -408,7 +408,7 @@ SAVED_READS = {
 }
 
 _SAVED_READ_MODULES = (
-    "automation.py",
+    *engine_files(),
     *zone_files(),
     "chart_data.py",
     "scheduler.py",

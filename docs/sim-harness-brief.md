@@ -41,7 +41,7 @@
 - Intercept every `hass.services.async_call()` the engine makes and append a structured record to `action_log` (FakeHass)
 - Apply a state-feedback loop so engine read-backs see the commanded state, exactly as real HA would
 - Drive timers with a priority-queue virtual clock; fire callbacks in chronological order, drain `async_create_task` coroutines after each callback (FakeScheduler)
-- Patch `automation.py`'s `async_call_later`, `callback`, and `dt_util.*` symbols so the engine's scheduling calls land in the virtual clock, not the OS
+- Patch `shutdown_guard.py`'s `async_call_later` (the one the engine's timers go through) and `automation.py`'s `callback` and `dt_util.*` symbols so the engine's scheduling calls land in the virtual clock, not the OS
 - Construct the `AutomationEngine` with merged config defaults + scenario overrides, wire coordinator-facing callbacks (FakeHass, event_log)
 - Dispatch each scenario event to the correct production engine method in chronological order; advance the virtual clock before each event
 - Support ODE ceiling guard testing: a `temp_update` event may carry `predicted_indoor` to re-invoke `apply_classification()`, modelling the coordinator's 30-min re-classification cycle

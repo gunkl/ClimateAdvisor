@@ -143,7 +143,7 @@ def vacation_edges(config: Mapping[str, Any]) -> tuple[float, float]:
 
     The optional ``vacation_heat``/``vacation_cool`` when set, otherwise the away setpoint ∓
     ``VACATION_SETBACK_EXTRA`` (pre-#1347 behaviour, unchanged). Each side falls back on its own.
-    Used by ``automation.select_comfort_band()``, ``scheduler`` TOU vacation phase and the chart.
+    Used by ``comfort_band.select_comfort_band()``, ``scheduler`` TOU vacation phase and the chart.
     """
     heat = _num(config.get(CONF_VACATION_HEAT))
     cool = _num(config.get(CONF_VACATION_COOL))

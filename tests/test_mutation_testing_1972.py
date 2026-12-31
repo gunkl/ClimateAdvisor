@@ -1,4 +1,4 @@
-"""Issue #1972: weekly mutation testing of automation.py and classifier.py (tools/mutation_plan.py, _ratchet.py).
+"""Issue #1972: weekly mutation testing of the engine and classifier.py (tools/mutation_plan.py, _ratchet.py).
 
 Occupant view: none directly. Line coverage shows the decision code ran; a mutation run shows whether the tests
 would FAIL if a decision in it were wrong (a `<` made `<=`, a constant nudged). These tests pin the parts that run
@@ -120,9 +120,9 @@ def test_a_small_slice_count_runs_each_slice_once_per_week():
     assert plan.week_slices(date(2026, 12, 21), slices=3, per_run=8) == [0, 1, 2]
 
 
-def test_the_real_automation_file_is_split_into_balanced_nonempty_slices_that_cover_every_function():
+def test_the_real_engine_is_split_into_balanced_nonempty_slices_that_cover_every_function():
     rows = plan.rotation_table()
-    funcs = plan.enumerate_functions((REPO / plan.MODULES["automation"]).read_text(encoding="utf-8"))
+    funcs = plan.module_functions("automation")
     assert sum(r[1] for r in rows) == len(funcs) and len(funcs) > 400  # a partition: every function in one slice
     assert all(count > 0 for _, count, _ in rows)
     # sized to fit a job: every slice is about the cap or under it (a little headroom as the file grows; past that,
@@ -134,12 +134,18 @@ def test_the_real_automation_file_is_split_into_balanced_nonempty_slices_that_co
 def test_changed_functions_are_compared_as_syntax_trees():
     base = "def a():\n    return 1\n\n\ndef b():\n    return 2\n"
     now = "# a comment shifts every line\ndef a():\n    return 1\n\n\ndef b():\n    return 3\n\n\ndef c():\n    pass\n"
-    changed = plan.changed_functions("m.py", plan.enumerate_functions(now), base)
+    changed = plan.changed_functions(plan.enumerate_functions(now), [base])
     assert [f.qualname for f in changed] == ["b", "c"]  # a is only moved; b was edited; c is new
 
 
+def test_a_function_that_only_moved_to_another_file_of_the_engine_is_not_changed():
+    was = ["def a():\n    return 1\n\n\ndef b():\n    return 2\n", "def c():\n    return 3\n"]
+    now = "def a():\n    return 1\n\n\ndef b():\n    return 9\n\n\ndef c():\n    return 3\n"
+    assert [f.qualname for f in plan.changed_functions(plan.enumerate_functions(now), was)] == ["b"]
+
+
 def test_with_no_history_nothing_is_reported_changed():
-    assert plan.changed_functions("m.py", plan.enumerate_functions(SOURCE), None) == []
+    assert plan.changed_functions(plan.enumerate_functions(SOURCE), []) == []
 
 
 def _git(repo: Path, *args: str, when: str | None = None) -> None:
@@ -189,6 +195,52 @@ def test_the_plan_runs_classifier_in_full_this_weeks_slice_and_the_functions_cha
     assert changed.unit == "automation.py" and jobs["classifier"].unit == "classifier.py"
     rotation = next(j for j in jobs.values() if j.kind == "rotation")
     assert rotation.unit == f"automation.py#{rotation.slice:02d}"
+
+
+def test_a_function_that_moves_to_a_file_of_its_own_keeps_its_slice_and_is_mutated_there(git_repo):
+    """The loss this guards against: moved code dropping out of the weekly run unseen."""
+    pkg = git_repo / plan.PACKAGE_DIR
+    today = date(2026, 12, 21)
+    before = {q: j.slice for j in plan.build_plan(today, repo=git_repo, slices=3) for q in j.qualnames if j.slice}
+    text = (pkg / "automation.py").read_text(encoding="utf-8")
+    moved = "def keep():\n    return 1\n"
+    (pkg / "automation.py").write_text(text.replace(moved, ""), encoding="utf-8")
+    (pkg / "comfort_band.py").write_text(moved, encoding="utf-8")
+    jobs = plan.build_plan(today, repo=git_repo, slices=3)
+    assert {q: j.slice for j in jobs for q in j.qualnames if j.slice} == before
+    (job,) = [j for j in jobs if "keep" in j.qualnames]  # in its slice alone: a move is not a change
+    assert job.kind == "rotation" and job.files["comfort_band.py"] == ["x_keep"]
+    assert f"{MOD.replace('automation', 'comfort_band')}.x_keep__mutmut_*" in job.patterns
+
+
+def test_a_job_switches_off_the_functions_it_does_not_own_in_every_file_of_the_engine(tmp_path):
+    pkg = tmp_path / plan.PACKAGE_DIR
+    pkg.mkdir(parents=True)
+    for path in plan.MODULES["automation"]:
+        (tmp_path / path).write_text("def f():\n    return 1\n\n\ndef g():\n    return 1\n", encoding="utf-8")
+    job = {"id": "j", "module": "automation.py", "files": {"automation.py": ["x_f"], "comfort_band.py": ["x_g"]}}
+    (tmp_path / "plan.json").write_text(json.dumps({"jobs": [job]}), encoding="utf-8")
+    originals = plan.prepare("j", tmp_path / "plan.json", tmp_path)
+    off = {p.name: re.findall(r"def (\w)\(\):  # pragma: no mutate block", p.read_text("utf-8")) for p in originals}
+    assert off == {Path(p).name: ["f", "g"] for p in plan.MODULES["automation"]} | {
+        "automation.py": ["g"],
+        "comfort_band.py": ["f"],
+    }
+    assert all("pragma" not in text for text in originals.values())
+
+
+def test_every_part_of_the_engine_is_on_the_list_of_mutated_files():
+    """A file split off from automation.py that is not on the list would drop out of the weekly run unseen."""
+    listed = {Path(p).name for p in plan.MODULES["automation"]}
+    parts = {
+        p.name
+        for p in (REPO / plan.PACKAGE_DIR).glob("*.py")
+        if re.search(
+            r"^class \w+\((?:EnginePart|EngineHost)\):|^class (?:EnginePart|EngineHost)\b", p.read_text("utf-8"), re.M
+        )
+    }
+    assert parts <= listed, f"add to tools/mutation_tests.json and setup.cfg: {sorted(parts - listed)}"
+    assert "automation.py" in listed and all((REPO / p).is_file() for p in plan.MODULES["automation"])
 
 
 def test_changed_functions_over_the_cap_are_deferred_not_dropped_silently(git_repo):
@@ -407,6 +459,37 @@ def test_collect_reads_only_the_jobs_functions_from_mutmuts_meta_file(tmp_path):
     assert again.mutants == result.mutants and again.unit == "automation.py#03"
 
 
+def test_collect_reads_every_file_the_jobs_functions_are_in_and_keeps_equal_names_apart(tmp_path):
+    band = MOD.replace("automation", "comfort_band")
+    _write_meta(tmp_path, {f"{MOD}.x_f__mutmut_1": 1, f"{MOD}.x_g__mutmut_1": 0}, {"x_f": "aaa", "x_g": "no"})
+    (tmp_path / plan.PACKAGE_DIR / "comfort_band.py.meta").write_text(
+        json.dumps({"exit_code_by_key": {f"{band}.x_f__mutmut_1": 0}, "hash_by_function_name": {"x_f": "bbb"}}), "utf-8"
+    )
+    job = {
+        "id": "automation-s03",
+        "unit": "automation.py#03",
+        "module": "automation.py",
+        "kind": "rotation",
+        "slice": 3,
+        "functions": ["x_f", "x_f"],
+        "files": {"automation.py": ["x_f"], "comfort_band.py": ["x_f"]},
+    }
+    result = ratchet.collect({"jobs": [job]}, "automation-s03", tmp_path)
+    result = ratchet.Result.from_json(json.loads(json.dumps(result.to_json())))
+    assert [(m.name, m.status) for m in result.mutants] == [
+        (f"{MOD}.x_f__mutmut_1", "caught"),
+        (f"{band}.x_f__mutmut_1", "survived"),
+    ]
+    survivor = result.mutants[1].name
+    assert result.hash_of(survivor) == "bbb" and result.hash_of(result.mutants[0].name) == "aaa"
+    waiver = ratchet.Waiver(survivor, "bbb", "equivalent: the clamp makes the sign irrelevant", "2026-12-20")
+    assert ratchet.evaluate([result], _floors(units={}), [waiver]).waived == {survivor}
+    gone = ratchet.Waiver(f"{band}.x_f__mutmut_9", "bbb", "x", "2026-12-20")
+    assert any("no longer exists" in e for e in ratchet.evaluate([result], _floors(), [gone]).errors)
+    text = ratchet.report_markdown([result], _floors(), ratchet.evaluate([result], _floors(), []))
+    assert "`comfort_band.py` `x_f`: 1" in text
+
+
 def test_the_report_groups_survivors_by_function_and_names_the_failures():
     r = _r([_m("f", 1, 1), _m("f", 2, 0), _m("f", 3, 0), _m("g", 1, 0)])
     v = ratchet.evaluate([r], _floors(), [])
@@ -457,12 +540,12 @@ def test_every_committed_waiver_names_a_function_that_still_exists():
         assert ratchet.function_of(w.mutant) in current[module], w.mutant
 
 
-def test_mutmut_is_configured_to_mutate_exactly_the_two_modules_with_the_helpers_the_tests_need():
+def test_mutmut_is_configured_to_mutate_exactly_the_engine_and_the_classifier_with_the_helpers_the_tests_need():
     cfg = configparser.ConfigParser()
     cfg.read(REPO / "setup.cfg", encoding="utf-8")
     section = cfg["mutmut"]
     only = section["only_mutate"].split()
-    assert only == [plan.MODULES["automation"], plan.MODULES["classifier"]]
+    assert only == [*plan.MODULES["automation"], *plan.MODULES["classifier"]]
     assert all((REPO / p).is_file() for p in only)
     assert section["source_paths"].split() == [plan.PACKAGE_DIR]
     also = section["also_copy"].split()
@@ -532,7 +615,7 @@ def test_configure_points_mutmut_at_one_module_and_keeps_the_rest_of_setup_cfg(t
     original = plan.configure(("classifier",), cfg)
     parser = configparser.ConfigParser()
     parser.read(cfg, encoding="utf-8")
-    assert parser["mutmut"]["only_mutate"].split() == [plan.MODULES["classifier"]]
+    assert parser["mutmut"]["only_mutate"].split() == list(plan.MODULES["classifier"])
     assert parser["mutmut"]["also_copy"] and parser["mutmut"]["pytest_add_cli_args_stats_run"]  # the rest is intact
     assert original == (REPO / "setup.cfg").read_text(encoding="utf-8")
 
@@ -617,7 +700,7 @@ class C:
 
 
 def test_skip_all_but_switches_off_exactly_the_functions_outside_the_job():
-    out = plan.skip_all_but(_SAMPLE, {"keep", "C.keep_me"})
+    out = plan.skip_all_but(_SAMPLE, {"x_keep", f"x{SEP}C{SEP}keep_me"})
     assert plan.PRAGMA.strip() in out
     marked = [ln for ln in out.splitlines() if "pragma: no mutate block" in ln]
     assert marked == [
@@ -636,7 +719,7 @@ def test_skip_all_but_switches_off_exactly_the_functions_outside_the_job():
 def test_skip_all_but_on_the_real_automation_source_leaves_a_parseable_file_and_only_the_kept_functions():
     src = (REPO / "custom_components" / "climate_advisor" / "automation.py").read_text(encoding="utf-8")
     funcs = plan.enumerate_functions(src)
-    keep = {f.qualname for f in funcs[:5]}
+    keep = {f.mangled for f in funcs[:5]}
     out = plan.skip_all_but(src, keep)
     ast.parse(out)
     assert out.count("pragma: no mutate block") == len(funcs) - len(keep)
@@ -649,13 +732,14 @@ def test_a_test_that_reads_a_mutated_module_as_text_gets_the_real_file(tmp_path)
     package = "custom_components/climate_advisor"
     for root, text in ((tmp_path, "real"), (tmp_path / "mutants", "mutated")):
         (root / package).mkdir(parents=True)
-        for name in ("automation.py", "classifier.py", "coordinator.py"):
+        for name in ("automation.py", "comfort_band.py", "classifier.py", "coordinator.py"):
             (root / package / name).write_text(text, encoding="utf-8")
     copy = tmp_path / "mutants" / package
     before = open, io.open
     undo = real_source.install(tmp_path / "mutants")
     try:
         assert (copy / "automation.py").read_text(encoding="utf-8") == "real"
+        assert (copy / "comfort_band.py").read_text(encoding="utf-8") == "real"
         with open(str(copy / "classifier.py"), encoding="utf-8") as f:
             assert f.read() == "real"
         assert (copy / "coordinator.py").read_text(encoding="utf-8") == "mutated"  # never mutated: left alone

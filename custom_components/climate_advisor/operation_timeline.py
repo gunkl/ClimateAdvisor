@@ -1257,7 +1257,7 @@ def _interp(points: Sequence[tuple[float, float]], t: float, keys: Sequence[floa
 
 
 def asleep_at(at: datetime, wake: time | None, sleep: time | None, plan: SleepPlan | None = None) -> bool:
-    """In the sleep window (automation._in_sleep_window, Issue #1376): wraps midnight unless sleep < wake."""
+    """In the sleep window (schedule_times._in_sleep_window, Issue #1376): wraps midnight unless sleep < wake."""
     if plan is not None:
         return plan.in_sleep(at)
     if wake is None or sleep is None:
@@ -1657,7 +1657,8 @@ def _sleep_loop_edges(snap: TimelineSnapshot, seg: Segment) -> tuple[float, floa
     bedroom gap away from the band: a colder bedroom raises the heat edge, a warmer one lowers the cool edge, never
     beyond the live loop's limit (the cap, or the opposite band edge: ``remote_offset.max_magnitude_f``). Outside the
     sleep window, without a sleep sensor or without both readings, the band itself. Also the band itself on an away or
-    vacation night: the bedroom sensor is not the room's reading then (Issue #1826, ``automation.sleep_sensor_counts``).
+    vacation night: the bedroom sensor is not the room's reading then (Issue #1826,
+    ``indoor_temp.sleep_sensor_counts``).
     """
     gap = snap.sleep_gap_f
     if seg.occupancy in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):

@@ -89,7 +89,7 @@ class TestSeededEmulator:
         eng = _FakeEngine(offset=2.0, context="sleep", raise_at=now - timedelta(seconds=60), latency=300.0, swing=1.44)
         emu = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu, 66.5) == (68.0, 72.0)  # the live +2 F
-        assert eng.swing_modes == ["heat", "cool"]  # the engine's own swing (``_remote_swing_f``), one source
+        assert eng.swing_modes == ["heat", "cool"]  # the engine's own swing (``remote_swing_f``), one source
         emu2 = _live_loop(TestCoordinatorWiring._v4(None, [], eng), now)
         assert _call(emu2, 64.0) == (68.0, 72.0)  # still inside the live startup wait
 

@@ -2,7 +2,7 @@
 
 Occupant view: someone turns on Radiant overshoot control (or picks the Radiator / underfloor model as Prediction or
 Comparison engine) for a zone heated by a furnace or heat pump, or later switches Heating system back to forced air.
-The setting then does nothing: ``AutomationEngine.emitter_alpha_enabled`` needs radiators or underfloor, and
+The setting then does nothing: ``RadiatorStop.emitter_alpha_enabled`` needs radiators or underfloor, and
 ``prediction_engines.primary_id`` / ``shadow_id`` fall back to the Standard model / no comparison. Before this fix,
 Home Assistant's assistant said the zone was set up fine. Now check_setup says the setting does nothing here and how
 to fix it. A radiator or underfloor zone, or the setting off, gives no finding. Real-HA coverage:

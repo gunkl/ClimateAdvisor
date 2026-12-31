@@ -203,7 +203,7 @@ class RemoteLoopEmulator:
     Issue #1593: a forecast made while the live loop already holds an offset starts from it (``offset_f``, signed as
     ``RemoteOffsetState.offset_f``: heat +, cool -; ``seconds_since_raise`` = how long ago the live loop raised, for
     its startup wait), and the startup wait is the live one (``startup_latency_s``: the thermostat's measured
-    latency, ``AutomationEngine._remote_startup_latency_s``). The defaults are a loop that starts at offset 0, as the
+    latency, ``SetpointSteering._remote_startup_latency_s``). The defaults are a loop that starts at offset 0, as the
     live loop does when the sleep window opens (``SetpointSteering._enter_remote_context``). ``gated_steps``: the
     first steps an occupant override holds the thermostat (Issue #1616): the loop's gate is closed there, as live
     (``decide_remote_offset_gate``: an owner -> offset 0), so the held setpoint is passed through unchanged.

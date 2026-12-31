@@ -6,9 +6,9 @@ ahead of bedtime, and (Radiant overshoot control, an alpha setting) ahead of the
 stores nothing of this.
 
 The pure halves: ``emitter_shadow`` / ``emitter_scores`` (fit, forecast, scores), ``emitter_runs`` (what one watched
-stop teaches), ``emitter_archive`` (the files). The commands stay in the engine (``maybe_stop_heating_early``,
-``overshoot_limit_check``): this part asks it to look every 5 minutes and gives it the model's numbers
-(``EmitterAlphaHooks``).
+stop teaches), ``emitter_archive`` (the files). The commands are the engine's (``radiator_stop``:
+``maybe_stop_heating_early``, ``overshoot_limit_check``): this part asks it to look every 5 minutes and gives it the
+model's numbers (``EmitterAlphaHooks``).
 """
 
 from __future__ import annotations

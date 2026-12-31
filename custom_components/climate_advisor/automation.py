@@ -8417,13 +8417,15 @@ class AutomationEngine:
             "commanded_setpoint_f": commanded,
         }
 
-    def live_mode_aligned_via_setpoint(self, requested: str | None = None) -> bool:
+    def live_mode_aligned_via_setpoint(self, requested: str | None = None, *, state: Any = None) -> bool:
         """True when the thermostat reports ``auto`` but holds the heat setpoint Climate Advisor sent (Issue #1756).
 
-        The one answer for the read-back, ``reconcile_mode_episode`` and the Status / diagnostics mirrors.
+        The one answer for the read-back, ``reconcile_mode_episode``, the Status / diagnostics mirrors, the
+        time-of-use bank (#2151) and the manual-change listener (#2155), which passes the ``state`` it is judging.
         """
         requested = requested or self._last_commanded_hvac_mode
-        state = self.hass.states.get(self.climate_entity)
+        if state is None:
+            state = self.hass.states.get(self.climate_entity)
         live = getattr(state, "state", None) if state is not None else None
         return aligned_via_setpoint(
             requested_mode=requested, live_state=live, **self._setpoint_alignment_inputs(state, requested)

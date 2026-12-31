@@ -541,8 +541,8 @@ def test_what_comes_first_is_the_order_the_band_is_chosen_in():
     """The guide's order (Vacation, Away, sleep hours, comfort period, comfort) against select_comfort_band."""
     from datetime import datetime
 
-    from custom_components.climate_advisor.automation import select_comfort_band
     from custom_components.climate_advisor.classifier import DayClassification
+    from custom_components.climate_advisor.comfort_band import select_comfort_band
     from custom_components.climate_advisor.comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods
 
     period = ComfortPeriod(id="office", name="Office", entity="schedule.office", heat=71.0, cool=76.0)
@@ -577,7 +577,7 @@ def test_what_comes_first_says_when_start_early_applies():
     from types import SimpleNamespace
 
     from custom_components.climate_advisor import early_start as es
-    from custom_components.climate_advisor.automation import select_comfort_band
+    from custom_components.climate_advisor.comfort_band import select_comfort_band
     from custom_components.climate_advisor.comfort_periods import EARLY_KEY
 
     now = datetime(2026, 1, 5, 6, tzinfo=UTC)

@@ -14,11 +14,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    fallback_edges_without_classification,
-)
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import fallback_edges_without_classification
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.engine_inputs import TouAvWindow
 

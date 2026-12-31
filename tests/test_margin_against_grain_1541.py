@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from custom_components.climate_advisor.automation import ComfortBand
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.comfort_family_decision import (
     ComfortFamilyInputs,
     ComfortFamilyOutcome,

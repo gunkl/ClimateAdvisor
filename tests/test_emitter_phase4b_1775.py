@@ -22,12 +22,8 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import operation_timeline as ot
 from custom_components.climate_advisor import prediction_engines as pe
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    band_resolver_for,
-    resolve_active_band,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.comfort_band import band_resolver_for, resolve_active_band, select_comfort_band
 from custom_components.climate_advisor.operation_timeline import build_timeline
 from custom_components.climate_advisor.prediction_engines import HouseStepper
 from custom_components.climate_advisor.thermal_lead_time import STOP_EARLY_MAX_MINUTES, emitter_stop_early_minutes

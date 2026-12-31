@@ -23,7 +23,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import assistant_helper as ah  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
-from custom_components.climate_advisor.automation import (  # noqa: E402
+from custom_components.climate_advisor.comfort_band import (  # noqa: E402
     BAND_CONTEXT_TOU_PEAK_LOWER,
     ComfortBand,
     apply_tou_peak,

@@ -28,10 +28,8 @@ for _p in (str(REPO_ROOT), str(TOOLS)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
+from custom_components.climate_advisor.comfort_band import select_comfort_band  # noqa: E402
 from tools.sim_harness.build_engine import build_headless_engine  # noqa: E402
 from tools.sim_harness.run_production import run_production_scenario  # noqa: E402
 

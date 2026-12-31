@@ -14,15 +14,10 @@ import pytest
 
 from custom_components.climate_advisor import ai_skills_context as _ctx
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.automation import (
-    MODE_ALIGNMENT_RECHECK_S,
-    AutomationEngine,
-    ComfortBand,
-    HvacCommandResult,
-    HvacWriteRecord,
-    hvac_outcome_label,
-)
+from custom_components.climate_advisor.automation import MODE_ALIGNMENT_RECHECK_S, AutomationEngine, HvacWriteRecord
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import OWN_WRITE_ECHO_WINDOW_S
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult, hvac_outcome_label
 from custom_components.climate_advisor.setpoint_verify_decision import (
     ModeAlignmentOutcome,
     aligned_via_setpoint,
@@ -206,7 +201,7 @@ class _Timers:
 
 def _patched(timers):
     return (
-        patch.object(automation_module, "async_call_later", side_effect=timers),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=timers),
         patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         patch.object(automation_module.dt_util, "now", return_value=NOW),
     )

@@ -425,8 +425,8 @@ class TestFittedThermostat:
 
 # ======================================================================= cause 4: the sleep band from bedtime
 def _band_at(floor_night: float = 66.0, ceil_night: float = 72.0):
-    from custom_components.climate_advisor.automation import band_resolver_for
     from custom_components.climate_advisor.classifier import DayClassification
+    from custom_components.climate_advisor.comfort_band import band_resolver_for
 
     c = DayClassification(
         day_type="cool", trend_direction="stable", trend_magnitude=0.0, today_high=58.0, today_low=44.0,

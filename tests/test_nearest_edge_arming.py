@@ -20,8 +20,9 @@ import json
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from custom_components.climate_advisor.automation import AutomationEngine, ComfortBand
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.comfort_family_fsm import ComfortFamilyDwellState
 from custom_components.climate_advisor.const import COMFORT_MODE_CHANGE_LOG_CAP
 

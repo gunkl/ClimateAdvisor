@@ -108,7 +108,7 @@ def _make_classification(
 
 
 # Patch targets used by grace-period tests
-_PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+_PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _PATCH_CALLBACK = "custom_components.climate_advisor.automation.callback"
 
 

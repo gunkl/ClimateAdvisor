@@ -71,7 +71,7 @@ class _Timers:
 def timers():
     t = _Timers()
     with (
-        patch(f"{_AUTOMATION}.async_call_later", side_effect=t),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=t),
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),

@@ -188,7 +188,7 @@ class TestD2QuietPause:
         assert notify.called, "a pause that stays is announced"
 
     def test_comfort_band_guard_pauses_without_notifying_when_a_start_is_due(self):
-        from custom_components.climate_advisor.automation import ComfortBand  # noqa: PLC0415
+        from custom_components.climate_advisor.comfort_band import ComfortBand  # noqa: PLC0415
 
         engine = _engine(mode="cool", indoor=72.0, outdoor=65.0)
         notify = _notes(engine)

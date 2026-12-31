@@ -19,7 +19,6 @@ import custom_components.climate_advisor.automation as _automation_mod
 from custom_components.climate_advisor.automation import (
     AutomationEngine,
     FanCommandResult,
-    HvacCommandResult,
     PendingRestore,
     _parse_forecast_dt,
 )
@@ -30,6 +29,7 @@ from custom_components.climate_advisor.const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.whf_safety_decision import WhfSafetyAction, WhfSafetyDecision
 
 _NOW = datetime(2026, 7, 15, 14, 0, 0, tzinfo=UTC)

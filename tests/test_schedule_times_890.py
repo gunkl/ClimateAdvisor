@@ -21,11 +21,11 @@ import pytest
 
 from custom_components.climate_advisor import _async_apply_schedule_times
 from custom_components.climate_advisor import time as time_platform
-from custom_components.climate_advisor.automation import _in_sleep_window
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
+    _in_sleep_window,
     apply_schedule_time,
     held_to_state,
     holds_until,

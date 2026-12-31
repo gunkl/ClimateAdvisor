@@ -377,7 +377,7 @@ class TestEvalLogKeyResets:
         # Issue #1199: grace end instants are aware (UTC); the shared naive fixture end is made aware for this restart.
         engine._grace_end_time = datetime.fromisoformat(engine._grace_end_time).replace(tzinfo=UTC).isoformat()
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()),
             patch(f"{_DT_PATH}.now", return_value=_NOW.replace(tzinfo=UTC)),  # aware, like dt_util.now() (Issue #1199)
             patch(f"{_DT_PATH}.parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
             patch(f"{_DT_PATH}.as_local", side_effect=lambda x: x),
@@ -403,7 +403,7 @@ class TestGraceStartLog:
         caplog.set_level(logging.INFO, logger=_AUTOMATION_LOGGER)
         local_now = datetime(2026, 10, 11, 18, 45, 34, tzinfo=dt_util.DEFAULT_TIME_ZONE)
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()),
             patch(f"{_DT_PATH}.now", return_value=local_now),
             patch(f"{_DT_PATH}.parse_datetime", side_effect=lambda s: datetime.fromisoformat(s)),
         ):

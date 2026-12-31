@@ -20,13 +20,9 @@ import logging
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    ClimateCallOutcome,
-    ClimateCallResult,
-    HvacCommandResult,
-)
+from custom_components.climate_advisor.automation import AutomationEngine, ClimateCallOutcome, ClimateCallResult
 from custom_components.climate_advisor.const import CONF_FAN_ENTITY, CONF_FAN_MODE, FAN_MODE_WHOLE_HOUSE
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tools.sim_harness._loop import run_coro
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 from tools.sim_harness.fake_hass import FakeState
@@ -171,7 +167,10 @@ def test_nudge_retry_after_automation_switched_off_sends_nothing_and_logs_no_nud
     engine._setpoint_reject_streak = 1  # next rejection is the 2nd -> NUDGE_THEN_TARGET
     captured: list = []
     with (
-        patch.object(automation_module, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+        patch(
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
+            side_effect=lambda h, d, cb: captured.append((d, cb)),
+        ),
         patch.object(automation_module, "callback", side_effect=lambda fn: fn),
     ):
         asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))
@@ -237,7 +236,7 @@ def test_callers_treat_dry_run_outcome_as_stop_without_a_note():
     engine._note_mode_rejected = MagicMock()
     engine._note_hvac_command_failed = MagicMock()
     engine._schedule_mode_alignment_recheck = MagicMock()
-    with patch.object(automation_module, "async_call_later") as later:
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
         assert asyncio.run(engine._set_hvac_mode("cool", reason="t")) is HvacCommandResult.DRY_RUN
         assert asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat")) is HvacCommandResult.DRY_RUN
         later.assert_not_called()  # no verify / retry armed for a command never sent

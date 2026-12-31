@@ -22,15 +22,12 @@ if "homeassistant" not in sys.modules:
 
 import pytest  # noqa: E402
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    BAND_CONTEXTS,
-    active_thresholds_for,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.comfort_band import BAND_CONTEXTS, select_comfort_band  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     CEILING_ESCALATION_SAVINGS_MARGIN_F,
     VACATION_SETBACK_EXTRA,
 )
+from custom_components.climate_advisor.current_hold import active_thresholds_for
 from custom_components.climate_advisor.engine_inputs import TouAvWindow  # noqa: E402
 from custom_components.climate_advisor.sensor import (  # noqa: E402
     ClimateAdvisorCoolThresholdSensor,
@@ -264,10 +261,10 @@ class TestSymmetry:
     """Both edges come from ONE band (one resolver call), never two independent paths."""
 
     def test_single_resolver_call_feeds_both_edges(self):
-        from custom_components.climate_advisor import automation
+        from custom_components.climate_advisor import current_hold
 
         coord = _coordinator()
-        with patch.object(automation, "resolve_active_band", wraps=automation.resolve_active_band) as spy:
+        with patch.object(current_hold, "resolve_active_band", wraps=current_hold.resolve_active_band) as spy:
             result = active_thresholds_for(coord, now=DAY)
         assert spy.call_count == 1
         assert (result["heat"], result["cool"]) == (68.0, 74.0)

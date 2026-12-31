@@ -114,7 +114,7 @@ def _leave(engine: AutomationEngine, handler: str) -> None:
     with (
         patch.object(_auto_mod.dt_util, "now", lambda: _NOW),
         patch.object(_auto_mod.dt_util, "parse_datetime", _parse),
-        patch.object(_auto_mod, "async_call_later", MagicMock(return_value=MagicMock())),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", MagicMock(return_value=MagicMock())),
     ):
         asyncio.run(go())
 

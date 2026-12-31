@@ -103,7 +103,7 @@ def _run(coro_fn):
     with (
         patch.object(_auto_mod.dt_util, "now", lambda: _NOW),
         patch.object(_auto_mod.dt_util, "parse_datetime", _parse),
-        patch.object(_auto_mod, "async_call_later", MagicMock(return_value=MagicMock())),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", MagicMock(return_value=MagicMock())),
     ):
         return asyncio.run(coro_fn())
 
@@ -207,7 +207,10 @@ class TestSupersededFilter:
         with (
             patch.object(_auto_mod.dt_util, "now", lambda: _NOW),
             patch.object(_auto_mod.dt_util, "parse_datetime", _parse),
-            patch.object(_auto_mod, "async_call_later", MagicMock(return_value=MagicMock())),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                MagicMock(return_value=MagicMock()),
+            ),
         ):
             engine._start_grace_period_action(source, "dashboard_resume")
 

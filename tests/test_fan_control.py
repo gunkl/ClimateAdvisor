@@ -30,11 +30,7 @@ def _frozen_now_value():
     return datetime(2026, 3, 19, 14, 30, 0)
 
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    ComfortModeWrite,
-    FanCommandResult,
-)
+from custom_components.climate_advisor.automation import AutomationEngine, FanCommandResult  # noqa: E402
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     ATTR_FAN_OVERRIDE_SINCE,
@@ -53,6 +49,7 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     HVAC_FAN_RESTRICT_COOL,
     HVAC_FAN_RESTRICT_HEAT,
 )
+from custom_components.climate_advisor.hvac_command_result import ComfortModeWrite  # noqa: E402
 from custom_components.climate_advisor.nat_vent_exit import NatVentExitReason  # noqa: E402
 from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
@@ -1815,7 +1812,7 @@ class TestFanSensorAttributes:
         assert attrs["fan_running"] is False
 
 
-_PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+_PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 # Issue #821: automation.dt_util.now() resolves to a MagicMock in this file's stub
 # environment despite the module-level sys.modules patch above (the two `dt` module
 # objects diverge by the time automation.py is imported) — harmless everywhere the
@@ -4108,14 +4105,14 @@ class TestFanThermoBackstopGenerationGuard:
 
         captured_ticks = []
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             side_effect=lambda hass, delay, cb: captured_ticks.append(cb) or MagicMock(),
         ):
             engine._start_fan_thermo_backstop()  # generation 1 tick captured
 
         # A second, newer chain starts (e.g. from a since-fixed reentrancy gap elsewhere)
         # before the first chain's tick ever fires.
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             engine._start_fan_thermo_backstop()  # generation 2
 
         # Now the stale generation-1 tick fires late.
@@ -4936,7 +4933,7 @@ class TestCommandWhfControlEntity:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=lambda hass, delay, fn: timers.append((delay, fn)) or MagicMock(),
             ),
             patch("custom_components.climate_advisor.automation.dt_util.now", return_value=datetime(2026, 1, 1)),
@@ -5016,7 +5013,7 @@ class TestCommandWhfControlEntity:
         clock[0] += timedelta(seconds=30)
         with (
             patch("custom_components.climate_advisor.automation.dt_util.now", side_effect=lambda: clock[0]),
-            patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()),
         ):
             engine._whf_last_command = ("on", datetime(2026, 11, 1, 15, 12, 30), False)
             assert asyncio.run(engine._command_whf_control_entity(True, reason="drift")) is True
@@ -5084,7 +5081,7 @@ class TestCommandWhfControlEntityWiring:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=lambda hass, delay, fn: timers.append((delay, fn)) or MagicMock(),
             ),
             patch("custom_components.climate_advisor.automation.dt_util.now", return_value=datetime(2026, 1, 1)),

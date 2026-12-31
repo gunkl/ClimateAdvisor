@@ -14,7 +14,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from .arrival_window import arrival_span
-from .automation import ComfortBand, apply_tou_peak, arrival_edges, awake_comfort_edges
+from .comfort_band import ComfortBand, apply_tou_peak, arrival_edges, awake_comfort_edges
 from .comfort_periods import early_edges
 from .const import (
     DEFAULT_SETBACK_COOL,

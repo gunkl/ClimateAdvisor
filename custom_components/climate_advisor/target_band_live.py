@@ -18,18 +18,8 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n, linked_group_live
-from .automation import (
-    ComfortBand,
-    CurrentHold,
-    _in_sleep_window,
-    compute_pre_cool_target,
-    fallback_edges_without_classification,
-    hold_after_msg,
-    hold_sentence_msg,
-    resolve_active_band,
-    tou_bank_band,
-)
 from .chart_setback import linked_band
+from .comfort_band import ComfortBand, fallback_edges_without_classification, resolve_active_band
 from .comfort_periods import comfort_setting, live_periods
 from .const import (
     CONF_NAT_VENT_HYSTERESIS_F,
@@ -40,9 +30,12 @@ from .const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_VACATION,
 )
+from .current_hold import CurrentHold, hold_after_msg, hold_sentence_msg, tou_bank_band
 from .fan_status import is_ca_fan_running
 from .nat_vent_cycling import NatVentBand, nat_vent_band
+from .pre_cool import compute_pre_cool_target
 from .safety_hold import SafetyHold
+from .schedule_times import _in_sleep_window
 from .setpoint_combinations import BAND_LABELS, MIN_HEAT_COOL_GAP_F, WARN_BAND_INVERTED, narrow_band_findings
 from .target_band import band_entry_at, compute_target_band_schedule
 from .temperature import display_temp

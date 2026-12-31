@@ -19,9 +19,9 @@ from homeassistant.core import Event
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
-from .automation import _in_sleep_window
 from .comfort_periods import LIVE_KEY, LivePeriods, period_entities, stored_periods
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
+from .schedule_times import _in_sleep_window
 from .week_schedule import Week, WeekScheduleReader
 
 _LOGGER = logging.getLogger(__name__)

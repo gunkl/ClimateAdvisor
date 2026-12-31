@@ -62,7 +62,6 @@ from enum import Enum
 from typing import Any
 
 from . import i18n
-from .automation import _in_sleep_window
 from .comfort_periods import comfort_setting
 from .const import (
     DEFAULT_COMFORT_COOL,
@@ -79,6 +78,7 @@ from .const import (
 from .engine_inputs import DURING_LOWER, DURING_NORMAL, DURING_OFF, TOU_PEAK_NONE, TouPeak
 from .nat_vent_gate import resolve_comfort_cool, resolve_comfort_heat
 from .own_write_echo import resolve_step
+from .schedule_times import _in_sleep_window
 from .setpoint_combinations import clamp_to_safety, safety_limits, vacation_edges
 from .temperature import from_fahrenheit, to_fahrenheit
 from .thermal_lead_time import compute_lead_minutes_from_rate

@@ -13,24 +13,34 @@ import logging
 import math
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
-from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime, timedelta
-from datetime import time as dt_time
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import TYPE_CHECKING, Any, NamedTuple, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.core import Context, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n, room_steering, room_targets
-from .arrival_window import ArrivalSpan, arrival_span
+from .arrival_window import arrival_span
 from .classifier import DayClassification
-from .code_words import band_w, day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
-from .comfort_periods import comfort_setting, early_edges, saved_config
+from .code_words import day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
+from .comfort_band import (
+    BAND_CONTEXT_ARRIVAL,
+    BAND_CONTEXT_AWAY,
+    BAND_CONTEXT_SLEEP,
+    ComfortBand,
+    _band_num,
+    awake_comfort_edges,
+    clamp_band_to_safety,
+    resolve_active_band,
+    select_comfort_band,
+    should_defer_to_occupancy_setback,
+    tou_peak_off_hold,
+)
+from .comfort_periods import comfort_setting, saved_config
 from .const import (
-    CEILING_ESCALATION_SAVINGS_MARGIN_F,
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
     COMFORT_DEADBAND_COLD_MAX_F,
     COMFORT_DEADBAND_COLD_MIN_F,
@@ -47,7 +57,6 @@ from .const import (
     COMFORT_MODE_SWITCH_MIN_INTERVAL_S,
     COMFORT_REACTIVE_RETRY_S,
     COMFORT_RECENT_COMMAND_WINDOW_S,
-    COMPANION_SENSOR_OFF,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
     CONF_COMFORT_DEADBAND_COLD_F,
@@ -81,9 +90,6 @@ from .const import (
     CONF_SENSOR_DEBOUNCE,
     CONF_SLEEP_COOL,
     CONF_SLEEP_HEAT,
-    CONF_THERMOSTAT_COMPANION_SENSOR,
-    CONF_THERMOSTAT_RECAL_GUARD,
-    CONF_THRESHOLD_HOT,
     CONF_WELCOME_HOME_DEBOUNCE,
     DAY_TYPE_COLD,
     DAY_TYPE_COOL,
@@ -114,9 +120,6 @@ from .const import (
     DEFAULT_SETBACK_HEAT,
     DEFAULT_SLEEP_COOL,
     DEFAULT_SLEEP_HEAT,
-    DEFAULT_THERMOSTAT_COMPANION_SENSOR,
-    DEFAULT_THERMOSTAT_RECAL_GUARD,
-    DEFAULT_THRESHOLD_HOT,
     DEFAULT_WELCOME_HOME_DEBOUNCE_SECONDS,
     ECONOMIZER_EVENING_END_HOUR,
     ECONOMIZER_EVENING_START_HOUR,
@@ -131,7 +134,6 @@ from .const import (
     FAN_MODE_WHOLE_HOUSE,
     GRACE_TRIGGERS_PROTECTING_OVERRIDE,
     HEATING_SYSTEM_FORCED_AIR,
-    HOT_DAY_PRE_COOL_MODIFIER,
     HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
     HVAC_FAN_RESTRICT_BOTH,
     HVAC_FAN_RESTRICT_COOL,
@@ -167,15 +169,13 @@ from .const import (
     REVISIT_DELAY_SECONDS,
     SETPOINT_HOLD_TOLERANCE_F,
     SETPOINT_RETRY_DELAY_S,
-    TEMP_SOURCE_CLIMATE_FALLBACK,
     THERMAL_SWING_DEFAULT_F,
     THERMOSTAT_SOURCE_MAIN,
     THERMOSTAT_SOURCE_SECOND,
     TIMER_BOUNDARY_SETTLE_SECONDS,
-    TREND_THRESHOLD_MODERATE,
-    TREND_THRESHOLD_SIGNIFICANT,
     WAKE_STEP_GRACE_S,
 )
+from .current_hold import _engine_safety_hold
 from .desired_state import (
     MODE_SWITCH_DEDUPE_SECONDS,
     FanCycleOutcome,
@@ -190,6 +190,8 @@ from .desired_state import (
     decide_scheduled_write_seq_current,
     decide_setpoint_retry_action,
 )
+from .hvac_command_result import ComfortModeWrite, HvacCommandResult, hvac_outcome_label, mode_write_fields
+from .indoor_temp import indoor_resolver_kwargs
 from .override_confirm_split import (
     OverrideConfirmPathOutcome,
     decide_override_confirm_path,
@@ -214,7 +216,12 @@ from .own_write_echo import (
     unanswered_after_change,
     values_match,
 )
+from .pre_cool import compute_pre_cool_target, pre_cool_sleep_window_config, resolve_pre_cool_modifier
+from .record_text import _R, _nest
+from .schedule_times import _in_sleep_window
+from .shutdown_guard import _call_later, _latched, _refuse_if_shut_down
 from .status_text import CodedText
+from .time_utils import _parse_iso_utc
 
 if TYPE_CHECKING:
     from .classification_fsm import ClassificationDecision
@@ -257,7 +264,6 @@ from .economizer_lifecycle import (
     derive_economizer_lifecycle_state,
 )
 from .engine_inputs import (
-    DURING_LOWER,
     DURING_OFF,
     EMPTY_ENGINE_INPUTS,
     TOU_PEAK_NONE,
@@ -407,8 +413,6 @@ from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
     HOLD_FULL_OFF,
-    HOLD_LINKED,
-    HOLD_PEAK_OFF,
     RESTART_HIGH,
     RESTART_LOW,
     RestartRun,
@@ -418,18 +422,15 @@ from .safety_hold import (
     away_off_source_modes,
     away_off_sources,
     full_off_sources,
-    held_active_edge,
-    held_edges,
     merge_holds,
     next_restart,
-    peak_off_hold,
     restart_off,
     restart_run,
     restart_sources,
 )
 from .safety_hold import full_off_families as families_lost_to_full_off
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
-from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits, vacation_edges
+from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
     SetpointVerifyOutcome,
@@ -451,8 +452,6 @@ from .source_router import (
 )
 from .swing import measured_swing_f
 from .temperature import (
-    display_delta,
-    display_temp,
     first_thermostat_room_f,
     format_temp,
     format_temp_delta,
@@ -586,53 +585,6 @@ def _sanitize_comfort_hold(item: Any) -> dict[str, Any] | None:
         "tolerance_f": _num(item.get("tolerance_f")),
         "model_confidence": conf,
     }
-
-
-def _latched(obj: Any) -> bool:
-    """True once ``obj`` may no longer act: shut down (Issue #1102) or Home Assistant is stopping (Issue #1183).
-
-    The silent form of ``_refuse_if_shut_down`` for callers that skip without logging. ``is True`` so
-    MagicMock-based test stubs (truthy attributes) are not latched.
-    """
-    return getattr(obj, "_shut_down", False) is True or getattr(obj, "_ha_stopping", False) is True
-
-
-def _noop_cancel() -> None:
-    """The cancel handle of a timer that was never armed (Issue #1580): calling it does nothing."""
-
-
-def _call_later(obj: Any, delay: float, fn: Any) -> Callable[[], None]:
-    """``async_call_later`` -- unless ``obj`` is latched (shut down / HA stopping), then nothing is armed (#1580).
-
-    A write awaiting the thermostat can resume after the entry unloaded; arming its follow-up timer then left a
-    timer that outlived the unload. Returns a cancel handle either way (a no-op when nothing was armed), so every
-    caller's ``cancel()`` stays safe.
-    """
-    if _latched(obj):
-        _LOGGER.debug("Timer not armed after shutdown: %s (Issue #1580)", getattr(fn, "__name__", "callback"))
-        return _noop_cancel
-    return async_call_later(obj.hass, delay, fn)
-
-
-def _refuse_if_shut_down(obj: Any, action: str, *, label: Callable[[Any], str] | None = None) -> bool:
-    """Issue #1102 latch: True (with one log line) if ``obj`` may no longer act.
-
-    The one refusal check for both the engine and the coordinator (which passes its own
-    ``label``). A shut-down instance belongs to a config entry a reload/unload has
-    replaced; any call still reaching it comes from a leaked timer or listener (WARNING).
-    Issue #1183: a restart never unloads the entry, so the coordinator's STOP listener sets
-    ``_ha_stopping`` instead; refusals then are expected (devices go unavailable as HA unloads
-    them) and log at INFO. Unlike dry_run, a refusal never pretends the action happened: each
-    caller returns its existing no-op result so nothing retries, re-arms or notifies.
-    """
-    if not _latched(obj):
-        return False
-    who = label(obj) if label is not None else f"automation engine {id(obj):x} ({getattr(obj, 'climate_entity', '?')})"
-    if getattr(obj, "_shut_down", False) is True:
-        _LOGGER.warning("Shut-down %s asked to %s — refused (stale after reload/unload)", who, action)
-    else:
-        _LOGGER.info("Home Assistant is stopping: %s asked to %s — skipped", who, action)
-    return True
 
 
 @dataclass(frozen=True)
@@ -804,28 +756,6 @@ _REMOTE_SLOT_FIELDS: dict[str, Any] = {
 }
 
 
-class HvacCommandResult(Enum):
-    """Outcome of ``_set_hvac_mode()`` (Issue #1049, Part of #1048).
-
-    Sibling of ``FanCommandResult``. ``_set_hvac_mode()`` previously returned ``None`` on every
-    path, so no caller could tell "the thermostat accepted the mode" from "the command was
-    blocked, dry-run, or failed" — the invisibility at the heart of #1048 (Sensi ignored the
-    mode, nothing noticed). ``UNCONFIRMED`` is a blocking call whose answer did not arrive in
-    time: the thermostat's state is *unknown*, which is deliberately not ``FAILED``.
-    """
-
-    EXECUTED = "executed"
-    DRY_RUN = "dry_run"
-    WHF_BLOCKED = "whf_blocked"
-    FAILED = "failed"
-    UNCONFIRMED = "unconfirmed"
-    SUPERSEDED = "superseded"  # a newer write replaced this one while its mode command was in flight
-    # Issue #1699: refused before sending -- the zone cannot use this family right now (equipment, an outdoor
-    # lockout or the season setting). Quiet and distinct: NOT a failure, so no re-send chain (#1302/#1308), no
-    # command-failure incident and no ``hvac_mode_not_applied``.
-    CAPABILITY_BLOCKED = "capability_blocked"
-
-
 # Issue #1659: the outcomes the pre-cool status line names, each a word in every language
 # (``status.pre_cool.outcome.*``).
 _PRE_COOL_OUTCOME_WORDS = {
@@ -835,72 +765,6 @@ _PRE_COOL_OUTCOME_WORDS = {
     "superseded": "status.pre_cool.outcome.superseded",
     "not_sent": "status.pre_cool.outcome.not_sent",
 }
-
-
-def hvac_outcome_label(result: HvacCommandResult | None) -> str:
-    """Activity Log ``outcome`` for an event that follows a write (Issue #1049, change 5).
-
-    ``sent`` -- the command reached the thermostat (accepted, or answer still unknown);
-    ``blocked`` -- whole-house fan owns the thermostat; ``dry_run``; ``failed``;
-    ``superseded`` -- a newer write replaced it; ``not_sent`` -- no write was attempted at all.
-    """
-    if result is None:
-        return "not_sent"
-    return {
-        HvacCommandResult.EXECUTED: "sent",
-        HvacCommandResult.UNCONFIRMED: "sent",
-        HvacCommandResult.WHF_BLOCKED: "blocked",
-        HvacCommandResult.DRY_RUN: "dry_run",
-        HvacCommandResult.FAILED: "failed",
-        HvacCommandResult.SUPERSEDED: "superseded",
-        HvacCommandResult.CAPABILITY_BLOCKED: "not_sent",  # Issue #1699: refused before sending
-    }[result]
-
-
-@dataclass(frozen=True)
-class ComfortModeWrite:
-    """What the last ``_set_temperature_for_mode()`` call actually did (Issue #1245).
-
-    ``_set_temperature_for_mode()`` returns only the command result, which cannot say WHICH family/target it
-    wrote or WHY it wrote nothing. A restore event ("comfort restored to X") must report what the thermostat was
-    sent, so the call records it here -- the one source for every caller that announces a restore.
-
-    ``family``/``target_f`` are the resolved band edge for the family the write was attempted for (None when no
-    write was attempted). ``held_reason`` is non-None when nothing was written: ``whf_session`` (the whole-house
-    fan owns the thermostat), ``blower_hold`` (blower ventilation through an open window keeps it Off, Rule 3),
-    ``occupancy_redirect`` (away/vacation redirected to setback) or ``no_family`` (the resolver chose neither).
-
-    Issues #1267 / #1596: ``_apply_comfort_band()`` keeps its own record of the same shape (``_last_band_write``) so the
-    setback / bedtime / wake-up rows report what was sent; it adds ``window_open`` (a monitored window is open, the
-    choke point paused instead of arming) and ``no_capable_mode`` (the thermostat has no mode for the active edge).
-    Issues #1268 / #1597: the nat-vent rows use it too (``mode_write_fields()``): ``occupant_change`` (the occupant's
-    change is protected), ``fan_off_pending`` (the fan-off was deferred, the restore follows it), ``no_window_settled``
-    (no window open past its delay) and ``fan_not_started`` (the fan session took no ownership of the thermostat).
-    """
-
-    result: HvacCommandResult | None = None
-    family: str | None = None
-    target_f: float | None = None
-    held_reason: str | None = None
-
-
-def mode_write_fields(write: ComfortModeWrite, *, nested: bool = False) -> dict[str, Any]:
-    """Activity-row fields for what a thermostat write actually did (Issues #1267 / #1596 / #1268 / #1597).
-
-    ``outcome`` is ``hvac_outcome_label()`` of the write (``not_sent`` when nothing was attempted); ``held_reason`` is
-    present only when nothing was written. ``nested`` (the nat-vent rows' ``hvac_restore`` / ``hvac_mode_set``) adds
-    ``mode``, the family the thermostat now holds, and leaves ``outcome`` out when the thermostat already held that
-    mode with no write of this path (a whole-house fan session's own Off, an Off thermostat the blower keeps Off).
-    Structured codes, rendered through the activity catalog.
-    """
-    fields: dict[str, Any] = {}
-    if nested:
-        fields["mode"] = write.family
-    if not (nested and write.result is None and write.held_reason is None and write.family is not None):
-        fields["outcome"] = hvac_outcome_label(write.result)
-    if write.held_reason is not None:
-        fields["held_reason"] = write.held_reason
-    return fields
 
 
 def nat_vent_start_fields(before: str, hold: ComfortModeWrite) -> dict[str, Any]:
@@ -1056,69 +920,6 @@ def parse_thermostat_capabilities(hvac_modes: Any, supported_features: Any) -> T
     )
 
 
-@dataclass(frozen=True)
-class ComfortBand:
-    """The comfort band the thermostat should hold (Issue #249 P3).
-
-    Capability-free: the band expresses *what* we want (floor, ceiling, active edge) with no
-    reference to thermostat modes. The actuation primitive :meth:`AutomationEngine._apply_comfort_band`
-    reads capabilities and emits the appropriate command shape.
-
-    ``active`` identifies the edge that the day primarily threatens:
-    - ``"ceiling"`` — warm/hot day, afternoon; compressor defends the upper bound.
-    - ``"floor"`` — cold/cool day, morning; heater defends the lower bound.
-    ``active`` is used by single-mode actuation to pick which edge to arm; dual-setpoint devices
-    always arm both.
-    """
-
-    floor: float
-    ceiling: float
-    active: str  # "ceiling" | "floor"
-    reason: str
-    # Issue #1345: which band is in force, as one of ``BAND_CONTEXTS`` ("" for bands built
-    # outside select_comfort_band(), e.g. the pre-cool band or the resolver-fault fallback).
-    context: str = ""
-    # Issue #1983: True when the occupant's lowest (floor) / highest (ceiling) safe temperature moved this edge
-    # (``clamp_band_to_safety``); the context label is unchanged.
-    floor_at_safety: bool = False
-    ceiling_at_safety: bool = False
-    # Issue #1943: the night (sleep) range is what this band holds, as it is or moved by the overnight pre-cool, a
-    # "Lower" high-cost period, a fire that only pauses cooling or a linked zone waiting for another. False when
-    # something else took its place (an early start, an edge held at a safe temperature, the fire hold's Away range).
-    # ``context`` alone cannot say it: a Lower period relabels the band. Display only, so two bands with the same
-    # edges stay equal.
-    night: bool = field(default=False, compare=False)
-
-
-def clamp_band_to_safety(band: ComfortBand, config: Mapping[str, Any]) -> ComfortBand:
-    """``band`` kept inside the lowest / highest safe temperatures the occupant SET (Issue #1983).
-
-    The ONE band step for the safety limits (``setpoint_combinations.clamp_to_safety``), run at the end of
-    ``select_comfort_band()`` and again at the single write point ``_apply_comfort_band()`` (after the fireplace band),
-    so every band the thermostat is armed with, and every surface that reads one, stays inside them. Unset limits:
-    ``band`` itself. Idempotent: an edge already at its limit keeps its flag.
-    """
-    floor, ceiling = clamp_to_safety(band.floor, band.ceiling, config)
-    if floor == band.floor and ceiling == band.ceiling:
-        return band
-    return replace(
-        band,
-        floor=floor,
-        ceiling=ceiling,
-        floor_at_safety=band.floor_at_safety or floor != band.floor,
-        ceiling_at_safety=band.ceiling_at_safety or ceiling != band.ceiling,
-    )
-
-
-def _band_num(value_f: float, unit: str) -> str:
-    """Render an internal-°F band edge as a whole number in the user's unit (Issue #1048).
-
-    Used for the ``[floor/ceiling]`` band text; Fahrenheit output is identical to the old
-    ``f"{value:.0f}"``.
-    """
-    return f"{display_temp(value_f, unit, 0):.0f}"
-
-
 # Issue #1409: the engine whose occupancy CHANGE is running in THIS task (a context variable, so a concurrent coroutine
 # -- a cycle's away/vacation reapply, a timer -- that calls the same handler while this one awaits never sees it).
 _OCCUPANCY_CHANGE: contextvars.ContextVar[Any] = contextvars.ContextVar("ca_occupancy_change", default=None)
@@ -1148,560 +949,9 @@ class OccupancyBankWrite:
     result: Any = None  # HvacCommandResult of the write
 
 
-# Issue #1345: values of ``ComfortBand.context`` -- the band in force, exposed as the ``context``
-# attribute of the Heat/Cool Threshold sensors. "tou_expansion" is an away/vacation band widened
-# for a time-of-use high-cost window; "prefer_savings" is the awake comfort band widened by
-# Prefer Savings.
-BAND_CONTEXT_COMFORT = "comfort"
-BAND_CONTEXT_PREFER_SAVINGS = "prefer_savings"
-BAND_CONTEXT_SLEEP = "sleep"
-BAND_CONTEXT_AWAY = "away"
-BAND_CONTEXT_VACATION = "vacation"
-BAND_CONTEXT_TOU_EXPANSION = "tou_expansion"
-# Issue #1985: an edge held at the zone's lowest / highest safe temperature instead of a thermostat being turned off
-# (``safety_hold.py``: a thermostat set to Off while nobody is home, #1984's peak-hours Off).
-BAND_CONTEXT_SAFETY_HOLD = "safety_hold"
-# Issue #1984 (part B): a home / guest band lowered (heating) or raised (cooling) for a high-cost period whose schedule
-# says "Lower". A Heat/Cool Threshold ``context`` value, so a one-way name (automations may read it).
-BAND_CONTEXT_TOU_PEAK_LOWER = "tou_peak_lower"
-# Issue #1984 (part C): a band held at the lowest (heating day) or highest (cooling day) safe temperature for a
-# high-cost period whose schedule says "Off" (``safety_hold.HOLD_PEAK_OFF``). A one-way name, like the one above.
-BAND_CONTEXT_TOU_PEAK_OFF = "tou_peak_off"
-# Issue #1986: a band moved because another linked zone heats or cools (``linked_group.py``). A one-way name too.
-BAND_CONTEXT_LINKED_ZONE = "linked_zone"
-# Issues #2004 / #2008: a home / guest band already at the coming comfort temperature, ahead of a schedule's set time
-# ("Start early"). A one-way name too.
-BAND_CONTEXT_EARLY_START = "early_start"
-# Issue #1981: nobody is home yet, but the house is at its occupied temperatures for an arrival window. One-way too.
-BAND_CONTEXT_ARRIVAL = "arrival"
-BAND_CONTEXTS: tuple[str, ...] = (
-    BAND_CONTEXT_COMFORT,
-    BAND_CONTEXT_PREFER_SAVINGS,
-    BAND_CONTEXT_SLEEP,
-    BAND_CONTEXT_AWAY,
-    BAND_CONTEXT_VACATION,
-    BAND_CONTEXT_TOU_EXPANSION,
-    BAND_CONTEXT_SAFETY_HOLD,
-    BAND_CONTEXT_TOU_PEAK_LOWER,
-    BAND_CONTEXT_TOU_PEAK_OFF,
-    BAND_CONTEXT_LINKED_ZONE,
-    BAND_CONTEXT_EARLY_START,
-    BAND_CONTEXT_ARRIVAL,
-)
-# Issue #1984: the contexts of a band a high-cost period changed (Lower, Off).
-TOU_PEAK_BAND_CONTEXTS: frozenset[str] = frozenset({BAND_CONTEXT_TOU_PEAK_LOWER, BAND_CONTEXT_TOU_PEAK_OFF})
-
-
 # Issue #1872: how long heating runs are kept (the start guard reads 3 h) and how many at most.
 HEATING_RUNS_KEEP_H = 6.0
 HEATING_RUNS_MAX = 64
-
-
-def _parse_iso_utc(value: Any) -> datetime | None:
-    """An ISO timestamp as an aware datetime (naive read as UTC), or None when unparseable."""
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    # Issue #1872 (review A5): in UTC, so arithmetic between two stamps is real elapsed time across a DST change
-    # (two datetimes sharing one zoneinfo subtract as wall-clock time).
-    return parsed.astimezone(UTC) if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
-
-
-def awake_comfort_edges(config: dict, *, aggressive_savings: bool, at: datetime | None = None) -> tuple[float, float]:
-    """The occupied-and-awake (home/guest) ``(floor, ceiling)`` the thermostat is armed with (Issue #1087).
-
-    ``[comfort_heat, comfort_cool]``, widened on BOTH sides by ``CEILING_ESCALATION_SAVINGS_MARGIN_F``
-    when aggressive savings is on. The ONE place the awake edges are derived: ``select_comfort_band()``
-    arms them, and the chart's target band (which ramps to and from them) reads them here too, so
-    neither can drift from the other.
-
-    ``at`` (Issue #2004, default now): the instant asked about, so a comfort period's temperatures apply for
-    exactly its hours (``comfort_periods.comfort_setting``).
-    """
-    margin = CEILING_ESCALATION_SAVINGS_MARGIN_F if aggressive_savings else 0.0
-    comfort_heat = float(comfort_setting(config, "comfort_heat", DEFAULT_COMFORT_HEAT, at=at))
-    comfort_cool = float(comfort_setting(config, "comfort_cool", DEFAULT_COMFORT_COOL, at=at))
-    return comfort_heat - margin, comfort_cool + margin
-
-
-def arrival_edges(config: dict, span: ArrivalSpan, at: datetime) -> tuple[float, float]:
-    """The occupied ``(floor, ceiling)`` an arrival window keeps at ``at`` (Issue #1981), as the chart draws it: the
-    edges ``select_comfort_band`` arms, before the high-cost periods and the safety clamp."""
-    when = dt_util.as_local(span.band_time(at))
-    if _in_sleep_window(when, config):
-        return (
-            float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT)),
-            float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL)),
-        )
-    return awake_comfort_edges(config, aggressive_savings=bool(config.get("aggressive_savings", False)), at=when)
-
-
-def tou_peak_off_hold(
-    floor_f: float, ceiling_f: float, peak: TouPeak, *, day_mode: str | None, config: dict
-) -> SafetyHold | None:
-    """The hold a high-cost period set to Off puts on the band ``[floor_f, ceiling_f]`` (Issue #1984, part C; pure).
-
-    Occupant view: during a period set to Off the thermostat is set to heat at the lowest safe temperature on a heating
-    day (to cool at the highest on a cooling day), so heating (cooling) stays off unless the house gets that far, and
-    the thermostat itself guards it even with Wi-Fi or Home Assistant down. Any occupancy: Away and Vacation are held
-    too, but only when the safe temperature is further out than their (widened) edge; otherwise nothing changes.
-
-    ``safety_hold.peak_off_hold`` names the edge (the day's direction only); this returns it only when it moves that
-    edge (``held_edges`` never moves an edge inward, so Off never makes the house warmer, or cooler in summer, than it
-    would be anyway). None: not an Off period, a day with no heating or cooling direction, or nothing to hold. The
-    safe temperatures are ``setpoint_combinations.safety_limits()`` (the occupant's, else the Vacation temperatures).
-    """
-    if peak.during != DURING_OFF:
-        return None
-    hold = peak_off_hold(day_mode)
-    if hold is None:
-        return None
-    limits = safety_limits(config)
-    if held_edges(floor_f, ceiling_f, hold, (limits.low_f, limits.high_f)) == (float(floor_f), float(ceiling_f)):
-        return None
-    return hold
-
-
-def apply_tou_peak(
-    band: ComfortBand, peak: TouPeak, *, day_mode: str | None, occupancy_mode: str, config: dict
-) -> ComfortBand:
-    """``band`` adjusted for a high-cost period's "during the period" choice (Issue #1984, part B; pure).
-
-    Occupant view: a schedule set to Lower heats the house ``peak.lower_by_f`` cooler (cools it that much warmer) for
-    the whole high-cost period, never below the lowest safe temperature (above the highest), then the normal range
-    returns at the period's end. Normal, Away / Vacation (their band is already widened for the period, Issue #899)
-    and a day with no heating or cooling direction (``day_mode`` not heat / cool, as the bank) leave ``band`` as is.
-
-    Monotone: the floor is never raised and the ceiling never lowered against ``band``, so a band already at or past
-    the safety limit (or bad settings) makes this a no-op, never a comfort boost. The limit in force is
-    ``setpoint_combinations.safety_limits()`` (the occupant's lowest / highest safe temperature, else the Vacation
-    temperatures; never the Away ones); ``select_comfort_band()`` then runs the one safety clamp
-    (``clamp_band_to_safety``) on the result, as on every band.
-
-    Off (part C): the edge of the day's direction held at the safe temperature (``tou_peak_off_hold``), any occupancy,
-    context ``tou_peak_off``. ``select_comfort_band()`` applies Off through its safety-hold branch (so it merges with a
-    thermostat set to Off while nobody is home); this branch gives the chart the same numbers.
-    """
-    if peak.during == DURING_OFF:
-        hold = tou_peak_off_hold(band.floor, band.ceiling, peak, day_mode=day_mode, config=config)
-        if hold is None:
-            return band
-        _limits = safety_limits(config)
-        floor, ceiling = held_edges(band.floor, band.ceiling, hold, (_limits.low_f, _limits.high_f))
-        return replace(
-            band,
-            floor=floor,
-            ceiling=ceiling,
-            active=held_active_edge(hold, day_mode, band.active),
-            reason=_tou_peak_off_reason(day_mode, floor, ceiling, config),
-            context=BAND_CONTEXT_TOU_PEAK_OFF,
-        )
-    if (
-        peak.during != DURING_LOWER
-        or day_mode not in ("heat", "cool")
-        or occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-    ):
-        return band
-    limits = safety_limits(config)
-    lower_by = max(0.0, float(peak.lower_by_f))
-    floor, ceiling = band.floor, band.ceiling
-    if day_mode == "heat":
-        floor = min(band.floor, max(band.floor - lower_by, limits.low_f))
-        moved = band.floor - floor
-    else:
-        ceiling = max(band.ceiling, min(band.ceiling + lower_by, limits.high_f))
-        moved = ceiling - band.ceiling
-    if moved <= 0:
-        return band
-    _unit = config.get("temp_unit", "fahrenheit")
-    reason = _R(
-        "reason_tou_peak_lower",
-        mode=day_mode,
-        floor=_band_num(floor, _unit),
-        ceiling=_band_num(ceiling, _unit),
-        by=f"{display_delta(moved, _unit, 1):.1f}",
-    )
-    return replace(
-        band,
-        floor=floor,
-        ceiling=ceiling,
-        active="floor" if day_mode == "heat" else "ceiling",
-        reason=reason,
-        context=BAND_CONTEXT_TOU_PEAK_LOWER,
-    )
-
-
-def _tou_peak_off_reason(day_mode: str | None, floor: float, ceiling: float, config: dict) -> Any:
-    """The band reason of a high-cost period set to Off (Issue #1984, part C)."""
-    _unit = config.get("temp_unit", "fahrenheit")
-    return _R(
-        "reason_tou_peak_off",
-        mode=str(day_mode or ""),
-        floor=_band_num(floor, _unit),
-        ceiling=_band_num(ceiling, _unit),
-    )
-
-
-def select_comfort_band(
-    classification: DayClassification,
-    config: dict,
-    *,
-    occupancy_mode: str,
-    in_sleep_window: bool,
-    aggressive_savings: bool,
-    tou_expansion_f: float = 0.0,
-    safety_hold: SafetyHold | None = None,
-    tou_peak: TouPeak = TOU_PEAK_NONE,
-    at: datetime | None = None,
-) -> ComfortBand:
-    """Compute the comfort band for the current plan — pure, no HA state access.
-
-    ``at`` (Issue #2004, default now): the instant asked about, for the comfort period in force then. An early start
-    (``early_start``) moves the band only when ``at`` is given: a band asked about without an instant is a comparison.
-
-    Derives ``[floor, ceiling]`` and the active edge from the classification, occupancy,
-    sleep-window state, and savings posture. **No capability mapping** — that is the
-    actuation primitive's job.
-
-    Band logic:
-    - vacation: deep setback on both edges; active follows day type (Issue #2081).
-    - away: standard setback on both edges; active follows day type (Issue #2081).
-    - sleep: ``sleep_heat``/``sleep_cool`` band; active follows day type. Overnight pre-cool
-      banking (below sleep_cool) is applied separately by ``handle_pre_cool()`` — see
-      ``compute_pre_cool_target()`` — not by this function.
-    - occupied + awake (home/guest), ANY day type: the "lazy" comfort band
-      ``[comfort_heat, comfort_cool]`` — the thermostat pre-heats the morning to comfort_heat and
-      cools the afternoon to comfort_cool. Suppression to a setback edge applies ONLY when
-      away/asleep. ``active`` marks the day's dominant edge for single-mode devices (floor on a heat
-      day, ceiling otherwise).
-    ``aggressive_savings`` widens BOTH comfort edges by ``CEILING_ESCALATION_SAVINGS_MARGIN_F``
-    (floor down, ceiling up) so the system runs less; setback/sleep bands are unaffected.
-
-    ``tou_expansion_f`` (Issue #899, default ``0.0`` — a no-op for home/guest; the away/vacation
-    live-commit site ``_apply_occupancy_away_vacation_decision()`` and, since Issue #1080, the
-    read-only ``resolve_active_band()`` readers pass it):
-    while a TOU high-cost window is active for an away/vacation occupancy, widens the ONE
-    edge matching the day's anticipated HVAC direction — the ceiling on a cooling day, the
-    floor on a heating day (``classification.hvac_mode``) — by this many degrees. Half of
-    the same split-delta amount also becomes the precool/preheat depth commanded separately
-    by ``scheduler.resolve_tou_away_vacation_phase()``/``apply_tou_away_vacation_precondition()``
-    during the lead-time window before the TOU period starts; this parameter only ever
-    matters for the duration of the TOU window itself. Ignored (no-op) for every other
-    occupancy mode — Home/Guest's comfort band and the sleep band are untouched by this
-    parameter regardless of its value.
-
-    ``safety_hold`` (Issue #1985, default None -- byte-identical output): the edges held at the zone's safety limits
-    (``setpoint_combinations.safety_limits``) instead of a thermostat being turned off. Applied last, after the
-    occupancy branch and the TOU widening: a held floor becomes min(floor, lowest safe), a held ceiling
-    max(ceiling, highest safe) (``safety_hold.held_edges``: never more heating or cooling than the band it replaces);
-    the active edge is the ceiling on a cooling day, else the floor (``held_active_edge``), so the thermostat itself
-    guards the lowest safe temperature during an outage; ``context`` is ``safety_hold``. Always an explicit input
-    from the caller, never derived here (the fireplace's Away edges call this with someone home).
-
-    ``tou_peak`` (Issue #1984, part B; default none): the high-cost period IN FORCE for the band asked about, with
-    its schedule's "during the period" choice. Applied (``apply_tou_peak``) after the #899 widening and before the
-    safety clamp; Home / Guest only, awake or asleep. The caller passes it only inside the period
-    (``resolve_active_band`` checks ``TouPeak.covers``). Part C: a period set to Off becomes a safety hold of the
-    day's edge (``tou_peak_off_hold``, any occupancy, only when it moves the edge), merged with ``safety_hold`` and
-    applied by the same branch; a hold that is only the period's is labelled ``tou_peak_off``.
-
-    Arrival window (Issue #1981): Away or Vacation at an instant (``at``) the zone's arrival span covers reads as home,
-    with the band of the window's opening until it opens. ``tou_peak`` still counts at the instant itself.
-    """
-    arrival = (
-        arrival_span(config, at) if at is not None and occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) else None
-    )
-    if arrival is not None and at is not None:
-        at = dt_util.as_local(arrival.band_time(at))
-        occupancy_mode, in_sleep_window, tou_expansion_f = OCCUPANCY_HOME, _in_sleep_window(at, config), 0.0
-    setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
-    setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
-    sleep_heat = float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT))
-    sleep_cool = float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL))
-
-    # The day's dominant edge for a single-setpoint thermostat, in every occupancy mode (Issue #2081: Away and Vacation
-    # were always "ceiling", so a thermostat switched Off in winter came back in cooling with nobody home).
-    active = "floor" if classification.hvac_mode == "heat" else "ceiling"
-    if occupancy_mode == OCCUPANCY_VACATION:
-        floor, ceiling = vacation_edges(config)  # Issue #1347: optional vacation setpoints, else away -/+ 3
-        ctx = "vacation"
-    elif occupancy_mode == OCCUPANCY_AWAY:
-        floor, ceiling, ctx = setback_heat, setback_cool, "away"
-    elif in_sleep_window:
-        floor, ceiling, ctx = sleep_heat, sleep_cool, "sleep"
-    else:
-        # Occupied + awake (home/guest): the "lazy" comfort band — hold BOTH edges at comfort so the
-        # thermostat pre-heats the morning to comfort_heat and cools the afternoon to comfort_cool.
-        # (Suppression to a setback edge happens only away/asleep.)
-        floor, ceiling = awake_comfort_edges(config, aggressive_savings=aggressive_savings, at=at)
-        ctx = "comfort"
-
-    early = False
-    if at is not None and occupancy_mode not in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-        _moved = early_edges(config, at, floor, ceiling)
-        if _moved != (floor, ceiling):
-            early = True
-            active = "floor" if _moved[0] > floor else "ceiling"
-            floor, ceiling = _moved
-
-    # Issue #899: TOU away/vacation window expansion — widens only the edge matching the
-    # day's anticipated HVAC direction, and only for away/vacation (tou_expansion_f is
-    # always 0.0 for every other caller/occupancy mode, so this is a no-op elsewhere).
-    if occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) and tou_expansion_f:
-        if classification.hvac_mode == "cool":
-            ceiling += tou_expansion_f
-        elif classification.hvac_mode == "heat":
-            floor -= tou_expansion_f
-
-    # Issue #1345: the band-in-force label the Heat/Cool Threshold sensors expose. Derived here,
-    # from the same branch that picked the edges, so the label can never disagree with them.
-    if ctx in ("away", "vacation") and tou_expansion_f and classification.hvac_mode in ("cool", "heat"):
-        context = BAND_CONTEXT_TOU_EXPANSION
-    elif arrival is not None:
-        context = BAND_CONTEXT_ARRIVAL
-    elif early:
-        context = BAND_CONTEXT_EARLY_START
-    elif ctx == "comfort" and aggressive_savings:
-        context = BAND_CONTEXT_PREFER_SAVINGS
-    else:
-        context = ctx
-
-    # Issue #1943: the branch taken, not the label (an arrival window relabels a night band, an early start ends it)
-    night = ctx == "sleep" and not early
-    _unit = config.get("temp_unit", "fahrenheit")
-    # Issue #1984 (part C): a high-cost period set to Off holds the day's edge at the safe temperature, through the
-    # same hold as a thermostat set to Off while nobody is home (merged with it when both are in force).
-    _peak_hold = (
-        tou_peak_off_hold(floor, ceiling, tou_peak, day_mode=classification.hvac_mode, config=config)
-        if tou_peak.adjusts
-        else None
-    )
-    if _peak_hold is not None:
-        safety_hold = _peak_hold.merge(safety_hold)
-    if safety_hold is not None and safety_hold.any:
-        # Issue #1985: the hold replaces the (widened) edge; the reason names the held band.
-        _limits = safety_limits(config)
-        floor, ceiling = held_edges(floor, ceiling, safety_hold, (_limits.low_f, _limits.high_f))
-        # Issue #1943: a linked zone standing back a little is still on its (moved) night range; one whose own heating
-        # (cooling, on a cooling day) is left to another zone is held at the safe temperature instead.
-        night = night and not (safety_hold.heat if active == "floor" else safety_hold.cool)
-        active = held_active_edge(safety_hold, classification.hvac_mode, active)
-        if safety_hold.reasons == (HOLD_PEAK_OFF,):
-            # Issue #1984: only the high-cost period holds it
-            return clamp_band_to_safety(
-                ComfortBand(
-                    floor=floor,
-                    ceiling=ceiling,
-                    active=active,
-                    reason=_tou_peak_off_reason(classification.hvac_mode, floor, ceiling, config),
-                    context=BAND_CONTEXT_TOU_PEAK_OFF,
-                ),
-                config,
-            )
-        _linked_only = safety_hold.reasons == (HOLD_LINKED,)
-        return clamp_band_to_safety(
-            ComfortBand(
-                floor=floor,
-                ceiling=ceiling,
-                active=active,
-                reason=_R(
-                    "reason_band_linked_zone" if _linked_only else "reason_band_safety_hold",
-                    floor=_band_num(floor, _unit),
-                    ceiling=_band_num(ceiling, _unit),
-                    active=edge_w(active),
-                ),
-                context=BAND_CONTEXT_LINKED_ZONE if _linked_only else BAND_CONTEXT_SAFETY_HOLD,
-                night=night and _linked_only,
-            ),
-            config,
-        )
-    reason = _R(
-        "reason_band_select",
-        ctx=band_w(ctx),
-        floor=_band_num(floor, _unit),
-        ceiling=_band_num(ceiling, _unit),
-        day_type=day_w(str(classification.day_type)),
-        active=edge_w(active),
-        aggressive=_yn_flag(aggressive_savings),
-        has_tou=_yn_flag(tou_expansion_f),
-        tou=f"{display_delta(tou_expansion_f, _unit, 1):.1f}" if tou_expansion_f else "",
-    )
-    band = ComfortBand(
-        floor=floor,
-        ceiling=ceiling,
-        active=active,
-        reason=reason,
-        context=context,
-        night=night,
-    )
-    if tou_peak.adjusts:
-        # Issue #1984 (part B): a "Lower" high-cost period, after the widening (Away / Vacation are left as widened).
-        band = apply_tou_peak(
-            band, tou_peak, day_mode=classification.hvac_mode, occupancy_mode=occupancy_mode, config=config
-        )
-    # Issue #1983: the lowest / highest safe temperatures the occupant set bound every band (a no-op when unset). Last,
-    # after the TOU widening, so a widened Away / Vacation edge never passes them; the reason names the band as chosen.
-    return clamp_band_to_safety(band, config)
-
-
-def compute_pre_cool_target(config: dict, setback_modifier: float) -> float:
-    """Compute the overnight pre-cool AC ceiling that banks cold thermal mass on a warming-trend
-    night (Issue #258, floor formula revised — architecture-reset session).
-
-    ``raw_target = sleep_cool + setback_modifier`` (modifier is negative on a warming trend, so
-    this lowers the ceiling below the normal sleep target). The result is floored at
-    ``sleep_heat + hysteresis`` — the same "+1 above the floor" convention
-    ``nat_vent_temperature_check()`` already uses for sleep-window fan cycling — so pre-cool can
-    travel the full ``[sleep_heat, sleep_cool]`` range instead of being clamped near daytime
-    ``comfort_heat`` (the original formula's floor, which left little to no headroom once
-    ``sleep_cool`` was reformatted to a flat, cooler-than-daytime default).
-
-    This is the single source of truth for the pre-cool target — every one of its 5 call sites
-    (the real AC trigger in ``handle_pre_cool()``, trigger-time scheduling, the chart's target-band
-    dip, and the ODE predicted-indoor curve) must call this, not re-derive the formula, so the
-    chart and the control path can never diverge (Issue #436).
-    """
-    sleep_cool = float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL))
-    sleep_heat = float(config.get(CONF_SLEEP_HEAT, DEFAULT_SLEEP_HEAT))
-    hysteresis = float(config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
-    raw_target = sleep_cool + setback_modifier
-    floor = sleep_heat + hysteresis
-    return max(raw_target, floor)
-
-
-def resolve_pre_cool_modifier(classification: DayClassification, config: dict) -> float | None:
-    """Decide whether overnight pre-cool should run tonight, and with what modifier (Issue #558).
-
-    Returns ``None`` when neither gate is satisfied (no pre-cool tonight). Otherwise returns the
-    modifier to pass to ``compute_pre_cool_target()``:
-
-    - If tonight qualifies via a warming trend (``setback_modifier < 0``, set by the classifier
-      on a significant/moderate warming trend), that modifier is used as-is — unchanged from the
-      original Issue #258 behavior.
-    - Else, if tomorrow is independently forecast to be a hot day (``tomorrow_high >=
-      threshold_hot``), a flat fallback of ``HOT_DAY_PRE_COOL_MODIFIER`` is used instead. Without
-      this fallback, a plateaued stretch of hot days (each day's forecast high roughly matching
-      the last, so ``setback_modifier`` stays 0) would get zero overnight banking beyond the flat
-      ``sleep_cool`` floor, indefinitely — this closes that gap using the same nightly, patient
-      mechanism rather than reintroducing a daytime catch-up.
-
-    This is the single source of truth for "should/how should tonight pre-cool" — call sites in
-    ``handle_pre_cool()``, the trigger-time scheduler, and the briefing narrative must all use
-    this rather than re-deriving the gate condition. Defensive against loosely-typed test doubles
-    (e.g. a ``MagicMock`` classification with no explicit ``setback_modifier``/``tomorrow_high``
-    set) — treated as "not eligible" rather than raising.
-    """
-    _setback_mod = getattr(classification, "setback_modifier", None)
-    if isinstance(_setback_mod, (int, float)) and _setback_mod < 0:
-        return _setback_mod
-    _tomorrow_high = getattr(classification, "tomorrow_high", None)
-    if isinstance(_tomorrow_high, (int, float)):
-        threshold_hot = float(config.get(CONF_THRESHOLD_HOT, DEFAULT_THRESHOLD_HOT))
-        if _tomorrow_high >= threshold_hot:
-            return HOT_DAY_PRE_COOL_MODIFIER
-    return None
-
-
-def pre_cool_waking_date(at: datetime, config: dict) -> date:
-    """The local date of the wake-up that ends the night ``at`` belongs to (Issue #1378).
-
-    Before wake time that is the same date (a 02:30 trigger banks for the day you wake into this morning);
-    from wake time on it is the next date (tonight banks for tomorrow). Uses the pre-cool wake default
-    (06:30) for a missing or malformed wake time, like the rest of the pre-cool code.
-    """
-    local = dt_util.as_local(at)
-    if sleep_plan(config) is not None:  # Issue #2008: each date has its own wake-up
-        coming = next_schedule_event(config, CONF_WAKE_TIME, local)
-        return coming.date() if coming is not None else local.date() + timedelta(days=1)
-    try:
-        _h, _m = (
-            int(x) for x in str(schedule_time(pre_cool_sleep_window_config(config), CONF_WAKE_TIME)).split(":")[:2]
-        )
-        wake = dt_time(_h, _m)
-    except ValueError, TypeError:
-        wake = dt_time(6, 30)
-    return local.date() if local.time() < wake else local.date() + timedelta(days=1)
-
-
-class PreCoolDecision(NamedTuple):
-    """A pre-cool decided for one night (Issue #1378).
-
-    ``waking_date``: the day the night wakes into. ``modifier``: as decided. ``prev_high`` / ``prev_low``: the
-    forecast high/low of the day BEFORE ``waking_date``, as the deciding classification saw them -- the base the
-    fire-time re-check measures the warming trend into ``waking_date`` against.
-    """
-
-    waking_date: date
-    modifier: float
-    prev_high: float | None = None
-    prev_low: float | None = None
-
-
-def _warming_trend_modifier(avg_delta: float) -> float | None:
-    """The classifier's warming-trend setback modifier for a day-over-day ``avg_delta`` (classifier.py)."""
-    if avg_delta >= TREND_THRESHOLD_SIGNIFICANT:
-        return -3.0
-    if avg_delta >= TREND_THRESHOLD_MODERATE:
-        return -2.0
-    return None
-
-
-def resolve_pre_cool_modifier_for_night(
-    classification: DayClassification | None,
-    config: dict,
-    *,
-    at: datetime,
-    now: datetime,
-    decided: PreCoolDecision | None = None,
-) -> float | None:
-    """Pre-cool eligibility for the night containing ``at``, judged on the day that night wakes into (Issue #1378).
-
-    ``resolve_pre_cool_modifier()`` asks "is TOMORROW hot, or warming into?" -- right while today's
-    classification is current and the night ahead wakes into tomorrow. From midnight until wake the
-    classification is already the new day's, so the night in progress wakes into its TODAY and "tomorrow" is a
-    day too far: a pre-cool decided in the evening for a hot day was dropped after midnight when the day after
-    was mild, and a night before a mild day was pre-cooled because the day after was hot. For that night the
-    same two gates are asked of TODAY, on the fresh forecast (re-checked at fire time, owner decision):
-
-    - warming trend into today: today's high/low against the previous day's, recorded in ``decided`` when the
-      trigger was scheduled (same ``avg_delta`` and thresholds as the classifier);
-    - else today forecast hot (``today_high >= threshold_hot``).
-
-    Without a decision for that night (e.g. a restart after midnight) only the hot-today gate can be asked. A
-    forecast revised overnight so that neither gate holds any more drops the night's pre-cool.
-    """
-    if classification is None:
-        return None
-    _tomorrow_frame = resolve_pre_cool_modifier(classification, config)
-    _today_high = getattr(classification, "today_high", None)
-    _today_hot = (
-        HOT_DAY_PRE_COOL_MODIFIER
-        if isinstance(_today_high, (int, float))
-        and _today_high >= float(config.get(CONF_THRESHOLD_HOT, DEFAULT_THRESHOLD_HOT))
-        else None
-    )
-    if _tomorrow_frame is None and _today_hot is None and decided is None:
-        return None  # no night is eligible -- no need to work out which one ``at`` is in
-    waking = pre_cool_waking_date(at, config)
-    if waking != dt_util.as_local(now).date():
-        return _tomorrow_frame
-    if decided is not None and decided.waking_date == waking:
-        _today_low = getattr(classification, "today_low", None)
-        _prev_high = decided.prev_high
-        _prev_low = decided.prev_low
-        if (
-            isinstance(_today_high, (int, float))
-            and isinstance(_today_low, (int, float))
-            and isinstance(_prev_high, (int, float))
-            and isinstance(_prev_low, (int, float))
-        ):
-            _trend = _warming_trend_modifier(((_today_high - _prev_high) + (_today_low - _prev_low)) / 2.0)
-            if _trend is not None:
-                return _trend
-    return _today_hot
 
 
 # Natural-expiry clears already have their own Activity Log row (grace_expired / override_adopted),
@@ -1725,525 +975,6 @@ def _override_event_source(reason: str) -> str:
 _RESTORE_DEFERRED_REASONS: frozenset[str] = frozenset(
     {"manual_override", "override_confirm_pending", "paused_by_door", "open_sensor"}
 )
-
-
-def resolve_active_band(
-    classification: DayClassification,
-    config: dict,
-    *,
-    occupancy_mode: str,
-    now: datetime,
-    tou_expansion_f: float = 0.0,
-    stopped_early: bool = False,
-    safety_hold: SafetyHold | None = None,
-    tou_peak: TouPeak = TOU_PEAK_NONE,
-) -> ComfortBand:
-    """The comfort band the thermostat is armed with right now (Issue #1080).
-
-    ``safety_hold`` (Issue #1985): the edges held at the safety limits (``AutomationEngine.safety_hold_now``),
-    forwarded to ``select_comfort_band``; None for a band without one.
-
-    ``tou_peak`` (Issue #1984, part B): the high-cost period and its "during the period" choice; applied only when it
-    covers ``now`` (``TouPeak.covers``), so a reader asking about another instant never gets a period it is outside.
-
-    ``stopped_early`` (Issue #1775, phase 4b): the radiator / underfloor primary has already lowered the heating
-    setpoint ahead of bedtime (``AutomationEngine.stop_early_active``), so the sleep band is what is armed.
-
-    The ONE place the per-cycle ``select_comfort_band()`` inputs are assembled -- sleep window,
-    aggressive savings, and the TOU away/vacation expansion -- so the engine's restore resolver,
-    the status API and the incident payloads all read the same numbers the setpoint-writing
-    handlers write. ``tou_expansion_f`` matters only for away/vacation (``select_comfort_band``
-    ignores it for home/guest); ``handle_occupancy_away/vacation`` arm the expanded band during a
-    TOU window, so every read-only surface must pass it too.
-    """
-    return select_comfort_band(
-        classification,
-        config,
-        occupancy_mode=occupancy_mode,
-        in_sleep_window=stopped_early or _in_sleep_window(now, config),
-        aggressive_savings=bool(config.get("aggressive_savings", False)),
-        tou_expansion_f=tou_expansion_f,
-        safety_hold=safety_hold,
-        tou_peak=tou_peak if tou_peak.covers(now) else TOU_PEAK_NONE,
-        at=now,
-    )
-
-
-def band_resolver_for(
-    classification: DayClassification,
-    config: dict,
-    stopped_early_until: Callable[[], datetime | None] | None = None,
-    hold_at: Callable[[datetime, str], SafetyHold | None] | None = None,
-    peak_at: Callable[[datetime], TouPeak] | None = None,
-) -> Callable[[datetime, str], ComfortBand]:
-    """``(instant, occupancy_mode) -> ComfortBand`` for the operation timeline (Issue #1230 R3a).
-
-    The same ``select_comfort_band()`` call ``resolve_active_band()`` makes, but asked about any instant and
-    occupancy, so the timeline reads the engine's own band at every wake/sleep boundary instead of keeping a second
-    copy of the band maths. Read-only: it commands nothing.
-
-    ``stopped_early_until`` (Issue #1775, phase 4b): when it returns the bedtime of an early stop that is in force,
-    every instant before that bedtime reads the sleep band, so the plan shows the setback the thermostat was told.
-
-    ``hold_at`` (Issue #1985): ``(instant, occupancy_mode) -> SafetyHold | None``
-    (``AutomationEngine.planned_safety_hold``), so Away and Vacation spans show the band held at the safety limits.
-
-    ``peak_at`` (Issue #1984, part B): the high-cost period in force at an instant (``scheduler.peak_at`` over the
-    schedules that apply), so the plan and the chart show a Lower period's band for exactly its hours.
-    """
-
-    def _band(at: datetime, occupancy_mode: str) -> ComfortBand:
-        until = stopped_early_until() if stopped_early_until is not None else None
-        peak = peak_at(at) if peak_at is not None else TOU_PEAK_NONE
-        return select_comfort_band(
-            classification,
-            config,
-            occupancy_mode=occupancy_mode,
-            in_sleep_window=(until is not None and at < until) or _in_sleep_window(at, config),
-            aggressive_savings=bool(config.get("aggressive_savings", False)),
-            safety_hold=hold_at(at, occupancy_mode) if hold_at is not None else None,
-            tou_peak=peak if peak.covers(at) else TOU_PEAK_NONE,
-            at=at,
-        )
-
-    return _band
-
-
-def fallback_edges_without_classification(now: datetime, config: dict) -> tuple[float | None, float | None]:
-    """Display-only (heat, cool) edges before the first classification exists (Issue #1080).
-
-    Right after an HA restart/unit change there is no classification, so ``select_comfort_band()``
-    cannot run (and the engine arms nothing -- ``NO_CLASSIFICATION``). The status API and the
-    incident resolver still need a number, so they share this sleep/day-only heuristic instead of
-    each keeping a private copy. It ignores occupancy and savings on purpose: it is a placeholder,
-    not a band anything is armed with.
-    """
-    if _in_sleep_window(now, config):
-        return config.get("sleep_heat", config.get("comfort_heat")), config.get(
-            "sleep_cool", config.get("comfort_cool")
-        )
-    return comfort_setting(config, "comfort_heat", at=now), comfort_setting(config, "comfort_cool", at=now)
-
-
-def _engine_safety_hold(ae: Any, now: datetime | None = None) -> SafetyHold | None:
-    """``ae.safety_hold_now(now)`` when ``ae`` is an engine that has it, else None (a stub, a partly built engine)."""
-    fn = getattr(ae, "safety_hold_now", None) if ae is not None else None
-    if not callable(fn):
-        return None
-    hold = fn(now)
-    return hold if isinstance(hold, SafetyHold) else None
-
-
-def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict[str, Any]:
-    """The heat and cool thresholds in force right now for one zone, in °F (Issue #1345).
-
-    The ONE assembly behind the status API's ``ca_target_heat`` / ``ca_target_cool`` and the
-    Heat / Cool Threshold sensors, so they can never disagree: heat = the band floor and cool =
-    the band ceiling of ONE ``resolve_active_band()`` call (sleep window, Prefer Savings and the
-    TOU away/vacation expansion included). Neither edge is resolved on a path of its own.
-
-    Returns ``{"heat", "cool", "context", "provisional"}``. Before the first classification
-    (right after a restart) the edges are the display-only ``fallback_edges_without_classification()``
-    placeholder, ``context`` is "sleep" or "comfort" by the clock, and ``provisional`` is True:
-    nothing is armed with them yet.
-    """
-    if now is None:
-        now = dt_util.now()
-    config = coordinator.config
-    classification = coordinator.current_classification
-    if classification is not None:
-        # Issue #1404: while a time-of-use bank owns the setpoint the thermostat is told the bank target, so the
-        # thresholds quote it (the shared display resolver, target_band.current_hold()). No bank: unchanged below.
-        _hold_fn = getattr(getattr(coordinator, "target_band", None), "current_hold", None)
-        _current = _hold_fn(now) if callable(_hold_fn) else None
-        if isinstance(_current, CurrentHold) and (_current.bank is not None or _current.fireplace):
-            # Issue #1545: the fireplace hold is what the thermostat is told too
-            _b = _current.band
-            return {"heat": _b.floor, "cool": _b.ceiling, "context": _b.context, "provisional": False}
-        ae = coordinator.automation_engine
-        band = resolve_active_band(
-            classification,
-            config,
-            occupancy_mode=coordinator._occupancy_mode,
-            now=now,
-            tou_expansion_f=(ae._active_tou_av_window().expansion_f if ae is not None else 0.0),
-            stopped_early=ae is not None and ae.stop_early_active(now) is True,
-            safety_hold=_engine_safety_hold(ae, now),  # Issue #1985
-            tou_peak=ae._active_tou_peak(now) if ae is not None else TOU_PEAK_NONE,  # Issue #1984
-        )
-        # Issue #1371: a held overnight pre-cool is what the thermostat is armed with, so the status API and the
-        # threshold sensors quote it (the same substitution apply_classification() makes).
-        _hold = getattr(ae, "_hold_pre_cool_band", None) if ae is not None else None
-        if callable(_hold):
-            _held = _hold(band)
-            if isinstance(_held, ComfortBand):
-                band = clamp_band_to_safety(_held, config)  # Issue #1983: as _apply_comfort_band() writes it
-        out: dict[str, Any] = {"heat": band.floor, "cool": band.ceiling, "context": band.context, "provisional": False}
-        # Issue #1983: which edge the occupant's lowest / highest safe temperature holds (only while it does).
-        if band.floor_at_safety:
-            out["heat_at_safety"] = True
-        if band.ceiling_at_safety:
-            out["cool_at_safety"] = True
-        # Issue #1956 (Radiant overshoot control on): while the heating is let to coast the heat threshold is the
-        # lowered target (also observe-only), so the heating group demand and the user's own hardware follow it.
-        _coast_fn = getattr(ae, "coast_adjustment_view", None) if ae is not None else None
-        _coast = _coast_fn(now) if callable(_coast_fn) else None
-        if isinstance(_coast, dict):
-            out["heat"] = float(_coast["heat_f"])
-            out["coast_adjusted"] = el.coast_adjusted_attr(_coast)
-        return out
-    heat, cool = fallback_edges_without_classification(now, config)
-    return {
-        "heat": heat,
-        "cool": cool,
-        "context": BAND_CONTEXT_SLEEP if _in_sleep_window(now, config) else BAND_CONTEXT_COMFORT,
-        "provisional": True,
-    }
-
-
-# ── Issue #1404: the hold every surface quotes ──────────────────────────────────────────────────────────────────────
-# Occupant view: while the house pre-cools or pre-heats for a time-of-use high-cost period (a "bank"), the thermostat
-# is told the bank target, not the schedule band. Status, the briefing, Next Action, Next Automation, Next 24 hours,
-# the reading cards and the chart all quote ONE answer, built here (pure) and assembled live by
-# ``TargetBandLive.current_hold()``. DISPLAY ONLY: no decision path reads it; ``_resolved_comfort_band()``
-# stays the schedule band every restore, adoption and offset cap resolves against.
-
-# Not in BAND_CONTEXTS (the select_comfort_band() contexts): a bank is laid over the schedule band by the display
-# resolver, never chosen by the band selector.
-BAND_CONTEXT_TOU_BANK = "tou_bank"
-DISPLAY_BAND_CONTEXTS: tuple[str, ...] = (*BAND_CONTEXTS, BAND_CONTEXT_TOU_BANK)
-
-
-@dataclass(frozen=True)
-class TouBankHold:
-    """A time-of-use bank that owns the thermostat right now (internal °F)."""
-
-    target: float  # what the thermostat is told
-    mode: str  # "cool" (pre-cool) | "heat" (pre-heat)
-    ends: datetime  # the high-cost period's start: the bank ends and the schedule band returns
-    schedule_id: str | None = None
-    period_end: datetime | None = None  # the high-cost period's own end (away/vacation widening), when known
-
-
-@dataclass(frozen=True)
-class CurrentHold:
-    """What the house is held to now (Issue #1404).
-
-    ``band`` is the hold (the bank band while banking, else the schedule band); ``schedule_band`` the home / sleep /
-    Away / Vacation band underneath; ``after_band`` the band in force when the bank ends (``bank.ends``), which for
-    Away/Vacation is the setback band widened for the high-cost period.
-    """
-
-    band: ComfortBand
-    schedule_band: ComfortBand
-    bank: TouBankHold | None = None
-    after_band: ComfortBand | None = None
-    occupancy_mode: str = "home"
-    # The family the thermostat is armed in now ("heat" / "cool"), when known: the bank's mode while banking, else
-    # (occupied and awake) the comfort-edge selector's last resolved family, which can differ from the day's mode
-    # (e.g. heat 68 F at the floor right after a cool bank ends). None = use the day's mode.
-    family: str | None = None
-    # Issue #1545: a fireplace burns and someone is home: ``band`` is the fire hold (the Away range, heating its
-    # active edge). Never together with a bank (banks are blocked while the fire burns).
-    fireplace: bool = False
-    # Issue #1986: what the zone does for the zones it is linked with, as (message key, parameters)
-    linked: tuple[str, dict[str, Any]] | None = None
-    # Issue #1985: the edges held at the safety limits now (``AutomationEngine.safety_hold_now``), so every surface
-    # that quotes the hold reads one answer; None: no hold.
-    safety_hold: SafetyHold | None = None
-
-
-def tou_bank_band(schedule: ComfortBand, target: float, mode: str) -> ComfortBand:
-    """The band a bank holds (pure): the edge for the bank's mode IS the target the thermostat is told.
-
-    Pre-cool: ceiling = target (the AC runs above it); pre-heat: floor = target. The other edge stays the schedule's,
-    moved only as far as needed to keep floor <= ceiling (a sleep-destination bank can aim past it).
-    """
-    target = float(target)
-    if mode == "cool":
-        return ComfortBand(
-            floor=min(schedule.floor, target),
-            ceiling=target,
-            active="ceiling",
-            reason=_R("reason_tou_pre_cool", target=f"{target:.1f}"),
-            context=BAND_CONTEXT_TOU_BANK,
-        )
-    return ComfortBand(
-        floor=target,
-        ceiling=max(schedule.ceiling, target),
-        active="floor",
-        reason=_R("reason_tou_pre_heat", target=f"{target:.1f}"),
-        context=BAND_CONTEXT_TOU_BANK,
-    )
-
-
-def hold_band_label_msg(band: ComfortBand, occupancy_mode: str) -> i18n.Msg:
-    """The band's name as a message: comfort band / sleep band / Away band / Vacation band (pure)."""
-    ctx = getattr(band, "context", "")
-    if ctx == BAND_CONTEXT_SAFETY_HOLD:
-        return i18n.Msg("status.hold.band_safety")  # Issue #1985
-    if ctx == BAND_CONTEXT_LINKED_ZONE:
-        return i18n.Msg("status.hold.band_linked")  # Issue #1986
-    if ctx in TOU_PEAK_BAND_CONTEXTS:
-        return i18n.Msg("status.hold.band_tou_peak")  # Issue #1984: the band lowered for a high-cost period
-    if ctx == BAND_CONTEXT_VACATION or (ctx == BAND_CONTEXT_TOU_EXPANSION and occupancy_mode == OCCUPANCY_VACATION):
-        return i18n.Msg("status.hold.band_vacation")
-    if ctx in (BAND_CONTEXT_AWAY, BAND_CONTEXT_TOU_EXPANSION):
-        return i18n.Msg("status.hold.band_away")
-    if ctx == BAND_CONTEXT_SLEEP:
-        return i18n.Msg("status.hold.band_sleep")
-    return i18n.Msg("status.hold.band_comfort")
-
-
-def hold_band_label(band: ComfortBand, occupancy_mode: str) -> str:
-    """'comfort band' / 'sleep band' / 'Away band' / 'Vacation band' for a schedule band (pure; English)."""
-    return i18n.render_en(hold_band_label_msg(band, occupancy_mode))
-
-
-def _hold_band_range_msg(band: ComfortBand, unit: str) -> i18n.Msg:
-    """'60–80°F' as a message (display unit, whole degrees; the unit symbol follows the upper edge only)."""
-    lo = int(f"{from_fahrenheit(band.floor, unit):.0f}")
-    return i18n.Msg("status.hold.range", lo=lo, hi=i18n.Temp(band.ceiling, unit))
-
-
-def _hold_band_text(band: ComfortBand, unit: str) -> str:
-    """'60–80°F' (display unit, whole degrees; English)."""
-    return i18n.render_en(_hold_band_range_msg(band, unit))
-
-
-def _hold_clock(at: datetime) -> str:
-    return i18n.format_time(dt_util.as_local(at), "en")
-
-
-def hold_after_msg(hold: CurrentHold, unit: str) -> i18n.Msg | None:
-    """What follows the bank, as a message: 'the Away band widened to 60–83°F until 9:00 PM' with a high-cost
-    widening (the Away/Vacation default), 'back to the Away band 60–80°F' without one, 'back to the comfort band
-    68–76°F' at home. None without a bank."""
-    if hold.bank is None:
-        return None
-    after = hold.after_band or hold.schedule_band
-    label = hold_band_label_msg(after, hold.occupancy_mode)
-    range_msg = _hold_band_range_msg(after, unit)
-    if getattr(after, "context", "") == BAND_CONTEXT_TOU_EXPANSION:
-        if hold.bank.period_end is not None:
-            return i18n.Msg(
-                "status.hold.after_widened_until",
-                label=label,
-                range=range_msg,
-                until=i18n.Time(dt_util.as_local(hold.bank.period_end)),
-            )
-        return i18n.Msg("status.hold.after_widened", label=label, range=range_msg)
-    return i18n.Msg("status.hold.after_back", label=label, range=range_msg)
-
-
-def hold_after_text(hold: CurrentHold, unit: str) -> str:
-    """What follows the bank (pure, English): 'the Away band widened to 60–83°F until 9:00 PM' ... '' without a bank."""
-    msg = hold_after_msg(hold, unit)
-    return i18n.render_en(msg) if msg is not None else ""
-
-
-def hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
-    """The one bank sentence every surface quotes, as a message, or None when no bank owns the thermostat.
-
-    'Pre-cooling to 77°F until the 4:15 PM high-cost period, then the Away band widened to 60–83°F until 9:00 PM'
-    (home: '..., then back to the comfort band 68–76°F'). ``lowercase`` is the variant that starts mid-sentence (the
-    Status card line), its own catalog message so each language lowercases correctly.
-    """
-    if hold is not None and hold.bank is None and hold.fireplace:
-        # Issue #1545: the fireplace hold, the same sentence on every surface
-        return i18n.Msg(
-            "status.hold.fireplace_lc" if lowercase else "status.hold.fireplace",
-            heat=i18n.Temp(hold.band.floor, unit),
-        )
-    if hold is None or hold.bank is None:
-        return None
-    return i18n.Msg(
-        "status.hold.sentence_lc" if lowercase else "status.hold.sentence",
-        mode=hold.bank.mode,
-        target=i18n.Temp(hold.bank.target, unit),
-        ends=i18n.Time(dt_util.as_local(hold.bank.ends)),
-        after=hold_after_msg(hold, unit),
-    )
-
-
-def linked_sentence_msg(note: tuple[str, dict[str, Any]], *, lowercase: bool = False) -> i18n.Msg:
-    """What a zone does for the zones it is linked with (Issue #1986). Only one sentence starts with a common word;
-    the others start with a zone's name and need no mid-sentence variant."""
-    key, params = note
-    if lowercase and key == "status.hold.linked_rooms_heat":
-        key = "status.hold.linked_rooms_heat_lc"
-    return i18n.Msg(key, **params)
-
-
-def safety_hold_sentence_msg(hold: CurrentHold | None, unit: str, *, lowercase: bool = False) -> i18n.Msg | None:
-    """The sentence every surface quotes while a thermostat set to Off while nobody is home is held at the safety
-    limits instead (Issue #1985), or None: 'Heating held at the safety minimum, 50°F, while nobody is home' (cooling,
-    both). Only without a bank or a fire hold (those own the sentence then).
-
-    Issue #1984 (part C): a hold that is only a high-cost period's set to Off has its own variant, worded by the edge
-    the thermostat is armed on: 'Heating off for the high-cost period, down to the lowest safe temperature, 61°F'
-    (cooling: up to the highest)."""
-    if hold is None or hold.bank is not None or hold.fireplace:
-        return None
-    held = hold.safety_hold
-    if hold.linked is not None and (held is None or held.reasons in ((), (HOLD_LINKED,))):
-        return linked_sentence_msg(hold.linked, lowercase=lowercase)
-    if held is None or not held.any:
-        return None
-    band = hold.band
-    if HOLD_AWAY_OFF not in held.reasons:
-        if HOLD_PEAK_OFF not in held.reasons:
-            return None
-        if band.active == "ceiling":
-            key = "status.hold.peak_off_cool_lc" if lowercase else "status.hold.peak_off_cool"
-            return i18n.Msg(key, cool=i18n.Temp(band.ceiling, unit))
-        key = "status.hold.peak_off_heat_lc" if lowercase else "status.hold.peak_off_heat"
-        return i18n.Msg(key, heat=i18n.Temp(band.floor, unit))
-    if held.run is not None:  # restarted past a safe temperature: one run, then off again
-        return i18n.Msg(
-            "status.hold.restart_run",
-            side=held.run.side,
-            target=i18n.Temp(held.run.target_f, unit),
-            stop=i18n.Temp(held.run.stop_f, unit),
-        )
-    if held.heat and held.cool:
-        key = "status.hold.safety_both_lc" if lowercase else "status.hold.safety_both"
-        return i18n.Msg(key, range=_hold_band_range_msg(band, unit))
-    if held.heat:
-        key = "status.hold.safety_heat_lc" if lowercase else "status.hold.safety_heat"
-        return i18n.Msg(key, heat=i18n.Temp(band.floor, unit))
-    key = "status.hold.safety_cool_lc" if lowercase else "status.hold.safety_cool"
-    return i18n.Msg(key, cool=i18n.Temp(band.ceiling, unit))
-
-
-def hold_sentence(hold: CurrentHold | None, unit: str) -> str | None:
-    """The one bank sentence every surface quotes (pure, English), or None when no bank owns the thermostat."""
-    msg = hold_sentence_msg(hold, unit)
-    return i18n.render_en(msg) if msg is not None else None
-
-
-def pre_cool_sleep_window_config(config: dict) -> dict:
-    """``config`` with the pre-cool code's own sleep/wake defaults (22:30 / 06:30) filled in (Issue #1371).
-
-    ``_in_sleep_window()`` treats a missing time as "awake"; pre-cool (trigger and handler) has always used
-    these defaults, so gating it on the sleep window must not silently disable it for a config without them.
-    With an awake schedule in use (Issue #2008) the plan already carries them for a day without a block.
-    """
-    if sleep_plan(config) is not None:
-        return dict(config)
-    return {
-        **config,
-        "sleep_time": schedule_time(config, CONF_SLEEP_TIME) or "22:30",
-        "wake_time": schedule_time(config, CONF_WAKE_TIME) or "06:30",
-    }
-
-
-def _in_sleep_window(now: datetime, config: dict) -> bool:
-    """Return True if ``now`` falls in the configured sleep window (Issue #249).
-
-    The window runs ``sleep_time`` → ``wake_time``. Usually it wraps midnight (``sleep_time > wake_time``,
-    e.g. 22:30 → 07:00): in-window iff ``now >= sleep_time OR now < wake_time``. A bedtime after midnight
-    (``sleep_time < wake_time``, e.g. 01:00 → 07:00) does not wrap: in-window iff
-    ``sleep_time <= now < wake_time`` (Issue #1376: the wrap formula alone counted the whole day as
-    asleep for such a schedule). Equal times are an empty window. Returns False when either time is unset
-    or malformed — callers treat "unknown" as awake (apply the daytime program), matching the prior
-    inline behavior. With an awake schedule in use (Issue #2008) the night of ``now``'s own date answers.
-    """
-    from datetime import time as dt_time  # noqa: PLC0415
-
-    plan = sleep_plan(config)
-    if plan is not None:
-        return plan.in_sleep(now)
-
-    sleep_time = schedule_time(config, CONF_SLEEP_TIME)
-    wake_time = schedule_time(config, CONF_WAKE_TIME)
-    if not sleep_time or not wake_time:
-        return False
-    try:
-        _sp = str(sleep_time).split(":")
-        sleep_h, sleep_m = int(_sp[0]), int(_sp[1])
-        _wp = str(wake_time).split(":")
-        wake_h, wake_m = int(_wp[0]), int(_wp[1])
-        now_time = now.time().replace(second=0, microsecond=0)
-        sleep_t = dt_time(sleep_h, sleep_m)
-        wake_t = dt_time(wake_h, wake_m)
-    except ValueError, AttributeError:
-        return False
-    if sleep_t == wake_t:
-        return False
-    if sleep_t < wake_t:  # bedtime after midnight: no wrap (Issue #1376)
-        return sleep_t <= now_time < wake_t
-    return now_time >= sleep_t or now_time < wake_t
-
-
-def should_defer_to_occupancy_setback(occupancy_mode: str) -> bool:
-    """Return True if `occupancy_mode` means comfort/setback logic should defer to
-    the away/vacation setback handlers instead of running normally (Issue #460).
-
-    Single source of truth for a gate previously phrased 3 different (but
-    logically equivalent) ways across this module's setpoint paths — the same
-    "sibling formulation drift" risk as #400/#402/#417/#456/#458. Equivalence
-    relies on occupancy_mode always being one of exactly the 4 values in
-    const.py (OCCUPANCY_HOME, OCCUPANCY_AWAY, OCCUPANCY_VACATION, OCCUPANCY_GUEST):
-    `occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)` is equivalent to
-    `occupancy_mode not in (OCCUPANCY_HOME, OCCUPANCY_GUEST)`, the inverted form
-    handle_morning_wakeup() used.
-    """
-    return occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-
-
-def sleep_sensor_counts(in_sleep_window: bool, occupancy_mode: str | None) -> bool:
-    """Whether the bedroom (sleep-window) sensor is the room's reading right now (Issue #1826).
-
-    ``in_sleep_window`` is the clock's verdict (``_in_sleep_window(now, config)``, resolved by the caller) AND somebody
-    sleeps there: on away/vacation nights the band is the setback (``select_comfort_band`` gives away/vacation
-    precedence over sleep) and the thermostat is judged against it, so the bedroom sensor (often ~2 F cooler than the
-    thermostat's room) must not stand in for the room. Home and guest keep the bedroom sensor at night. The ONE
-    predicate behind the resolver's ``in_sleep_window``, the bedroom-sensor listener and its health episode. The
-    thermostat-recalibration fallback (#1676) is separate and unaffected.
-    """
-    return in_sleep_window and not should_defer_to_occupancy_setback(str(occupancy_mode or ""))
-
-
-def indoor_resolver_kwargs(
-    *,
-    hass: Any,
-    config: dict,
-    climate_entity: str,
-    unit: str,
-    in_sleep_window: bool,
-    occupancy_mode: str | None,
-    companion: CompanionSensors | None,
-    recal: ThermostatRecal | None,
-) -> dict[str, Any]:
-    """The ONE set of arguments the indoor-temperature resolver is called with (Issues #1194, #1826).
-
-    Shared by the engine (``AutomationEngine._indoor_resolver_kwargs``) and the coordinator
-    (``readings.indoor_reading``) so the two can never read different sensors: whether the bedroom sensor
-    counts (``sleep_sensor_counts``: not on away/vacation nights; ``in_sleep_window`` is the caller's clock verdict),
-    the companion sensor's Off setting (#1230) and the recalibration guard's off setting (#1676) are decided here and
-    nowhere else.
-    """
-    return {
-        "hass": hass,
-        "source": config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),
-        "unit": unit,
-        "indoor_temp_entity": config.get("indoor_temp_entity"),
-        "climate_entity": climate_entity,
-        "in_sleep_window": sleep_sensor_counts(in_sleep_window, occupancy_mode),
-        "sleep_indoor_temp_entity": config.get("sleep_indoor_temp_entity"),
-        # Issue #1230 R1b: the shared candidates + 'finer' latch (None headless / when off).
-        "companion": (
-            None
-            if config.get(CONF_THERMOSTAT_COMPANION_SENSOR, DEFAULT_THERMOSTAT_COMPANION_SENSOR) == COMPANION_SENSOR_OFF
-            else companion
-        ),
-        # Issue #1676: while the thermostat recalibrates after a heating shutdown, the room is read from another
-        # configured sensor (None headless / when the occupant turned the guard off).
-        "recal": (
-            recal if config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is not False else None
-        ),
-    }
 
 
 def close_windows_advice_deferred(occupancy_mode: str | None) -> bool:
@@ -2326,21 +1057,6 @@ def _fan_archetype_requires_open_sensor(fan_mode: str) -> bool:
     call site.
     """
     return fan_mode in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH)
-
-
-def _R(key: str, **params: Any) -> MsgText:
-    """A catalog message of the ``activity`` area as a record ``reason`` (English text plus the message, #1341)."""
-    return MsgText(i18n.Msg(f"activity.{key}", **params))
-
-
-def _yn_flag(flag: Any) -> str:
-    """``select`` argument for an optional clause."""
-    return "yes" if flag else "no"
-
-
-def _nest(value: Any) -> Any:
-    """A reason as a message parameter: its ``Msg`` when it carries one, else the plain text."""
-    return msg_of(value) or str(value)
 
 
 def _fan_transition_text(config: dict, *, activating: bool) -> str:

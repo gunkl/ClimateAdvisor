@@ -58,6 +58,7 @@ from typing import Any, NamedTuple
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .comfort_band import should_defer_to_occupancy_setback
 from .const import (
     COMPANION_ATTR_HISTORY,
     COMPANION_CONSISTENCY_F,
@@ -65,6 +66,7 @@ from .const import (
     COMPANION_PROOF_FINER_RATIO,
     COMPANION_PROOF_MIN_ATTR_VALUES,
     COMPANION_PROOF_MIN_COMP_VALUES,
+    COMPANION_SENSOR_OFF,
     CONF_AWAKE_SCHEDULE_ENTITY,
     CONF_AWAY_STRATEGY_SECOND,
     CONF_BLOWER_BALANCE_LEARNING,
@@ -80,8 +82,12 @@ from .const import (
     CONF_SECOND_CLIMATE_ENTITY,
     CONF_SECOND_HEATING_SYSTEM,
     CONF_SECOND_MAIN_SENSOR_LOCATION,
+    CONF_THERMOSTAT_COMPANION_SENSOR,
+    CONF_THERMOSTAT_RECAL_GUARD,
     DEFAULT_HEATING_SYSTEM,
     DEFAULT_MAIN_SENSOR_LOCATION,
+    DEFAULT_THERMOSTAT_COMPANION_SENSOR,
+    DEFAULT_THERMOSTAT_RECAL_GUARD,
     HEATING_SYSTEM_FORCED_AIR,
     INDOOR_SENSOR_STALE_HOURS,
     MAIN_SENSOR_LOCATION_KEYS,
@@ -89,6 +95,7 @@ from .const import (
     REMOTE_CONTEXT_MAIN,
     REMOTE_CONTEXT_SLEEP,
     REMOTE_OFFSET_FRESHNESS_MINUTES,
+    TEMP_SOURCE_CLIMATE_FALLBACK,
     TEMP_SOURCE_INPUT_NUMBER,
     TEMP_SOURCE_SENSOR,
     THERMOSTAT_SOURCE_MAIN,
@@ -840,3 +847,57 @@ def _check_plausible(val_f: float, source_entity: str) -> float | None:
         MAX_PLAUSIBLE_INDOOR_F,
     )
     return None
+
+
+def sleep_sensor_counts(in_sleep_window: bool, occupancy_mode: str | None) -> bool:
+    """Whether the bedroom (sleep-window) sensor is the room's reading right now (Issue #1826).
+
+    ``in_sleep_window`` is the clock's verdict (``_in_sleep_window(now, config)``, resolved by the caller) AND somebody
+    sleeps there: on away/vacation nights the band is the setback (``select_comfort_band`` gives away/vacation
+    precedence over sleep) and the thermostat is judged against it, so the bedroom sensor (often ~2 F cooler than the
+    thermostat's room) must not stand in for the room. Home and guest keep the bedroom sensor at night. The ONE
+    predicate behind the resolver's ``in_sleep_window``, the bedroom-sensor listener and its health episode. The
+    thermostat-recalibration fallback (#1676) is separate and unaffected.
+    """
+    return in_sleep_window and not should_defer_to_occupancy_setback(str(occupancy_mode or ""))
+
+
+def indoor_resolver_kwargs(
+    *,
+    hass: Any,
+    config: dict,
+    climate_entity: str,
+    unit: str,
+    in_sleep_window: bool,
+    occupancy_mode: str | None,
+    companion: CompanionSensors | None,
+    recal: ThermostatRecal | None,
+) -> dict[str, Any]:
+    """The ONE set of arguments the indoor-temperature resolver is called with (Issues #1194, #1826).
+
+    Shared by the engine (``AutomationEngine._indoor_resolver_kwargs``) and the coordinator
+    (``readings.indoor_reading``) so the two can never read different sensors: whether the bedroom sensor
+    counts (``sleep_sensor_counts``: not on away/vacation nights; ``in_sleep_window`` is the caller's clock verdict),
+    the companion sensor's Off setting (#1230) and the recalibration guard's off setting (#1676) are decided here and
+    nowhere else.
+    """
+    return {
+        "hass": hass,
+        "source": config.get("indoor_temp_source", TEMP_SOURCE_CLIMATE_FALLBACK),
+        "unit": unit,
+        "indoor_temp_entity": config.get("indoor_temp_entity"),
+        "climate_entity": climate_entity,
+        "in_sleep_window": sleep_sensor_counts(in_sleep_window, occupancy_mode),
+        "sleep_indoor_temp_entity": config.get("sleep_indoor_temp_entity"),
+        # Issue #1230 R1b: the shared candidates + 'finer' latch (None headless / when off).
+        "companion": (
+            None
+            if config.get(CONF_THERMOSTAT_COMPANION_SENSOR, DEFAULT_THERMOSTAT_COMPANION_SENSOR) == COMPANION_SENSOR_OFF
+            else companion
+        ),
+        # Issue #1676: while the thermostat recalibrates after a heating shutdown, the room is read from another
+        # configured sensor (None headless / when the occupant turned the guard off).
+        "recal": (
+            recal if config.get(CONF_THERMOSTAT_RECAL_GUARD, DEFAULT_THERMOSTAT_RECAL_GUARD) is not False else None
+        ),
+    }

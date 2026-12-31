@@ -22,7 +22,6 @@ from typing import TYPE_CHECKING, Any, Final, cast
 
 from homeassistant.util import dt as dt_util
 
-from .automation import _in_sleep_window, indoor_resolver_kwargs
 from .const import (
     COMPANION_SENSOR_OFF,
     COMPANION_SENSOR_REFRESH_SECONDS,
@@ -58,8 +57,10 @@ from .indoor_temp import (
     IndoorTempReading,
     discover_companion_sensors,
     discover_companion_temp_sensors,
+    indoor_resolver_kwargs,
     resolve_indoor_temp_with_provenance,
 )
+from .schedule_times import _in_sleep_window
 from .swing import pick_setpoint
 from .temperature import (
     ha_system_unit,

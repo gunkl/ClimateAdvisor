@@ -35,7 +35,7 @@ from .arrival_window import (
     new_window,
     window_from_state,
 )
-from .automation import band_resolver_for
+from .comfort_band import band_resolver_for
 from .const import (
     CONF_ARRIVAL_GRACE_MINUTES,
     CONF_HEATING_SYSTEM,

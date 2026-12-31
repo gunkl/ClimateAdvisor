@@ -22,7 +22,6 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n
-from .automation import active_thresholds_for
 from .const import (
     ATTR_AI_STATUS,
     ATTR_AUTOMATION_STATUS,
@@ -74,6 +73,7 @@ from .const import (
     TEMP_SOURCE_SENSOR,
 )
 from .coordinator import ClimateAdvisorCoordinator
+from .current_hold import active_thresholds_for
 from .entity import ClimateAdvisorEntity
 from .heating_demand import HEATING_DEMAND_KEY, REASON_HELD_FIRE, REASON_HELD_WINDOW, HeatingDemand
 from .heating_demand_live import heating_demand_now, zone_can_heat

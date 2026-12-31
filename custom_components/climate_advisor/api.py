@@ -736,7 +736,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # Cool Threshold sensors also read, so these fields and the sensors cannot drift
             # (#402/#1080 sibling-formulation class). Before the first classification it returns
             # the shared fallback_edges_without_classification() placeholder.
-            from .automation import active_thresholds_for  # noqa: PLC0415
+            from .current_hold import active_thresholds_for  # noqa: PLC0415
 
             classification = coordinator.current_classification
             _thresholds = active_thresholds_for(coordinator)

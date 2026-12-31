@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from .automation import ComfortBand
+from .comfort_band import ComfortBand
 from .comfort_periods import comfort_setting
 from .const import (
     CONF_NAT_VENT_HYSTERESIS_F,

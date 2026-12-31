@@ -19,7 +19,6 @@ from typing import Any
 
 from homeassistant.util import dt as dt_util
 
-from .automation import _in_sleep_window
 from .comfort_periods import LivePeriods, live_periods
 from .const import (
     CONF_AWAKE_SCHEDULE_ENTITY,
@@ -28,7 +27,7 @@ from .const import (
     DEFAULT_SLEEP_COOL,
     DEFAULT_SLEEP_HEAT,
 )
-from .schedule_times import SCHEDULE_TIME_KEYS, parse_schedule_time, schedule_time, sleep_plan
+from .schedule_times import SCHEDULE_TIME_KEYS, _in_sleep_window, parse_schedule_time, schedule_time, sleep_plan
 from .temperature import FAHRENHEIT, UNIT_SYMBOL, display_temp
 from .week_schedule import SCHEDULE_DOMAIN
 

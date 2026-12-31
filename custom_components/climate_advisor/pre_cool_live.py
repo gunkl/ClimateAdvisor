@@ -17,15 +17,16 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from . import i18n
-from .automation import (
-    ComfortBand,
+from .comfort_band import ComfortBand
+from .const import PRE_COOL_POST_NAT_VENT_DELAY_MINUTES
+from .pre_cool import (
     PreCoolDecision,
+    _compute_pre_cool_trigger_time_pure,
+    _decide_pre_cool_reschedule,
     compute_pre_cool_target,
     pre_cool_waking_date,
     resolve_pre_cool_modifier_for_night,
 )
-from .const import PRE_COOL_POST_NAT_VENT_DELAY_MINUTES
-from .pre_cool import _compute_pre_cool_trigger_time_pure, _decide_pre_cool_reschedule
 from .schedule_times import CONF_WAKE_TIME, next_schedule_event
 from .status_live import clock_time
 from .status_text import CodedText, code_of, msg_of

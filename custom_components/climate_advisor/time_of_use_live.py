@@ -35,18 +35,18 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from .arrival_window import arrival_span
-from .automation import (
+from .automation import OccupancyBankWrite
+from .comfort_band import (
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
     TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
-    HvacCommandResult,
-    OccupancyBankWrite,
-    TouBankHold,
     resolve_active_band,
 )
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
+from .current_hold import TouBankHold
 from .engine_inputs import TOU_AV_INACTIVE, TOU_PEAK_NONE, TouAvWindow, TouPeak
+from .hvac_command_result import HvacCommandResult
 from .peak_arrival import STATE_KEY, PeakArrival
 from .scheduler import (
     COST_TAG_HIGH,

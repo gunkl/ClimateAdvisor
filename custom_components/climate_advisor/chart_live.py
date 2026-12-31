@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import heater_power, heating_output, linked_zones, prediction_engines
 from . import ventilation as vent_input  # Issue #1914
-from .automation import ComfortBand, _fan_device_label, tou_bank_band
+from .automation import _fan_device_label
 from .chart_data import (
     actual_lines,
     band_with_commanded_window,
@@ -47,6 +47,7 @@ from .chart_data import (
 from .chart_log import ChartStateLog
 from .chart_setback import SetbackHours, setback_band
 from .classifier import DayClassification
+from .comfort_band import ComfortBand
 from .const import (
     CHART_LOG_MAX_DAYS,
     CONF_FAN_ENTITY,
@@ -62,6 +63,7 @@ from .const import (
     TEMP_SOURCE_WEATHER_SERVICE,
     is_unavailable_state,
 )
+from .current_hold import tou_bank_band
 from .feels_like import feels_like_f, wind_speed_to_mph
 from .humidity_sources import (
     ROLE_INDOOR_DAY,

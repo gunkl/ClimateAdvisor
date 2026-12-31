@@ -21,15 +21,9 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n
-from .automation import (
-    AutomationEngine,
-    _in_sleep_window,
-    hold_after_msg,
-    hold_sentence_msg,
-    linked_sentence_msg,
-    resolve_active_band,
-)
+from .automation import AutomationEngine
 from .classifier import DayClassification
+from .comfort_band import resolve_active_band
 from .comfort_periods import comfort_setting
 from .const import (
     ATTR_AI_STATUS,
@@ -75,9 +69,17 @@ from .const import (
     OCCUPANCY_GUEST,
     OCCUPANCY_VACATION,
 )
+from .current_hold import hold_after_msg, hold_sentence_msg, linked_sentence_msg
 from .hvac_action import hvac_mode_word
 from .nat_vent_plan import resolve_window_pair, resolve_with_fallback
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
+from .schedule_times import (
+    CONF_SLEEP_TIME,
+    CONF_WAKE_TIME,
+    _in_sleep_window,
+    next_schedule_event,
+    schedule_time,
+    sleep_plan,
+)
 from .status_text import CodedText, code_of, msg_of
 from .temperature import read_state_temp_f
 from .time_utils import instant_after, seconds_since

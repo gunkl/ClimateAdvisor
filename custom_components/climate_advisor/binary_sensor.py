@@ -41,7 +41,6 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 
-from .automation import active_thresholds_for
 from .blower_learning import (
     ATTR_BALANCING,
     ATTR_BLOCKED_BY,
@@ -54,6 +53,7 @@ from .blower_learning import (
 )
 from .const import CONF_FAN_MODE, DOMAIN, FAN_MODE_WHOLE_HOUSE
 from .coordinator import ClimateAdvisorCoordinator
+from .current_hold import active_thresholds_for
 from .entity import ClimateAdvisorEntity
 from .indoor_temp import forced_air_thermostats
 from .room_steering import uses_room_steering

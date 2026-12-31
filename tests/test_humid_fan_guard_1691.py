@@ -268,7 +268,7 @@ class TestStatusAndActivity:
         assert celsius["ceiling"] == pytest.approx(18.3, abs=0.05)  # absolute conversion of 65 F
         engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
         assert humid_air_view(engine, "fahrenheit") is None
-        assert humid_air_view(SimpleNamespace(), "fahrenheit") is None
+        assert humid_air_view(SimpleNamespace(fan_limits=SimpleNamespace()), "fahrenheit") is None
 
     def test_status_line_wetter(self):
         from custom_components.climate_advisor.api import humid_air_view

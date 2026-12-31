@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -328,9 +329,9 @@ class TestStatusLine:
             def outdoor_air_status(self):
                 return "on"
 
-        assert outdoor_air_view(NoGetter()) is None
-        assert outdoor_air_view(Raises()) is None
-        assert outdoor_air_view(NotADict()) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=NoGetter())) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=Raises())) is None
+        assert outdoor_air_view(SimpleNamespace(fan_limits=NotADict())) is None
 
 
 class TestEntityHealth:

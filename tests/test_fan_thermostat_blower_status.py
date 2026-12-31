@@ -38,7 +38,7 @@ def _build(fan_mode, fan_attr, action, **extra):
     cfg.update(extra)
     co, fh, sch, ev = build_headless_coordinator(config=cfg, skip_startup_coalesce=True)
     co.fan_remote.running_timer = lambda: None
-    co._resolved_sensors = []
+    co.openings.sensors = []
     fh.states.set(co.config["climate_entity"], _thermo(fan_attr, action))
     return co, fh, sch, ev
 

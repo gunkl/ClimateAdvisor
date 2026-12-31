@@ -5,7 +5,7 @@ starts), then a few minutes later to Off. The Off must be confirmed as the newes
 ways, and Climate Advisor then acted as if the occupant had never switched the thermostat Off:
 
 - the orphaned-grace watchdog: coordinator Fix D (#282) clears the Cool override but keeps its grace running for the
-  Off, which is only PENDING confirmation. The next coordinator update (``_check_orphaned_grace``, #508) read that as
+  Off, which is only PENDING confirmation. The next coordinator update (``check_orphaned_grace``, #508) read that as
   "a grace protecting nothing", cancelled it and resolved the override/grace FSM as an expiry, dropping the Off;
 - the Cool grace running out while the Off is still pending (the mirror): the #1156 keep rule kept a pending change
   only under a grace that was not the occupant's own, so the Off was cleared with the Cool override's grace.
@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.climate_advisor.const import CONF_MANUAL_GRACE_PERIOD, CONF_OVERRIDE_CONFIRM_PERIOD
+from custom_components.climate_advisor.manual_changes_live import ManualChangesLive
 from tests.test_restore_resolved_band import _classification
 from tests.test_stale_fan_marker_1205 import _MODES, _fix_d, _Home, _set_thermostat, clock, sched  # noqa: F401
 
@@ -29,18 +30,12 @@ _CONFIRM_S = 600
 _GRACE_S = 1800
 
 
-def _coordinator_class():
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
-    return ClimateAdvisorCoordinator
-
-
 def _watchdog(home: _Home) -> None:
     """One coordinator update cycle's orphaned-grace check, on the real engine."""
     stub = SimpleNamespace(
         automation_engine=home.engine, _emit_event=lambda name, data: home.events.append((name, data))
     )
-    _coordinator_class()._check_orphaned_grace(stub)
+    ManualChangesLive(stub).check_orphaned_grace()
     home.drain()
 
 

@@ -176,7 +176,7 @@ def _make_stuck_grace_coord_stub(
     ae._grace_active = grace_active
     ae._grace_end_time = grace_end_time
     # Issue #530: MagicMock attributes are truthy by default (CLAUDE.md testing doctrine) —
-    # must be set explicitly or _check_orphaned_grace()'s new _grace_protects_override gate
+    # must be set explicitly or check_orphaned_grace()'s new _grace_protects_override gate
     # would pass for the wrong reason. Default True here matches every pre-#530 test's intent
     # in this file: they all model a grace that protects a real override.
     ae._grace_protects_override = True
@@ -413,19 +413,19 @@ class TestStuckGraceDetection:
 
 
 # ---------------------------------------------------------------------------
-# TestOrphanedGraceDetection: coordinator._check_orphaned_grace() (Issue #508)
+# TestOrphanedGraceDetection: coordinator.manual_changes.check_orphaned_grace() (Issue #508)
 #
 # Mirror shape of Issue #321's stuck-grace check, but the opposite condition:
 # grace_active=True with no override active (rather than grace_active=False with
 # an override stuck true past its own due grace_end_time). Unlike the tests above,
-# these invoke the REAL coordinator._check_orphaned_grace() method directly instead
+# these invoke the REAL coordinator.manual_changes.check_orphaned_grace() method directly instead
 # of re-implementing its logic in the test — see CLAUDE.md's "never mirror the logic
 # under test" doctrine (Issue #434).
 # ---------------------------------------------------------------------------
 
 
 class TestOrphanedGraceDetection:
-    """coordinator._check_orphaned_grace() self-heals a grace period protecting nothing."""
+    """coordinator.manual_changes.check_orphaned_grace() self-heals a grace period protecting nothing."""
 
     def test_orphaned_grace_is_cancelled(self):
         """grace_active=True with no override active — grace is force-cancelled.
@@ -443,7 +443,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._fan_override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_called_once()
         coord._emit_event.assert_called_once()
@@ -465,7 +465,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._fan_override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_not_called()
         coord._emit_event.assert_not_called()
@@ -484,7 +484,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._fan_override_active = True
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_not_called()
         coord._emit_event.assert_not_called()
@@ -499,7 +499,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._fan_override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_not_called()
         coord._emit_event.assert_not_called()
@@ -522,7 +522,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._grace_protects_override = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_not_called()
         coord._emit_event.assert_not_called()
@@ -541,13 +541,13 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._grace_protects_override = True
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_called_once()
         coord._emit_event.assert_called_once()
 
     # Issue #757 Phase 6 Step 4: TestOrphanedGraceRefreshesDoorWindowFsm (Issue #679) was
-    # removed — it tested `_check_orphaned_grace()` re-notifying the door/window
+    # removed — it tested `check_orphaned_grace()` re-notifying the door/window
     # diagnostic FSM (`coordinator._door_window_fsm_state`), machinery removed this step
     # along with the door/window shadow-comparison axes it fed (zero other consumers,
     # confirmed by grep before deletion).
@@ -562,7 +562,7 @@ class TestOrphanedGraceDetection:
         coord.automation_engine._override_confirm_pending = True
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
-        coord._check_orphaned_grace()
+        coord.manual_changes.check_orphaned_grace()
 
         coord.automation_engine._cancel_grace_timers_action.assert_not_called()
         coord._emit_event.assert_not_called()

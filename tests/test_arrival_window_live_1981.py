@@ -178,7 +178,7 @@ class Writes:
 
     def __init__(self, zone):
         self.runs, self.sent = [], []
-        handler = zone.c._run_occupancy_handler
+        handler = zone.c.occupancy.run_handler
 
         async def _run(mode, *args, **kwargs):
             self.runs.append(mode)
@@ -188,7 +188,7 @@ class Writes:
             if "entity_health" not in str(getattr(message, "key", message)):  # this bare zone has no weather entity
                 self.sent.append(getattr(message, "key", message))
 
-        zone.c._run_occupancy_handler = _run
+        zone.c.occupancy.run_handler = _run
         zone.c.automation_engine._notify = _notify
 
 
@@ -237,7 +237,7 @@ def test_a_window_that_opens_now_starts_at_once_and_says_when_it_is_really_ready
 def test_inside_the_away_delay_the_window_writes_nothing_itself():
     zone = Zone(indoor=68.0)
     writes = Writes(zone)
-    zone.c._occupancy_away_timer_cancel = lambda: None
+    zone.c.occupancy.away_timer = lambda: None
     zone.set(timedelta(0), 2 * H)
     assert zone.arrival.preparing and writes.runs == []
     zone.set(20 * H, 21 * H)
@@ -408,8 +408,8 @@ def test_coming_home_inside_a_high_cost_period_follows_that_periods_own_choice(c
     zone.to(9 * H + timedelta(minutes=5))
     assert zone.band().floor == 64.0  # nobody is home yet
     with zone.clock.installed():
-        zone.c._compute_occupancy_mode = lambda: "home"
-        asyncio.run(zone.c._apply_confirmed_occupancy_change("input_boolean.home"))
+        zone.c.occupancy.mode_from_toggles = lambda: "home"
+        asyncio.run(zone.c.occupancy.apply_confirmed_change("input_boolean.home"))
     assert zone.arrival.window is None and ARRIVAL_KEY not in zone.c.config
     assert zone.band().floor == floor
 
@@ -434,7 +434,7 @@ def test_a_manual_change_in_the_empty_house_is_left_alone_at_both_ends():
     async def _handler(mode):
         ran.append(mode)
 
-    zone.c._run_occupancy_handler = _handler
+    zone.c.occupancy.run_handler = _handler
     zone.c.automation_engine._manual_override_active = True
     with zone.clock.installed():
         zone.arrival.window = zone.arrival.window.__class__(

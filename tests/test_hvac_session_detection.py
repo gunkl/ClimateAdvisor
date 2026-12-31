@@ -139,7 +139,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
 
     coord.day_record.record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = hvac_on_since
@@ -155,8 +155,8 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.cancel_delays = MagicMock()
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
@@ -238,10 +238,10 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.ai_client = None
 
     # Sensor resolution — needed at the very top of _async_update_data
-    coord._resolved_sensors = []
-    coord._resolve_monitored_sensors = MagicMock(return_value=[])
-    coord._unsubscribe_door_window_listeners = MagicMock()
-    coord._subscribe_door_window_listeners = MagicMock()
+    coord.openings.sensors = []
+    coord.openings.configured_sensors = MagicMock(return_value=[])
+    coord.openings._unsubscribe = MagicMock()
+    coord.openings._subscribe = MagicMock()
     coord.fan_remote._speed_sensor_id = None  # Issue #524: read by fan_remote.status_fields()
 
     # Forecast — return None so the `if forecast:` block is skipped entirely,
@@ -315,7 +315,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     # flag directly, so this stub has to agree with the flag set on `ae` below.
     coord.fan.status = MagicMock(return_value="active" if ca_fan_active else "inactive")
     coord.status.contact_status = MagicMock(return_value="closed")
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
@@ -333,9 +333,9 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.observations._pending = {}
     coord.observations.sample = MagicMock()
 
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_status = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool._cancel = None
+    coord.pre_cool.status = None
     coord._event_log = []
     coord.fan._last_commanded = None
     coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)

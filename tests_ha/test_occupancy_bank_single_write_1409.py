@@ -7,7 +7,7 @@ Away pre-heat it wrote the comfort floor (heat 68 F) and then the home pre-heat 
 new occupancy's bank target once.
 
 Driven through the REAL occupancy toggle entity (the coordinator's state listener and, for leaving, its real 15-minute
-away timer), so this proves the production path reaches ``ClimateAdvisorCoordinator._run_occupancy_handler``.
+away timer), so this proves the production path reaches ``OccupancyLive.run_handler``.
 Explicit asserts only.
 """
 

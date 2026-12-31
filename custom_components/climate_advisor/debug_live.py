@@ -101,15 +101,15 @@ class DebugHost(ZoneHost):
     @property
     def door_window_sensors(self) -> list[str]:
         """The monitored door and window sensors, groups resolved."""
-        return self._c._resolved_sensors
+        return self._c.openings.sensors
 
     @property
     def door_window_delays(self) -> Mapping[str, Any]:
         """The sensors that opened and wait for their delay."""
-        return self._c._door_open_timers
+        return self._c.openings.open_timers
 
     def sensor_open(self, entity: str) -> bool:
-        return self._c._is_sensor_open(entity)
+        return self._c.openings.is_open(entity)
 
     @property
     def entity_values(self) -> dict[str, Any]:

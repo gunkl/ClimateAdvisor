@@ -37,6 +37,7 @@ from custom_components.climate_advisor.automation import (
 )
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 from custom_components.climate_advisor.remote_offset import (
     ClampLimit,
     RemoteLoopState,
@@ -245,11 +246,11 @@ class TestAutomationStatus:
 # -- contact status --------------------------------------------------------------------------------------------
 def _contact_coordinator(open_ids: set[str], dark: set[str], held: set[str], sensors: list[str]):
     coord = MagicMock()
-    coord._resolved_sensors = sensors
-    coord._is_sensor_open = lambda s: s in open_ids
-    coord._sensor_real_reading = lambda state: None if state in dark else "on"
+    coord.openings.sensors = sensors
+    coord.openings.is_open = lambda s: s in open_ids
+    coord.openings.real_reading = lambda state: None if state in dark else "on"
     coord.hass.states.get = lambda s: s
-    coord._sensor_holds_open = lambda s: s in held
+    coord.openings.holds_open = lambda s: s in held
     return coord
 
 
@@ -287,11 +288,12 @@ class TestPreCool:
         )
         coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()
-        coord._pre_cool_trigger_dt = object()
-        coord._pre_cool_modifier_for_night = MagicMock(return_value=-2.0)
-        coord._pre_cool_status = "unchanged"
-        asyncio.run(ClimateAdvisorCoordinator._async_pre_cool_trigger(coord, NOW))
-        return coord._pre_cool_status
+        coord.pre_cool = PreCoolLive(coord)
+        coord.pre_cool.starts_at = object()
+        coord.pre_cool.modifier_for_night = MagicMock(return_value=-2.0)
+        coord.pre_cool.status = "unchanged"
+        asyncio.run(coord.pre_cool._async_pre_cool_trigger(NOW))
+        return coord.pre_cool.status
 
     @staticmethod
     def _result(code: str, key: str, **params):

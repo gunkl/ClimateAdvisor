@@ -22,7 +22,14 @@ from homeassistant.util import dt as dt_util
 from . import i18n
 from .arrival_window import arrival_span
 from .automation import _hold_band_range_msg, hold_band_label_msg, safety_hold_sentence_msg
-from .const import OCCUPANCY_AWAY, is_unavailable_state
+from .const import (
+    CONF_AWAY_STRATEGY_MAIN,
+    CONF_AWAY_STRATEGY_SECOND,
+    DEFAULT_AWAY_STRATEGY,
+    OCCUPANCY_AWAY,
+    OCCUPANCY_VACATION,
+    is_unavailable_state,
+)
 from .safety_hold import HOLD_AWAY_OFF, RESTART_UNREAD
 from .setpoint_combinations import safety_limits
 from .source_router import SOURCE_FAILOVER_CONFIRM_S, SourceView
@@ -70,7 +77,7 @@ class AwayOffLive(ZonePart):
             if not changed:
                 return False
             _LOGGER.info("Off with a restart: planned again (%s, zone=%s)", why, self.host.log_id)
-            await self.host.apply_away_choice()
+            await self.async_replan(self.host.occupancy_mode)
             self.host.update_entities()
             return True
         except Exception:  # noqa: BLE001 - a safety check must never break a listener
@@ -87,6 +94,58 @@ class AwayOffLive(ZonePart):
         """The room temperature has been missing for the confirmation time."""
         self._restart_unsub = None
         await self.host.sources.async_hold_check("reading missing")
+
+    # ---- the choice changes ----
+
+    def apply_choice(self, data: Mapping[str, Any]) -> bool:
+        """Make a changed "When away" choice take effect at once (Issue #1985, no reload); False when unchanged.
+
+        While nobody is home (the away timer expired, or Vacation) the occupancy handler re-plans the band (held at
+        the safety limits or not) and the thermostats are re-routed, so a thermostat now set to Off is turned off once
+        and one set back to Away temperatures takes its job back. Never raises."""
+        config = self.host.config
+        changed = False
+        for key in (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND):
+            new = data.get(key)
+            if new == config.get(key):
+                continue
+            changed = True
+            if new is None:
+                config.pop(key, None)
+            else:
+                config[key] = new
+        if not changed:
+            return False
+        occ = self.host.occupancy_mode
+        ae = self.host.engine
+        in_force = occ == OCCUPANCY_VACATION or (
+            occ == OCCUPANCY_AWAY and not getattr(ae, "_away_setback_pending", False)
+        )
+        _LOGGER.info(
+            "When away changed: main=%s extra=%s (zone=%s, occupancy=%s, re-planned now=%s)",
+            config.get(CONF_AWAY_STRATEGY_MAIN, DEFAULT_AWAY_STRATEGY),
+            config.get(CONF_AWAY_STRATEGY_SECOND, DEFAULT_AWAY_STRATEGY),
+            self.host.log_id,
+            occ,
+            in_force,
+        )
+        if in_force:
+            self.host.spawn(self.async_replan(occ))
+        self.host.update_entities()
+        return True
+
+    async def async_replan(self, occupancy_mode: str) -> None:
+        """Re-plan the band and the thermostats for a changed "When away" choice (Issue #1985). Never raises."""
+        try:
+            await self.host.apply_occupancy(occupancy_mode)
+        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
+            _LOGGER.warning("When away: re-plan failed", exc_info=True)
+        if self.host.sources.router is not None:
+            await self.host.sources.async_reroute("when away changed")
+        self.host.add_chart_row()  # the chart's band starts or ends here
+        self.host.refresh_after_occupancy()
+
+    # ---- which thermostats are off ----
 
     def restart_choices(self) -> frozenset[str]:
         """The thermostats set to be off for the occupancy now and to restart past a safe temperature."""

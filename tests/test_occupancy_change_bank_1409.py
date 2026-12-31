@@ -120,7 +120,7 @@ def _coord(
 
 def _write(coord):
     with patch.object(cm.dt_util, "now", return_value=NOW):
-        return asyncio.run(coord._occupancy_bank_write())
+        return asyncio.run(coord.tou.occupancy_bank_write())
 
 
 class TestCoordinatorWriter:
@@ -149,7 +149,7 @@ class TestCoordinatorWriter:
 
     def test_coalescing_writes_nothing(self) -> None:
         coord = _coord(coalescing=True)
-        assert asyncio.run(coord._occupancy_bank_write()) is None
+        assert asyncio.run(coord.tou.occupancy_bank_write()) is None
         coord.tou.resolve.assert_not_called()
 
     def test_a_bank_write_that_did_not_happen_is_none(self) -> None:
@@ -164,7 +164,7 @@ class TestEntry:
         engine._occupancy_bank_write = AsyncMock(return_value=OccupancyBankWrite(77.0, "cool"))
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.automation_engine = engine
-        coord._occupancy_bank_write = AsyncMock(return_value=OccupancyBankWrite(77.0, "cool"))
+        coord.tou.occupancy_bank_write = AsyncMock(return_value=OccupancyBankWrite(77.0, "cool"))
         seen: dict[str, object] = {}
 
         async def concurrent():
@@ -177,7 +177,7 @@ class TestEntry:
             await other
 
         async def run():
-            await coord._run_occupancy_handler(OCCUPANCY_AWAY)
+            await coord.occupancy.run_handler(OCCUPANCY_AWAY)
             seen["after"] = await engine._bank_takes_occupancy_write("away")
 
         engine.handle_occupancy_away = handler
@@ -215,7 +215,7 @@ class TestEntry:
         ae = MagicMock()
         ae.handle_occupancy_home = AsyncMock()
         coord.automation_engine = ae
-        asyncio.run(coord._run_occupancy_handler(OCCUPANCY_GUEST))
+        asyncio.run(coord.occupancy.run_handler(OCCUPANCY_GUEST))
         ae.handle_occupancy_home.assert_awaited_once()
 
 
@@ -225,9 +225,9 @@ def test_the_occupancy_bank_write_reads_control_not_the_display_hold() -> None:
     import ast
     from pathlib import Path
 
-    src = Path(cm.__file__).read_text(encoding="utf-8")
+    src = Path(cm.__file__).with_name("time_of_use_live.py").read_text(encoding="utf-8")
     fn = next(
-        n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.AsyncFunctionDef) and n.name == "_occupancy_bank_write"
+        n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.AsyncFunctionDef) and n.name == "occupancy_bank_write"
     )
     names = {n.attr for n in ast.walk(fn) if isinstance(n, ast.Attribute)}
     assert "bank_in_force" in names

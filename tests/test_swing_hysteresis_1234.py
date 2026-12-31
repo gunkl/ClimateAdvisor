@@ -21,6 +21,7 @@ import pytest
 
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading
 from custom_components.climate_advisor.learning import LearningEngine
+from tests.helpers.multi_patch import patch_zone_clock
 from tests.test_hvac_session_detection import _make_thermostat_coord
 
 _T0 = datetime(2026, 11, 1, 14, 0, 0, tzinfo=UTC)
@@ -44,7 +45,7 @@ class _Rig:
         self.coord.learning = LearningEngine(tmp_path)
         self.coord._async_run_temp_reactive_checks = AsyncMock()  # not under test
         # Setpoint moves here are CA's own commands, so override detection stays out of the way.
-        self.coord._is_recent_temp_command = MagicMock(return_value=True)
+        self.coord.manual_changes.is_recent_temp_command = MagicMock(return_value=True)
         self._indoor = 70.0
         self.coord.readings.indoor_reading = lambda: IndoorTempReading(self._indoor, "sensor.x", self._indoor)
         self.setpoint = 70.0
@@ -79,7 +80,7 @@ class _Rig:
         event = MagicMock()
         event.data = {"old_state": old, "new_state": new}
         with (
-            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt,
+            patch_zone_clock(MagicMock()) as mock_dt,
             patch("custom_components.climate_advisor.swing_live.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t

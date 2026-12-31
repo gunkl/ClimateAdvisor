@@ -499,7 +499,7 @@ class TestSingleChokePointBandConsolidation:
 
     def _make_coordinator(self, config, classification, hourly_forecast_temps, occupancy_mode="home"):
         """Bare ClimateAdvisorCoordinator bound to the real target_band.build /
-        _compute_pre_cool_trigger_time method —
+        pre_cool.trigger_time method —
         object.__new__() + types.MethodType() (the established partial-instantiation
         pattern, see test_contact_status.py / test_daily_record_accuracy.py)."""
 
@@ -510,9 +510,6 @@ class TestSingleChokePointBandConsolidation:
         coord._occupancy_mode = occupancy_mode
         coord.weather.hourly = hourly_forecast_temps
         coord.tou._phase = None
-        coord._compute_pre_cool_trigger_time = types.MethodType(
-            ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
-        )
         return coord
 
     def _capture_old_internal_band(self, coord_mod, **build_kwargs) -> dict:

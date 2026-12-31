@@ -33,14 +33,16 @@ from custom_components.climate_advisor import (  # noqa: E402
 )
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.briefing_live import BriefingLive
+from custom_components.climate_advisor.const import DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
+from custom_components.climate_advisor.occupancy_live import OccupancyLive
 from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
-from custom_components.climate_advisor.status_text import fan_status_compound  # noqa: E402
+from custom_components.climate_advisor.status_text import CodedText, fan_status_compound  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
 
@@ -91,7 +93,7 @@ class TestModuleHelpers:
         assert fan_status_compound(None) is None
 
     def test_fan_status_compound_unknown_token_appends_english_notes(self):
-        base = coord_mod.CodedText("mystery", None, text="Mystery")
+        base = CodedText("mystery", None, text="Mystery")
         out = fan_status_compound(base, rate=i18n.Msg("status.thermostat_notice.use_learned"))
         assert out.code == "mystery"
         assert str(out).startswith("Mystery")
@@ -115,7 +117,7 @@ class TestModuleHelpers:
         safety = whf_safety_live.WhfSafetyLive(SimpleNamespace())
         safety.request_check = requested.append
         safety.arm_unreadable_sensor_check = lambda: None
-        target = SimpleNamespace(whf_safety=safety)
+        target = SimpleNamespace(host=SimpleNamespace(whf_safety=safety))
         event = SimpleNamespace(data={"new_state": SimpleNamespace(state="unavailable")})
         whf_safety_live.after_sensor_event(target, event)
         assert requested == ["sensor_changed"]
@@ -140,6 +142,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.briefing = BriefingLive(coord)
     coord.day_record = DayRecordLive(coord)
+    coord.occupancy = OccupancyLive(coord)
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
@@ -250,7 +253,7 @@ class TestRestoreState:
         assert "Failed to restore today's record" in caplog.text
         assert coord.briefing._nat_vent_cutoff is None
         assert coord.briefing._evening_open_time is None
-        assert coord._occupancy_away_since is None
+        assert coord.occupancy.away_since is None
 
     def test_bad_classification_is_dropped(self, caplog):
         coord = _restore_stub(_same_day_state(classification={"day_type": "warm"}))
@@ -318,7 +321,7 @@ class TestStuckGraceAndTimers:
         ae._manual_override_mode = "cool"
         ae._manual_override_time = "2026-07-11T12:00:00+00:00"
         with caplog.at_level(logging.ERROR), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._check_stuck_grace()
+            coord.manual_changes.check_stuck_grace()
         ae.clear_manual_override.assert_called_once_with(reason="stuck_grace_recovery")
         assert coord._emit_event.call_args.args[0] == "stuck_grace_recovered"
         assert coord._emit_event.call_args.args[1]["stale_mode"] == "cool"
@@ -330,18 +333,17 @@ class TestStuckGraceAndTimers:
         ae._manual_override_active = True
         ae._grace_end_time = (_NOW + timedelta(minutes=5)).isoformat()
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._check_stuck_grace()
+            coord.manual_changes.check_stuck_grace()
         ae.clear_manual_override.assert_not_called()
 
     def test_cancel_all_debounce_timers(self):
         cancels = [MagicMock(), MagicMock()]
-        coord = _coord(
-            _door_open_timers={"binary_sensor.a": cancels[0], "binary_sensor.b": cancels[1]},
-            _door_open_timer_expiry={"binary_sensor.a": _NOW, "binary_sensor.b": _NOW},
-        )
-        coord._cancel_all_debounce_timers()
+        coord = _coord()
+        coord.openings.open_timers = {"binary_sensor.a": cancels[0], "binary_sensor.b": cancels[1]}
+        coord.openings.timer_expiry = {"binary_sensor.a": _NOW, "binary_sensor.b": _NOW}
+        coord.openings.cancel_delays()
         assert all(c.call_count == 1 for c in cancels)
-        assert coord._door_open_timers == {} and coord._door_open_timer_expiry == {}
+        assert coord.openings.open_timers == {} and coord.openings.timer_expiry == {}
 
     def test_arm_whf_unknown_sensor_check_cancels_previous(self):
         prev = MagicMock()
@@ -574,7 +576,8 @@ class TestDisplaySurfacesNeverRaise:
 
     def test_chart_away_pending_band_failure_keeps_schedule(self):
         band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
-        coord = _coord(_occupancy_mode="away", _occupancy_away_timer_cancel=MagicMock())
+        coord = _coord(_occupancy_mode="away")
+        coord.occupancy.away_timer = MagicMock()
         coord.target_band.build = MagicMock(side_effect=_BOOM)
         assert coord.chart._away_pending_band(_NOW, None, None, band) is band
 
@@ -660,7 +663,7 @@ class TestCardPushes:
         coord = _coord()
         coord.automation_engine.async_sync_after_planned_window_exit = AsyncMock(side_effect=_BOOM)
         with caplog.at_level(logging.WARNING):
-            asyncio.run(coord._async_planned_window_exit_sync())
+            asyncio.run(coord.openings._async_planned_window_exit_sync())
         assert "Planned-window exit reconcile failed" in caplog.text
 
     def test_current_hvac_mode(self):
@@ -741,29 +744,29 @@ class TestDroppedChangeRecheck:
         return SimpleNamespace(state=state, attributes=attrs)
 
     def test_too_many_attempts_gives_up(self, caplog):
-        coord = _coord(_dropped_change=None)
-        event = SimpleNamespace(recheck_attempt=coord_mod.DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS, context=None)
+        coord = _coord()
+        event = SimpleNamespace(recheck_attempt=DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS, context=None)
         with caplog.at_level(logging.WARNING):
-            coord._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
-        assert coord._dropped_change is None
+            coord.manual_changes._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
+        assert coord.manual_changes._dropped_change is None
         assert "not re-checked" in caplog.text
 
     def test_scheduling_failure_leaves_no_timer(self):
-        coord = _coord(_dropped_change=None, _dropped_change_recheck_cancel=None)
+        coord = _coord()
         event = SimpleNamespace(recheck_attempt=0, context=None)
         with patch(f"{_MOD}._call_later", side_effect=_BOOM):
-            coord._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
-        assert coord._dropped_change_recheck_cancel is None
-        assert coord._dropped_change["after"] == {"state": "cool"}
+            coord.manual_changes._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
+        assert coord.manual_changes._recheck_cancel is None
+        assert coord.manual_changes._dropped_change["after"] == {"state": "cool"}
 
     def test_recheck_without_drop_or_live_state_is_noop(self):
-        coord = _coord(_dropped_change=None, _shut_down=False)
-        asyncio.run(coord._async_recheck_dropped_change())
+        coord = _coord(_shut_down=False)
+        asyncio.run(coord.manual_changes._async_recheck_dropped_change())
         coord.hass.states.get.assert_not_called()
-        coord._dropped_change = {"before": {"state": "heat"}, "after": {"state": "cool"}}
+        coord.manual_changes._dropped_change = {"before": {"state": "heat"}, "after": {"state": "cool"}}
         coord.hass.states.get = MagicMock(return_value=None)
-        asyncio.run(coord._async_recheck_dropped_change())
-        assert coord._dropped_change is None
+        asyncio.run(coord.manual_changes._async_recheck_dropped_change())
+        assert coord.manual_changes._dropped_change is None
         coord.hass.states.get.assert_called_once()
 
 
@@ -850,20 +853,20 @@ class TestSmallPaths:
         coord._executor_job.assert_awaited_once_with(coord.learning.save_state)
 
     def test_pre_cool_trigger_already_passed_is_not_scheduled(self, caplog):
-        coord = _coord(_pre_cool_trigger_scheduled=False)
-        coord._compute_pre_cool_trigger_time = MagicMock(return_value=_NOW - timedelta(minutes=10))
-        coord._pre_cool_modifier_for_night = MagicMock()
+        coord = _coord()
+        coord.pre_cool.trigger_time = MagicMock(return_value=_NOW - timedelta(minutes=10))
+        coord.pre_cool.modifier_for_night = MagicMock()
         with caplog.at_level(logging.INFO), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._maybe_schedule_pre_cool()
+            coord.pre_cool.schedule()
         assert "already passed" in caplog.text
-        assert coord._pre_cool_trigger_scheduled is False
-        coord._pre_cool_modifier_for_night.assert_not_called()
+        assert coord.pre_cool.scheduled is False
+        coord.pre_cool.modifier_for_night.assert_not_called()
 
     def test_pre_cool_reschedule_without_classification(self):
         coord = _coord(_current_classification=None)
-        coord._compute_pre_cool_trigger_time = MagicMock()
-        coord._maybe_reschedule_pre_cool_on_nat_vent_exit()
-        coord._compute_pre_cool_trigger_time.assert_not_called()
+        coord.pre_cool.trigger_time = MagicMock()
+        coord.pre_cool.after_natural_vent()
+        coord.pre_cool.trigger_time.assert_not_called()
 
 
 class TestRecordOnlyPaths:

@@ -328,7 +328,7 @@ class TestNatVentOutdoorRiseExit:
         at all implies a monitored door/window is open (that's how it activated in the
         first place) and nobody has closed it in this scenario, so
         _sensor_check_callback must report True — matching what the real coordinator-
-        wired callback (_any_sensor_open) would report here.
+        wired callback (openings.any_open) would report here.
         """
         engine = _make_engine(comfort_heat=70.0, comfort_cool=72.0, nat_vent_delta=3.0, indoor_f=74.0)
         engine._natural_vent_active = True
@@ -2200,7 +2200,7 @@ class TestIssue504DebounceGatesIdleOpen:
     settle time, even though CONF_SENSOR_DEBOUNCE was configured.
 
     The fix reuses the coordinator's existing per-entity debounce-timer tracking
-    (_door_open_timers) via a new _sensor_debounce_pending_callback: idle_open only
+    (openings.open_timers) via a new _sensor_debounce_pending_callback: idle_open only
     reactivates once no currently-open monitored sensor still has a pending debounce
     timer — i.e. once it's genuinely settled open, not mid-bounce.
     """

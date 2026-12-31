@@ -36,7 +36,7 @@ def _build(fan_mode, *, fan_attr="auto", action="idle", indoor=72.0):
         config={"fan_mode": fan_mode, "comfort_heat": 70, "comfort_cool": 78}, skip_startup_coalesce=True
     )
     co.fan_remote.running_timer = lambda: None
-    co._resolved_sensors = []
+    co.openings.sensors = []
     ce = co.config["climate_entity"]
     fh.states.set(ce, _thermo(indoor, fan_attr, action))
     return co, fh, sch, ev, ce

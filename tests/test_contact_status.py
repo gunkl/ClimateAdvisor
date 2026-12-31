@@ -46,18 +46,16 @@ def _make_real_coordinator(resolved_sensors: list[str], hass_states_get, polarit
     Uses object.__new__() + types.MethodType() (the established pattern for
     partially instantiating the coordinator in tests — see test_daily_record_accuracy.py)
     rather than replicating the method bodies, so these tests exercise the real
-    ClimateAdvisorCoordinator._is_sensor_open and the status part's contact_status/contact_details.
+    openings.is_open and the status part's contact_status/contact_details.
     """
-    import types
 
     from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.config = {"sensor_polarity_inverted": polarity_inverted}
-    coord._resolved_sensors = resolved_sensors
+    coord.openings.sensors = resolved_sensors
     coord.hass = MagicMock()
     coord.hass.states.get = hass_states_get
-    coord._is_sensor_open = types.MethodType(ClimateAdvisorCoordinator._is_sensor_open, coord)
     return coord
 
 

@@ -276,6 +276,7 @@ class RealHASession:
     async def start(self) -> None:
         """Build the house for this scenario (setup, optional settle) and install the event tee."""
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 
         scenario, cfg = self.scenario, self.config
         first = (
@@ -325,7 +326,7 @@ class RealHASession:
         self._patch.start()
         # Issue #1420: note when the coordinator's own pre-cool timer fires, so a pre_cool event in that minute is
         # the timer (time-travel), not a second handler call
-        self._pre_cool_patch = record_pre_cool_fires(ClimateAdvisorCoordinator)
+        self._pre_cool_patch = record_pre_cool_fires(PreCoolLive)
         self._pre_cool_patch.start()
         logging.getLogger("custom_components.climate_advisor").addHandler(self._errors)
 
@@ -783,15 +784,15 @@ class RealHASession:
             engine.set_occupancy_mode(occ)
             # Production's occupancy toggle writes the coordinator's mode (and regenerates the timeline) BEFORE the
             # handler runs, then runs the handler through the coordinator's occupancy-change entry
-            # (``_run_occupancy_handler``, Issue #1409), which lets an open time-of-use bank take the change's write.
+            # (``occupancy.run_handler``, Issue #1409), which lets an open time-of-use bank take the change's write.
             # Test-infrastructure change (Issue #1409, mirrors run_production._occupancy_handler): this adapter used to
             # call the engine handler directly and sync the coordinator afterwards -- a path production does not take,
             # so the #1409 single write could never be seen on Tier B. Could it hide a failure? No: the same engine
             # handler runs; the entry only sets the flag production sets, and the coordinator mode is what production
             # has at that moment.
             sync_coordinator_occupancy(coordinator, occ)
-            if coordinator is not None and hasattr(coordinator, "_run_occupancy_handler"):
-                await coordinator._run_occupancy_handler(occ)
+            if coordinator is not None and hasattr(coordinator, "occupancy"):
+                await coordinator.occupancy.run_handler(occ)
             else:
                 handler = {"away": engine.handle_occupancy_away, "vacation": engine.handle_occupancy_vacation}.get(
                     occ, engine.handle_occupancy_home
@@ -881,7 +882,7 @@ class RealHASession:
                         thermostat_fan_running=coordinator.fan.running_for_reconcile(
                             fan_mode_attr=fan_mode, hvac_action_attr=action
                         ),
-                        any_sensor_open=coordinator._any_sensor_open(),
+                        any_sensor_open=coordinator.openings.any_open(),
                         trigger="backstop_30min",
                     )
             return "direct-callback"

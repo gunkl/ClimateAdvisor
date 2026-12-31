@@ -72,7 +72,7 @@ def _classification(**overrides):
         # Deliberately low: keeps resolve_pre_cool_modifier() returning None
         # (no warming trend via setback_modifier=0.0, and tomorrow_high well
         # under any configured threshold_hot) so target_band.build()
-        # never reaches _compute_pre_cool_trigger_time()'s wake_time-dependent
+        # never reaches pre_cool.trigger_time()'s wake_time-dependent
         # branch — keeps this fixture's required attribute set small.
         "tomorrow_high": 70.0,
         "tomorrow_low": 60.0,
@@ -149,8 +149,8 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord.weather.hourly = _real_48h_forecast()
     coord.weather.daily = daily_forecast_full
     coord.tou._phase = None
-    coord._pre_cool_trigger_dt = None
-    coord._pre_cool_target = None
+    coord.pre_cool.starts_at = None
+    coord.pre_cool.target = None
     coord.predictions.last_predicted_indoor = []
     coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
@@ -177,9 +177,6 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
 
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
-    )
-    coord._compute_pre_cool_trigger_time = types.MethodType(
-        ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
     )
     return coord
 

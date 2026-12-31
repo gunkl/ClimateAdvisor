@@ -1,6 +1,6 @@
 """Issue #1435: a scenario's occupancy_change_with_override event goes through the coordinator's occupancy entry.
 
-Production runs every occupancy CHANGE through ``ClimateAdvisorCoordinator._run_occupancy_handler`` (Issue #1409),
+Production runs every occupancy CHANGE through ``OccupancyLive.run_handler`` (Issue #1409),
 which sets the engine's ``_occupancy_bank_write`` and enters ``occupancy_change()`` so a change inside an open
 time-of-use bank window writes the new bank once.  The plain occupancy events took that entry since #1409; this
 event still called the engine handler directly, a path production never takes.
@@ -21,12 +21,12 @@ GOLDEN = GOLDEN_DIR / "away_occupancy_override_cleared.json"
 def _record_away_handler_calls():
     """Patch the engine's away handler (class-level) to note, per call, what production's entry would have set."""
     from custom_components.climate_advisor import automation
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.occupancy_live import OccupancyLive
 
     calls: list[dict] = []
     entries: list[str] = []
     original_handler = automation.AutomationEngine.handle_occupancy_away
-    original_entry = ClimateAdvisorCoordinator._run_occupancy_handler
+    original_entry = OccupancyLive.run_handler
 
     async def handle_occupancy_away(self, *args, **kwargs):
         calls.append(
@@ -37,13 +37,13 @@ def _record_away_handler_calls():
         )
         return await original_handler(self, *args, **kwargs)
 
-    async def _run_occupancy_handler(self, mode):
+    async def run_handler(self, mode):
         entries.append(mode)
         return await original_entry(self, mode)
 
     patches = (
         patch.object(automation.AutomationEngine, "handle_occupancy_away", handle_occupancy_away),
-        patch.object(ClimateAdvisorCoordinator, "_run_occupancy_handler", _run_occupancy_handler),
+        patch.object(OccupancyLive, "run_handler", run_handler),
     )
     return patches, calls, entries
 

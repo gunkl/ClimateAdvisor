@@ -166,7 +166,7 @@ class TestCoordinator:
             handler = AsyncMock(side_effect=lambda: seen.append(c.tou.peak_at().during))
             setattr(c.automation_engine, name, handler)
         with patch(_NOW, return_value=IN_WINDOW):
-            asyncio.run(c._run_occupancy_handler(mode))
+            asyncio.run(c.occupancy.run_handler(mode))
         assert seen == ["normal" if mode == "home" else "off"]
         assert c.tou._arrivals.empty is empty and c.tou.async_check_period.await_count == checked
 

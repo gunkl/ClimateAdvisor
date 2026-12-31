@@ -331,7 +331,7 @@ class _MockDataUpdateCoordinator:
         """Real DataUpdateCoordinator.async_refresh: refresh now (ignored after async_shutdown, as in HA).
 
         Missing before (not wrong): production awaits it at the end of the pre-cool trigger
-        (``coordinator._async_pre_cool_trigger``), so a coordinator scenario reaching pre-cool raised
+        (``pre_cool._async_pre_cool_trigger``), so a coordinator scenario reaching pre-cool raised
         AttributeError in the harness while real HA has the method.
         """
         await self.async_request_refresh()

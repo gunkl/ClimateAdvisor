@@ -12,7 +12,7 @@ going through the single choke point (``cancel_override()``) that clears both to
 
 Colocated in one module, not split across two, because they must be proven mutually
 exclusive for every reachable input tuple — a unit test in ``test_override_orphaned_grace.py``
-asserts this directly. ``decide_orphaned_grace()`` IS ``coordinator._check_orphaned_grace()``'s condition (the
+asserts this directly. ``decide_orphaned_grace()`` IS ``manual_changes.check_orphaned_grace()``'s condition (the
 watchdog calls it, Issue #1216; before that it was a copy that had drifted). ``decide_stuck_override()`` mirrors the
 Issue #321 stuck-grace check.
 """
@@ -30,7 +30,7 @@ def decide_orphaned_grace(
     fan_override_active: bool,
     override_confirm_pending: bool,
 ) -> bool:
-    """``coordinator._check_orphaned_grace()``'s condition (Issues #508/#530/#1216).
+    """``manual_changes.check_orphaned_grace()``'s condition (Issues #508/#530/#1216).
 
     Field-by-field correspondence:
       grace_active             -> self.automation_engine._grace_active

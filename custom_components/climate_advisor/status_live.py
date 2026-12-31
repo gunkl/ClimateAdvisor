@@ -363,12 +363,12 @@ class StatusHost(ZoneHost):
     @property
     def pre_cool_target(self) -> float | None:
         """What tonight's overnight pre-cool cools to."""
-        return self._c._pre_cool_target
+        return self._c.pre_cool.target
 
     @property
     def pre_cool_status(self) -> Any:
         """The overnight pre-cool's own status line, None without one."""
-        return getattr(self._c, "_pre_cool_status", None)
+        return self._c.pre_cool.status
 
     def outdoor_direction_ok(
         self, outdoor: float | None, indoor: float | None, heat: float, cool: float, *, humid: HumidAirVerdict | None
@@ -393,26 +393,26 @@ class StatusHost(ZoneHost):
     @property
     def door_window_sensors(self) -> list[str]:
         """The monitored door and window sensors, groups resolved."""
-        return self._c._resolved_sensors
+        return self._c.openings.sensors
 
     @property
     def door_window_delays(self) -> Mapping[str, Any]:
         """The sensors that opened and wait for their delay."""
-        return self._c._door_open_timers
+        return self._c.openings.open_timers
 
     def sensor_open(self, entity: str) -> bool:
-        return self._c._is_sensor_open(entity)
+        return self._c.openings.is_open(entity)
 
     def sensor_unreadable(self, entity: str) -> bool:
         """The sensor gives no reading now."""
-        return self._c._sensor_real_reading(self._c.hass.states.get(entity)) is None
+        return self._c.openings.real_reading(self._c.hass.states.get(entity)) is None
 
     def sensor_holds_open(self, entity: str) -> bool:
         """Whether an unreadable sensor counts as open, because its last reading was."""
-        return self._c._sensor_holds_open(entity)
+        return self._c.openings.holds_open(entity)
 
     def sensor_last_readings(self) -> Mapping[str, str]:
-        return self._c._sensor_last_readings()
+        return self._c.openings.last_readings
 
     # ---- the published values ----
 

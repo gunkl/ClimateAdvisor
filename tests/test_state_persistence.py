@@ -722,7 +722,7 @@ class TestAutomationRestoreState:
     def test_restore_manual_override_grace_not_restored(self):
         """Issue #1006: the override-protecting `fan_manual_override` trigger is NOT restored
         by this narrow exception — restoring its grace timer alone (without the override flag)
-        would collide with coordinator._check_orphaned_grace(). Deferred to a follow-up issue."""
+        would collide with coordinator.manual_changes.check_orphaned_grace(). Deferred to a follow-up issue."""
         from custom_components.climate_advisor.automation import AutomationEngine
 
         with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=_STABLE_NOW):

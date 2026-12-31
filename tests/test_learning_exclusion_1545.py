@@ -883,7 +883,7 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c._occupancy_mode = "home"
     c.readings.indoor_temp = lambda: 70.0  # type: ignore[method-assign]
     c.readings.outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
-    c._any_sensor_open = lambda: False  # type: ignore[method-assign]
+    c.openings.any_open = lambda: False  # type: ignore[method-assign]
     c._current_classification = None
     c.chart.hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
     c.fan.is_running = lambda fs: False  # type: ignore[method-assign]

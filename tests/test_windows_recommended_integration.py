@@ -556,7 +556,7 @@ def _make_gate_coord_stub(
     coord._current_classification = cls_obj
     coord._last_outdoor_temp = outdoor_temp
     coord.readings.indoor_temp = MagicMock(return_value=indoor)
-    coord._schedule_planned_window_exit_check = MagicMock()
+    coord.openings.check_planned_window_end = MagicMock()
     coord.config = {
         "comfort_cool": comfort_cool,
         "comfort_heat": comfort_heat,
@@ -656,13 +656,13 @@ class TestOutdoorGateIsIndoorAware:
         coord = _make_gate_coord_stub(60.0, comfort_heat=70.0, indoor=65.0)
         coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is False
-        coord._schedule_planned_window_exit_check.assert_called_once()
+        coord.openings.check_planned_window_end.assert_called_once()
 
     def test_cold_house_and_warmer_outdoor_keeps(self):
         coord = _make_gate_coord_stub(68.0, comfort_heat=70.0, indoor=65.0)
         coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is True
-        coord._schedule_planned_window_exit_check.assert_not_called()
+        coord.openings.check_planned_window_end.assert_not_called()
 
     def test_hot_house_and_warmer_outdoor_clears(self):
         coord = _make_gate_coord_stub(74.0, comfort_cool=75.0, indoor=78.0 + 1.0)

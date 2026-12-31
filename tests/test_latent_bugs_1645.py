@@ -90,7 +90,7 @@ def test_the_coordinator_hands_its_own_classification_to_the_engine():
     from tests.test_pre_cool_midnight_1378 import _DEC, _HOT, _at, _c, _coord, _fire
 
     coord = _coord(_c(95, 75, today_low=70), now=_at(_HOT, 2, 30))
-    coord._pre_cool_decided = _DEC
+    coord.pre_cool.decided = _DEC
     handle = _fire(coord, _at(_HOT, 2, 30))
     handle.assert_awaited_once()
     assert handle.await_args.kwargs["classification"] is coord._current_classification

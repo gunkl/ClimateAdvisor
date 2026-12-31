@@ -257,8 +257,8 @@ def _coordinator(*, now: datetime | None = None, **config):
     coord.async_request_refresh = AsyncMock()
     coord.automation_engine = MagicMock()
     coord.automation_engine.stop_early_active.return_value = False
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_dt = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool.starts_at = None
     timers = _Timers()
     coord._test_timers = timers
     patches = [
@@ -377,23 +377,23 @@ def test_no_early_turn_down_means_nothing_to_reconcile():
 
 def test_a_pending_pre_cool_is_re_planned_and_a_started_one_is_kept(caplog):
     coord = _coordinator(now=_at(20))
-    coord._pre_cool_trigger_scheduled = True
-    coord._pre_cool_trigger_dt = _at(20) + timedelta(hours=6)
-    coord._cancel_pre_cool_trigger = MagicMock()
-    coord._maybe_schedule_pre_cool = MagicMock(side_effect=lambda: setattr(coord, "_pre_cool_trigger_scheduled", True))
+    coord.pre_cool.scheduled = True
+    coord.pre_cool.starts_at = _at(20) + timedelta(hours=6)
+    coord.pre_cool._cancel_timer = MagicMock()
+    coord.pre_cool.schedule = MagicMock(side_effect=lambda: setattr(coord.pre_cool, "scheduled", True))
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_WAKE_TIME, time(8, 0))
-    coord._cancel_pre_cool_trigger.assert_called_once()
-    coord._maybe_schedule_pre_cool.assert_called_once()
+    coord.pre_cool._cancel_timer.assert_called_once()
+    coord.pre_cool.schedule.assert_called_once()
     assert "the overnight pre-cool was re-planned" in caplog.text
 
     started = _coordinator(now=_at(20))
-    started._pre_cool_trigger_scheduled = True
-    started._pre_cool_trigger_dt = None  # fired: nothing left to move
-    started._maybe_schedule_pre_cool = MagicMock()
+    started.pre_cool.scheduled = True
+    started.pre_cool.starts_at = None  # fired: nothing left to move
+    started.pre_cool.schedule = MagicMock()
     with caplog.at_level(logging.INFO):
         started.apply_schedule_time(CONF_WAKE_TIME, time(8, 0))
-    started._maybe_schedule_pre_cool.assert_not_called()
+    started.pre_cool.schedule.assert_not_called()
     assert "tonight's pre-cool has already started and is kept" in caplog.text
 
 
@@ -520,15 +520,15 @@ def test_the_entry_update_listener_applies_both_times_and_never_reloads():
 
 def test_a_pre_cool_whose_new_time_has_passed_is_dropped_not_left_showing_the_old_plan(caplog):
     coord = _coordinator(now=_at(20))
-    coord._pre_cool_trigger_scheduled = True
-    coord._pre_cool_trigger_dt = _at(20) + timedelta(hours=6)
-    coord._pre_cool_status = "scheduled at 02:30"
-    coord._pre_cool_target = 74.0
-    coord._cancel_pre_cool_trigger = MagicMock()
-    coord._maybe_schedule_pre_cool = MagicMock()  # the new trigger time has passed: it schedules nothing
+    coord.pre_cool.scheduled = True
+    coord.pre_cool.starts_at = _at(20) + timedelta(hours=6)
+    coord.pre_cool.status = "scheduled at 02:30"
+    coord.pre_cool.target = 74.0
+    coord.pre_cool._cancel_timer = MagicMock()
+    coord.pre_cool.schedule = MagicMock()  # the new trigger time has passed: it schedules nothing
     with caplog.at_level(logging.INFO):
         coord.apply_schedule_time(CONF_WAKE_TIME, time(8, 0))
-    assert coord._pre_cool_status is None and coord._pre_cool_target is None
+    assert coord.pre_cool.status is None and coord.pre_cool.target is None
     assert "re-planned" not in caplog.text
     assert "no overnight pre-cool is planned for the new time" in caplog.text
 

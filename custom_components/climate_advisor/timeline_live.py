@@ -95,7 +95,7 @@ class TimelineHost(ForecastHost):
     @property
     def pre_cool_target(self) -> float | None:
         """What tonight's overnight pre-cool cools to."""
-        return self._c._pre_cool_target
+        return self._c.pre_cool.target
 
     def classify_kwargs(self, *, seed_hysteresis: bool) -> dict[str, Any]:
         """The zone's settings that a day is classified with."""

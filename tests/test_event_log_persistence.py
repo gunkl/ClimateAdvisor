@@ -97,7 +97,7 @@ def _make_minimal_coordinator(*, initial_event_log: list | None = None):
     coord.briefing._day_type = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord._occupancy_away_since = None
+    coord.occupancy.away_since = None
     coord.ai_client = None
     coord.predictions.pred_archive = {}
     coord.history_fits._passive_k_backfilled = False
@@ -157,7 +157,7 @@ def _make_restore_coordinator():
     coord.briefing._day_type = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord._occupancy_away_since = None
+    coord.occupancy.away_since = None
     coord.ai_client = None
     coord.predictions.pred_archive = {}
     coord.history_fits._passive_k_backfilled = False

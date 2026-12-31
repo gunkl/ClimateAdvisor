@@ -369,12 +369,12 @@ class TestCoordinatorSurfaces:
         from custom_components.climate_advisor.status_text import CodedText
 
         coord = _coord(COOL_LOCKED)
-        coord._pre_cool_status = CodedText("scheduled", None, text="Pre-cool scheduled")
+        coord.pre_cool.status = CodedText("scheduled", None, text="Pre-cool scheduled")
         assert coord.status.pre_cool_status() is None
-        coord._pre_cool_status = CodedText("active", None, text="pre-cool active")
+        coord.pre_cool.status = CodedText("active", None, text="pre-cool active")
         assert coord.status.pre_cool_status() is not None  # what already happened stays
         coord = _coord(zc.FULL_SERVICE)
-        coord._pre_cool_status = CodedText("scheduled", None, text="Pre-cool scheduled")
+        coord.pre_cool.status = CodedText("scheduled", None, text="Pre-cool scheduled")
         assert coord.status.pre_cool_status() is not None
 
     def test_unserved_edge_is_tolerated_for_incidents_and_score(self):
@@ -632,11 +632,11 @@ class TestHeadlessCoordinator:
             coord, scheduler = _headless(modes)
             with scheduler.installed():
                 coord._current_classification = _hot_classification()
-                coord._pre_cool_trigger_scheduled = False
-                coord._maybe_schedule_pre_cool()
-            assert bool(coord._pre_cool_trigger_scheduled) is scheduled, modes
+                coord.pre_cool.scheduled = False
+                coord.pre_cool.schedule()
+            assert bool(coord.pre_cool.scheduled) is scheduled, modes
             if not scheduled:
-                assert coord._pre_cool_status is None and coord._pre_cool_trigger_dt is None
+                assert coord.pre_cool.status is None and coord.pre_cool.starts_at is None
 
     def test_pre_cool_skipped_for_cooling_clears_the_status_line(self):
         from unittest.mock import AsyncMock, patch
@@ -646,15 +646,15 @@ class TestHeadlessCoordinator:
         coord, scheduler = _headless(("off", "heat", "cool"), hvac_season="heat_only")
         with scheduler.installed():
             coord._current_classification = _hot_classification()
-            coord._pre_cool_status = CodedText("scheduled", None, text="Pre-cool scheduled")
-            coord._pre_cool_modifier_for_night = lambda _t: -2.0
+            coord.pre_cool.status = CodedText("scheduled", None, text="Pre-cool scheduled")
+            coord.pre_cool.modifier_for_night = lambda _t: -2.0
             coord.async_refresh = AsyncMock()
             skipped = CodedText("skipped_cool_unavailable", None, text="skipped: cooling unavailable")
-            with patch("custom_components.climate_advisor.coordinator.decide", AsyncMock(return_value=skipped)):
+            with patch("custom_components.climate_advisor.zone_part.decide", AsyncMock(return_value=skipped)):
                 from tools.sim_harness._loop import run_coro
 
-                run_coro(coord._async_pre_cool_trigger(NOW))
-        assert coord._pre_cool_status is None
+                run_coro(coord.pre_cool._async_pre_cool_trigger(NOW))
+        assert coord.pre_cool.status is None
 
     def test_chart_band_draws_no_pre_cool_dip_without_cooling(self):
         results = {}
@@ -665,8 +665,8 @@ class TestHeadlessCoordinator:
                 coord.weather.hourly = [
                     {"datetime": (NOW + timedelta(hours=h)).isoformat(), "temperature": 90.0} for h in range(1, 30)
                 ]
-                coord._compute_pre_cool_trigger_time = lambda: NOW + timedelta(hours=18)
-                coord._pre_cool_modifier_for_night = lambda _t: -2.0
+                coord.pre_cool.trigger_time = lambda: NOW + timedelta(hours=18)
+                coord.pre_cool.modifier_for_night = lambda _t: -2.0
                 band = coord.target_band.build(NOW, None)
             results[modes] = min(b["upper"] for b in band)
         assert results[("off", "heat")] > results[("off", "heat", "cool")]
@@ -705,8 +705,8 @@ class TestHeadlessCoordinator:
             c = _hot_classification()
             coord._current_classification = c
             coord.timeline.shown = lambda **_kw: None
-            coord._pre_cool_trigger_dt = NOW + timedelta(hours=3)
-            coord._pre_cool_target = 66.0
+            coord.pre_cool.starts_at = NOW + timedelta(hours=3)
+            coord.pre_cool.target = 66.0
             action, _when = coord.status.next_automation_action(c)
         assert "cool" not in str(action).lower(), action
 

@@ -1,6 +1,6 @@
 """Tests for Issue #489 — Doors/Windows status card refresh symmetry.
 
-`_async_door_window_changed()` in coordinator.py must request a coordinator refresh
+`_async_door_window_changed()` in openings_live.py must request a coordinator refresh
 on every raw sensor transition (open or closed) so `contact_status` displays live
 state promptly, decoupled from the debounce that gates the HVAC pause/resume and
 nat-vent decision. It must also request a post-decision refresh after
@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
 if "homeassistant" not in sys.modules:
@@ -57,7 +56,7 @@ def _make_event(entity_id: str, state_value: str) -> MagicMock:
 def _make_coordinator_stub(*, resolved_sensors: list[str], states: dict[str, str]) -> MagicMock:
     """Build a minimal coordinator-like object for testing refresh symmetry.
 
-    `states` maps entity_id -> "on"/"off" and is read live by `_is_sensor_open`,
+    `states` maps entity_id -> "on"/"off" and is read live by `openings.is_open`,
     same pattern as test_daily_record_accuracy.py's stub.
     """
     hass = MagicMock()
@@ -79,24 +78,22 @@ def _make_coordinator_stub(*, resolved_sensors: list[str], states: dict[str, str
 
     coord._current_classification = None
     coord.day_record.record = None
-    coord._resolved_sensors = list(resolved_sensors)
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
-    coord._sensor_reconnect_blip_last_changed = {}
+    coord.openings.sensors = list(resolved_sensors)
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
+    coord.openings._reconnect_blips = {}
     coord._async_save_state = AsyncMock()
 
-    def _is_sensor_open(entity_id: str) -> bool:
+    def _is_open(entity_id: str) -> bool:
         return states.get(entity_id) == "on"
 
-    coord._is_sensor_open = _is_sensor_open
+    coord.openings.is_open = _is_open
 
     # Overrides the base DataUpdateCoordinator method for this instance — lets us
     # assert call count directly instead of inspecting closed coroutines. Calling an
     # AsyncMock() records the call immediately, before the returned coroutine is ever
     # awaited/closed, so this is safe to use with hass.async_create_task consuming it.
     coord.async_request_refresh = AsyncMock()
-
-    coord._async_door_window_changed = types.MethodType(ClimateAdvisorCoordinator._async_door_window_changed, coord)
 
     return coord
 
@@ -111,7 +108,7 @@ class TestImmediateRefreshOnTransition:
 
         with patch(_PATCH_CALL_LATER) as mock_call_later, patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             mock_call_later.return_value = MagicMock()
-            asyncio.run(coord._async_door_window_changed(event))
+            asyncio.run(coord.openings._async_door_window_changed(event))
 
         assert coord.async_request_refresh.call_count == 1
 
@@ -119,7 +116,7 @@ class TestImmediateRefreshOnTransition:
         coord = _make_coordinator_stub(resolved_sensors=[_SENSOR_A], states={_SENSOR_A: "off"})
         event = _make_event(_SENSOR_A, "off")
 
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
 
         # Immediate (top-of-function) + post-decision (all_closed) refresh = 2.
         assert coord.async_request_refresh.call_count == 2
@@ -134,7 +131,7 @@ class TestImmediateRefreshOnTransition:
         )
         event = _make_event(_SENSOR_A, "off")
 
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
 
         # Only the immediate top-of-function refresh — no post-decision refresh,
         # since handle_all_doors_windows_closed() is gated behind all_closed.
@@ -152,7 +149,7 @@ class TestPostDecisionRefreshOnClose:
         coord = _make_coordinator_stub(resolved_sensors=[_SENSOR_A], states={_SENSOR_A: "off"})
         event = _make_event(_SENSOR_A, "off")
 
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
 
         coord.automation_engine.handle_all_doors_windows_closed.assert_called_once()
         assert coord.async_request_refresh.call_count == 2

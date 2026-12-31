@@ -92,7 +92,7 @@ def _occupancy(coord, scheduler, mode: str, *, timer_fired: bool = True) -> None
         if mode == "away":
             ae.set_away_setback_pending(not timer_fired)
         coord._occupancy_mode = mode
-        asyncio.run(coord._run_occupancy_handler(mode))
+        asyncio.run(coord.occupancy.run_handler(mode))
         scheduler.advance_by(1)
 
 
@@ -190,7 +190,7 @@ def test_live_change_applies_at_once():
     _occupancy(coord, scheduler, "vacation")
     start = len(hass.action_log)
     with scheduler.installed():
-        coord.apply_away_strategy({**coord.config, "away_strategy_second": "off_away_vacation"})
+        coord.away_off.apply_choice({**coord.config, "away_strategy_second": "off_away_vacation"})
         scheduler.advance_by(1)
     assert coord.automation_engine.source_router.hold(BOILER, sr.HOLD_AWAY_OFF).reason == sr.HOLD_AWAY_OFF
     assert ("set_hvac_mode", "off") in _to(hass, BOILER, start)

@@ -32,7 +32,6 @@ _NAMES = re.compile(
 _WIRING = {
     "__init__": "construct",
     "_async_update_data_impl": "call",
-    "_apply_confirmed_occupancy_change": "call",
     "_async_thermal_sample_tick": "call",
     "_emit_event": "call",
     # Issue #1436 audit: the briefing send re-classifies and re-applies the day, so it is a planning step
@@ -173,6 +172,7 @@ _ONE_READ = {
     ("debug_live.py", ""),
     ("debug_live.py", "state"),
     ("debug_live.py", "performance"),  # the cost of one plan build (CPU milliseconds), never the plan
+    ("occupancy_live.py", "replan_day"),  # a change of who is home builds the plan again
     ("v4_live.py", "later_day_plans"),
 }
 
@@ -314,6 +314,13 @@ def test_the_debug_state_only_quotes_the_timelines_own_debug_view() -> None:
         if isinstance(k, ast.Constant) and k.value == "operation_timeline"
     ]
     assert len(entry) == 1 and isinstance(entry[0][1], ast.Call)
+
+
+def test_a_change_of_who_is_home_builds_the_plan_with_one_discarded_call() -> None:
+    tree = _tree(_PKG / "occupancy_live.py")
+    host = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "OccupancyHost")
+    method = next(n for n in host.body if isinstance(n, ast.FunctionDef) and n.name == "replan_day")
+    assert [ast.unparse(s) for s in method.body[1:]] == ["self._c.timeline.run('occupancy')"]
 
 
 def test_the_shadow_methods_write_only_timeline_state_and_never_command_anything() -> None:

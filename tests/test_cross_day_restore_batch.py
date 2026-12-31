@@ -34,6 +34,7 @@ from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordina
 from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits_live import HistoryFitsLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.occupancy_live import OccupancyLive
 from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive  # noqa: E402
@@ -133,7 +134,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
-    coord._nat_vent_was_active = False
+    coord.pre_cool._nat_vent_was_active = False
     coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord.last_update_error = None
     coord.last_update_error_time = None
@@ -151,7 +152,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord.briefing._sent_today = False
     coord.briefing._full = ""
     coord._occupancy_mode = "home"
-    coord._occupancy_away_since = None
+    coord.occupancy = OccupancyLive(coord)
     for flag in _BACKFILL_FLAGS:
         setattr(coord.history_fits, f"_{flag}", False)
     coord.history_fits._last_solar_phase_fit_date = None
@@ -415,7 +416,7 @@ class TestSameDayOnlyFieldsStayGated:
         assert coord.briefing._sent_today is False
         assert coord.briefing._full == ""
         assert coord._occupancy_mode == "home"
-        assert coord._occupancy_away_since is None
+        assert coord.occupancy.away_since is None
         coord.automation_engine.set_occupancy_mode.assert_not_called()
 
     def test_yesterdays_record_goes_to_learning(self):
@@ -442,7 +443,7 @@ class TestSameDayOnlyFieldsStayGated:
         assert coord.briefing._sent_today is True
         assert coord.briefing._full == "Good morning"
         assert coord._occupancy_mode == "vacation"
-        assert coord._occupancy_away_since is not None
+        assert coord.occupancy.away_since is not None
         coord.automation_engine.set_occupancy_mode.assert_called_once_with("vacation")
         coord.learning.record_day.assert_not_called()
 
@@ -496,5 +497,8 @@ class TestEveryStateKeyIsClassified:
         # The forecast after the unit check: one kept in the other unit is dropped.
         assert 'None if unit_changed else state.get("kept_forecast")' in before
         assert "self.weather.restore_kept(kept)" in before
+        # Who is home: read at its own place below the gate, by the part that keeps it.
+        assert "self.occupancy.restore_day(state)" in after
+        after += inspect.getsource(OccupancyLive.restore_day)
         for key in SAME_DAY_KEYS:  # the behaviour tests above prove they are NOT restored across days
             assert spelled.get(key, f'"{key}"') in after, f"{key} is not restored at all"

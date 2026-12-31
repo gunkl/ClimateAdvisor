@@ -1932,13 +1932,12 @@ def _fix_d(home: _Home, new_mode: str) -> None:
 
 
 def test_fix_d_call_site_does_not_ask_to_clear_the_fan_run():
-    """The coordinator's mode-to-mode path passes clear_fan=False (the one production caller)."""
+    """The mode-to-mode path passes clear_fan=False (the one production caller)."""
     from pathlib import Path
 
-    src = (Path(__file__).resolve().parent.parent / "custom_components/climate_advisor/coordinator.py").read_text(
-        encoding="utf-8"
-    )
-    assert "clear_fan=True" not in src
+    pkg = Path(__file__).resolve().parent.parent / "custom_components/climate_advisor"
+    src = (pkg / "manual_changes_live.py").read_text(encoding="utf-8")
+    assert "clear_fan=True" not in src + (pkg / "coordinator.py").read_text(encoding="utf-8")
     import re  # noqa: PLC0415
 
     # the keywords may sit on separate lines since the call runs through decide_sync (Issue #1443)

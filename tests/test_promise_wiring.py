@@ -372,7 +372,7 @@ class TestPersistence:
         c.briefing._day_type = None
         c._automation_enabled = True
         c._occupancy_mode = "home"
-        c._occupancy_away_since = None
+        c.occupancy.away_since = None
         c.ai_client = None
         c.predictions.pred_archive = {}
         for flag in (
@@ -528,7 +528,7 @@ class TestRealEntryPointsFeedThePromises:
         c = self._entry_coord()
         c._emit_event = types.MethodType(_coordinator_class()._emit_event, c)
         c._event_log = []
-        c._nat_vent_was_active = False
+        c.pre_cool._nat_vent_was_active = False
         with _now_patch():
             c._emit_event("override_detected", {"detected_mode": "heat", "source": "manual"})
         (episode,) = c.watch._journal.window(NOW).episodes
@@ -538,7 +538,7 @@ class TestRealEntryPointsFeedThePromises:
         c = self._entry_coord()
         c._emit_event = types.MethodType(_coordinator_class()._emit_event, c)
         c._event_log = []
-        c._nat_vent_was_active = False
+        c.pre_cool._nat_vent_was_active = False
         with _now_patch():
             c._emit_event("briefing_sent", {})
         assert c.watch._journal.window(NOW).marks == ()

@@ -11,7 +11,7 @@ Test coverage:
 1. Setpoint change within 30 s of _set_temperature() → no manual override
 2. Setpoint change after 30 s of _set_temperature() → manual override recorded
 3. _temp_command_time is set by _set_temperature()
-4. _is_recent_temp_command() returns False when _temp_command_time is None
+4. is_recent_temp_command() returns False when _temp_command_time is None
 """
 
 from __future__ import annotations
@@ -31,6 +31,7 @@ if "homeassistant" not in sys.modules:
 
 import pytest  # noqa: E402
 
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 
@@ -75,7 +76,7 @@ def _make_thermostat_event(old_state: MagicMock, new_state: MagicMock) -> MagicM
 
 
 def _make_coord(*, temp_command_time: datetime | None = None):
-    """Coordinator stub with real _async_thermostat_changed and _is_recent_temp_command bound."""
+    """Coordinator stub with real _async_thermostat_changed and is_recent_temp_command bound."""
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
 
@@ -143,7 +144,7 @@ def _make_coord(*, temp_command_time: datetime | None = None):
 
     coord.day_record.record = DailyRecord(date="2026-06-07", day_type="mild", trend_direction="stable")
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
     coord._pre_heat_sample_buffer = []
@@ -153,61 +154,60 @@ def _make_coord(*, temp_command_time: datetime | None = None):
     coord.observations.abandon = AsyncMock()
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=55.0)
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.cancel_delays = MagicMock()
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     # Bind real methods under test
     bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
-    coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
 
     return coord
 
 
 # ---------------------------------------------------------------------------
-# Tests: _is_recent_temp_command
+# Tests: is_recent_temp_command
 # ---------------------------------------------------------------------------
 
 
 class TestIsRecentTempCommand:
     def test_returns_false_when_time_is_none(self):
-        """_is_recent_temp_command() returns False when _temp_command_time is None."""
+        """is_recent_temp_command() returns False when _temp_command_time is None."""
         coord = _make_coord(temp_command_time=None)
         now = datetime(2026, 6, 7, 12, 0, 0)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
-            result = coord._is_recent_temp_command(threshold_seconds=30.0)
+            result = coord.manual_changes.is_recent_temp_command(threshold_seconds=30.0)
         assert result is False
 
     def test_returns_true_within_threshold(self):
-        """_is_recent_temp_command() returns True when command was < 30 s ago."""
+        """is_recent_temp_command() returns True when command was < 30 s ago."""
         now = datetime(2026, 6, 7, 12, 0, 0)
         cmd_time = now - timedelta(seconds=10)
         coord = _make_coord(temp_command_time=cmd_time)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
-            result = coord._is_recent_temp_command(threshold_seconds=30.0)
+            result = coord.manual_changes.is_recent_temp_command(threshold_seconds=30.0)
         assert result is True
 
     def test_returns_false_after_threshold(self):
-        """_is_recent_temp_command() returns False when command was > 30 s ago."""
+        """is_recent_temp_command() returns False when command was > 30 s ago."""
         now = datetime(2026, 6, 7, 12, 0, 0)
         cmd_time = now - timedelta(seconds=31)
         coord = _make_coord(temp_command_time=cmd_time)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
-            result = coord._is_recent_temp_command(threshold_seconds=30.0)
+            result = coord.manual_changes.is_recent_temp_command(threshold_seconds=30.0)
         assert result is False
 
     def test_returns_true_at_boundary(self):
-        """_is_recent_temp_command() returns True at exactly 29 s (< threshold)."""
+        """is_recent_temp_command() returns True at exactly 29 s (< threshold)."""
         now = datetime(2026, 6, 7, 12, 0, 0)
         cmd_time = now - timedelta(seconds=29)
         coord = _make_coord(temp_command_time=cmd_time)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
-            result = coord._is_recent_temp_command(threshold_seconds=30.0)
+            result = coord.manual_changes.is_recent_temp_command(threshold_seconds=30.0)
         assert result is True
 
 
@@ -232,7 +232,7 @@ class TestSetpointChangeGuard:
         old = _make_state(72.0)
         new = _make_state(79.0)  # setback applied by automation
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -252,7 +252,7 @@ class TestSetpointChangeGuard:
         old = _make_state(79.0)
         new = _make_state(74.0)  # user override: lowered setpoint manually
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -267,7 +267,7 @@ class TestSetpointChangeGuard:
         new = _make_state(72.0)  # same temperature — no override
 
         now = datetime(2026, 6, 7, 12, 0, 0)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -372,7 +372,7 @@ class TestFanCommandSetpointGuard:
         ae._last_commanded_hvac_time = datetime(2026, 6, 7, 11, 55, 0)
 
         # Bind real fan.is_recent_command so it reads ae._fan_command_time
-        # _is_recent_hvac_command is already mocked to return False in _make_coord()
+        # is_recent_hvac_command is already mocked to return False in _make_coord()
 
         # Update classification to hvac_mode='cool' so mode-match logic fires
         coord._current_classification.hvac_mode = "cool"
@@ -394,7 +394,7 @@ class TestFanCommandSetpointGuard:
         old = _make_state_cool(74.0)
         new = _make_state_cool(77.0)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -420,7 +420,7 @@ class TestFanCommandSetpointGuard:
         old = _make_state_cool(74.0)
         new = _make_state_cool(77.0)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
@@ -445,7 +445,7 @@ class TestFanCommandSetpointGuard:
         old = _make_state_cool(74.0)
         new = _make_state_cool(77.0)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with patch_zone_clock(MagicMock()) as mock_dt:
             mock_dt.now.return_value = now
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 

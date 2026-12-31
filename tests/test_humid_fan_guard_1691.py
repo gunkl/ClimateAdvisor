@@ -455,7 +455,7 @@ class TestReviewFixes:
                 automation_engine=engine,
                 config=engine.config,
                 predictions=SimpleNamespace(control_predicted_indoor=lambda: [("t", 76.0)]),
-                _any_sensor_open=lambda: True,
+                openings=SimpleNamespace(any_open=lambda: True),
                 weather=SimpleNamespace(hourly=[]),
             )
             calls: list = []

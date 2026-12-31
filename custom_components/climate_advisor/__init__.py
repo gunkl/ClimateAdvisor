@@ -1013,8 +1013,8 @@ async def _async_apply_schedule_times(hass: HomeAssistant, entry: ClimateAdvisor
     coordinator.sources.apply_backup_takeover(entry.data)
     coordinator.sources.switch_back.apply_setting(entry.data)  # and the wait before switching back
     # Issue #1985: each thermostat's "When away" choice applies live too (re-planned at once while nobody is home).
-    coordinator.apply_away_strategy(entry.data)
-    coordinator.apply_away_delay(entry.data)
+    coordinator.away_off.apply_choice(entry.data)
+    coordinator.occupancy.apply_away_delay(entry.data)
     coordinator.apply_linked_settings(entry.data)  # Issue #1986: who goes first, what heats the house
     # Issue #1882: the fireplace blower option applies live too.
     coordinator.fireplace.apply_blower_circulation(

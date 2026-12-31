@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.28"
+VERSION = "1.1.29"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -3033,7 +3033,7 @@ OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F: float = 1.0
 
 # Issue #664: the ONLY two `_start_grace_period(trigger=...)` values that mean "this grace
 # exists to protect an active manual/fan override" — read by `_start_grace_period()` to set
-# `_grace_protects_override`, which `coordinator._check_orphaned_grace()` uses to scope its
+# `_grace_protects_override`, which `manual_changes.check_orphaned_grace()` uses to scope its
 # self-heal to grace types that can actually BE orphaned (an override was cleared without its
 # grace being cancelled alongside it). Every other grace trigger (fan-off cooldown, physical-
 # drift correction, window-close resume, nat-vent-exit resume, dashboard resume) never sets

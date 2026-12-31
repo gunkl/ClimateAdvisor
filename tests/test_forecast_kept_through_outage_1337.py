@@ -195,13 +195,11 @@ class TestWeatherIndependentCycle:
         coord._current_classification = MagicMock() if classification else None
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
-        for name in (
-            "_resolve_target_band_schedule",
-            "_check_stuck_grace",
-            "_check_orphaned_grace",
-        ):
+        for name in ("_resolve_target_band_schedule",):
             setattr(coord, name, MagicMock())
         coord.predictions.refresh_thermal_model = MagicMock()
+        coord.manual_changes.check_stuck_grace = MagicMock()
+        coord.manual_changes.check_orphaned_grace = MagicMock()
         coord.readings.check_climate_unit = MagicMock()
         coord.readings.check_unit_sources = MagicMock()
         coord.day_record.ensure = MagicMock()
@@ -225,8 +223,8 @@ class TestWeatherIndependentCycle:
         coord._do_startup_coalesce.assert_awaited_once()  # ends the post-restart window
         coord.day_record.ensure.assert_called_once_with(coord._current_classification)
         coord.comfort_score.track.assert_called_once_with(66.0)
-        coord._check_stuck_grace.assert_called_once()
-        coord._check_orphaned_grace.assert_called_once()
+        coord.manual_changes.check_stuck_grace.assert_called_once()
+        coord.manual_changes.check_orphaned_grace.assert_called_once()
         coord.tou.async_apply_bank.assert_awaited_once()
         coord._async_save_state.assert_awaited_once()
 

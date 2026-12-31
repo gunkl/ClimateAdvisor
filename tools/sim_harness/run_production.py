@@ -27,7 +27,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                               state-listener dispatch (coordinator.py:2837-2862)
                             + run_coro(engine.check_natural_vent_conditions())
   sensor_open             → (use_coordinator=True) states.async_set(entity_id, "on") — fires
-                              the real coordinator._async_door_window_changed listener
+                              the real coordinator.openings._async_door_window_changed listener
                               (requires entity_id in config["door_window_sensors"]; owns
                               debounce, pause, and starting the real grace timer)
                             → (use_coordinator=False) run_coro(engine.handle_door_window_open(...))
@@ -61,7 +61,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
   occupancy_change_with_override
                           → sets _manual_override_active=True then dispatches
   (all occupancy events)  with a coordinator, the handler runs through
-                            coordinator._run_occupancy_handler(mode) (production's entry: the #1409
+                            coordinator.occupancy.run_handler(mode) (production's entry: the #1409
                             _occupancy_bank_write flag + occupancy_change() context; Issues #1409, #1435)
   bedtime                 → run_coro(engine.handle_bedtime()); with a coordinator, nothing when its own
                             daily sleep_time timer is in the event's minute (the clock already fired it;
@@ -195,13 +195,13 @@ async def _occupancy_handler(engine: Any, coordinator: Any, mode: str) -> None:
     """An occupancy event's handler, through the coordinator's occupancy-change entry when there is one.
 
     Issue #1409 (test-infrastructure change): production runs every occupancy CHANGE through
-    ``ClimateAdvisorCoordinator._run_occupancy_handler`` (the toggle and its delayed away timer), which lets an open
+    ``OccupancyLive.run_handler`` (the toggle and its delayed away timer), which lets an open
     time-of-use bank take the change's write. Calling the engine handler directly modelled a path production no longer
     takes. Could it hide a failure? No: the engine handler is the same call; the wrapper only sets the flag production
     sets. Engine-only sessions keep the direct call.
     """
-    if coordinator is not None and hasattr(coordinator, "_run_occupancy_handler"):
-        await coordinator._run_occupancy_handler(mode)
+    if coordinator is not None and hasattr(coordinator, "occupancy"):
+        await coordinator.occupancy.run_handler(mode)
     elif mode == "away":
         await engine.handle_occupancy_away()
     elif mode == "vacation":
@@ -463,9 +463,9 @@ class FakeHassSession:
         if use_coordinator:
             # Issue #1420: note each fire of the coordinator's own pre-cool timer (class-level, so a timer armed
             # during set-up is seen too); stopped by close()
-            from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: PLC0415
+            from custom_components.climate_advisor.pre_cool_live import PreCoolLive  # noqa: PLC0415
 
-            self._pre_cool_patch = record_pre_cool_fires(ClimateAdvisorCoordinator)
+            self._pre_cool_patch = record_pre_cool_fires(PreCoolLive)
             self._pre_cool_patch.start()
             # skip_startup_coalesce (scenario field, default False - the honest default,
             # see build_headless_coordinator's docstring): a freshly built coordinator has
@@ -546,7 +546,7 @@ class FakeHassSession:
 
         # --- Sensor tracker - drives engine._sensor_check_callback (engine-only mode) ---
         # Issue #476: when a coordinator is present, its real __init__ already wired
-        # engine._sensor_check_callback = coordinator._any_sensor_open (production
+        # engine._sensor_check_callback = coordinator.openings.any_open (production
         # wiring, reads real fake_hass entity state). Overwriting it here with the
         # _SensorTracker stub - which coordinator-mode sensor_open/sensor_close
         # dispatch never updates (it dispatches via states.async_set() through the
@@ -862,8 +862,8 @@ def _dispatch_event(
                 # hasn't run yet (in production: an unrelated coordinator refresh
                 # cycle won the race against the event-loop scheduling that
                 # listener). Silent set_simple() (no listener dispatch, so
-                # _door_open_timers stays empty — same as the real race) but
-                # stamped with a fresh last_changed so _sensor_debounce_pending()
+                # openings.open_timers stays empty — same as the real race) but
+                # stamped with a fresh last_changed so openings.delay_pending()
                 # must still recognize it as pending via the timestamp check.
                 fake_hass.states.set_simple(entity_id, "on", {}, last_changed=scheduler.now())
             elif event.get("seed"):
@@ -872,7 +872,7 @@ def _dispatch_event(
                 # _async_door_window_changed listener only fires on a state
                 # CHANGE event, not on the value already in place when it
                 # subscribes), so the debounce-driven pause path never engages.
-                # Only _do_startup_coalesce()'s own raw _is_sensor_open() read
+                # Only _do_startup_coalesce()'s own raw openings.is_open() read
                 # sees this sensor open. Uses the silent states.set() (no
                 # listener dispatch) instead of async_set(). last_changed stays
                 # None ("not tracked") — this sensor is genuinely long-settled,
@@ -881,7 +881,7 @@ def _dispatch_event(
             else:
                 # Issue #476: real state-change dispatch through the coordinator's
                 # actual _async_door_window_changed listener (registered via
-                # _subscribe_door_window_listeners() in async_setup(), requires the
+                # openings.start_listening() in async_setup(), requires the
                 # entity_id to be in the scenario's config["door_window_sensors"]).
                 # This owns debounce (harness default sensor_debounce_seconds=0, so
                 # effectively instant), pause/resume, and starting the real grace
@@ -998,7 +998,7 @@ def _dispatch_event(
 
     elif etype == "occupancy_change_with_override":
         # Set override active, then dispatch occupancy.  Issue #1435 (test-infrastructure change, dispatch only): this
-        # branch called the engine handler directly, so with a coordinator it skipped _run_occupancy_handler (the
+        # branch called the engine handler directly, so with a coordinator it skipped occupancy.run_handler (the
         # #1409 _occupancy_bank_write flag and occupancy_change() context) -- a path production never takes, the
         # mirror of the plain occupancy events fixed in #1409.  Could it hide a failure? No: the same engine handler
         # runs; the entry only adds what production adds.  Engine-only sessions keep the direct call.
@@ -1104,7 +1104,7 @@ def _dispatch_event(
                                 fan_mode_attr=_tick_fan_mode,
                                 hvac_action_attr=_tick_hvac_action,
                             ),
-                            any_sensor_open=coordinator._any_sensor_open(),
+                            any_sensor_open=coordinator.openings.any_open(),
                             trigger="backstop_30min",
                         )
                     )

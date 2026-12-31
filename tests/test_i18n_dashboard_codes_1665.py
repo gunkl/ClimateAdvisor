@@ -43,8 +43,8 @@ def _setback_reasons() -> set[str]:
 
 
 def _chart_events() -> set[str]:
-    src = _py("coordinator.py") + _py("chart_live.py")
-    rows = r'\.chart\.add_(?:occupancy_row\(|thermostat_row\(new_action, event=)"(\w+)"\)'
+    src = _py("coordinator.py") + _py("chart_live.py") + _py("occupancy_live.py")
+    rows = r'\.(?:host\.add_chart_row\(|chart\.add_thermostat_row\(new_action, event=)"(\w+)"\)'
     return set(re.findall(r'^\s+event="(\w+)",', src, re.M)) | set(re.findall(rows, src))
 
 

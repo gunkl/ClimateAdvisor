@@ -317,7 +317,7 @@ def test_no_balancing_run(co, clock, setup):
         co.config["blower_balance_runs"] = False
     elif setup == "away":
         co._occupancy_mode = "away"
-        co._occupancy_away_since = T0  # just left: no test either
+        co.occupancy.away_since = T0  # just left: no test either
     elif setup == "no_help":
         live.store.results.clear()
         _helps(live, imp=0.1)

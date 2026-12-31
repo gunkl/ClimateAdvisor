@@ -992,7 +992,7 @@ class TestCoordinatorWiring:
             start_time=NIGHT,
             skip_startup_coalesce=True,
         )
-        co._resolved_sensors = []
+        co.openings.sensors = []
         co.automation_engine._current_classification = _classification("heat")
         fh.states.set(
             BEDROOM,

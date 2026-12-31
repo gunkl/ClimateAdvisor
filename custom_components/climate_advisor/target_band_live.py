@@ -81,20 +81,20 @@ class TargetBandHost(ZoneHost):
 
     def pre_cool_trigger_time(self) -> datetime | None:
         """When the next overnight pre-cool would start."""
-        return self._c._compute_pre_cool_trigger_time()
+        return self._c.pre_cool.trigger_time()
 
     def held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
         """The overnight pre-cool the thermostat holds now: ``(since, wake-up, ceiling)``."""
-        return self._c._held_pre_cool_span(now)
+        return self._c.pre_cool.held_span(now)
 
     def pre_cool_modifier(self, trigger: datetime) -> float | None:
         """How far the night of ``trigger`` may be pre-cooled."""
-        return self._c._pre_cool_modifier_for_night(trigger)
+        return self._c.pre_cool.modifier_for_night(trigger)
 
     @property
     def arrival_restore_held(self) -> bool:
         """Somebody came home and the comfort temperatures still wait (as of this cycle; any thread)."""
-        return self._c._occupancy_restore_held_cache
+        return self._c.occupancy.restore_held
 
     def coast_view(self) -> dict[str, Any] | None:
         """How the thermostat coasts on the radiators' stored heat now; None while it does not."""

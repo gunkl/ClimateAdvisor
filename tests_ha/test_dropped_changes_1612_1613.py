@@ -143,7 +143,7 @@ def _occupant_mode(house, mode: str):
 async def _heat_after_cycle_write(house, engine) -> None:
     await _cycle_write(house)
     await house.advance(seconds=1)
-    assert house.coordinator._is_recent_hvac_command(), "precondition: inside the 3 s window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(), "precondition: inside the 3 s window"
     await house.occupant_sets_thermostat(mode="heat")
 
 
@@ -181,7 +181,9 @@ async def test_1612_cas_own_mode_echo_inside_the_window_is_not_the_occupant(make
     await engine._set_hvac_mode("heat", reason="#1612 test: CA's own write")
     await house.advance(seconds=2)
     assert house.thermostat.mode == "heat", "precondition: CA's echo arrived"
-    assert house.coordinator._is_recent_hvac_command(), "precondition: the echo landed inside the guard window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(), (
+        "precondition: the echo landed inside the guard window"
+    )
     _sim(house).set_echo_delay(0)
     await house.advance(seconds=20)
     assert not engine._override_confirm_pending and not engine._manual_override_active, _state(house, engine)
@@ -213,7 +215,9 @@ async def test_1613_pause_change_right_after_the_pause_write_is_detected(make_ho
     """Hot day (the window pauses; on the warm day it starts ventilation instead)."""
     house, engine = await _house(make_house, fan, "hot")
     await _paused(house, engine)
-    assert house.coordinator._is_recent_hvac_command(), "precondition: inside the pause write's 3 s window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(), (
+        "precondition: inside the pause write's 3 s window"
+    )
     await house.occupant_sets_thermostat(mode=target)
     await house.advance(seconds=10)
     assert engine._override_confirm_pending or engine._manual_override_active, (
@@ -241,7 +245,7 @@ async def test_1613_setpoint_inside_the_cycle_write_window_is_detected(make_hous
     house, engine = await _house(make_house, fan, day, fmr=0)
     await _cycle_write(house)
     await house.advance(seconds=5)
-    assert house.coordinator._is_recent_temp_command(), "precondition: inside the 30 s setpoint window"
+    assert house.coordinator.manual_changes.is_recent_temp_command(), "precondition: inside the 30 s setpoint window"
     await house.occupant_sets_thermostat(setpoint_f=72.0)
     await house.advance(seconds=40)  # the 30 s guard has cleared
     assert engine._override_confirm_pending or engine._manual_override_active, (
@@ -272,7 +276,9 @@ async def test_1613_blower_press_inside_the_cycle_write_window_is_detected(make_
     house, engine = await _house(make_house, "hvac_fan", day, fmr=0)
     await _cycle_write(house)
     await house.advance(seconds=5)
-    assert house.coordinator._is_recent_hvac_command(threshold_seconds=30.0), "precondition: inside the 30 s window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(threshold_seconds=30.0), (
+        "precondition: inside the 30 s window"
+    )
     await house.occupant_sets_fan_mode("on")
     # The fan-mode detector also waits out the 120 s "thermostat in CA's last commanded mode" window.
     await house.advance(seconds=130)
@@ -362,10 +368,10 @@ async def test_a_later_change_judged_live_is_not_judged_again_by_the_recheck(mak
     house, engine = await _house(make_house, fan, "hot", fmr=0)
     await _cycle_write(house)
     await house.advance(seconds=1)
-    assert house.coordinator._is_recent_hvac_command()
+    assert house.coordinator.manual_changes.is_recent_hvac_command()
     await house.occupant_sets_thermostat(mode="heat")  # dropped: inside the 3 s window
     await house.advance(seconds=2)
-    assert not house.coordinator._is_recent_hvac_command()
+    assert not house.coordinator.manual_changes.is_recent_hvac_command()
     await house.occupant_sets_thermostat(mode="off")  # judged live
     await house.advance(seconds=20)  # the re-check has run
     detected = [r.getMessage() for r in caplog.records if "Manual HVAC override detected" in r.getMessage()]

@@ -839,7 +839,7 @@ class TestLiveInstanceReproduction:
 
     Real config from the live instance: comfort_heat=68, comfort_cool=74, sleep_heat=64,
     sleep_cool=72, wake_time=06:30, sleep_time=20:30, hvac_mode=off today, windows
-    currently open (self._any_sensor_open() would report True on the real instance;
+    currently open (openings.any_open() would report True on the real instance;
     stubbed here via a mocked automation_engine)."""
 
     def _make_coord(self):
@@ -942,7 +942,7 @@ class TestLiveInstanceReproduction:
 
         coord.observations = ObservationsLive(coord)
         coord.readings.indoor_temp = MagicMock(return_value=71.0)
-        coord._any_sensor_open = MagicMock(return_value=True)
+        coord.openings.any_open = MagicMock(return_value=True)
 
         return coord, _now_dt
 

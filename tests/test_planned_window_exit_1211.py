@@ -104,11 +104,7 @@ def _tick_coordinator(engine):
         return task
 
     coord._spawn = _spawn
-    for name in (
-        "_async_thermal_sample_tick",
-        "_schedule_planned_window_exit_check",
-        "_async_planned_window_exit_sync",
-    ):
+    for name in ("_async_thermal_sample_tick",):
         setattr(coord, name, types.MethodType(getattr(cls, name), coord))
     return coord, created
 

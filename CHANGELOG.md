@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.29] — 2026-12-31
+
+### Internal
+- **#2153: Predictions, your own changes, pre-cooling, windows and doors, and home and away have files of their own.** They were part of `coordinator.py`, which is 4,175 lines shorter. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.28] — 2026-12-31
 
 ### Internal

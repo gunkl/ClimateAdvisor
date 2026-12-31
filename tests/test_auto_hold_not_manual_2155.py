@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.manual_changes_live import ManualChangesLive
 from tests.test_hvac_mode_alignment import _netatmo_engine
 from tests.test_tou_bank_auto_setpoint_2151 import _pre_heat_day
 from tools.sim_harness.run_production import run_production_scenario
@@ -52,7 +52,7 @@ def _is_manual(
         is_expected_confirmation=False,
     )
     zone = SimpleNamespace(automation_engine=engine, _current_classification=SimpleNamespace(hvac_mode="heat"))
-    return ClimateAdvisorCoordinator._mode_override_candidates(zone, change)[1]
+    return ManualChangesLive(zone)._mode_override_candidates(change)[1]
 
 
 def test_auto_holding_the_setpoint_sent_is_not_a_manual_change():

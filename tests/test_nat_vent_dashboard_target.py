@@ -42,13 +42,13 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord.hass = MagicMock()
     coord.config = config
     coord.data = {}
-    coord._resolved_sensors = []
-    coord._door_open_timers = {}
+    coord.openings.sensors = []
+    coord.openings.open_timers = {}
     coord._current_classification = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
     coord.fan_remote._speed_sensor_id = None  # Issue #519: resolved lazily by debug.state()
-    coord._occupancy_away_timer_cancel = None
+    coord.occupancy.away_timer = None
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
     coord.observations.pipeline_summary = MagicMock(return_value={})

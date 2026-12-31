@@ -121,7 +121,7 @@ def test_regular_cycle_reaches_nat_vent_check_with_sensor_open():
     spy = AsyncMock()
     with (
         scheduler.installed(),
-        patch.object(coord, "_any_sensor_open", return_value=True),
+        patch.object(coord.openings, "any_open", return_value=True),
         patch.object(coord.automation_engine, "check_natural_vent_conditions", spy),
     ):
         run_coro(coord._async_update_data())
@@ -143,7 +143,7 @@ def test_unloaded_instance_refresh_commands_nothing():
     live_spy = AsyncMock()
     with (
         scheduler.installed(),
-        patch.object(coord, "_any_sensor_open", return_value=True),
+        patch.object(coord.openings, "any_open", return_value=True),
         patch.object(coord.automation_engine, "check_natural_vent_conditions", live_spy),
     ):
         run_coro(coord._async_update_data())
@@ -152,7 +152,7 @@ def test_unloaded_instance_refresh_commands_nothing():
     dead_spy = AsyncMock()
     with (
         scheduler.installed(),
-        patch.object(coord, "_any_sensor_open", return_value=True),
+        patch.object(coord.openings, "any_open", return_value=True),
         patch.object(coord.automation_engine, "check_natural_vent_conditions", dead_spy),
     ):
         run_coro(async_unload_entry_like_ha(fake_hass, entry))

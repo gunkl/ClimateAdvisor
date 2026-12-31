@@ -37,7 +37,7 @@ def _build(*, fan_running: bool = True, window_open: bool = True, config: dict |
     )
     # Issue #1144: a sealed house needs a CONFIGURED sensor reading closed -- with zero sensors the
     # sealed-house rule does not apply (sealed-ness cannot be judged).
-    coordinator._resolved_sensors = ["binary_sensor.window"]
+    coordinator.openings.sensors = ["binary_sensor.window"]
     fake_hass.states.set("binary_sensor.window", FakeState(state="on" if window_open else "off", attributes={}))
     coordinator.fan_remote.running_timer = lambda: None
     return coordinator, fake_hass, scheduler, event_log
@@ -108,7 +108,7 @@ class TestManualOverrideSurvivesRestart:
         coordinator, _fake_hass, scheduler, _event_log = _build()
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=3600))
         with scheduler.installed():
-            coordinator._check_orphaned_grace()
+            coordinator.manual_changes.check_orphaned_grace()
         ae = coordinator.automation_engine
         assert ae._grace_active is True
         assert ae._fan_override_active is True

@@ -9,7 +9,7 @@ Issue #2113. How a feature plugs into a zone without growing `coordinator.py`.
 | Question | Short answer | → Full answer |
 |---|---|---|
 | Where does a new feature go? | A `ZonePart` subclass in its own module, a `PartSlot` on the coordinator class and its name in `ZONE_PARTS`. | [Adding a feature](#adding-a-feature) |
-| What does the coordinator keep? | Startup, the planning cycle, shutdown, and telling an occupant's change from Climate Advisor's own. | [Who owns what](#who-owns-what) |
+| What does the coordinator keep? | Startup, the planning cycle, shutdown, and the order in which a change at the thermostat is looked at. | [Who owns what](#who-owns-what) |
 | When is each step of a part called, and in what order? | Restore, start, update every cycle, save, stop; always in `ZONE_PARTS` order. | [Life cycle](#life-cycle) |
 | How does a part reach the zone? | Only through `self.host` (`ZoneHost`). | [The host](#the-host) |
 | How do I move an older feature out? | Check first, move it unchanged in a change of its own, check again. | [Moving a feature](#moving-a-feature) |
@@ -18,9 +18,9 @@ Issue #2113. How a feature plugs into a zone without growing `coordinator.py`.
 
 ## Who owns what
 
-- **The coordinator runs the zone:** startup, the 30-minute planning cycle, shutdown, Home Assistant's updates, and
-  recognising a person's change. The cycle (`_async_update_data_impl`) and a change at the thermostat
-  (`_async_thermostat_changed`) are short sequences of named steps; add to the step it belongs to, not to the sequence.
+- **The coordinator runs the zone:** startup, the 30-minute planning cycle, shutdown and Home Assistant's updates. The
+  cycle (`_async_update_data_impl`) and a change at the thermostat (`_async_thermostat_changed`; `manual_changes` says
+  whose change it was) are short sequences of named steps; add to the step it belongs to, not to the sequence.
 - **A part owns one feature:** its rules, its state, its timers and listeners, its Activity events and what it says on
   Status. Pure decisions stay in a module without Home Assistant (`early_start.py`), the part is the live side
   (`early_start_live.py`).
@@ -142,4 +142,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | Which of heating and cooling the zone serves, and why not | `equipment` |
 | What is recommended to the home's own automations: windows, outdoor-air ventilation, whole-house fan | `signals` |
 | The Debug tab and the diagnostics download | `debug` |
-| The last outdoor reading and its history, occupancy, Activity | in the coordinator |
+| Changes at the thermostat: a person's or Climate Advisor's own, and the grace that has nothing left to protect | `manual_changes` |
+| Overnight pre-cool: whether and when tonight | `pre_cool` |
+| Doors and windows: what they read, the delay after opening, what happens then | `openings` |
+| Who is home: the switches, their one-minute confirmation, the delay after leaving | `occupancy` |
+| The last outdoor reading and its history, Activity, the occupancy mode itself | in the coordinator |

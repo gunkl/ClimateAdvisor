@@ -314,8 +314,8 @@ class TestDebugStateOverrideFields:
         coordinator.automation_engine = engine
         coordinator._automation_enabled = True
         coordinator._occupancy_mode = "home"
-        coordinator._resolved_sensors = []
-        coordinator._door_open_timers = {}
+        coordinator.openings.sensors = []
+        coordinator.openings.open_timers = {}
         coordinator._current_classification = None
         coordinator.data = {}
         coordinator.config = engine.config

@@ -81,7 +81,7 @@ async def test_vacation_setback_survives_restart(make_house, down_for_s, crosses
     co = house.coordinator
     assert co._occupancy_mode == "vacation"
     assert co.automation_engine._occupancy_mode == "vacation"
-    assert co._occupancy_away_since is not None, "away minutes are not being counted"
+    assert co.occupancy.away_since is not None, "away minutes are not being counted"
     assert house.thermostat.mode == "heat"
     assert house.thermostat.setpoint_f is not None
     assert house.thermostat.setpoint_f < _COMFORT_HEAT_F - 5, f"setpoint {house.thermostat.setpoint_f} is comfort"
@@ -98,7 +98,7 @@ async def test_vacation_toggle_on_before_first_setup_applies_setback(make_house)
     co = house.coordinator
     assert co._occupancy_mode == "vacation"
     assert co.automation_engine._occupancy_mode == "vacation"
-    assert co._occupancy_away_since is not None
+    assert co.occupancy.away_since is not None
     assert house.thermostat.setpoint_f < _COMFORT_HEAT_F - 5
 
 

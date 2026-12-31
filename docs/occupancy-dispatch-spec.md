@@ -56,17 +56,17 @@ This spec covers the occupancy toggle listener, mode priority resolution, state-
 
 ## Priority Resolution
 
-`_compute_occupancy_mode()` at `coordinator.py:L2906`. Returns one of the four mode strings. Evaluated on every toggle state change (not cached between calls).
+`occupancy.mode_from_toggles()` in `occupancy_live.py`. Returns one of the four mode strings. Evaluated on every toggle state change (not cached between calls).
 
-**Issue #744 (strangler-fig completion Phase 4):** the priority algorithm below is now a pure leaf, `occupancy_priority.decide_occupancy_priority()`. `_compute_occupancy_mode()` resolves each toggle's effective boolean via `_is_toggle_on()` (still the only `hass.states` touchpoint) and delegates the decision itself. Not flag-gated — this extraction was already effectively pure, the same footing as `select_comfort_band()`/`should_defer_to_occupancy_setback()`, so no A/B shadow proof was needed (see `occupancy_priority.py`'s own module docstring).
+**Issue #744 (strangler-fig completion Phase 4):** the priority algorithm below is now a pure leaf, `occupancy_priority.decide_occupancy_priority()`. `occupancy.mode_from_toggles()` resolves each toggle's effective boolean via `occupancy._toggle_on()` (still the only `hass.states` touchpoint) and delegates the decision itself. Not flag-gated — this extraction was already effectively pure, the same footing as `select_comfort_band()`/`should_defer_to_occupancy_setback()`, so no A/B shadow proof was needed (see `occupancy_priority.py`'s own module docstring).
 
 **Algorithm (highest priority first):**
 
-1. **GUEST** — Read `CONF_GUEST_TOGGLE` entity. If configured and `_is_toggle_on()` returns `True` → return `OCCUPANCY_GUEST` immediately. No further checks.
-2. **VACATION** — Read `CONF_VACATION_TOGGLE` entity. If configured and `_is_toggle_on()` returns `True` → return `OCCUPANCY_VACATION`.
+1. **GUEST** — Read `CONF_GUEST_TOGGLE` entity. If configured and `occupancy._toggle_on()` returns `True` → return `OCCUPANCY_GUEST` immediately. No further checks.
+2. **VACATION** — Read `CONF_VACATION_TOGGLE` entity. If configured and `occupancy._toggle_on()` returns `True` → return `OCCUPANCY_VACATION`.
 3. **HOME vs AWAY** — Read `CONF_HOME_TOGGLE` entity. If configured:
-   - `_is_toggle_on()` returns `True` → return `OCCUPANCY_HOME`
-   - `_is_toggle_on()` returns `False` (entity OFF or not configured) → return `OCCUPANCY_AWAY`
+   - `occupancy._toggle_on()` returns `True` → return `OCCUPANCY_HOME`
+   - `occupancy._toggle_on()` returns `False` (entity OFF or not configured) → return `OCCUPANCY_AWAY`
 4. **Default** — No toggle entities configured at all → return `OCCUPANCY_HOME`
 
 **GUEST beats VACATION:** When both `guest_toggle` and `vacation_toggle` entities are ON simultaneously, the function returns `OCCUPANCY_GUEST`. This is intentional — guests deserve full comfort, not deep setback.
@@ -79,33 +79,33 @@ This spec covers the occupancy toggle listener, mode priority resolution, state-
 | `"vacation_toggle_entity"` | `CONF_VACATION_TOGGLE` | Vacation binary sensor | `CONF_VACATION_TOGGLE_INVERT` |
 | `"guest_toggle_entity"` | `CONF_GUEST_TOGGLE` | Guest binary sensor | `CONF_GUEST_TOGGLE_INVERT` |
 
-**`_is_toggle_on(entity_id, invert)` behavior** (`coordinator.py:L2892`):
+**`occupancy._toggle_on(entity_id, invert)` behavior** (`occupancy_live.py`):
 
 - Reads entity state from `hass.states.get(entity_id)`.
-- States `"unavailable"` and `"unknown"`, and a missing entity, are not a reading: since Issue #1739 the toggle keeps its last real effective value (`_occupancy_toggle_last_known`, see "`unavailable`/`unknown` keep the last value" below). Only a toggle that never reported a value (and was not seeded from a same-day restored mode) resolves to `False` (OFF). No exception is raised.
+- States `"unavailable"` and `"unknown"`, and a missing entity, are not a reading: since Issue #1739 the toggle keeps its last real effective value (`occupancy._last_known`, see "`unavailable`/`unknown` keep the last value" below). Only a toggle that never reported a value (and was not seeded from a same-day restored mode) resolves to `False` (OFF). No exception is raised.
 - Invert is applied as a boolean XOR: `result = raw_state XOR invert`. The last known value is stored after inversion, so an unavailable toggle keeps its effective value (which can be ON) and the invert flag is not applied to it a second time.
 
 Toggle entities may be any binary sensor or input boolean. The integration subscribes to state-change events for each configured toggle entity at setup time (exact listener-registration call site not re-verified in this pass — search for the toggle config keys' entity-id reads during setup rather than trusting a specific line number here).
 
 ## State Transitions
 
-### Flow of `_apply_confirmed_occupancy_change` (`coordinator.py`)
+### Flow of `occupancy.apply_confirmed_change` (`occupancy_live.py`)
 
-Runs when a toggle change has held for the 60 s confirmation (Issue #1739; `_async_occupancy_toggle_changed` only arms that confirmation, see below):
+Runs when a toggle change has held for the 60 s confirmation (Issue #1739; `occupancy._async_occupancy_toggle_changed` only arms that confirmation, see below):
 
-1. Call `_compute_occupancy_mode()` → `new_mode`
+1. Call `occupancy.mode_from_toggles()` → `new_mode`
 2. If `new_mode == self._occupancy_mode`: **no-op, return immediately**
 3. Save `old_mode = self._occupancy_mode`
 4. **Away duration tracking:**
-   - If departing (transitioning TO any away-type mode from HOME/GUEST): record `_occupancy_away_since = now`
-   - If returning (transitioning FROM any away-type mode to HOME/GUEST): compute elapsed minutes as `(now - _occupancy_away_since).total_seconds() / 60.0`, add to `day_record.record.occupancy_away_minutes`, clear `_occupancy_away_since = None`
+   - If departing (transitioning TO any away-type mode from HOME/GUEST): record `occupancy.away_since = now`
+   - If returning (transitioning FROM any away-type mode to HOME/GUEST): compute elapsed minutes as `(now - occupancy.away_since).total_seconds() / 60.0`, add to `day_record.record.occupancy_away_minutes`, clear `_occupancy_away_since = None`
 5. Set `self._occupancy_mode = new_mode`
 6. Sync to engine: `automation_engine.set_occupancy_mode(new_mode)`
-   - **Observability (Issue #1826):** emit one `occupancy_mode_changed` Activity event `{zone, old_occupancy, new_occupancy, trigger_entity, toggle_states}` (`_emit_occupancy_mode_changed`; both directions; `trigger_entity` is the toggle whose change was confirmed, `toggle_states` is `{toggle entity id: its state now}` for the configured home / vacation / guest toggles), then `sensor_health.refresh()` so the room's sensor switch that the new occupancy causes (the bedroom sensor does not count on away/vacation nights) is announced with the change. The engine's `occupancy_trigger_entity` is set around the handler call (step 7) and cleared after it, so the welcome's "Notification sent" log line names the trigger.
+   - **Observability (Issue #1826):** emit one `occupancy_mode_changed` Activity event `{zone, old_occupancy, new_occupancy, trigger_entity, toggle_states}` (`occupancy._emit_change`; both directions; `trigger_entity` is the toggle whose change was confirmed, `toggle_states` is `{toggle entity id: its state now}` for the configured home / vacation / guest toggles), then `sensor_health.refresh()` so the room's sensor switch that the new occupancy causes (the bedroom sensor does not count on away/vacation nights) is announced with the change. The engine's `occupancy_trigger_entity` is set around the handler call (step 7) and cleared after it, so the welcome's "Notification sent" log line names the trigger.
 7. **Dispatch by new mode:**
-   - **VACATION** → `_cancel_occupancy_away_timer()` → `await automation_engine.handle_occupancy_vacation()` (no grace beyond the 60 s confirmation)
-   - **AWAY** → `_cancel_occupancy_away_timer()` → start 15-minute `async_call_later` timer; callback `_occupancy_away_timer_expired` calls `hass.async_create_task(automation_engine.handle_occupancy_away())`; timer handle stored in `_occupancy_away_timer_cancel`, the time it fires in `_occupancy_away_ends`
-   - **HOME or GUEST** → `_cancel_occupancy_away_timer()` → `await automation_engine.handle_occupancy_home()`
+   - **VACATION** → `occupancy.cancel_away_timer()` → `await automation_engine.handle_occupancy_vacation()` (no grace beyond the 60 s confirmation)
+   - **AWAY** → `occupancy.cancel_away_timer()` → start 15-minute `async_call_later` timer; callback `_occupancy_away_timer_expired` calls `hass.async_create_task(automation_engine.handle_occupancy_away())`; timer handle stored in `occupancy.away_timer`, the time it fires in `occupancy.away_ends`
+   - **HOME or GUEST** → `occupancy.cancel_away_timer()` → `await automation_engine.handle_occupancy_home()`
 8. `await _async_save_state()`
 
 ### Transition Table
@@ -122,13 +122,13 @@ Runs when a toggle change has held for the 60 s confirmation (Issue #1739; `_asy
 | Any | toggle → HOME | HOME | None | cancel away timer; `handle_occupancy_home()` |
 | Any | HA restart | (restored) | — | same-day restore reads the mode from `climate_advisor_state.json`; `async_setup()` then syncs the live toggles into the engine (Issue #1354, immediate, no away grace); away timer NOT re-armed |
 
-**A toggle change is confirmed for 60 seconds first (Issue #1739).** Occupant view: a vacation or guest switch shared with HomeKit or another system can drop out, or flip off and on again, for a moment. None of that ends your vacation or sends "Welcome home!". Every toggle-driven transition in the table above is acted on only after the toggles have said the same thing for `OCCUPANCY_TOGGLE_CONFIRM_SECONDS` (60 s, `const.py`, not a setting). `_async_occupancy_toggle_changed()` recomputes the mode and, if it differs from the current one, arms a 60 s `async_call_later` (`_occupancy_toggle_confirm_cancel`, target `_occupancy_toggle_confirm_mode`). A further event that points to another mode restarts it; an event that leaves the target unchanged (an attribute update, a toggle dropping to `unavailable` and keeping its value) does not, so a chatty entity cannot hold off a real change. When it expires `_apply_confirmed_occupancy_change()` recomputes the mode and, if it still differs, runs the transition (the former body of the toggle handler). A change that reverts inside the window cancels the timer and logs one INFO ("Occupancy toggle change reverted within 60s"); nothing else happens. A real arrival or departure therefore takes effect about 60 s late, and the 15-minute away timer starts after the confirmation (so a departure sets the setback about 16 minutes after the toggle). The pending confirmation is cancelled in `async_shutdown()`, on unload and reload, and when HA stops. It is not persisted.
+**A toggle change is confirmed for 60 seconds first (Issue #1739).** Occupant view: a vacation or guest switch shared with HomeKit or another system can drop out, or flip off and on again, for a moment. None of that ends your vacation or sends "Welcome home!". Every toggle-driven transition in the table above is acted on only after the toggles have said the same thing for `OCCUPANCY_TOGGLE_CONFIRM_SECONDS` (60 s, `const.py`, not a setting). `occupancy._async_occupancy_toggle_changed()` recomputes the mode and, if it differs from the current one, arms a 60 s `async_call_later` (`occupancy._confirm_cancel`, target `occupancy._confirm_mode`). A further event that points to another mode restarts it; an event that leaves the target unchanged (an attribute update, a toggle dropping to `unavailable` and keeping its value) does not, so a chatty entity cannot hold off a real change. When it expires `occupancy.apply_confirmed_change()` recomputes the mode and, if it still differs, runs the transition (the former body of the toggle handler). A change that reverts inside the window cancels the timer and logs one INFO ("Occupancy toggle change reverted within 60s"); nothing else happens. A real arrival or departure therefore takes effect about 60 s late, and the 15-minute away timer starts after the confirmation (so a departure sets the setback about 16 minutes after the toggle). The pending confirmation is cancelled in `async_shutdown()`, on unload and reload, and when HA stops. It is not persisted.
 
-**`unavailable`/`unknown` keep the last value (Issue #1739).** `_is_toggle_on()` remembers each toggle's last real on/off value (`_occupancy_toggle_last_known`). A toggle that reads `unavailable`/`unknown`, or whose entity is missing, keeps that value (the WARNING stays: "keeping last known value"). A toggle that never reported a value counts as OFF, except at startup: when a same-day occupancy mode was restored, `_seed_unresolved_toggles_from_restored_mode()` seeds each toggle that has no reading with the value that mode implies (vacation toggle on for vacation, guest toggle on for guest, home toggle on for home or guest), so an unavailable vacation switch does not turn a restored vacation into a "Welcome home". A toggle that never gets a value after a restart stays on that seed until it reports.
+**`unavailable`/`unknown` keep the last value (Issue #1739).** `occupancy._toggle_on()` remembers each toggle's last real on/off value (`occupancy._last_known`). A toggle that reads `unavailable`/`unknown`, or whose entity is missing, keeps that value (the WARNING stays: "keeping last known value"). A toggle that never reported a value counts as OFF, except at startup: when a same-day occupancy mode was restored, `occupancy._seed_from_restored_mode()` seeds each toggle that has no reading with the value that mode implies (vacation toggle on for vacation, guest toggle on for guest, home toggle on for home or guest), so an unavailable vacation switch does not turn a restored vacation into a "Welcome home". A toggle that never gets a value after a restart stays on that seed until it reports.
 
-`_cancel_occupancy_away_timer()` (`coordinator.py:L2951`): calls the stored cancel handle, sets `_occupancy_away_timer_cancel = None` and `_occupancy_away_ends = None`, and clears the engine's `_away_setback_pending` (Issue #1433). Safe to call when no timer is running.
+`occupancy.cancel_away_timer()` (`occupancy_live.py`): calls the stored cancel handle, sets `occupancy.away_timer = None` and `occupancy.away_ends = None`, and clears the engine's `_away_setback_pending` (Issue #1433). Safe to call when no timer is running.
 
-**The wait is shown (Issue #2119).** Occupant view: "Why is the heating still on? We left." `_occupancy_away_ends` is set and cleared with the timer (start, cancel, expiry), and the high-cost hours part gets the same time (`tou.left()`). `AwayOffLive.coming()` reads it through `ZoneHost.away_delay_ends` and says what starts then, by the "When away" choices: "Change to the Away temperatures", "Off while nobody is home", or with two different choices which thermostat does which. The Next Automation card shows it as a step (`status.next_automation.away_*`) and `describe_zone` as `delay_after_leaving`. Nothing is shown after a restart (no timer) or when an arrival window keeps the house ready at that moment. Display only. Tests: `tests/test_away_delay_visible_2119.py`, `tests_ha/test_away_delay_visible_2119.py`.
+**The wait is shown (Issue #2119).** Occupant view: "Why is the heating still on? We left." `occupancy.away_ends` is set and cleared with the timer (start, cancel, expiry), and the high-cost hours part gets the same time (`tou.left()`). `AwayOffLive.coming()` reads it through `ZoneHost.away_delay_ends` and says what starts then, by the "When away" choices: "Change to the Away temperatures", "Off while nobody is home", or with two different choices which thermostat does which. The Next Automation card shows it as a step (`status.next_automation.away_*`) and `describe_zone` as `delay_after_leaving`. Nothing is shown after a restart (no timer) or when an arrival window keeps the house ready at that moment. Display only. Tests: `tests/test_away_delay_visible_2119.py`, `tests_ha/test_away_delay_visible_2119.py`.
 
 **The setback waits for the timer, whoever asks (Issue #1433).** Occupant view: you step out for a few minutes, or a phone drops off the network; the 15-minute grace means a short absence never sets the heat or the AC back. The engine knows the house is away at once (Issue #85, so the away guards apply), and before 0.9.8 the 30-minute cycle's Away reapply (below) sent the setback inside the grace: on 2026-11-07 Zone 1 logged "Away mode -- reapplying setback" 4.5 minutes after leaving (the windows were open, so nothing was sent). `AutomationEngine._away_setback_pending` is True while the coordinator's away timer runs (`set_away_setback_pending()`, ignored unless the engine is Away; `set_occupancy_mode()` to any other mode clears it). While it is True, `handle_occupancy_away()` returns before its decision (INFO `<caller>: away setback pending -- the 15-minute away timer is still running ...`), so the cycle's reapply, bedtime, pre-cool and the time-of-use period-start timer send nothing, and `apply_tou_away_vacation_precondition()` (the Away bank) waits too. The thermostat stays on the home band the chart draws for the timer (Issue #1425). The leaving step itself (clearing a manual override, ending its grace) runs when the timer expires, as before. Vacation has no timer and is never delayed. The flag lives in memory only: a restart loses the timer (see Persistence) and the setback follows the startup plan as before. Tests: `tests/test_away_grace_pending_1433.py`, `tests_ha/test_away_grace_periodic_1433.py`, pending goldens `issue_1433_away_grace_periodic_cycle_holds_home` and `issue_1433_away_grace_tou_bank_holds_home`. Origin: an original design gap from Issue #85 (commit 0959140), which synced the occupancy at once and added the cycle's Away reapply.
 
@@ -239,7 +239,7 @@ The manual-override-first ordering means: if both `_manual_override_active` and 
 
 1. Read `state.get("occupancy_mode", OCCUPANCY_HOME)` → `self._occupancy_mode`
 2. Call `automation_engine.set_occupancy_mode(self._occupancy_mode)` to sync engine
-3. Parse `state.get("occupancy_away_since")` → `self._occupancy_away_since` (as `datetime`) or `None`
+3. Parse `state.get("occupancy_away_since")` → `occupancy.away_since` (as `datetime`) or `None`
 
 **At setup (Issue #1354):** `async_setup()` recomputes the mode from the live toggles, calls `automation_engine.set_occupancy_mode()` (live toggles win over the restored mode; INFO `Occupancy at startup: engine <old> -> live toggles <new>` on a difference) and, for a non-present mode with no `occupancy_away_since`, sets it to now. On a cross-day restore the mode and away-since are not restored (same-day only); the toggles alone decide.
 
@@ -265,29 +265,29 @@ The manual-override-first ordering means: if both `_manual_override_active` and 
 | `handle_occupancy_vacation()` | **Yes** -- same as away (including ending the override's grace, Issue #1222) |
 | Toggle entity state change | **No** |
 
-**No direct occupancy override mechanism exists.** Occupancy mode is determined solely by the toggle entity states evaluated in `_compute_occupancy_mode()`. There is no API or service call to force-set the occupancy mode independently of the toggle entities.
+**No direct occupancy override mechanism exists.** Occupancy mode is determined solely by the toggle entity states evaluated in `occupancy.mode_from_toggles()`. There is no API or service call to force-set the occupancy mode independently of the toggle entities.
 
 ## Invariants
 
 1. `_occupancy_mode` always contains one of the four valid strings: `"home"`, `"away"`, `"vacation"`, `"guest"`. The `set_occupancy_mode()` validator (`automation.py:L1126`) enforces this — invalid values log a WARNING and default to `OCCUPANCY_HOME`.
-2. The coordinator's `self._occupancy_mode` and the engine's `_occupancy_mode` are always in sync at the end of any transition. `set_occupancy_mode()` is called in the same transaction as the coordinator's own assignment (`coordinator.py:L2936`, alongside `_apply_confirmed_occupancy_change()`'s own `self._occupancy_mode = new_mode`). During a pending 60 s toggle confirmation (Issue #1739) both still hold the old mode.
-3. At most one away timer is pending at any time. `_cancel_occupancy_away_timer()` is always called before starting a new timer, and before dispatching VACATION, HOME, or GUEST handlers.
+2. The coordinator's `self._occupancy_mode` and the engine's `_occupancy_mode` are always in sync at the end of any transition. `set_occupancy_mode()` is called in the same transaction as the coordinator's own assignment (`occupancy_live.py`, `apply_confirmed_change()`). During a pending 60 s toggle confirmation (Issue #1739) both still hold the old mode.
+3. At most one away timer is pending at any time. `occupancy.cancel_away_timer()` is always called before starting a new timer, and before dispatching VACATION, HOME, or GUEST handlers.
 4. `handle_occupancy_away()` is never called directly by the coordinator — it is always routed through either the timer callback or `apply_classification()`. This preserves the 15-minute grace guarantee.
 5. `handle_occupancy_vacation()` is called as soon as the vacation toggle change is confirmed (the 60 s toggle confirmation of Issue #1739, no further grace). There is no equivalent of the 15-minute away timer for vacation mode. As of Issue #505, it is also called from `apply_classification()`/`handle_bedtime()`/`handle_pre_cool()`'s `DEFER_OCCUPANCY` branches on every subsequent cycle while vacation mode is active — not just once at toggle time.
 6. GUEST mode is functionally identical to HOME at the automation handler level. The distinction is tracked in `_occupancy_mode` for reporting and briefing, but `handle_occupancy_home()` is the only handler invoked for both.
-7. Away duration (`day_record.record.occupancy_away_minutes`) is only incremented on return from a non-home mode. If HA restarts mid-departure, the duration from `_occupancy_away_since` to restart is not counted (timer is not re-armed, so the next toggle change that returns to HOME accumulates from `_occupancy_away_since` which was persisted).
+7. Away duration (`day_record.record.occupancy_away_minutes`) is only incremented on return from a non-home mode. If HA restarts mid-departure, the duration from `occupancy.away_since` to restart is not counted (timer is not re-armed, so the next toggle change that returns to HOME accumulates from `occupancy.away_since` which was persisted).
 8. The `_set_temperature_for_mode()` safety net cannot recurse: away and vacation handlers arm the setback band via `select_comfort_band()`/`_apply_comfort_band()` directly (see the "Accuracy correction" note above the handler sections), never routing back through `_set_temperature_for_mode()`.
 
 ## Error Conditions
 
 | Failure | Handling | Observable effect |
 |---|---|---|
-| Toggle entity `unavailable`, `unknown` or missing | Since Issue #1739 `_is_toggle_on()` keeps the toggle's last real on/off value (OFF only if it never reported one and was not seeded from a same-day restored mode); WARNING logged; no exception raised | The occupancy mode does not move because a toggle dropped out; if the toggle is persistently unavailable the mode stays at its last value until it reports again |
+| Toggle entity `unavailable`, `unknown` or missing | Since Issue #1739 `occupancy._toggle_on()` keeps the toggle's last real on/off value (OFF only if it never reported one and was not seeded from a same-day restored mode); WARNING logged; no exception raised | The occupancy mode does not move because a toggle dropped out; if the toggle is persistently unavailable the mode stays at its last value until it reports again |
 | HA restart while 15-minute away timer is pending | Timer callback lost. Since Issue #1354 `async_setup()` syncs the live Vacation/Away toggles into the engine and starts away-minute counting, so the mode is correct at once; the setback is applied by the normal plan application at the end of the startup window (or the next `apply_classification()` cycle / toggle change) | No 15-minute grace after a restart; setback follows the startup plan application |
 | `set_occupancy_mode()` receives an unrecognized mode string | Logs WARNING at `automation.py:L1129` (inside `set_occupancy_mode()`, `L1126`); defaults to `OCCUPANCY_HOME` | Engine remains in HOME mode; coordinator and engine may briefly be out of sync if coordinator accepted the invalid mode |
-| State file missing, corrupt, or wrong `STATE_VERSION` | `StatePersistence.load()` returns `{}` and logs WARNING; coordinator defaults to `OCCUPANCY_HOME` | Occupancy state is reset to HOME on restart; `_occupancy_away_since` is cleared |
+| State file missing, corrupt, or wrong `STATE_VERSION` | `StatePersistence.load()` returns `{}` and logs WARNING; coordinator defaults to `OCCUPANCY_HOME` | Occupancy state is reset to HOME on restart; `occupancy.away_since` is cleared |
 | No day classification available when handler fires | `handle_occupancy_away()` logs WARNING and returns; `handle_occupancy_home()` and `handle_occupancy_vacation()` return silently | No HVAC temperature change; setback or comfort restore is deferred until `apply_classification()` runs next |
-| Both `guest_toggle` and `vacation_toggle` entities ON simultaneously | `_compute_occupancy_mode()` returns `OCCUPANCY_GUEST` (GUEST has higher priority) | Full comfort applied; deep vacation setback is not used; intentional by design |
+| Both `guest_toggle` and `vacation_toggle` entities ON simultaneously | `occupancy.mode_from_toggles()` returns `OCCUPANCY_GUEST` (GUEST has higher priority) | Full comfort applied; deep vacation setback is not used; intentional by design |
 
 ## Code Reference
 
@@ -299,11 +299,11 @@ The manual-override-first ordering means: if both `_manual_override_active` and 
 - [`handle_occupancy_vacation`](../custom_components/climate_advisor/automation.py#L11899) — deep vacation setback handler
 - [`handle_bedtime` (occupancy guard)](../custom_components/climate_advisor/automation.py#L11906) — skips sleep setback when away/vacation (DEFER_OCCUPANCY guard)
 - [`handle_morning_wakeup` (occupancy guard)](../custom_components/climate_advisor/automation.py#L12328) — skips comfort restore when not home/guest (DEFER_OCCUPANCY guard)
-- [`_is_toggle_on`](../custom_components/climate_advisor/coordinator.py#L2848) — reads toggle entity state with XOR invert; `unavailable`/`unknown`/missing keeps the last known value (Issue #1739)
-- [`_compute_occupancy_mode`](../custom_components/climate_advisor/coordinator.py#L2862) — resolves toggle booleans, delegates priority to `occupancy_priority.decide_occupancy_priority()` (Issue #744)
-- [`_cancel_occupancy_away_timer`](../custom_components/climate_advisor/coordinator.py#L2907) — safe timer cancellation
-- [`_async_occupancy_toggle_changed`](../custom_components/climate_advisor/coordinator.py) — toggle event listener; arms the 60 s confirmation (Issue #1739)
-- [`_apply_confirmed_occupancy_change`](../custom_components/climate_advisor/coordinator.py) — dispatch orchestrator once a toggle change is confirmed
+- [`occupancy._toggle_on`](../custom_components/climate_advisor/occupancy_live.py) — reads toggle entity state with XOR invert; `unavailable`/`unknown`/missing keeps the last known value (Issue #1739)
+- [`occupancy.mode_from_toggles`](../custom_components/climate_advisor/occupancy_live.py) — resolves toggle booleans, delegates priority to `occupancy_priority.decide_occupancy_priority()` (Issue #744)
+- [`occupancy.cancel_away_timer`](../custom_components/climate_advisor/occupancy_live.py) — safe timer cancellation
+- [`occupancy.occupancy._async_occupancy_toggle_changed`](../custom_components/climate_advisor/occupancy_live.py) — toggle event listener; arms the 60 s confirmation (Issue #1739)
+- [`occupancy.apply_confirmed_change`](../custom_components/climate_advisor/occupancy_live.py) — dispatch orchestrator once a toggle change is confirmed
 - [`OCCUPANCY_HOME/AWAY/VACATION/GUEST`](../custom_components/climate_advisor/const.py#L255) — mode constants
 - [`occupancy_priority.decide_occupancy_priority`](../custom_components/climate_advisor/occupancy_priority.py) — pure priority-resolution leaf, extracted Issue #744 (not flag-gated — see module docstring)
 - [`occupancy_fsm.decide_away_vacation_dispatch`, `decide_home_dispatch`](../custom_components/climate_advisor/occupancy_fsm.py) — stateless dispatch FSM, Issue #744; unconditionally authoritative since Phase 6 Step 6 (Issue #757) removed the `AutomationEngine._occupancy_fsm_authoritative` cutover flag

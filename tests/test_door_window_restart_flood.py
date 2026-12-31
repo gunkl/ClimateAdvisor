@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from unittest.mock import AsyncMock, MagicMock
 
 if "homeassistant" not in sys.modules:
@@ -41,7 +40,7 @@ def _event(old: str | None, new: str) -> MagicMock:
 
 
 def _make(*, live: str, paused: bool = False, nat_vent: bool = False, inverted: bool = False):
-    """Real _state_is_open/_is_sensor_open/_async_door_window_changed on a partial coordinator."""
+    """Real openings.state_is_open/is_open/_async_door_window_changed on a partial coordinator."""
     cls = _cls()
 
     def _consume(coro):
@@ -60,19 +59,17 @@ def _make(*, live: str, paused: bool = False, nat_vent: bool = False, inverted: 
     ae.handle_all_doors_windows_closed = AsyncMock()
     coord.automation_engine = ae
     coord.day_record.record = None
-    coord._resolved_sensors = [_SENSOR]
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
-    coord._sensor_reconnect_blip_last_changed = {}
+    coord.openings.sensors = [_SENSOR]
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
+    coord.openings._reconnect_blips = {}
     coord._async_save_state = AsyncMock()
     coord.async_request_refresh = AsyncMock()
-    for name in ("_state_is_open", "_is_sensor_open", "_async_door_window_changed"):
-        setattr(coord, name, types.MethodType(getattr(cls, name), coord))
     return coord
 
 
 def _run(coord, ev) -> int:
-    asyncio.run(coord._async_door_window_changed(ev))
+    asyncio.run(coord.openings._async_door_window_changed(ev))
     return coord.automation_engine.handle_all_doors_windows_closed.await_count
 
 
@@ -111,6 +108,6 @@ class TestRestartFlood:
 
     def test_state_is_open_shared_with_is_sensor_open(self):
         coord = _make(live="on")
-        assert coord._is_sensor_open(_SENSOR) is True
-        assert coord._state_is_open(None) is False
-        assert coord._state_is_open(_state("unavailable")) is False
+        assert coord.openings.is_open(_SENSOR) is True
+        assert coord.openings.state_is_open(None) is False
+        assert coord.openings.state_is_open(_state("unavailable")) is False

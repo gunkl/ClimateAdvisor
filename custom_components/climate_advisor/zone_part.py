@@ -654,11 +654,11 @@ class ZonePart:
         """The zone is unloaded: cancel every timer and listener."""
 
 
-class PartSlot[P: ZonePart]:
-    """A part's place on the coordinator class. It is built on first use, so a coordinator that a test builds without
-    ``__init__`` has its parts too."""
+class PartSlot[O, P]:
+    """A part's place on the class that runs it: the coordinator, or the engine (``engine_part.py``). It is built on
+    first use, so one that a test builds without ``__init__`` has its parts too."""
 
-    def __init__(self, cls: type[P]) -> None:
+    def __init__(self, cls: Callable[[O], P]) -> None:
         self._cls = cls
         self._name = ""
 
@@ -666,10 +666,10 @@ class PartSlot[P: ZonePart]:
         self._name = name
 
     @overload
-    def __get__(self, obj: None, owner: type) -> PartSlot[P]: ...
+    def __get__(self, obj: None, owner: type) -> PartSlot[O, P]: ...
     @overload
-    def __get__(self, obj: ClimateAdvisorCoordinator, owner: type) -> P: ...
-    def __get__(self, obj: ClimateAdvisorCoordinator | None, owner: type) -> PartSlot[P] | P:
+    def __get__(self, obj: O, owner: type) -> P: ...
+    def __get__(self, obj: O | None, owner: type) -> PartSlot[O, P] | P:
         if obj is None:
             return self
         part = obj.__dict__[self._name] = self._cls(obj)

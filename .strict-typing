@@ -75,6 +75,7 @@ custom_components.climate_advisor.emitter_runs
 custom_components.climate_advisor.emitter_scores
 custom_components.climate_advisor.emitter_shadow
 custom_components.climate_advisor.engine_inputs
+custom_components.climate_advisor.engine_part
 custom_components.climate_advisor.entity
 custom_components.climate_advisor.entity_health
 custom_components.climate_advisor.equipment_live

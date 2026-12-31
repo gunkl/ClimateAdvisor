@@ -286,7 +286,7 @@ class TestPreCool:
     def _run(self, result):
         coord = MagicMock()
         coord.automation_engine = SimpleNamespace(
-            natural_vent_active=False, handle_pre_cool=AsyncMock(return_value=result)
+            natural_vent=SimpleNamespace(active=False), handle_pre_cool=AsyncMock(return_value=result)
         )
         coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()

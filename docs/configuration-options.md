@@ -8,6 +8,8 @@ Every setting Climate Advisor asks for, in one place: what it does for the house
 
 **Reading the tables.** *Setting* is the label you see in the form, with its internal name in `code` (the name in logs, diagnostics and the REST API). *Default* is what a new zone starts with. "Blank" means the field is empty and the feature is off or automatic, as the row says.
 
+Submitting a zone's settings without changing any values leaves **Repairs** as it was. If an earlier change still needs a reload, its notice stays visible.
+
 ## Setup wizard
 
 The wizard asks for these, in order. Each setting is explained in the Configure section named in brackets.

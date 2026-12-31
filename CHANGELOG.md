@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.31] — 2026-12-31
+
+### Fixed
+- Fix #2162: Submitting unchanged zone settings no longer asks you to reload Climate Advisor. Any earlier reload request stays visible.
+
 ## [1.1.29] — 2026-12-31
 
 ### Internal

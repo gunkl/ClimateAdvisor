@@ -43,9 +43,9 @@ async def test_hvac_fan_drift_tick_with_a_stranded_blower_session_runs_clean(mak
     house = await make_house(fan="hvac_fan", ca_config={"fan_min_runtime_per_hour": 0}, **_HOUSE)
     await house.advance(minutes=6)
     engine = house.coordinator.automation_engine
-    engine._fan_active = True  # a stranded blower session: CA believes the blower runs, the thermostat says auto
+    engine.fan_owner.active = True  # a stranded blower session: CA believes the blower runs, the thermostat says auto
     for _ in range(3):
-        engine._reconcile_fan_physical_drift()
+        engine.fan_owner._reconcile_physical_drift()
         await house.advance(minutes=5)
     assert "AttributeError" not in caplog.text
     await house.close()

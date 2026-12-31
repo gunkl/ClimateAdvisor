@@ -158,7 +158,7 @@ async def test_a_fan_started_by_hand_keeps_running(make_house):
         assert not ae._natural_vent_active and not house.fan.is_on  # the entity holds Climate Advisor's start back
         await house.occupant_presses_fan(True)
         await _steps(house, 20)
-        assert ae._fan_override_active
+        assert ae.fan_owner.override_active
         await _air(house, "off")
         await _air(house, "on")
         await _steps(house, 2400)  # past the manual grace and the 30-minute backstop

@@ -220,7 +220,7 @@ class TestCancelOverrideMethod:
 
         assert result is True
         assert engine._manual_override_active is False
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is False
 
     def test_cancel_override_clears_fan_only_override_and_grace(self):
@@ -232,9 +232,9 @@ class TestCancelOverrideMethod:
         protected was gone.
         """
         engine = _make_automation_engine()
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on")
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
         assert engine._manual_override_active is False  # fan overrides never set this flag
-        assert engine._fan_override_active is True
+        assert engine.fan_owner.override_active is True
         assert engine._grace_active is True
 
         events: list[tuple[str, dict]] = []
@@ -243,7 +243,7 @@ class TestCancelOverrideMethod:
         result = engine.cancel_override(reason="user_cancel_fan_override")
 
         assert result is True
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is False
         assert any(etype == "override_cleared" for etype, _ in events), (
             "cancel_override() must emit an activity-log event even for a fan-only override"
@@ -270,7 +270,7 @@ class TestCancelOverrideMethod:
         of Issue #508.
         """
         engine = _make_automation_engine()
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on")
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
 
         fan_check = MagicMock()
         refresh = MagicMock()

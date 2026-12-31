@@ -46,7 +46,7 @@ class NatVentCyclingInputs:
       in_sleep_window      -> _in_sleep_window(dt_util.now(), config)
       comfort_cool         -> config comfort_cool
       hysteresis           -> config CONF_NAT_VENT_HYSTERESIS_F
-      fan_hardware_active  -> self._fan_active (the live hardware-on/off flag,
+      fan_hardware_active  -> fan_owner.active (the live hardware-on/off flag,
                                distinct from the session flag _natural_vent_active)
     """
 

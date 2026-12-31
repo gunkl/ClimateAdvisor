@@ -41,8 +41,8 @@ def _arrive_held_by_whf(day, indoor=None):
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
+    engine.fan_owner.active = True
+    engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
     engine._test_state.state = "off"
     if indoor is not None:
         _set_indoor(engine, indoor)

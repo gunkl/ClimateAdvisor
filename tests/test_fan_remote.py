@@ -106,20 +106,20 @@ def _make_automation_engine(config_overrides: dict | None = None) -> AutomationE
 def _make_mock_engine() -> MagicMock:
     """Build a MagicMock engine with all boolean flags explicitly False (mirrors test_fan_cancel.py)."""
     ae = MagicMock(spec=AutomationEngine)
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae._natural_vent_active = False
     ae._grace_active = False
-    ae._fan_command_pending = False
+    ae.fan_owner.command_pending = False
     ae._hvac_command_pending = False
     ae._temp_command_pending = False
     ae._manual_override_active = False
     ae._override_confirm_pending = False
-    ae._fan_remote_timer_hours = None
-    ae._fan_remote_speed = None
-    ae._fan_command_time = None  # Issue #567: default to "no recent CA command" for the echo guard
-    ae.handle_fan_manual_override = MagicMock()
-    ae.handle_fan_speed_observed = MagicMock()
+    ae.fan_owner.remote_timer_hours = None
+    ae.fan_owner.remote_speed = None
+    ae.fan_owner.command_time = None  # Issue #567: default to "no recent CA command" for the echo guard
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_speed_observed = MagicMock()
     return ae
 
 
@@ -259,10 +259,10 @@ class TestDurationWiring:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0)
-        assert engine._fan_override_active is True
+            engine.fan_owner.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0)
+        assert engine.fan_owner.override_active is True
         assert engine._grace_duration_seconds == 28800
-        assert engine._fan_remote_timer_hours == 8.0
+        assert engine.fan_owner.remote_timer_hours == 8.0
 
     def test_duration_override_none_uses_configured_manual_grace(self):
         engine = _make_automation_engine({CONF_MANUAL_GRACE_PERIOD: 1800})
@@ -272,9 +272,9 @@ class TestDurationWiring:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=None, remote_timer_hours=None)
+            engine.fan_owner.handle_fan_manual_override(duration_override=None, remote_timer_hours=None)
         assert engine._grace_duration_seconds == 1800
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.remote_timer_hours is None
 
     def test_physical_detection_path_still_uses_configured_default(self):
         """The pre-existing physical-fan-on callsite (no duration_override arg) must be
@@ -287,9 +287,9 @@ class TestDurationWiring:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(fan_before="auto", fan_after="on")
+            engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
         assert engine._grace_duration_seconds == 1800
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.remote_timer_hours is None
 
 
 # ---------------------------------------------------------------------------
@@ -312,15 +312,15 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         import logging
 
         engine = _make_automation_engine()
-        engine._fan_override_active = True
-        engine._fan_active = True
-        engine._fan_remote_timer_hours = 8.0
+        engine.fan_owner.override_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.remote_timer_hours = 8.0
 
         with caplog.at_level(logging.INFO):
-            asyncio.run(engine._deactivate_fan(reason="nat-vent ceiling exit (away mode)"))
+            asyncio.run(engine.fan_owner.deactivate(reason="nat-vent ceiling exit (away mode)"))
 
         assert any("suppressed by active RF remote timer" in r.message for r in caplog.records)
-        assert engine._fan_active is True  # never turned off
+        assert engine.fan_owner.active is True  # never turned off
 
     def test_deactivate_fan_suppressed_info_only_without_remote_timer(self, caplog):
         """A plain (non-RF) manual override still suppresses, but at INFO — no behavior
@@ -328,12 +328,12 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         import logging
 
         engine = _make_automation_engine()
-        engine._fan_override_active = True
-        engine._fan_active = True
-        engine._fan_remote_timer_hours = None
+        engine.fan_owner.override_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.remote_timer_hours = None
 
         with caplog.at_level(logging.DEBUG):
-            asyncio.run(engine._deactivate_fan(reason="economizer off — fan no longer needed"))
+            asyncio.run(engine.fan_owner.deactivate(reason="economizer off — fan no longer needed"))
 
         assert not any("suppressed by active RF remote timer" in r.message for r in caplog.records)
         assert (
@@ -348,9 +348,9 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         import logging
 
         engine = _make_automation_engine()
-        engine._fan_override_active = True
-        engine._fan_active = True
-        engine._fan_remote_timer_hours = 4.0
+        engine.fan_owner.override_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.remote_timer_hours = 4.0
 
         with caplog.at_level(logging.INFO):
             asyncio.run(engine.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
@@ -361,9 +361,9 @@ class TestSuppressionAbsoluteWithRemoteTimer:
         import logging
 
         engine = _make_automation_engine()
-        engine._fan_override_active = True
-        engine._fan_active = True
-        engine._fan_remote_timer_hours = None
+        engine.fan_owner.override_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.remote_timer_hours = None
 
         with caplog.at_level(logging.DEBUG):
             asyncio.run(engine.fan_thermostat_check(indoor=72.0, outdoor=68.0, trigger="indoor"))
@@ -385,11 +385,11 @@ class TestLastWinsRefresh:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW_AWARE),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0)
+            engine.fan_owner.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0)
             assert engine._grace_duration_seconds == 28800
-            engine.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
+            engine.fan_owner.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
         assert engine._grace_duration_seconds == 7200
-        assert engine._fan_remote_timer_hours == 2.0
+        assert engine.fan_owner.remote_timer_hours == 2.0
 
     def test_timer_none_after_timer_reverts_to_configured_default(self):
         engine = _make_automation_engine({CONF_MANUAL_GRACE_PERIOD: 1800})
@@ -399,13 +399,17 @@ class TestLastWinsRefresh:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW_AWARE),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0, is_remote_event=True)
+            engine.fan_owner.handle_fan_manual_override(
+                duration_override=28800, remote_timer_hours=8.0, is_remote_event=True
+            )
             # Issue #495: a genuine remote "no timer" (timer_none) press must be marked
             # is_remote_event=True to distinguish it from a plain non-remote re-detection —
             # the latter now preserves an already-active remote timer instead of clobbering it.
-            engine.handle_fan_manual_override(duration_override=None, remote_timer_hours=None, is_remote_event=True)
+            engine.fan_owner.handle_fan_manual_override(
+                duration_override=None, remote_timer_hours=None, is_remote_event=True
+            )
         assert engine._grace_duration_seconds == 1800
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.remote_timer_hours is None
 
     def test_non_remote_restamp_preserves_active_remote_timer(self):
         """Issue #495: a plain (non-remote) re-stamp of an already-active override — e.g.
@@ -425,13 +429,15 @@ class TestLastWinsRefresh:
             patch(_PATCH_DT_NOW, return_value=_FIXED_NOW_AWARE),
         ):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=28800, remote_timer_hours=8.0, is_remote_event=True)
-            assert engine._fan_remote_timer_hours == 8.0
+            engine.fan_owner.handle_fan_manual_override(
+                duration_override=28800, remote_timer_hours=8.0, is_remote_event=True
+            )
+            assert engine.fan_owner.remote_timer_hours == 8.0
 
             # Plain fan-entity re-detection: NOT a remote event, supplies no timer info.
-            engine.handle_fan_manual_override(fan_before="?", fan_after="on")
+            engine.fan_owner.handle_fan_manual_override(fan_before="?", fan_after="on")
 
-        assert engine._fan_remote_timer_hours == 8.0, (
+        assert engine.fan_owner.remote_timer_hours == 8.0, (
             "A non-remote re-stamp must preserve the active remote timer, not clobber it to None"
         )
 
@@ -449,32 +455,32 @@ class TestGraceExpiryResumes:
 
         with patch(_PATCH_CALL_LATER) as mock_call_later, patch(_PATCH_CALLBACK, side_effect=lambda f: f):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
+            engine.fan_owner.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
             assert mock_call_later.call_count == 1
             grace_callback = mock_call_later.call_args[0][2]
 
         grace_callback(None)
 
-        assert engine._fan_override_active is False
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.override_active is False
+        assert engine.fan_owner.remote_timer_hours is None
 
     def test_cycle_off_allowed_again_after_expiry(self):
         """After the RF-driven grace expires, a subsequent deactivation is no longer suppressed."""
         engine = _make_automation_engine()
         engine._is_within_planned_window_period = MagicMock(return_value=False)
         engine._current_classification = None
-        engine._fan_active = True
+        engine.fan_owner.active = True
 
         with patch(_PATCH_CALL_LATER) as mock_call_later, patch(_PATCH_CALLBACK, side_effect=lambda f: f):
             mock_call_later.return_value = MagicMock()
-            engine.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
+            engine.fan_owner.handle_fan_manual_override(duration_override=7200, remote_timer_hours=2.0)
             grace_callback = mock_call_later.call_args[0][2]
 
         grace_callback(None)
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
 
-        asyncio.run(engine._deactivate_fan(reason="all sensors closed — stopping whole-house fan"))
-        assert engine._fan_active is False
+        asyncio.run(engine.fan_owner.deactivate(reason="all sensors closed — stopping whole-house fan"))
+        assert engine.fan_owner.active is False
 
 
 # ---------------------------------------------------------------------------
@@ -485,17 +491,17 @@ class TestGraceExpiryResumes:
 class TestRestartCleanSlate:
     def test_restore_state_does_not_carry_remote_timer_across_restart(self):
         engine = _make_automation_engine()
-        engine._fan_override_active = True
-        engine._fan_remote_timer_hours = 8.0
+        engine.fan_owner.override_active = True
+        engine.fan_owner.remote_timer_hours = 8.0
 
         engine.restore_state({"fan_remote_timer_hours": 8.0, "fan_override_active": True})
 
-        assert engine._fan_override_active is False
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.override_active is False
+        assert engine.fan_owner.remote_timer_hours is None
 
     def test_get_serializable_state_includes_remote_timer_for_observability(self):
         engine = _make_automation_engine()
-        engine._fan_remote_timer_hours = 4.0
+        engine.fan_owner.remote_timer_hours = 4.0
         state = engine.get_serializable_state()
         assert state["fan_remote_timer_hours"] == 4.0
 
@@ -518,7 +524,7 @@ class TestCoordinatorFanRemoteDispatch:
 
         asyncio.run(_dispatch_and_flush(coord, event))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=28800.0,
@@ -536,7 +542,7 @@ class TestCoordinatorFanRemoteDispatch:
 
         asyncio.run(_dispatch_and_flush(coord, event))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=None,
@@ -557,7 +563,7 @@ class TestCoordinatorFanRemoteDispatch:
             new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": event_type})
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_unavailable_state_is_a_noop(self):
         coord = _make_coordinator_stub()
@@ -567,7 +573,7 @@ class TestCoordinatorFanRemoteDispatch:
             new_state = _make_fake_state(state_str, {"event_type": "timer_8h"})
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_missing_new_state_is_a_noop(self):
         coord = _make_coordinator_stub()
@@ -577,7 +583,7 @@ class TestCoordinatorFanRemoteDispatch:
         ev.data = {"new_state": None}
         asyncio.run(_dispatch_and_flush(coord, ev))
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -598,7 +604,7 @@ class TestFanRemoteBurstClassification:
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "timer_4h"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=14400.0,
@@ -606,7 +612,7 @@ class TestFanRemoteBurstClassification:
             remote_speed=None,
             is_remote_event=True,
         )
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_timer_and_speed_together_is_one_override_call(self):
         """A single physical interaction carrying both fields (speed + timer, transmitted
@@ -618,10 +624,10 @@ class TestFanRemoteBurstClassification:
 
         asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(speed_state)))
         asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(timer_state)))
-        ae.handle_fan_manual_override.assert_not_called()  # still combining — window not elapsed
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()  # still combining — window not elapsed
         asyncio.run(coord.fan_remote._async_flush_burst())
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=14400.0,
@@ -629,7 +635,7 @@ class TestFanRemoteBurstClassification:
             remote_speed="high",
             is_remote_event=True,
         )
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_bare_speed_press_fan_was_off_is_override(self):
         coord = _make_coordinator_stub(physical_on=False, fan_on_at_flush=True)
@@ -637,7 +643,7 @@ class TestFanRemoteBurstClassification:
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "high"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=None,
@@ -645,19 +651,19 @@ class TestFanRemoteBurstClassification:
             remote_speed="high",
             is_remote_event=True,
         )
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_bare_speed_press_fan_was_unknown_is_override(self):
         """physical_state unavailable (command-only mode) -> defaults to override, the
         safe/conservative direction, never less protective than pre-#519 behavior."""
         coord = _make_coordinator_stub(physical_on=None)
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         ae = coord.automation_engine
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "low"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_bare_speed_press_fan_already_running_is_comfort_only(self):
         coord = _make_coordinator_stub(physical_on=True)
@@ -665,8 +671,8 @@ class TestFanRemoteBurstClassification:
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "medium"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.handle_fan_speed_observed.assert_called_once_with("medium", is_remote_event=True)
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_called_once_with("medium", is_remote_event=True)
 
     def test_timing_bug_regression_fan_turns_on_mid_burst_still_classifies_as_override(self):
         """Issue #519 self-review catch: the classification MUST use the fan's state at
@@ -684,7 +690,7 @@ class TestFanRemoteBurstClassification:
 
         asyncio.run(coord.fan_remote._async_flush_burst())
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=None,
@@ -692,7 +698,7 @@ class TestFanRemoteBurstClassification:
             remote_speed="high",
             is_remote_event=True,
         )
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -711,10 +717,10 @@ class TestFanRemoteBurstWindow:
 
         asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(first)))
         asyncio.run(coord.fan_remote.async_remote_changed(_make_fake_event(second)))
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
         asyncio.run(coord.fan_remote._async_flush_burst())
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_off_mid_burst_cancels_without_flushing(self):
         coord = _make_coordinator_stub(physical_on=False, fan_on_at_flush=True)
@@ -729,8 +735,8 @@ class TestFanRemoteBurstWindow:
 
         # Nothing left to flush — a late-firing timer callback must be a no-op.
         asyncio.run(coord.fan_remote._async_flush_burst())
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_timer_none_in_burst_passes_none_hours_correctly(self):
         """A real timer_none press must still pass remote_timer_hours=None with
@@ -742,7 +748,7 @@ class TestFanRemoteBurstWindow:
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "timer_none"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=None,
@@ -777,13 +783,13 @@ class TestStaleRemoteEventDedup:
 
         new_state = _make_fake_state("2026-07-12T13:41:10.440+00:00", {"event_type": "timer_2h"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
-        assert ae.handle_fan_manual_override.call_count == 1
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 1
 
         # Same entity `state` (== timestamp) re-announced, e.g. after an unavailable
         # flap restores the stale last value — must be ignored.
         stale_restore = _make_fake_state("2026-07-12T13:41:10.440+00:00", {"event_type": "timer_2h"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(stale_restore)))
-        assert ae.handle_fan_manual_override.call_count == 1, (
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 1, (
             "A re-announced identical event timestamp must not trigger a second override"
         )
 
@@ -798,7 +804,7 @@ class TestStaleRemoteEventDedup:
         second = _make_fake_state("2026-07-12T20:48:40.960+00:00", {"event_type": "timer_8h"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(second)))
 
-        assert ae.handle_fan_manual_override.call_count == 2
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 2
 
 
 # ---------------------------------------------------------------------------
@@ -958,8 +964,8 @@ class TestFanRemoteStatusFieldsWiring:
     def test_live_read_wins_over_engine_fallback(self):
         coord = self._make_coord()
         coord.fan_remote.speed = MagicMock(return_value="high")
-        coord.automation_engine._fan_remote_speed = "low"
-        coord.automation_engine._fan_remote_timer_hours = None
+        coord.automation_engine.fan_owner.remote_speed = "low"
+        coord.automation_engine.fan_owner.remote_timer_hours = None
 
         result = coord.fan_remote.status_fields()
         assert result["fan_remote_speed"] == "high"
@@ -967,16 +973,16 @@ class TestFanRemoteStatusFieldsWiring:
     def test_falls_back_to_engine_value_when_live_read_unavailable(self):
         coord = self._make_coord()
         coord.fan_remote.speed = MagicMock(return_value=None)
-        coord.automation_engine._fan_remote_speed = "low"
-        coord.automation_engine._fan_remote_timer_hours = None
+        coord.automation_engine.fan_owner.remote_speed = "low"
+        coord.automation_engine.fan_owner.remote_timer_hours = None
 
         result = coord.fan_remote.status_fields()
         assert result["fan_remote_speed"] == "low"
 
     def test_timer_fields_present_when_timer_active(self):
         coord = self._make_coord()
-        coord.automation_engine._fan_remote_speed = None
-        coord.automation_engine._fan_remote_timer_hours = 4.0
+        coord.automation_engine.fan_owner.remote_speed = None
+        coord.automation_engine.fan_owner.remote_timer_hours = 4.0
         coord.automation_engine._grace_end_time = "2026-07-26T12:00:00"
 
         result = coord.fan_remote.status_fields()
@@ -987,8 +993,8 @@ class TestFanRemoteStatusFieldsWiring:
         """A stale/unrelated grace_end_time must not leak into fan_remote_timer_ends when
         no remote timer is actually active -- the two fields are gated together."""
         coord = self._make_coord()
-        coord.automation_engine._fan_remote_speed = None
-        coord.automation_engine._fan_remote_timer_hours = None
+        coord.automation_engine.fan_owner.remote_speed = None
+        coord.automation_engine.fan_owner.remote_timer_hours = None
         coord.automation_engine._grace_end_time = "2026-07-26T12:00:00"
 
         result = coord.fan_remote.status_fields()
@@ -1012,14 +1018,14 @@ class TestFanRemoteEchoGuard:
     def test_event_within_30s_of_ca_command_is_ignored(self):
         coord = _make_coordinator_stub(physical_on=True)
         ae = coord.automation_engine
-        ae._fan_command_time = _FIXED_NOW - timedelta(seconds=5)  # CA just issued a command
+        ae.fan_owner.command_time = _FIXED_NOW - timedelta(seconds=5)  # CA just issued a command
 
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "low"})
         with patch(_PATCH_COORDINATOR_DT_NOW, return_value=_FIXED_NOW):
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_timer_event_within_30s_of_ca_command_is_also_ignored(self):
         """The guard applies before any burst-combining logic runs -- a timer press
@@ -1027,26 +1033,26 @@ class TestFanRemoteEchoGuard:
         suppressed too when it lands inside the echo window."""
         coord = _make_coordinator_stub(physical_on=True)
         ae = coord.automation_engine
-        ae._fan_command_time = _FIXED_NOW - timedelta(seconds=1)
+        ae.fan_owner.command_time = _FIXED_NOW - timedelta(seconds=1)
 
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "timer_8h"})
         with patch(_PATCH_COORDINATOR_DT_NOW, return_value=_FIXED_NOW):
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_event_outside_30s_window_still_classifies_normally(self):
         """Proves the guard doesn't over-suppress -- a remote press well clear of any CA
         command still drives the shared override entry point as before."""
         coord = _make_coordinator_stub(physical_on=False, fan_on_at_flush=True)
         ae = coord.automation_engine
-        ae._fan_command_time = _FIXED_NOW - timedelta(seconds=45)
+        ae.fan_owner.command_time = _FIXED_NOW - timedelta(seconds=45)
 
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "high"})
         with patch(_PATCH_COORDINATOR_DT_NOW, return_value=_FIXED_NOW):
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=None,
@@ -1060,12 +1066,12 @@ class TestFanRemoteEchoGuard:
         fix -- the guard is opt-in via a real recent timestamp, not opt-out."""
         coord = _make_coordinator_stub(physical_on=False, fan_on_at_flush=True)
         ae = coord.automation_engine
-        assert ae._fan_command_time is None
+        assert ae.fan_owner.command_time is None
 
         new_state = _make_fake_state("2026-07-12T20:00:00+00:00", {"event_type": "timer_2h"})
         asyncio.run(_dispatch_and_flush(coord, _make_fake_event(new_state)))
 
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 class TestFanRemoteEchoGuardIsTypeAware:
@@ -1080,8 +1086,8 @@ class TestFanRemoteEchoGuardIsTypeAware:
     def _coord(direction, *, seconds_ago, physical_on=False, fan_on_at_flush=True):
         coord = _make_coordinator_stub(physical_on=physical_on, fan_on_at_flush=fan_on_at_flush)
         ae = coord.automation_engine
-        ae._fan_command_time = _FIXED_NOW - timedelta(seconds=seconds_ago)
-        ae.last_whf_command_direction = MagicMock(return_value=direction)
+        ae.fan_owner.command_time = _FIXED_NOW - timedelta(seconds=seconds_ago)
+        ae.fan_owner.last_whf_command_direction = MagicMock(return_value=direction)
         coord.fan_remote.cancel_burst = MagicMock()
         return coord, ae
 
@@ -1094,27 +1100,27 @@ class TestFanRemoteEchoGuardIsTypeAware:
     def test_timer_press_22s_after_ca_turn_off_gives_the_occupants_one_hour(self):
         coord, ae = self._coord("off", seconds_ago=22)
         self._press(coord, "timer_1h")
-        ae.handle_fan_manual_override.assert_called_once()
-        assert ae.handle_fan_manual_override.call_args.kwargs["remote_timer_hours"] == 1.0
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        assert ae.fan_owner.handle_fan_manual_override.call_args.kwargs["remote_timer_hours"] == 1.0
 
     @pytest.mark.parametrize("token", ["low", "medium", "high", "timer_2h", "timer_none"])
     def test_no_timer_or_speed_token_is_an_echo_of_a_turn_off(self, token):
         coord, ae = self._coord("off", seconds_ago=5)
         self._press(coord, token)
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_an_off_token_after_ca_turn_off_is_its_echo_and_is_dropped(self):
         coord, ae = self._coord("off", seconds_ago=3)
         self._press(coord, "off")
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
         coord.fan_remote.cancel_burst.assert_not_called()  # dropped before the off handling
 
     def test_a_low_right_after_ca_turn_on_is_the_genuine_echo_and_is_dropped(self):
         """15:04:16.5: the device re-announced the speed CA's turn_on started it at."""
         coord, ae = self._coord("on", seconds_ago=1, physical_on=True, fan_on_at_flush=False)
         self._press(coord, "low")
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.handle_fan_speed_observed.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_speed_observed.assert_not_called()
 
     def test_an_off_press_after_ca_turn_on_is_the_occupant_stopping_it(self):
         coord, ae = self._coord("on", seconds_ago=4, physical_on=True, fan_on_at_flush=False)
@@ -1125,24 +1131,24 @@ class TestFanRemoteEchoGuardIsTypeAware:
         coord, ae = self._coord("cycle", seconds_ago=3, physical_on=False, fan_on_at_flush=False)
         self._press(coord, "off")
         coord.fan_remote.cancel_burst.assert_called_once()
-        ae.note_occupant_fan_action.assert_called_once()
+        ae.fan_owner.note_occupant_fan_action.assert_called_once()
 
     def test_every_processed_remote_event_is_noted_as_an_occupant_action(self):
         coord, ae = self._coord("off", seconds_ago=22)
         self._press(coord, "timer_1h")
-        ae.note_occupant_fan_action.assert_called_once()
+        ae.fan_owner.note_occupant_fan_action.assert_called_once()
 
     def test_a_dropped_echo_is_not_noted_as_an_occupant_action(self):
         coord, ae = self._coord("on", seconds_ago=1, physical_on=True, fan_on_at_flush=False)
         self._press(coord, "low")
-        ae.note_occupant_fan_action.assert_not_called()
+        ae.fan_owner.note_occupant_fan_action.assert_not_called()
 
     @pytest.mark.parametrize("token", ["low", "timer_8h", "off"])
     def test_unknown_direction_keeps_every_event_suppressed(self, token):
         """A blower command (or none recorded) owns the echo window: the pre-#1215 behaviour."""
         coord, ae = self._coord(None, seconds_ago=5)
         self._press(coord, token)
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -1322,10 +1328,10 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
 
     def test_valid_provenance_and_fan_running_rearms_manual_override(self):
         ae = _make_automation_engine()
-        ae.handle_fan_manual_override = MagicMock()
+        ae.fan_owner.handle_fan_manual_override = MagicMock()
 
         asyncio.run(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=75.0,
                 outdoor=70.0,
                 thermostat_fan_running=True,
@@ -1335,7 +1341,7 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
             )
         )
 
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="on",
             fan_after="on",
             duration_override=25200.0,
@@ -1353,10 +1359,10 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
         through to the existing no-fan/turn-off path instead of re-arming an override for a
         fan that isn't running."""
         ae = _make_automation_engine()
-        ae.handle_fan_manual_override = MagicMock()
+        ae.fan_owner.handle_fan_manual_override = MagicMock()
 
         asyncio.run(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=75.0,
                 outdoor=70.0,
                 thermostat_fan_running=False,
@@ -1366,7 +1372,7 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
             )
         )
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_provenance_none_is_byte_for_byte_unchanged(self):
         """Critical regression-safety property: remote_timer_provenance=None (every
@@ -1374,10 +1380,10 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
         handle_fan_manual_override() from this new branch -- the rest of the method's
         pre-existing adopt-on/turn-off logic runs exactly as before."""
         ae = _make_automation_engine()
-        ae.handle_fan_manual_override = MagicMock()
+        ae.fan_owner.handle_fan_manual_override = MagicMock()
 
         asyncio.run(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=75.0,
                 outdoor=70.0,
                 thermostat_fan_running=True,
@@ -1387,7 +1393,7 @@ class TestReconcileFanOnStartupRemoteTimerProvenance:
             )
         )
 
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -1426,7 +1432,7 @@ class TestRemoteReannounceAfterReconnect1198:
             asyncio.run(_dispatch_and_flush(coord, _make_fake_event(restored, _unavailable_old_state())))
         assert coord.fan_remote._last_event_ts == _FRESH_TS
         assert coord.fan_remote._burst is None
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_every_event_type_records_its_timestamp(self):
         """Layer 1 symmetry: `off`, a bare `on` and an unknown token record their timestamps too, so a
@@ -1474,7 +1480,7 @@ class TestRemoteReannounceAfterReconnect1198:
                 )
             )
         assert coord.fan_remote._burst is None
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
         assert any(
             r.levelname == "INFO" and r.getMessage().startswith("Fan remote event ignored: stale event time")
             for r in caplog.records
@@ -1509,7 +1515,7 @@ class TestRemoteReannounceAfterReconnect1198:
                     coord, _make_fake_event(_make_fake_state("2026-07-12T19:59:45.000", {"event_type": "timer_2h"}))
                 )
             )
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_press_with_fan_still_off_is_deferred_then_dropped(self, caplog):
         """Layer 3: the fan (with state feedback) reads off at flush and still off after the confirm delay:
@@ -1521,9 +1527,9 @@ class TestRemoteReannounceAfterReconnect1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-            ae.handle_fan_manual_override.assert_not_called()  # deferred, not applied at flush
+            ae.fan_owner.handle_fan_manual_override.assert_not_called()  # deferred, not applied at flush
             asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
         assert any(
             r.levelname == "WARNING" and r.getMessage().startswith("Fan remote press not confirmed by the fan")
             for r in caplog.records
@@ -1539,10 +1545,10 @@ class TestRemoteReannounceAfterReconnect1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-            ae.handle_fan_manual_override.assert_not_called()
+            ae.fan_owner.handle_fan_manual_override.assert_not_called()
             coord.fan.physical_state = MagicMock(return_value=True)  # the fan came on
             asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_command_only_install_keeps_current_behaviour(self):
         """Layer 3: no state feedback (`fan.physical_state()` is None) cannot be checked, so the
@@ -1554,7 +1560,7 @@ class TestRemoteReannounceAfterReconnect1198:
             asyncio.run(
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_off_press_cancels_a_pending_confirmation(self):
         """Symmetry: an `off` press supersedes a press still awaiting fan confirmation."""
@@ -1578,8 +1584,8 @@ class TestRemoteReannounceAfterReconnect1198:
 def _bind_fan_listener(coord: MagicMock) -> None:
     """Bind the REAL fan-entity listener onto the remote stub (Issue #1198 event-driven confirmation)."""
     coord.fan.state_feedback = MagicMock(return_value=True)
-    coord.automation_engine.fan_command_context_matches = MagicMock(return_value=False)
-    coord.automation_engine._fan_command_pending = False
+    coord.automation_engine.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
+    coord.automation_engine.fan_owner.command_pending = False
 
 
 def _fan_event(old: str, new: str) -> MagicMock:
@@ -1606,10 +1612,10 @@ class TestEventDrivenFanConfirmation1198:
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
             coord.fan_remote._pending_cancel = cancel
-            ae.handle_fan_manual_override.assert_not_called()
+            ae.fan_owner.handle_fan_manual_override.assert_not_called()
             coord.fan.physical_state = MagicMock(return_value=True)  # the detector reports on, 14 s later
             asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=7200.0,
@@ -1621,7 +1627,7 @@ class TestEventDrivenFanConfirmation1198:
         assert coord.fan_remote._pending_press is None
         # the give-up deadline firing afterwards finds nothing pending and records nothing more
         asyncio.run(coord.fan_remote._async_confirm_press(None))
-        assert ae.handle_fan_manual_override.call_count == 1
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 1
 
     def test_command_entity_echo_before_the_detector_reports_records_nothing(self):
         coord = _make_coordinator_stub(real_age=True, physical_on=False)
@@ -1633,14 +1639,14 @@ class TestEventDrivenFanConfirmation1198:
                 _dispatch_and_flush(coord, _make_fake_event(_make_fake_state(_FRESH_TS, {"event_type": "timer_2h"})))
             )
             asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))  # echo; detector still off
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
         assert coord.fan_remote._pending_press is not None, "still awaiting the detector"
 
     def test_without_a_pending_press_the_listener_behaves_as_before(self):
         coord = _make_coordinator_stub(real_age=True, physical_on=True)
         _bind_fan_listener(coord)
         asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 class TestEchoBeforeFlushDualEntity1198:
@@ -1663,12 +1669,12 @@ class TestEchoBeforeFlushDualEntity1198:
         now_patch, parse_patch = _dt_patches()
         with now_patch, parse_patch:
             self._open_burst_and_echo(coord)
-            ae.handle_fan_manual_override.assert_not_called()  # the echo recorded nothing
+            ae.fan_owner.handle_fan_manual_override.assert_not_called()  # the echo recorded nothing
             asyncio.run(coord.fan_remote._async_flush_burst())
-            ae.handle_fan_manual_override.assert_not_called()  # deferred, detector off
+            ae.fan_owner.handle_fan_manual_override.assert_not_called()  # deferred, detector off
             coord.fan.physical_state = MagicMock(return_value=True)  # detector reports, 13 s later
             asyncio.run(coord.fan.async_entity_changed(_fan_event("off", "on")))
-        ae.handle_fan_manual_override.assert_called_once_with(
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(
             fan_before="?",
             fan_after="on",
             duration_override=7200.0,
@@ -1686,14 +1692,14 @@ class TestEchoBeforeFlushDualEntity1198:
             self._open_burst_and_echo(coord)
             asyncio.run(coord.fan_remote._async_flush_burst())
             asyncio.run(coord.fan_remote._async_confirm_press(coord.fan_remote._pending_press))
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
         warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
         assert any("no override, grace or HVAC suppression recorded" in m for m in warnings), warnings
 
     def test_give_up_warning_does_not_claim_nothing_is_recorded_when_an_override_is_active(self, caplog):
         coord = _make_coordinator_stub(real_age=True, physical_on=False)
         _bind_fan_listener(coord)
-        coord.automation_engine._fan_override_active = True  # something else recorded an override
+        coord.automation_engine.fan_owner.override_active = True  # something else recorded an override
         now_patch, parse_patch = _dt_patches()
         with now_patch, parse_patch, caplog.at_level("INFO"):
             asyncio.run(

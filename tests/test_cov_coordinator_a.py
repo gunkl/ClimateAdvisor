@@ -57,12 +57,12 @@ def _consume_coroutine(coro):
 def _engine() -> MagicMock:
     ae = MagicMock()
     ae._natural_vent_active = False
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae._manual_override_active = False
     ae._grace_active = False
     ae._grace_end_time = None
-    ae._fan_command_pending = False
+    ae.fan_owner.command_pending = False
     return ae
 
 
@@ -268,13 +268,13 @@ class TestTouAwayVacationCycleSummary:
         """After an away TOU window ends, the Activity log says how long the AC and the fan ran during it."""
         coord = _build_tou_coordinator("away")
         coord.day_record.record = SimpleNamespace(hvac_runtime_minutes=10.0)
-        coord.automation_engine._get_fan_runtime_minutes = MagicMock(return_value=2.0)
+        coord.automation_engine.fan_owner.get_fan_runtime_minutes = MagicMock(return_value=2.0)
         coord._emit_event = MagicMock()
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 17, 0)):
             coord.tou.resolve()
         assert coord.tou._away_was_active is True
         coord.day_record.record.hvac_runtime_minutes = 55.0
-        coord.automation_engine._get_fan_runtime_minutes.return_value = 12.0
+        coord.automation_engine.fan_owner.get_fan_runtime_minutes.return_value = 12.0
         with patch(f"{_MOD}.dt_util.now", return_value=datetime(2026, 1, 5, 20, 30)):
             coord.tou.resolve()
         summary = [c for c in coord._emit_event.call_args_list if c.args[0] == "tou_precondition_cycle_summary"]
@@ -356,7 +356,7 @@ class TestStuckGraceAndTimers:
     def test_request_whf_safety_check_failures_never_raise(self, caplog):
         coord = _coord()
         coord.whf_safety._overlap_for_s = MagicMock(side_effect=RuntimeError("boom"))
-        coord.automation_engine.request_whf_safety_check = MagicMock(side_effect=RuntimeError("boom"))
+        coord.automation_engine.whf_safety.request_check = MagicMock(side_effect=RuntimeError("boom"))
         with caplog.at_level(logging.WARNING):
             coord.whf_safety.request_check("fan_entity")
         assert "WHF safety check request failed" in caplog.text
@@ -894,13 +894,13 @@ class TestRecordOnlyPaths:
 
     def test_self_heal_keeps_ownership_when_thermostat_unreadable(self):
         coord = _coord()
-        coord.automation_engine._fan_active = True
-        coord.automation_engine._fan_min_runtime_active = False
+        coord.automation_engine.fan_owner.active = True
+        coord.automation_engine.fan_owner.min_runtime_active = False
         coord.fan.is_recent_command = MagicMock(return_value=False)
         coord.config[coord_mod.CONF_FAN_MODE] = coord_mod.FAN_MODE_BOTH
         coord.hass.states.get = MagicMock(return_value=None)
         coord.fan.self_heal_ownership()
-        coord.automation_engine.clear_stale_fan_ownership.assert_not_called()
+        coord.automation_engine.fan_owner.clear_stale_fan_ownership.assert_not_called()
         coord._emit_event.assert_not_called()
 
 
@@ -936,12 +936,12 @@ def test_status_after_a_door_resume_leaves_the_timing_to_the_fan_card_while_a_re
     ae = coord.automation_engine
     ae._grace_active = True
     ae._resumed_from_pause = True
-    ae._fan_remote_timer_hours = None
+    ae.fan_owner.remote_timer_hours = None
     with scheduler.installed():
         ae._grace_end_time = (scheduler.now() + timedelta(minutes=90)).isoformat()
         ae._grace_duration_seconds = 5400
         own = coord.status.automation_status()
-        ae._fan_remote_timer_hours = 2.0
+        ae.fan_owner.remote_timer_hours = 2.0
         status = coord.status.automation_status()
     assert own.code == status.code == "resumed_door_window"
     assert str(own).startswith(str(status)) and len(str(own)) > len(str(status))  # the Fan card shows the timing

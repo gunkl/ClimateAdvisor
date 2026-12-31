@@ -21,7 +21,7 @@ Two owner rules, both about the fan's physical state, both enforced from ground 
 
 Templated on ``fan_toggle_rate_limit.py``: a leaf module with no logging, no HA imports and no
 state. Every field on ``WhfSafetyInputs`` corresponds to a value the shell reads; the shell
-(``AutomationEngine._enforce_whf_safety_locked``) owns commands, logging, timers and alerts.
+(``whf_safety.enforce_locked``) owns commands, logging, timers and alerts.
 
 Sensor handling (owner decision 2): a sensor that is unavailable/unknown counts as OPEN for the
 first 60 s (benefit of the doubt, so a restart blip never stops a legitimately running fan) and as
@@ -154,7 +154,7 @@ class WhfSafetyInputs:
     fan_mode            -> config fan mode
     fan_on              -> the physical fan reading (True/False), or None when unknown (command-only
                            install, unavailable entity)
-    fan_believed_on     -> Climate Advisor's own flags (_fan_active or _fan_override_active); used
+    fan_believed_on     -> Climate Advisor's own flags (fan_owner.active or fan_owner.override_active); used
                            ONLY when ``fan_on`` is None (preserves the pre-#1144 behaviour on installs
                            that cannot see the fan; they are unenforceable beyond that)
     fan_on_for_s        -> seconds since the fan physically came on (None when unknown)

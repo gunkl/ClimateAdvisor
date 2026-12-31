@@ -474,7 +474,7 @@ _ACKNOWLEDGED_DUPLICATE_GATES: dict[frozenset[str], tuple[str, str]] = {
     frozenset(
         {
             "automation.py:AutomationEngine.nat_vent_temperature_check",
-            "automation.py:AutomationEngine._activate_fan",
+            "fan_owner.py:FanOwner.activate",
             "fan_thermostat_decision.py:decide_fan_thermostat_check",
             "nat_vent_exit.py:decide_nat_vent_exit",
         }
@@ -500,8 +500,8 @@ _ACKNOWLEDGED_DUPLICATE_GATES: dict[frozenset[str], tuple[str, str]] = {
     ),
     frozenset(
         {
-            "automation.py:AutomationEngine._build_fan_fsm_inputs",
-            "automation.py:AutomationEngine._reconcile_fan_physical_drift",
+            "fan_owner.py:FanOwner.build_fan_fsm_inputs",
+            "fan_owner.py:FanOwner._reconcile_physical_drift",
         }
     ): (
         "real_duplicate_debt",

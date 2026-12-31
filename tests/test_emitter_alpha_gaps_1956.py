@@ -76,8 +76,7 @@ def _cycle_coordinator(echo):
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
     coord.cycles.recorder = CycleRecorder(True)
     coord.automation_engine = SimpleNamespace(
-        _fan_active=False,
-        _fan_override_active=False,
+        fan_owner=SimpleNamespace(active=False, override_active=False),
         _natural_vent_active=False,
         steering=SimpleNamespace(overcool_adjustment_echo=echo),
     )

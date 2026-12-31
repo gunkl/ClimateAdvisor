@@ -81,14 +81,14 @@ def test_observed_post_heat_tail_origin_hvac_fan():
     started = [e[1] for e in ev if e[0] == "fan_observed_started"]
     assert len(started) == 1 and started[0]["origin"] == "post_heat_tail"
     assert _types(ev).count("fan_observed_stopped") == 1
-    assert co.automation_engine._fan_active is False
+    assert co.automation_engine.fan_owner.active is False
 
 
 def test_ca_owned_fan_emits_no_observed_events():
     """A fan CA commanded itself is activity-reported as fan_activated, never as 'observed'."""
     co, fh, sch, ev, ce = _build("hvac_fan")
     with sch.installed():
-        run_coro(co.automation_engine._activate_fan(reason="test"))
+        run_coro(co.automation_engine.fan_owner.activate(reason="test"))
         sch.advance_to(sch.now())
     _edge(fh, sch, ce, "fan", fan_attr="on")
     assert "fan_observed_started" not in _types(ev)
@@ -115,12 +115,12 @@ def test_self_heal_emits_event_and_clears_flag():
     """The 30-min invariant announces a cleaned-up stale ownership flag (no grace, no command)."""
     co, fh, sch, ev, ce = _build("hvac_fan")
     ae = co.automation_engine
-    ae._fan_active = True
-    ae._fan_on_since = sch.now().isoformat()
+    ae.fan_owner.active = True
+    ae.fan_owner.on_since = sch.now().isoformat()
     with sch.installed():
         sch.advance_by(40 * 60)
         co.fan.self_heal_ownership()
-    assert ae._fan_active is False
+    assert ae.fan_owner.active is False
     healed = [e[1] for e in ev if e[0] == "fan_ownership_self_healed"]
     assert len(healed) == 1 and healed[0]["was_on_since"] and healed[0]["fan_mode_config"] == "hvac_fan"
 
@@ -143,14 +143,14 @@ def test_floor_rule_skip_logged_once_per_session(caplog):
     co, fh, sch, ev, ce = _build("hvac_fan", indoor=66.0)
     ae = co.automation_engine
     with sch.installed():
-        run_coro(ae._activate_fan(reason="min_runtime_cycle"))
+        run_coro(ae.fan_owner.activate(reason="min_runtime_cycle"))
         sch.advance_to(sch.now())
         for _ in range(4):
             sch.advance_by(60)
             run_coro(ae.fan_thermostat_check(indoor=66.0, outdoor=58.0, trigger="tick"))
     msgs = [r.getMessage() for r in caplog.records if "circulation fan kept running" in r.getMessage()]
     assert len(msgs) == 1, msgs
-    assert ae._fan_active is True
+    assert ae.fan_owner.active is True
 
 
 def test_grace_churn_fires_on_third_same_trigger_within_hour_and_rate_limits():
@@ -177,7 +177,7 @@ def test_grace_churn_not_for_normal_daily_graces():
     co, fh, sch, ev, ce = _build("disabled")
     ae = co.automation_engine
     with sch.installed():
-        ae.handle_fan_manual_override(fan_before="auto", fan_after="on")
+        ae.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
         sch.advance_by(3600 * 4)
         sch.advance_to(sch.now())
         for _ in range(2):

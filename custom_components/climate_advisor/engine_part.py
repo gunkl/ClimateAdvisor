@@ -75,7 +75,7 @@ class EngineHost:
         return self._engine._paused_by_door
 
     def whf_owns_hvac(self) -> bool:
-        return self._engine._whf_owns_hvac()
+        return self._engine.fan_owner.owns_hvac()
 
     def tou_precondition_active(self, now: datetime) -> bool:
         return self._engine._tou_precondition_active(now)

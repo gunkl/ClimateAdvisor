@@ -27,7 +27,7 @@ from custom_components.climate_advisor.fan_toggle_rate_limit import (
 from tests.test_stale_fan_deferral_1212 import _run_fan_then_defer_stop, clock  # noqa: F401  (fixture)
 from tests.test_stale_fan_marker_1205 import _MODES, _Home
 
-_LOG = "custom_components.climate_advisor.automation"
+_LOG = "custom_components.climate_advisor"
 _ACT = "applying deferred activation"
 _EXIT = "applying deferred exit"
 _RETRY_S = 3600.0  # _MIN_RUNTIME_REFUSED_RETRY_S
@@ -36,12 +36,12 @@ _RETRY_S = 3600.0  # _MIN_RUNTIME_REFUSED_RETRY_S
 def _defer_min_runtime_start(home: _Home):
     """CA toggled the fan 30 s ago; the min-runtime cycle start is deferred by the floor."""
     engine = home.engine
-    engine._fan_toggle_command_time = home.clock.now - timedelta(seconds=30)
-    result = asyncio.run(engine._activate_fan(reason="min_runtime_cycle"))
+    engine.fan_owner.fan_toggle_command_time = home.clock.now - timedelta(seconds=30)
+    result = asyncio.run(engine.fan_owner.activate(reason="min_runtime_cycle"))
     home.drain()
     assert result is FanCommandResult.RATE_LIMITED_NEW, f"precondition: start deferred, got {result}"
-    assert engine._fan_rate_limited_direction == "activate"
-    return engine._fan_rate_limited_until
+    assert engine.fan_owner.rate_limited_direction == "activate"
+    return engine.fan_owner.rate_limited_until
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -51,12 +51,12 @@ def test_late_min_runtime_retry_is_not_logged_as_the_deferred_start(clock, caplo
     home.clock.advance(_RETRY_S)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    result = asyncio.run(home.engine._activate_fan(reason="min_runtime_cycle"))
+    result = asyncio.run(home.engine.fan_owner.activate(reason="min_runtime_cycle"))
     home.drain()
 
     assert result is FanCommandResult.EXECUTED
     assert _ACT not in caplog.text, "an hour-late start was logged as the deferred one"
-    assert home.engine._fan_rate_limited_until is None and home.engine._fan_rate_limited_direction is None
+    assert home.engine.fan_owner.rate_limited_until is None and home.engine.fan_owner.rate_limited_direction is None
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -66,12 +66,12 @@ def test_on_time_deferred_start_is_still_reported_as_applied(clock, caplog, fan_
     home.clock.advance((applies_at - home.clock.now).total_seconds() + 1.0)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    result = asyncio.run(home.engine._activate_fan(reason="min_runtime_cycle"))
+    result = asyncio.run(home.engine.fan_owner.activate(reason="min_runtime_cycle"))
     home.drain()
 
     assert result is FanCommandResult.EXECUTED
     assert _ACT in caplog.text
-    assert home.engine._fan_rate_limited_until is None
+    assert home.engine.fan_owner.rate_limited_until is None
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -82,7 +82,7 @@ def test_start_within_one_coordinator_cycle_still_counts(clock, caplog, fan_mode
     home.clock.advance((applies_at - home.clock.now).total_seconds() + 1800.0)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    asyncio.run(home.engine._activate_fan(reason="cycle retry"))
+    asyncio.run(home.engine.fan_owner.activate(reason="cycle retry"))
     home.drain()
 
     assert _ACT in caplog.text
@@ -92,15 +92,15 @@ def test_start_within_one_coordinator_cycle_still_counts(clock, caplog, fan_mode
 def test_stale_record_drops_the_pending_manual_origin_fact_and_logs(clock, caplog, fan_mode):  # noqa: F811
     home = _Home(fan_mode, clock)
     applies_at = _defer_min_runtime_start(home)
-    home.engine._raise_fan_manual_origin_pending("test", "reactivation_rate_limited")
-    assert home.engine._fan_manual_origin_pending is not None
+    home.engine.fan_owner.raise_fan_manual_origin_pending("test", "reactivation_rate_limited")
+    assert home.engine.fan_owner._fan_manual_origin_pending is not None
     home.clock.advance(_RETRY_S)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    asyncio.run(home.engine._activate_fan(reason="unrelated start"))
+    asyncio.run(home.engine.fan_owner.activate(reason="unrelated start"))
     home.drain()
 
-    assert home.engine._fan_manual_origin_pending is None
+    assert home.engine.fan_owner._fan_manual_origin_pending is None
     assert "stale_past_applies_at:activate" in caplog.text
     assert applies_at is not None
 
@@ -112,12 +112,12 @@ def test_late_deactivate_is_not_logged_as_the_deferred_exit(clock, caplog, fan_m
     home.clock.advance(_RETRY_S)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    result = asyncio.run(home.engine._deactivate_fan(reason="unrelated stop"))
+    result = asyncio.run(home.engine.fan_owner.deactivate(reason="unrelated stop"))
     home.drain()
 
     assert result is FanCommandResult.EXECUTED
     assert _EXIT not in caplog.text
-    assert home.engine._fan_rate_limited_until is None
+    assert home.engine.fan_owner.rate_limited_until is None
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -127,7 +127,7 @@ def test_on_time_deferred_stop_is_still_reported_as_applied(clock, caplog, fan_m
     home.clock.advance(300.0)
     caplog.set_level(logging.INFO, logger=_LOG)
 
-    asyncio.run(home.engine._deactivate_fan(reason="retry"))
+    asyncio.run(home.engine.fan_owner.deactivate(reason="retry"))
     home.drain()
 
     assert _EXIT in caplog.text

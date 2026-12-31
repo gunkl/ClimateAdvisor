@@ -85,7 +85,7 @@ evidence fades only as new evidence arrives. Nothing ages out by time alone, and
 When there's no safe value, the result is `None`. The caller then sends nothing, and the coordinator logs
 `Fan control held back` (WARNING).
 
-**Activate/deactivate symmetry:** `_activate_fan()` refuses to start the HVAC fan when the profile has an on value
+**Activate/deactivate symmetry:** `fan_owner.activate()` refuses to start the HVAC fan when the profile has an on value
 but no off value (WARNING `Feature suppressed: HVAC fan not activated`), so CA never starts a blower it couldn't
 stop. If the off value disappears during a session (the profile changed), the deactivate logs a WARNING that the
 blower may still be running.

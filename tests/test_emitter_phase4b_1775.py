@@ -308,7 +308,7 @@ def _engine(
         _manual_override_active=False,
         _paused_by_door=False,
         _natural_vent_active=False,
-        _whf_owns_hvac=lambda: False,
+        fan_owner=SimpleNamespace(owns_hvac=lambda: False),
         _tou_precondition_active=lambda _now: False,
         _control_stepper=lambda: stepper,
         _control_model=lambda: {"swing_heat_f": 1.0},
@@ -598,7 +598,7 @@ def test_natural_ventilation_and_the_whole_house_fan_hold_the_early_stop(attr: s
     if attr == "_natural_vent_active":
         eng._natural_vent_active = True
     else:
-        eng._whf_owns_hvac = lambda: True  # type: ignore[method-assign]
+        eng.fan_owner.owns_hvac = lambda: True  # type: ignore[method-assign]
     assert asyncio.run(eng.radiator.maybe_stop_heating_early(_EARLY_AT, lambda _w: 38.0)) is False
     assert armed == []
 

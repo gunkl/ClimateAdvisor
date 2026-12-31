@@ -847,7 +847,7 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
@@ -860,7 +860,7 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.OVERRIDDEN)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.OVERRIDDEN)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
@@ -873,7 +873,7 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 

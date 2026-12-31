@@ -216,7 +216,7 @@ class WatchLive(ZonePart):
         """Check hard system invariants and alert on any violation (Issue #749).
 
         Detect-and-alert only — never issues a corrective command. The automation
-        engine's own command-layer fixes (e.g. ``_deactivate_fan()``) are the sole
+        engine's own command-layer fixes (e.g. ``fan_owner.deactivate()``) are the sole
         enforcement path for the invariants checked here; see invariant_watchdog.py's
         module docstring for the full rationale. Reads ground truth directly
         (``hvac_action`` from the caller, ``fan.physical_state()`` here) rather than
@@ -833,7 +833,7 @@ class WatchLive(ZonePart):
             #
             # Consolidating onto is_ca_fan_running() also fixes a second latent gap this
             # issue found: previously a manual fan override confirmed running via physical
-            # state (ae._fan_override_active=True, ae._fan_active=False) was NOT suppressed
+            # state (fan_owner.override_active=True, fan_owner.active=False) was NOT suppressed
             # here, even though ai_skills_activity.py's independent check already treated
             # "running (manual override)" as expected — the two sites had silently
             # disagreed on this case.

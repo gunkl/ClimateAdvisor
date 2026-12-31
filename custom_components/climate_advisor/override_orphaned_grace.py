@@ -36,7 +36,7 @@ def decide_orphaned_grace(
       grace_active             -> self.automation_engine._grace_active
       grace_protects_override   -> self.automation_engine._grace_protects_override
       manual_override_active    -> self.automation_engine._manual_override_active
-      fan_override_active       -> self.automation_engine._fan_override_active
+      fan_override_active       -> self.automation_engine.fan_owner.override_active
       override_confirm_pending  -> self.automation_engine._override_confirm_pending
 
     True iff a grace period started for a real override is still running with no override

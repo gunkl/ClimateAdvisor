@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.32"
+VERSION = "1.1.33"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -3037,7 +3037,7 @@ OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F: float = 1.0
 # self-heal to grace types that can actually BE orphaned (an override was cleared without its
 # grace being cancelled alongside it). Every other grace trigger (fan-off cooldown, physical-
 # drift correction, window-close resume, nat-vent-exit resume, dashboard resume) never sets
-# `_manual_override_active`/`_fan_override_active` in the first place by design — treating
+# `_manual_override_active`/`fan_owner.override_active` in the first place by design — treating
 # their absence as "orphaned" was the root cause of #530's fan-off grace being killed within
 # ~1ms of starting. A future grace-starting call site is automatically excluded here unless
 # its trigger string is deliberately added to this set — if it's meant to protect a real

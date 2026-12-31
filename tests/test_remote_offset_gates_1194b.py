@@ -523,7 +523,7 @@ class TestNaturalVentilationOwnsTheThermostat:
         n.wait(40)  # past the 30 s debounce
         assert n.ae._natural_vent_active, "precondition: the open window started natural ventilation"
         assert n.mode == "off", "precondition: the thermostat is held Off while the fan ventilates"
-        assert n.ae._whf_owns_hvac() is (fan_mode == "whole_house_fan")
+        assert n.ae.fan_owner.owns_hvac() is (fan_mode == "whole_house_fan")
         n.wait(70)  # a loop tick sees the gate closed (a gate shorter than one tick changes nothing)
         return n
 
@@ -573,7 +573,7 @@ class TestOccupantWholeHouseFanPress:
         n.offset_at_cap()
         n.fan_reports("on")
         n.wait(70)  # a loop tick sees the gate closed (a gate shorter than one tick changes nothing)
-        assert n.ae._whf_owns_hvac() and n.mode == "off", "precondition: the fan owns the HVAC (rule 2)"
+        assert n.ae.fan_owner.owns_hvac() and n.mode == "off", "precondition: the fan owns the HVAC (rule 2)"
         return n
 
     def test_during_the_loop_writes_nothing(self, direction):
@@ -582,7 +582,7 @@ class TestOccupantWholeHouseFanPress:
         for f in (n.d["past_target"], n.d["off_target"]):
             n.set_bedroom(f)
             n.wait(130)
-        assert n.ae._whf_owns_hvac()
+        assert n.ae.fan_owner.owns_hvac()
         assert n.writes_since(mark) == [], f"CA wrote a setpoint against the running fan: {n.writes_since(mark)}"
 
     @pytest.mark.parametrize("bedroom_in_band", [True, False])
@@ -593,7 +593,9 @@ class TestOccupantWholeHouseFanPress:
         mark = len(n.sp_writes())
         n.fan_reports("off")
         n.wait(130)
-        assert not n.ae._whf_owns_hvac() and n.mode == n.d["mode"], "precondition: the fan stood down, HVAC is back"
+        assert not n.ae.fan_owner.owns_hvac() and n.mode == n.d["mode"], (
+            "precondition: the fan stood down, HVAC is back"
+        )
         _assert_exit_is_clean(n, mark, bedroom_in_band=bedroom_in_band)
 
 
@@ -615,12 +617,12 @@ def test_occupant_presses_the_fan_with_the_window_open_supported_config(directio
     n.wait(5)
     n.fan_reports("on")
     n.wait(70)
-    assert n.ae._whf_owns_hvac() and n.mode == "off", "precondition: the fan owns the HVAC (rule 2)"
+    assert n.ae.fan_owner.owns_hvac() and n.mode == "off", "precondition: the fan owns the HVAC (rule 2)"
     mark = len(n.sp_writes())
     for f in (n.d["past_target"], n.d["off_target"]):
         n.set_bedroom(f)
         n.wait(130)
-    assert n.ae._whf_owns_hvac() and n.mode == "off"
+    assert n.ae.fan_owner.owns_hvac() and n.mode == "off"
     assert n.writes_since(mark) == [], f"CA wrote a setpoint against the running fan: {n.writes_since(mark)}"
     if bedroom_in_band:
         _bedroom_in_band(n)
@@ -629,7 +631,7 @@ def test_occupant_presses_the_fan_with_the_window_open_supported_config(directio
     n.wait(30)
     n.window(False)
     n.wait(200)
-    assert not n.ae._whf_owns_hvac() and n.mode == n.d["mode"], "precondition: the fan stood down, HVAC is back"
+    assert not n.ae.fan_owner.owns_hvac() and n.mode == n.d["mode"], "precondition: the fan stood down, HVAC is back"
     _assert_exit_is_clean(n, mark, bedroom_in_band=bedroom_in_band)
 
 
@@ -647,7 +649,7 @@ def test_phantom_press_in_a_sealed_house_never_doubles_the_offset(direction):
     mark = len(n.sp_writes())
     n.fan_reports("on")
     n.wait(400)
-    assert not n.ae._whf_owns_hvac() and n.mode == n.d["mode"], "precondition: CA stood the fan down, HVAC is back"
+    assert not n.ae.fan_owner.owns_hvac() and n.mode == n.d["mode"], "precondition: CA stood the fan down, HVAC is back"
     writes = n.writes_since(mark)
     assert all(abs(w - n.target) <= 4.0 + 1e-6 for w in writes), f"doubled offset: {writes}"
     assert abs(n.sp - n.target) <= 4.0 + 1e-6
@@ -672,8 +674,8 @@ def test_thermostat_blower_press_and_fan_off_grace_do_not_gate_the_loop(fan_mode
     n.thermostat_reports(fan_mode="on")
     n.wait(5)
     if fan_mode == "hvac_fan":
-        assert n.ae._fan_override_active and n.ae._fan_override_is_hvac_fan and n.ae._grace_active
-    assert not n.ae._manual_change_protected() and not n.ae._whf_owns_hvac()
+        assert n.ae.fan_owner.override_active and n.ae.fan_owner.override_is_hvac_fan and n.ae._grace_active
+    assert not n.ae._manual_change_protected() and not n.ae.fan_owner.owns_hvac()
     mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])  # a bedroom report is an immediate loop check: exactly one step down
     n.wait(5)
@@ -707,7 +709,7 @@ def test_heat_offset_steps_down_with_the_blower_on_below_the_cool_ceiling(fan_mo
     n.offset_at_cap()
     n.thermostat_reports(fan_mode="on")
     n.wait(5)
-    assert not n.ae._manual_change_protected() and not n.ae._whf_owns_hvac()
+    assert not n.ae._manual_change_protected() and not n.ae.fan_owner.owns_hvac()
     mark = len(n.sp_writes())
     n.set_bedroom(68.5)  # past 66 + swing, below the 72 F sleep ceiling: an immediate loop check, one step down
     n.wait(5)
@@ -719,9 +721,9 @@ def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():
     """CA's own thermostat-blower session (circulation / min-runtime, not natural ventilation) runs WITH heat."""
     n = _night("hvac_fan", "heat")
     n.offset_at_cap()
-    n.run(n.ae._activate_fan(reason="test circulation"))
+    n.run(n.ae.fan_owner.activate(reason="test circulation"))
     n.wait(5)
-    assert n.ae._fan_active and not n.ae._natural_vent_active, "precondition: a plain blower session"
+    assert n.ae.fan_owner.active and not n.ae._natural_vent_active, "precondition: a plain blower session"
     assert n.mode == "heat" and n.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
     mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])
@@ -838,7 +840,7 @@ _CLOSES_THE_GATE = {
     "pending override": lambda n: setattr(n.ae, "_override_confirm_pending", True),
     "door/window pause": lambda n: setattr(n.ae, "_paused_by_door", True),
     "natural ventilation": lambda n: setattr(n.ae, "_natural_vent_active", True),
-    "whole-house fan owns HVAC": lambda n: setattr(n.ae, "_whf_owns_hvac", lambda: True),
+    "whole-house fan owns HVAC": lambda n: setattr(n.ae.fan_owner, "owns_hvac", lambda: True),
     "away": lambda n: setattr(n.ae, "_occupancy_mode", "away"),
     "vacation": lambda n: setattr(n.ae, "_occupancy_mode", "vacation"),
     "an owner while a window is also inside its debounce": lambda n: (
@@ -859,8 +861,8 @@ _DOES_NOT_CLOSE_THE_GATE = {
         setattr(n.ae, "_grace_active", True),
         setattr(n.ae, "_grace_protects_override", True),
     ),
-    "a fan override (blower / fan press)": lambda n: setattr(n.ae, "_fan_override_active", True),
-    "fan active (CA's own fan session)": lambda n: setattr(n.ae, "_fan_active", True),
+    "a fan override (blower / fan press)": lambda n: setattr(n.ae.fan_owner, "override_active", True),
+    "fan active (CA's own fan session)": lambda n: setattr(n.ae.fan_owner, "active", True),
 }
 
 

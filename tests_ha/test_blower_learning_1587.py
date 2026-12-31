@@ -124,8 +124,8 @@ async def test_a_blower_test_runs_after_everyone_leaves(make_house) -> None:
     assert house.sensor("fan_status").attributes["blower_balance"]["testing"] is True
     assert house.sensor("fan_status").state == "active"
     assert (await _status(house))["blower_test"]["until"] == status["until"]
-    assert house.coordinator.automation_engine._blower_trial_running is True
-    assert not house.coordinator.automation_engine._fan_override_active, "the test's own blower is not an override"
+    assert house.coordinator.automation_engine.fan_owner._blower_trial_running is True
+    assert not house.coordinator.automation_engine.fan_owner.override_active, "the test's own blower is not an override"
 
     # the rooms even out while the blower runs; after 15 minutes it goes back to auto
     await _minutes(house, 16, {MAIN: "70.0", DEN: "68.0", LOFT: "72.0"})

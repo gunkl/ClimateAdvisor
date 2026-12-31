@@ -103,8 +103,8 @@ async def test_rf_timer_pressed_while_ha_is_down_keeps_the_fan(make_house) -> No
     await house.advance(seconds=STARTUP_WINDOW_S)
     assert not coord._startup_coalesce_active
     assert house.fan.is_on, "the occupant's 2 h RF-remote timer was lost across the restart"
-    assert ae._fan_override_active, "the start-up reconcile did not re-arm the occupant's fan override"
-    assert ae._fan_remote_timer_hours == 2.0
+    assert ae.fan_owner.override_active, "the start-up reconcile did not re-arm the occupant's fan override"
+    assert ae.fan_owner.remote_timer_hours == 2.0
     assert not _ca_fan_offs(house, mark)
     assert not _ca_cool(house, mark), "the AC was commanded to Cool while the whole-house fan ran"
 
@@ -133,8 +133,8 @@ async def test_session_started_before_the_restart_keeps_the_fan(make_house) -> N
     await _rf_timer_press(house)
     await house.advance(seconds=90)
     ae = house.coordinator.automation_engine
-    assert house.fan.is_on and ae._fan_override_active, "precondition: CA took the press as an occupant override"
-    assert ae._fan_remote_timer_hours == 2.0
+    assert house.fan.is_on and ae.fan_owner.override_active, "precondition: CA took the press as an occupant override"
+    assert ae.fan_owner.remote_timer_hours == 2.0
 
     mark = len(house.calls)
     await house.restart(settle=False)
@@ -146,6 +146,6 @@ async def test_session_started_before_the_restart_keeps_the_fan(make_house) -> N
 
     await house.advance(seconds=STARTUP_WINDOW_S)
     assert not coord._startup_coalesce_active
-    assert house.fan.is_on and ae._fan_override_active
+    assert house.fan.is_on and ae.fan_owner.override_active
     assert not _ca_fan_offs(house, mark)
     assert not _ca_cool(house, mark), "the AC was commanded to Cool while the whole-house fan ran"

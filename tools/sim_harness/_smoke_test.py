@@ -269,10 +269,10 @@ def test_fan_cycle_timer_fires():
     )
 
     with scheduler.installed():
-        asyncio.run(engine.start_min_fan_runtime_cycles())
+        asyncio.run(engine.fan_owner.start_min_runtime_cycles())
 
         # The on-phase timer should be scheduled (_turn_off fires after min_runtime minutes)
-        on_phase_cancel = engine._fan_min_cycle_cancel
+        on_phase_cancel = engine.fan_owner._fan_min_cycle_cancel
         assert on_phase_cancel is not None, "Fan on-phase timer should be scheduled"
 
         # Advance past on-phase: fan should turn off and off-phase timer schedule
@@ -280,7 +280,7 @@ def test_fan_cycle_timer_fires():
 
         # Now off-phase timer should be pending (45-min wait)
         # Either a new timer is scheduled for the off phase, or cycle ended
-        print(f"    fan_active={engine._fan_active}, min_cycle_cancel={engine._fan_min_cycle_cancel}")
+        print(f"    fan_active={engine.fan_owner.active}, min_cycle_cancel={engine.fan_owner._fan_min_cycle_cancel}")
 
         # Advance through off-phase too
         scheduler.advance_by(45 * 60 + 1)

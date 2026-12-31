@@ -106,7 +106,7 @@ def slow(co, monkeypatch):  # noqa: F811
         co.automation_engine.commands.append((entity, on))
         return True
 
-    monkeypatch.setattr(co.automation_engine, "command_blower_trial", _command)
+    monkeypatch.setattr(co.automation_engine.fan_owner, "command_blower_trial", _command)
     return co
 
 

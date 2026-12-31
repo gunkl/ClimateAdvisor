@@ -226,11 +226,11 @@ class TestMinRuntimeCycle:
         engine, events = _engine(
             FAN_MODE_WHOLE_HOUSE, indoor_dp=56.0, outdoor_dp=67.0, **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10}
         )
-        engine._whf_start_blocked_by_sealed_house = lambda: False  # a window is open
+        engine.whf_safety.start_blocked_by_sealed_house = lambda: False  # a window is open
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_not_called()
-        assert engine._fan_min_runtime_active is False
+        assert engine.fan_owner.min_runtime_active is False
         assert [c.args[1] for c in later.call_args_list] == [300]
         assert [k for k, _ in events] == ["nat_vent_humid_skip"] and events[0][1]["starter"] == "min_runtime"
 
@@ -238,18 +238,18 @@ class TestMinRuntimeCycle:
         engine, _ = _engine(
             FAN_MODE_WHOLE_HOUSE, indoor_dp=56.0, outdoor_dp=50.0, **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10}
         )
-        engine._whf_start_blocked_by_sealed_house = lambda: False
+        engine.whf_safety.start_blocked_by_sealed_house = lambda: False
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()):
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_called()
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
 
     def test_blower_cycle_only_recirculates_and_is_unaffected(self):
         engine, events = _engine(FAN_MODE_HVAC, indoor_dp=56.0, outdoor_dp=67.0, **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10})
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()):
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_called()
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
         assert "nat_vent_humid_skip" not in [k for k, _ in events]
 
 
@@ -369,18 +369,18 @@ class TestReviewFixes:
         engine, _ = _engine(
             FAN_MODE_WHOLE_HOUSE, indoor_dp=56.0, outdoor_dp=67.0, **{CONF_FAN_MIN_RUNTIME_PER_HOUR: 10}
         )
-        engine._whf_start_blocked_by_sealed_house = lambda: False
+        engine.whf_safety.start_blocked_by_sealed_house = lambda: False
         spawned: list = []
         engine._spawn_whf_task = spawned.append
         with patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-            asyncio.run(engine._fan_cycle_on())
+            asyncio.run(engine.fan_owner._cycle_on())
             (delay, retry) = later.call_args_list[-1].args[1:3]
-            assert delay == 300 and engine._fan_min_runtime_active is False
+            assert delay == 300 and engine.fan_owner.min_runtime_active is False
             engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
             retry(None)
             assert len(spawned) == 1
             asyncio.run(spawned[0])
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
         engine.hass.services.async_call.assert_called()
 
     def test_spell_reset_comes_from_the_tick_not_from_decisions(self):

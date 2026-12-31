@@ -631,7 +631,7 @@ class TestWeatherUnitMismatch:
         ae._manual_override_active = False
         ae._grace_active = False
         ae._natural_vent_active = False
-        ae._fan_active = False
+        ae.fan_owner.active = False
         ae._decision_lock_held_since = None
         coord.automation_engine = ae
         # Collaborators that read unrelated subsystems (not under test)

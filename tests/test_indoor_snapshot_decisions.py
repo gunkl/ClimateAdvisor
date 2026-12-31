@@ -293,7 +293,7 @@ class TestCeilingEscalationUsesDecisionSnapshot:
         engine.inputs.thermal = {"k_passive": -0.1, "confidence_k_passive": "high", "k_active_cool": 4.0}
         engine._last_outdoor_temp = 12.3  # must NOT leak into the payload
         engine._get_indoor_temp_f = MagicMock(return_value=None)
-        engine._deactivate_fan = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
         engine._set_hvac_mode = AsyncMock()
         engine._set_temperature = AsyncMock()
         events: list[tuple] = []
@@ -317,7 +317,7 @@ class TestCeilingEscalationUsesDecisionSnapshot:
             )
 
         engine._get_indoor_temp_f.assert_not_called()
-        reason = engine._deactivate_fan.call_args.kwargs["reason"]
+        reason = engine.fan_owner.deactivate.call_args.kwargs["reason"]
         assert "76.0" in reason
         payload = [p for n, p in events if n == "nat_vent_ceiling_escalation"]
         assert len(payload) == 1

@@ -42,14 +42,14 @@ def _engine(*, dry_run: bool):
     events: list[tuple[str, dict]] = []
     engine._emit_event_callback = lambda n, d: events.append((n, d))
     results: list[FanCommandResult] = []
-    real_deactivate = engine._deactivate_fan
+    real_deactivate = engine.fan_owner.deactivate
 
     async def _spy(**kwargs):
         result = await real_deactivate(**kwargs)
         results.append(result)
         return result
 
-    engine._deactivate_fan = _spy
+    engine.fan_owner.deactivate = _spy
     return engine, events, results
 
 
@@ -61,6 +61,7 @@ def _apply_classification(engine) -> None:
     curve = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
         patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
@@ -72,6 +73,7 @@ def _guard_shell_with_running_blower(engine) -> None:
     curve = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
         patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
@@ -79,7 +81,7 @@ def _guard_shell_with_running_blower(engine) -> None:
         assert decision.ceiling_decision is not None, "precondition: the guard evaluated"
         engine.config["fan_mode"] = "hvac_fan"
         engine.hass.states.get.return_value.attributes["fan_modes"] = ["auto", "on"]
-        engine._fan_active = True
+        engine.fan_owner.active = True
         asyncio.run(engine._apply_ode_ceiling_guard_decision(classification, curve, decision))
 
 
@@ -116,7 +118,7 @@ def test_observe_only_dry_run_fan_stop_keeps_the_session():
     assert engine.hass.services.async_call.call_args_list == [], "observe-only sent a command"
     assert _escalation_rows(events) == []
     assert engine._natural_vent_active is True, "the session was ended on paper while its blower keeps running"
-    assert engine._fan_active is True
+    assert engine.fan_owner.active is True
 
 
 def test_control_automation_on_blower_stop_ends_the_session():

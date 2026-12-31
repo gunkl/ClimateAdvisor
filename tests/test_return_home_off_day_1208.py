@@ -184,8 +184,8 @@ def test_whole_house_fan_session_is_not_overwritten_on_arrival(day):
     _run_at(engine, engine.handle_occupancy_away)
     engine._clock.advance(hours=4)
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
+    engine.fan_owner.active = True
+    engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session is live
     engine._test_state.state = "off"
     mark = len(engine.hass.services.async_call.call_args_list)
     _run_at(engine, engine.handle_occupancy_home)
@@ -273,11 +273,11 @@ def test_economizer_off_restores_comfort_when_the_day_is_reclassified(day):
     """Mirror 3 (economizer-off): a hot day's economizer ends; the day may now be warm/mild (label "off")."""
     expected_mode, expected_temp, _ = _COMFORT[day]
     engine = _engine_for(day, FAN_MODE_HVAC)
-    engine._economizer_active = True
-    engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+    engine.window_cooling.running = True
+    engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
     engine._test_state.state = "off"
     mark = len(engine.hass.services.async_call.call_args_list)
-    _run_at(engine, lambda: engine._deactivate_economizer(60.0))
+    _run_at(engine, lambda: engine.window_cooling.end(60.0))
     assert _setpoints(engine, mark) == [(expected_mode, expected_temp)]
 
 
@@ -289,10 +289,10 @@ def _ventilating(day: str, *, sensor_open: bool):
     engine._sensor_check_callback = lambda: sensor_open
     engine._sensor_debounce_pending_callback = lambda: False
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = engine._clock.now - timedelta(minutes=20)
-    engine._pre_fan_hvac_mode = expected_mode
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = engine._clock.now - timedelta(minutes=20)
+    engine.fan_owner.pre_fan_hvac_mode = expected_mode
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
     engine._test_state.state = "off"
     return engine
 
@@ -432,7 +432,7 @@ def test_whole_house_fan_comfort_floor_exit_writes_one_mode_on_off_days(day):
     engine = _make_nat_vent_engine(indoor_temp=70.0)
     engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
     engine.config[CONF_FAN_ENTITY] = "fan.whf"
-    engine._pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
+    engine.fan_owner.pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
     c = _classification(day)
     for attr in ("window_opportunity_morning", "window_opportunity_evening"):
         setattr(c, attr, False)

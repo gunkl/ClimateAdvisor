@@ -19,8 +19,8 @@ from tests.test_whf_safety_enforcer import _engine, _fan_off, _run, clock  # noq
 
 
 def _occupant_pressed_the_fan_on(engine) -> None:
-    engine._fan_override_active = True
-    engine._fan_override_time = engine._whf_press_time = "2026-10-30T21:32:00+00:00"
+    engine.fan_owner.override_active = True
+    engine.fan_owner.override_time = engine.fan_owner.whf_press_time = "2026-10-30T21:32:00+00:00"
     assert engine._start_grace_period_action("manual", trigger="fan_manual_override")
     engine._grace_active = True  # the FSM flag-set runs in the coordinator; same convention as the #1204 tests
     engine._grace_protects_override = True
@@ -36,7 +36,7 @@ class TestSealedStopPushesTheCards:
 
         assert len(_fan_off(engine)) == 1
         assert engine._grace_active is False, "the occupant's fan grace outlived the safety stop"
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         push.assert_called()
 
     def test_the_cards_are_pushed_only_once_the_ending_is_complete(self, clock):  # noqa: F811
@@ -44,16 +44,18 @@ class TestSealedStopPushesTheCards:
         engine, _ = _engine()
         _occupant_pressed_the_fan_on(engine)
         seen: list[tuple[bool, bool]] = []
-        engine._push_card_status_callback = lambda: seen.append((engine._grace_active, engine._fan_override_active))
+        engine._push_card_status_callback = lambda: seen.append(
+            (engine._grace_active, engine.fan_owner.override_active)
+        )
 
-        engine._end_fan_override_and_grace(reason="whf_safety_stop")
+        engine.fan_owner.end_fan_override_and_grace(reason="whf_safety_stop")
 
         assert seen and all(s == (False, False) for s in seen), seen
 
     def test_nothing_running_no_push(self, clock):  # noqa: F811
         engine, _ = _engine()
         engine._push_card_status_callback = push = MagicMock()
-        engine._end_fan_override_and_grace(reason="whf_safety_stop")
+        engine.fan_owner.end_fan_override_and_grace(reason="whf_safety_stop")
         push.assert_not_called()
 
     def test_leaving_home_ending_a_grace_pushes_the_cards(self, clock):  # noqa: F811
@@ -76,14 +78,14 @@ class TestSealedStopOfAFanThatAlreadyReadsOff:
         _occupant_pressed_the_fan_on(engine)
         engine._push_card_status_callback = push = MagicMock()
         # The snapshot saw the fan on (sealed decision: stop) but the physical read is already off by the command.
-        engine._get_fan_physical_state_callback = lambda: False
+        engine.fan_owner.physical_state = lambda: False
 
         assert _run(engine, "settle") is FanCommandResult.ALREADY_IN_STATE
 
         assert not _fan_off(engine), "nothing to command: the fan already reads off"
         assert engine._grace_active is False, "the grace ran on for the rest of the timer over a fan that was off"
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         push.assert_called()
-        assert not getattr(engine, "_whf_safety_stop_times", []), (
+        assert not getattr(engine.whf_safety, "_whf_safety_stop_times", []), (
             "no command went out: not a stop for the oscillation alert"
         )

@@ -323,7 +323,7 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.hass = hass
     coord.config = {"climate_entity": "climate.test", "learning_enabled": True, **(cfg if cfg is not None else _cfg())}
     ae = MagicMock()
-    ae._fan_active = False
+    ae.fan_owner.active = False
     ae._natural_vent_active = False
     coord.automation_engine = ae
     coord.learning = MagicMock()

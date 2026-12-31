@@ -254,14 +254,14 @@ class DebugLive(ZonePart):
             if self.host.entity_values
             else None,
             # Fan state (Issue #37)
-            "fan_active": ae._fan_active,
-            "fan_on_since": ae._fan_on_since,
-            "fan_runtime_minutes": ae._get_fan_runtime_minutes(),
+            "fan_active": ae.fan_owner.active,
+            "fan_on_since": ae.fan_owner.on_since,
+            "fan_runtime_minutes": ae.fan_owner.get_fan_runtime_minutes(),
             # Issue #912: thermostat fan_only runtime — physically distinct from the
             # WHF automation runtime above and from true heat/cool hvac_runtime_minutes.
             "thermostat_fan_only_runtime_minutes": self.host.day_record.thermostat_fan_only_runtime_today(),
-            "fan_override_active": ae._fan_override_active,
-            "fan_override_time": ae._fan_override_time,
+            "fan_override_active": ae.fan_owner.override_active,
+            "fan_override_time": ae.fan_owner.override_time,
             "fan_remote_timer_hours": _fan_remote_fields["fan_remote_timer_hours"],
             "fan_remote_timer_ends": _fan_remote_fields["fan_remote_timer_ends"],
             "fan_remote_speed": _fan_remote_fields["fan_remote_speed"],
@@ -276,8 +276,8 @@ class DebugLive(ZonePart):
             "comfort_family_last_switch": (
                 dict(last_comfort_switch) if (last_comfort_switch := ae.heat_or_cool.last_comfort_switch) else None
             ),
-            "economizer_active": ae.economizer_session_active,
-            "economizer_phase": ae._economizer_phase,
+            "economizer_active": ae.window_cooling.session_active,
+            "economizer_phase": ae.window_cooling.phase,
             "resumed_from_pause": ae._resumed_from_pause,
             "occupancy_away_timer_pending": self.host.away_delay_running,
             "unit": unit,
@@ -339,7 +339,7 @@ class DebugLive(ZonePart):
             "nat_vent_target": _nat_vent_band["nat_vent_target"],
             "nat_vent_on_threshold": _nat_vent_band["nat_vent_on_threshold"],
             "nat_vent_off_threshold": _nat_vent_band["nat_vent_off_threshold"],
-            "nat_vent_cycling_paused": ae._natural_vent_active and not ae._fan_active,
+            "nat_vent_cycling_paused": ae._natural_vent_active and not ae.fan_owner.active,
         }
 
     @staticmethod

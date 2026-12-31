@@ -50,11 +50,11 @@ _DECISION_METHODS = [
     "apply_classification",
     "check_natural_vent_conditions",
     "fan_thermostat_check",
-    "check_window_cooling_opportunity",
+    "window_cooling.check",
     "_re_pause_for_open_sensor",
     "handle_door_window_open",
     "handle_all_doors_windows_closed",
-    "reconcile_fan_on_startup",
+    "fan_owner.reconcile",
     "handle_bedtime",
     "handle_morning_wakeup",
     "handle_occupancy_home",
@@ -64,14 +64,14 @@ _DECISION_METHODS = [
     "_apply_nat_vent_hvac_state",
     "_exit_nat_vent",
     "handle_pre_cool",
-    "_reconcile_fan_physical_drift",
+    "fan_owner._reconcile_physical_drift",
 ]
 _CONTROL_PRIMITIVES = [
     "_set_hvac_mode",
     "_set_temperature",
     "_set_temperature_for_mode",
-    "_activate_fan",
-    "_deactivate_fan",
+    "fan_owner.activate",
+    "fan_owner.deactivate",
 ]
 
 
@@ -129,7 +129,9 @@ def _instrumented(recorder: _Recorder):
 
     patches = []
     for method in _DECISION_METHODS + _CONTROL_PRIMITIVES:
-        original = getattr(AutomationEngine, method, None)
+        slot, _, name = method.rpartition(".")  # "fan_owner.reconcile": a part of the engine
+        owner = getattr(AutomationEngine, slot)._cls if slot else AutomationEngine
+        original = getattr(owner, name, None)
         if original is None:
             continue
 
@@ -142,7 +144,7 @@ def _instrumented(recorder: _Recorder):
 
                 return _wrapper
 
-            patches.append(patch.object(AutomationEngine, method, _make_async(original, method)))
+            patches.append(patch.object(owner, name, _make_async(original, method)))
         else:
 
             def _make_sync(orig: Any, mname: str):
@@ -152,7 +154,7 @@ def _instrumented(recorder: _Recorder):
 
                 return _wrapper
 
-            patches.append(patch.object(AutomationEngine, method, _make_sync(original, method)))
+            patches.append(patch.object(owner, name, _make_sync(original, method)))
 
     with contextlib.ExitStack() as stack:
         for p in patches:

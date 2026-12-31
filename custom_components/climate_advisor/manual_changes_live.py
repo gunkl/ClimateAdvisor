@@ -180,7 +180,7 @@ class ManualChangesLive(ZonePart):
         ae = self.host.engine
         return bool(
             ae._hvac_command_pending
-            or ae._fan_command_pending
+            or ae.fan_owner.command_pending
             or ae._temp_command_pending
             or self.is_recent_hvac_command()
         )
@@ -209,7 +209,7 @@ class ManualChangesLive(ZonePart):
         ):
             _any_command_pending = (
                 self.host.engine._hvac_command_pending
-                or self.host.engine._fan_command_pending
+                or self.host.engine.fan_owner.command_pending
                 or self.host.engine._temp_command_pending
             )
             if change.is_expected_confirmation:
@@ -239,7 +239,7 @@ class ManualChangesLive(ZonePart):
                     "Skipping pause-override detection: HVAC mode change was automation-initiated "
                     "(hvac_pending=%s, fan_pending=%s, temp_pending=%s, recent_command=%s)",
                     self.host.engine._hvac_command_pending,
-                    self.host.engine._fan_command_pending,
+                    self.host.engine.fan_owner.command_pending,
                     self.host.engine._temp_command_pending,
                     self.is_recent_hvac_command(threshold_seconds=3.0),
                 )
@@ -538,7 +538,7 @@ class ManualChangesLive(ZonePart):
         # does not stop the fan, does not resume heat/cool (that would heat an open window) and is not a manual
         # override at all -- only a mode change or turning the fan off ends the session. ``is True`` keeps
         # MagicMock-stubbed engines inert.
-        ignored_for_whf = setpoint_candidate and self.host.engine._whf_owns_hvac() is True
+        ignored_for_whf = setpoint_candidate and self.host.engine.fan_owner.owns_hvac() is True
         if ignored_for_whf:
             _LOGGER.info(
                 "Setpoint change ignored: whole-house fan owns HVAC, not a manual override "
@@ -824,7 +824,7 @@ class ManualChangesLive(ZonePart):
             # exactly what `fan_turned_off` (computed above) identifies. Only an
             # ON-direction re-detection while already overridden is the redundant case this
             # guard exists to skip.
-            and (not self.host.engine._fan_override_active or fan_turned_off)
+            and (not self.host.engine.fan_owner.override_active or fan_turned_off)
             # a mode change in the same event that confirms CA's own command: its fan_mode may come with it
             and not (change.is_expected_confirmation and old_state.state != new_state.state)
             and not setpoint_override
@@ -850,7 +850,7 @@ class ManualChangesLive(ZonePart):
         self, change: ThermostatChange, old_fan_mode: Any, new_fan_mode: Any, *, fan_turned_off: bool
     ) -> None:
         """Hand the occupant's fan choice to the engine."""
-        _fan_ct = self.host.engine._fan_command_time
+        _fan_ct = self.host.engine.fan_owner.command_time
         try:
             _fan_cmd_age = f"{seconds_since(_fan_ct, now=dt_util.now()):.0f}s ago" if _fan_ct is not None else "None"
         except TypeError, AttributeError:
@@ -871,19 +871,19 @@ class ManualChangesLive(ZonePart):
             _hvac_cmd_age,
             change.is_expected_confirmation,
         )
-        # Issue #359 Fix B: direction-aware dispatch — fan-off routes to on_fan_turned_off()
-        # (clears fan state, gates nat-vent re-activation) instead of handle_fan_manual_override()
+        # Issue #359 Fix B: direction-aware dispatch — fan-off routes to fan_owner.on_fan_turned_off()
+        # (clears fan state, gates nat-vent re-activation) instead of fan_owner.handle_fan_manual_override()
         # (which sets the "user turned fan ON" override flag).
         if fan_turned_off:
             self.host.decide_sync(
-                self.host.engine.on_fan_turned_off,
+                self.host.engine.fan_owner.on_fan_turned_off,
                 fan_before=str(old_fan_mode),
                 fan_after=str(new_fan_mode),
                 hvac_fan=True,
             )
         else:
             self.host.decide_sync(
-                self.host.engine.handle_fan_manual_override,
+                self.host.engine.fan_owner.handle_fan_manual_override,
                 fan_before=str(old_fan_mode),
                 fan_after=str(new_fan_mode),
                 hvac_fan=True,
@@ -1019,7 +1019,7 @@ class ManualChangesLive(ZonePart):
             grace_active=bool(ae._grace_active),
             grace_protects_override=bool(getattr(ae, "_grace_protects_override", False)),
             manual_override_active=bool(ae._manual_override_active),
-            fan_override_active=bool(ae._fan_override_active),
+            fan_override_active=bool(ae.fan_owner.override_active),
             override_confirm_pending=bool(ae._override_confirm_pending),
         ):
             return

@@ -250,7 +250,7 @@ def _coord(states: dict, **cfg):
     coord._async_save_state = AsyncMock()
     ae = MagicMock()
     ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     ae._manual_override_active = False
     ae._grace_active = False
     coord.automation_engine = ae

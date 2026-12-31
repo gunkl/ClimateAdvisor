@@ -35,69 +35,73 @@ def _fan_calls(engine) -> list[dict]:
 
 def test_trial_minutes_of_the_last_hour_are_credited():
     engine = _engine()
-    assert engine.blower_trial_credit_s(NOW) == 0.0
-    engine.note_blower_trial_run(NOW, NOW)  # nothing ran
-    engine.note_blower_trial_run(NOW - timedelta(minutes=70), NOW - timedelta(minutes=55))  # 5 min inside the hour
-    engine.note_blower_trial_run(NOW - timedelta(minutes=20), NOW - timedelta(minutes=5))  # 15 min
-    assert engine.blower_trial_credit_s(NOW) == 20 * 60
+    assert engine.fan_owner.blower_trial_credit_s(NOW) == 0.0
+    engine.fan_owner.note_blower_trial_run(NOW, NOW)  # nothing ran
+    engine.fan_owner.note_blower_trial_run(
+        NOW - timedelta(minutes=70), NOW - timedelta(minutes=55)
+    )  # 5 min inside the hour
+    engine.fan_owner.note_blower_trial_run(NOW - timedelta(minutes=20), NOW - timedelta(minutes=5))  # 15 min
+    assert engine.fan_owner.blower_trial_credit_s(NOW) == 20 * 60
     for i in range(20):
-        engine.note_blower_trial_run(NOW - timedelta(days=2, minutes=i + 1), NOW - timedelta(days=2, minutes=i))
-    assert len(engine._blower_trial_spans) == 12
+        engine.fan_owner.note_blower_trial_run(
+            NOW - timedelta(days=2, minutes=i + 1), NOW - timedelta(days=2, minutes=i)
+        )
+    assert len(engine.fan_owner._blower_trial_spans) == 12
 
 
 def test_the_test_blower_is_climate_advisors_own_only_where_the_blower_is_the_fan():
     engine = _engine()
-    assert engine._ca_circulation_owns_blower() is False
-    engine.set_blower_trial_state(running=True)
-    assert engine._ca_circulation_owns_blower() is True
-    engine.set_blower_trial_state(running=False)
-    assert engine._ca_circulation_owns_blower() is False
+    assert engine.fan_owner.ca_circulation_owns_blower() is False
+    engine.fan_owner.set_blower_trial_state(running=True)
+    assert engine.fan_owner.ca_circulation_owns_blower() is True
+    engine.fan_owner.set_blower_trial_state(running=False)
+    assert engine.fan_owner.ca_circulation_owns_blower() is False
     other = _engine(FAN_MODE_DISABLED)
-    other.set_blower_trial_state(running=True)
-    assert other._ca_circulation_owns_blower() is False
+    other.fan_owner.set_blower_trial_state(running=True)
+    assert other.fan_owner.ca_circulation_owns_blower() is False
 
 
 def test_command_turns_the_blower_on_and_back_to_auto():
     engine = _engine()
     with patch(_NOW_PATH, return_value=NOW):
-        assert asyncio.run(engine.command_blower_trial("climate.thermostat", True)) is True
-        assert asyncio.run(engine.command_blower_trial("climate.thermostat", False)) is True
+        assert asyncio.run(engine.fan_owner.command_blower_trial("climate.thermostat", True)) is True
+        assert asyncio.run(engine.fan_owner.command_blower_trial("climate.thermostat", False)) is True
     assert [c["fan_mode"] for c in _fan_calls(engine)] == ["on", "auto"]
-    assert engine._fan_command_time == NOW  # the echo is Climate Advisor's own
+    assert engine.fan_owner.command_time == NOW  # the echo is Climate Advisor's own
 
 
 def test_command_refused_in_observe_only_or_without_usable_fan_modes(caplog):
     caplog.set_level("INFO")
     engine = _engine()
     engine.dry_run = True
-    assert asyncio.run(engine.command_blower_trial("climate.thermostat", True)) is False
+    assert asyncio.run(engine.fan_owner.command_blower_trial("climate.thermostat", True)) is False
     assert "[DRY RUN] Would set the blower" in caplog.text
     engine = _engine()
     only_on = MagicMock()
     only_on.attributes = {"fan_modes": ["on"]}
     engine.hass.states.get.return_value = only_on
-    assert asyncio.run(engine.command_blower_trial("climate.thermostat", True)) is False
+    assert asyncio.run(engine.fan_owner.command_blower_trial("climate.thermostat", True)) is False
     engine.hass.states.get.return_value = None
-    assert asyncio.run(engine.command_blower_trial("climate.thermostat", False)) is False
+    assert asyncio.run(engine.fan_owner.command_blower_trial("climate.thermostat", False)) is False
     assert _fan_calls(engine) == []
 
 
 def test_min_runtime_waits_while_a_test_runs():
     engine = _engine()
-    engine.set_blower_trial_state(running=True)
+    engine.fan_owner.set_blower_trial_state(running=True)
     with patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-        asyncio.run(engine._fan_cycle_on())
+        asyncio.run(engine.fan_owner._cycle_on())
     engine.hass.services.async_call.assert_not_called()
-    assert engine._fan_min_runtime_active is False
+    assert engine.fan_owner.min_runtime_active is False
     assert [c.args[1] for c in later.call_args_list] == [300]
 
 
 def test_min_runtime_skipped_when_tests_already_ran_long_enough(caplog):
     caplog.set_level("INFO")
     engine = _engine()
-    engine.note_blower_trial_run(NOW - timedelta(minutes=30), NOW - timedelta(minutes=15))
+    engine.fan_owner.note_blower_trial_run(NOW - timedelta(minutes=30), NOW - timedelta(minutes=15))
     with patch(_NOW_PATH, return_value=NOW), patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-        asyncio.run(engine._fan_cycle_on())
+        asyncio.run(engine.fan_owner._cycle_on())
         engine.hass.services.async_call.assert_not_called()
         assert [c.args[1] for c in later.call_args_list] == [3600.0]
         # the retry callback starts the next check
@@ -111,11 +115,11 @@ def test_min_runtime_skipped_when_tests_already_ran_long_enough(caplog):
 def test_min_runtime_shortened_by_test_minutes(caplog):
     caplog.set_level("INFO")
     engine = _engine(minutes=20)
-    engine.note_blower_trial_run(NOW - timedelta(minutes=30), NOW - timedelta(minutes=20))  # 10 of 20 minutes
+    engine.fan_owner.note_blower_trial_run(NOW - timedelta(minutes=30), NOW - timedelta(minutes=20))  # 10 of 20 minutes
     with patch(_NOW_PATH, return_value=NOW), patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-        asyncio.run(engine._fan_cycle_on())
+        asyncio.run(engine.fan_owner._cycle_on())
     engine.hass.services.async_call.assert_called()
-    assert engine._fan_min_runtime_active is True
+    assert engine.fan_owner.min_runtime_active is True
     delays = [c.args[1] for c in later.call_args_list]
     assert 600 in delays and 1200 not in delays
     assert "shortened by blower tests" in caplog.text
@@ -123,8 +127,8 @@ def test_min_runtime_shortened_by_test_minutes(caplog):
 
 def test_min_runtime_never_shorter_than_the_toggle_floor():
     engine = _engine(minutes=10)
-    engine.note_blower_trial_run(NOW - timedelta(minutes=12), NOW - timedelta(minutes=4))  # 8 of 10 minutes
+    engine.fan_owner.note_blower_trial_run(NOW - timedelta(minutes=12), NOW - timedelta(minutes=4))  # 8 of 10 minutes
     with patch(_NOW_PATH, return_value=NOW), patch(_PATCH_CALL_LATER, return_value=MagicMock()) as later:
-        asyncio.run(engine._fan_cycle_on())
+        asyncio.run(engine.fan_owner._cycle_on())
     delays = [c.args[1] for c in later.call_args_list]
     assert 300.0 in delays and 600 not in delays

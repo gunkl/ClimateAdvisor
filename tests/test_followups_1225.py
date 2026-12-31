@@ -38,7 +38,7 @@ class TestQuietPauseOnlyWhenTheFanCanStart:
 
     def test_fan_off_hold_keeps_the_pause_loud(self):
         engine = _blower_engine(mode="cool")
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         notify = _notes(engine)
         _at(lambda: engine._sync_paused_by_door_with_live_sensors())
         assert engine._paused_by_door is True

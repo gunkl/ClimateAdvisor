@@ -355,8 +355,8 @@ def test_observe_only_keeps_the_session_when_the_occupant_sets_heat(monkeypatch)
 def test_a_timed_fan_press_is_not_cut_short(monkeypatch):
     house = House(monkeypatch)
     house.ventilating()
-    house.engine._fan_override_active = True
-    house.engine._fan_remote_timer_hours = 4
+    house.engine.fan_owner.override_active = True
+    house.engine.fan_owner.remote_timer_hours = 4
     house.weather(indoor=66.0, outdoor=80.0)
     house.fan_check()
     assert house.sent == [] and house.events == []
@@ -461,7 +461,7 @@ def test_a_night_start_the_fan_could_not_make_is_not_recorded(monkeypatch, why):
 def test_a_night_start_takes_over_a_fan_that_already_runs(monkeypatch):
     house = House(monkeypatch)
     _cool_night(house)
-    house.engine._fan_active = True
+    house.engine.fan_owner.active = True
     house.states[FAN].state = "on"
     house.check()
     assert house.sent == []
@@ -541,7 +541,7 @@ def test_a_window_pause_is_announced_unless_the_fan_takes_over(monkeypatch, read
 def test_a_whole_house_fan_cycle_stops_at_the_comfort_floor(monkeypatch):
     house = House(monkeypatch)
     house.weather(indoor=68.0, outdoor=60.0)
-    house.engine._fan_active = True
+    house.engine.fan_owner.active = True
     house.states[FAN].state = "on"
     house.fan_check()
     assert house.sent == [FAN_OFF, HVAC_OFF]
@@ -556,8 +556,8 @@ def test_a_whole_house_fan_cycle_stops_at_the_comfort_floor(monkeypatch):
 @pytest.mark.parametrize("session", ["nat_vent", "none"])
 def test_an_unreadable_indoor_temperature_never_stops_the_occupants_fan(monkeypatch, session):
     house = House(monkeypatch)
-    house.engine._fan_active = True
-    house.engine._fan_override_active = True
+    house.engine.fan_owner.active = True
+    house.engine.fan_owner.override_active = True
     house.engine._natural_vent_active = session == "nat_vent"
     for _ in range(9):
         house.run(house.engine.indoor_blind_check(None))
@@ -565,7 +565,7 @@ def test_an_unreadable_indoor_temperature_never_stops_the_occupants_fan(monkeypa
     (row,) = house.payloads("fan_blind_started")
     assert (row["session"], row["will_stop"], row["stop_at"]) == ("override", False, None)
     assert house.sent == []
-    house.engine._fan_active = house.engine._natural_vent_active = False
+    house.engine.fan_owner.active = house.engine._natural_vent_active = False
     assert house.engine.indoor_blind_info is None, "nothing runs, so there is nothing to show"
 
 

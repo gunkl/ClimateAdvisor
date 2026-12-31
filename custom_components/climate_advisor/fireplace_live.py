@@ -3,8 +3,8 @@
 One ``FireplaceSession`` per zone (``fireplace.py`` holds the rules; this is the live side). While the signal is on:
 heating holds at the Away range when the zone's heat-hold option is on (Issue #1892, off by default; the engine's band,
 ``_fireplace_band``, which widens the ceiling either way), cooling and the fans are locked out (zone capability and
-``_activate_fan``), the blower may circulate the fire's heat (forced air with a room sensor), learning is masked until
-the tail ends, and the heat notices run. Climate Advisor never turns a fireplace on.
+``fan_owner.activate``), the blower may circulate the fire's heat (forced air with a room sensor), learning is masked
+until the tail ends, and the heat notices run. Climate Advisor never turns a fireplace on.
 """
 
 from __future__ import annotations
@@ -596,7 +596,7 @@ class FireplaceLive(ZonePart):
 
     async def _started(self, now: datetime) -> None:
         self._push_engine()
-        stopped = bool(await self.host.decide(self.host.engine.stop_fan_for_fireplace))
+        stopped = bool(await self.host.decide(self.host.engine.fan_owner.stop_for_fireplace))
         self.host.close_learning_windows("fireplace on")
         self.host.add_chart_row()
         self.host.emit_event(

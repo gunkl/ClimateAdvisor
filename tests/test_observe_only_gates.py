@@ -31,6 +31,7 @@ from tools.sim_harness.ha_stubs import install_ha_stubs
 install_ha_stubs()
 
 AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
+FAN_OWNER_LOGGER = "custom_components.climate_advisor.fan_owner"
 
 
 def _make_engine(extra_config: dict | None = None) -> AutomationEngine:
@@ -103,15 +104,15 @@ def test_orphan_release_in_observe_only_sends_nothing_and_clears_the_pending_rel
     ae = co.automation_engine
     with sch.installed():
         ae.restore_state({"fan_active": True, "fan_on_since": sch.now().isoformat()})
-        assert ae._release_orphan_fan_pending is True
+        assert ae.fan_owner.release_orphan_fan_pending is True
         ae.dry_run = True
         fh.action_log.clear()
-        with caplog.at_level(logging.INFO, logger=AUTOMATION_LOGGER):
+        with caplog.at_level(logging.INFO, logger=FAN_OWNER_LOGGER):
             run_coro(co._do_startup_coalesce())
             sch.advance_to(sch.now())
     fan_calls = [a for a in fh.action_log if a["domain"] == "climate" and a["service"] == "set_fan_mode"]
     assert fan_calls == [], "observe-only must not turn the occupant's thermostat fan off"
-    assert ae._release_orphan_fan_pending is False, "skip-and-clear (D1): the release is dropped, not deferred"
+    assert ae.fan_owner.release_orphan_fan_pending is False, "skip-and-clear (D1): the release is dropped, not deferred"
     rel = [e[1] for e in ev if e[0] == "fan_orphan_released"]
     assert len(rel) == 1
     assert rel[0]["dry_run"] is True
@@ -265,20 +266,20 @@ def test_drift_off_command_in_observe_only_sends_no_turn_off():
     control.state = "on"
     control.attributes = {"fan_mode": "auto", "hvac_action": ""}
     engine.hass.states.get = MagicMock(return_value=control)
-    engine._get_fan_physical_state_callback = MagicMock(return_value=False)
-    engine._is_recent_fan_command_callback = MagicMock(return_value=False)
-    engine._clear_fan_flags_and_start_grace = MagicMock()
+    engine.fan_owner.physical_state = MagicMock(return_value=False)
+    engine.fan_owner.recent_command = MagicMock(return_value=False)
+    engine.fan_owner._clear_fan_flags_and_start_grace = MagicMock()
     engine._sensor_check_callback = MagicMock(return_value=True)
     coros: list = []
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: coros.append(coro))
     engine.dry_run = True
-    engine._fan_active = True
-    engine._reconcile_fan_physical_drift()
-    engine._reconcile_fan_physical_drift()
+    engine.fan_owner.active = True
+    engine.fan_owner._reconcile_physical_drift()
+    engine.fan_owner._reconcile_physical_drift()
     assert coros, "the drift off-command task must still be reached (else this test is vacuous)"
     for coro in coros:
         asyncio.run(coro)
     fan_calls = [c for c in engine.hass.services.async_call.call_args_list if c.args[:2] == ("fan", "turn_off")]
     assert fan_calls == []
     assert engine._recent_fan_command_context_ids == [], "no context recorded for a command never sent"
-    assert engine._fan_command_pending is False
+    assert engine.fan_owner.command_pending is False

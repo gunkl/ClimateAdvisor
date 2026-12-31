@@ -127,7 +127,7 @@ async def test_nat_vent_waits_for_the_startup_window(make_house, fan) -> None:
 async def test_window_cooling_waits_for_the_startup_window(make_house, fan) -> None:
     house, mark = await _restart_into_cool_air(make_house, fan, _HOT_EVENING, _HOT_COOL_AIR)
     assert not _ca_starts(house, mark), "#670: a regular cycle started window cooling inside the start-up window"
-    assert not house.coordinator.automation_engine._economizer_active
+    assert not house.coordinator.automation_engine.window_cooling.running
 
     await house.advance(seconds=STARTUP_WINDOW_S)
     assert not house.coordinator._startup_coalesce_active

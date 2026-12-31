@@ -615,7 +615,7 @@ class TestRestoreWritesModeOnce:
         engine = _make_engine(indoor=66.0, mode="off")
         engine._current_classification = _classification("hot", "cool")
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0)):
-            _run(engine._deactivate_economizer(70.0))
+            _run(engine.window_cooling.end(70.0))
         assert _set_hvac_mode_calls(engine) == ["heat"]
         assert set(_mode_writes(engine)) == {"heat"}
 
@@ -623,7 +623,7 @@ class TestRestoreWritesModeOnce:
         engine = _make_engine(indoor=75.0, mode="off")
         engine._current_classification = _classification("hot", "cool")
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0)):
-            _run(engine._deactivate_economizer(70.0))
+            _run(engine.window_cooling.end(70.0))
         assert _set_hvac_mode_calls(engine) == ["cool"]
         assert set(_mode_writes(engine)) == {"cool"}
         assert _mode(engine) == "cool"

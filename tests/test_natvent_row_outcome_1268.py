@@ -34,14 +34,14 @@ def _ventilating(day: str, fan: str, *, sensor_open: bool):
     engine = _engine_for(day, fan)
     engine._clock.advance(hours=1)
     if fan == FAN_MODE_WHOLE_HOUSE:
-        engine._pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
+        engine.fan_owner.pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
     engine._last_outdoor_temp = 60.0
     engine._sensor_check_callback = lambda: sensor_open
     engine._sensor_debounce_pending_callback = lambda: False
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = engine._clock.now - timedelta(minutes=20)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = engine._clock.now - timedelta(minutes=20)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
     engine._nat_vent_exit_candidate_reason = NatVentExitReason.COMFORT_FLOOR
     engine._nat_vent_exit_candidate_since = engine._clock.now - timedelta(hours=1)  # already sustained
     engine._test_state.state = "off"
@@ -161,7 +161,7 @@ def test_slow_loop_occupant_change_kept_is_reported_held(fan):
 @pytest.mark.parametrize("fan", _FANS)
 def test_deferred_fan_off_reports_pending_then_the_retry_reports_the_restore(fan, sensor_open):
     engine = _ventilating("mild", fan, sensor_open=sensor_open)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
     _run_at(engine, lambda: _ENTRY["fan_thermostat_check"](engine))
     assert engine._natural_vent_active is True, "precondition: the fan-off was deferred, the session kept"
     (row,) = _floor_rows(engine)
@@ -182,7 +182,7 @@ def test_deferred_fan_off_reports_pending_then_the_retry_reports_the_restore(fan
 def test_deferred_closed_exit_retry_payload_reports_the_real_restore():
     """The scheduled closed-window retry re-enters with the caller's payload: the stale 'pending' is not reused."""
     engine = _ventilating("mild", FAN_MODE_HVAC, sensor_open=False)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
     payload = {"indoor_temp": _INDOOR, "comfort_heat": 68.0}
     _run_at(
         engine,
@@ -298,7 +298,7 @@ def test_blower_hold_leaves_a_protected_occupant_change_and_says_so():
 
 def test_whf_start_without_ownership_reports_fan_not_started():
     engine = _ventilating("warm", FAN_MODE_WHOLE_HOUSE, sensor_open=True)
-    engine._pre_fan_hvac_mode = None  # the fan session took no ownership (e.g. observe-only, #1293)
+    engine.fan_owner.pre_fan_hvac_mode = None  # the fan session took no ownership (e.g. observe-only, #1293)
     hold = _run_at(engine, engine._apply_nat_vent_hvac_state)
     assert hold.held_reason == "fan_not_started"
 

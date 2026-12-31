@@ -68,7 +68,7 @@ def _coordinator(states: dict, unit: str = "fahrenheit", forecast: list | None =
     ae._active_tou_av_window.return_value = TouAvWindow()
     ae._manual_override_active = False
     ae._override_confirm_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     ae._pre_condition_achieved = False
     ae.is_paused_by_door = False
     coord.automation_engine = ae

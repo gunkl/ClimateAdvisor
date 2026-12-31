@@ -97,7 +97,7 @@ def test_a_setpoint_the_thermostat_restores_with_its_fan_off_is_sent_again() -> 
     coord = _coord()
     engine = coord.automation_engine
     engine._last_commanded_hvac_mode = engine._last_commanded_hvac_time = None
-    engine._temp_command_pending = engine._hvac_command_pending = engine._fan_command_pending = False
+    engine._temp_command_pending = engine._hvac_command_pending = engine.fan_owner.command_pending = False
     sent = coord._async_reassert_setpoint_after_fan_off = MagicMock(return_value=MagicMock())
     old, new = _state("cool", temperature=74), _state("cool", temperature=72)
     change = ThermostatChange(SimpleNamespace(context=None), old, new, None, None, False, False)

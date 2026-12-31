@@ -1027,7 +1027,7 @@ def _dispatch_event(
         _feed_outdoor_temp(engine, coordinator, outdoor_temp)
         windows_open = bool(event.get("windows_open", False))
         hour = int(event.get("hour", -1))
-        run_coro(engine.check_window_cooling_opportunity(outdoor_temp, indoor_temp, windows_open, hour))
+        run_coro(engine.window_cooling.check(outdoor_temp, indoor_temp, windows_open, hour))
 
     elif etype == "reconcile_fan_on_startup":
         # Step-1 blind-spot closure: no golden previously exercised this real, public
@@ -1048,7 +1048,7 @@ def _dispatch_event(
         if indoor_f is not None:
             _inject_indoor_temp(fake_hass, climate_entity, float(indoor_f))
         run_coro(
-            engine.reconcile_fan_on_startup(
+            engine.fan_owner.reconcile(
                 indoor=engine._get_indoor_temp_f(),
                 outdoor=engine._last_outdoor_temp,
                 thermostat_fan_running=bool(event.get("thermostat_fan_running", False)),
@@ -1097,7 +1097,7 @@ def _dispatch_event(
                 _tick_hvac_action = str(_cs_tick.attributes.get("hvac_action", "")).lower() if _cs_tick else ""
                 if _tick_hvac_action not in ("heating", "cooling"):
                     run_coro(
-                        coordinator.automation_engine.reconcile_fan_on_startup(
+                        coordinator.automation_engine.fan_owner.reconcile(
                             indoor=coordinator.readings.indoor_temp(),
                             outdoor=coordinator._last_outdoor_temp,
                             thermostat_fan_running=coordinator.fan.running_for_reconcile(
@@ -1179,7 +1179,7 @@ def _dispatch_event(
         # the fan (self._fan_active=True) WITHOUT a nat-vent session
         # (self._natural_vent_active stays False), the precondition needed to reach
         # Check 1's STOP_DEACTIVATE branch and Check 2's non-nat-vent floor stop.
-        run_coro(engine.start_min_fan_runtime_cycles())
+        run_coro(engine.fan_owner.start_min_runtime_cycles())
 
     elif etype == "nat_vent_temperature_check":
         # Bug 3 (Issue #321): Dispatch midpoint-cycling re-evaluation to the production engine.
@@ -1315,8 +1315,8 @@ def _dispatch_event(
         # restart production cannot produce: no second notice, so P9 reported a false miss (nightly 42838336649,
         # day 16007000162). Could it hide a real failure? No: a run with no notice at all is still a miss, and the
         # flags are __init__ defaults, which is exactly what production restarts with.
-        engine._whf_observe_notified = False
-        engine._whf_observe_rule2_notified = False
+        engine.whf_safety._whf_observe_notified = False
+        engine.whf_safety._whf_observe_rule2_notified = False
 
     elif etype == "automation_toggle":
         # Issue #1128 I3 (additive): the occupant flips the "automation" switch.  Coordinator mode
@@ -1502,7 +1502,7 @@ def _handle_temp_update(
     ):
         if engine._natural_vent_active:
             run_coro(engine.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
-        if engine._fan_active or engine._natural_vent_active:
+        if engine.fan_owner.active or engine._natural_vent_active:
             run_coro(
                 engine.fan_thermostat_check(
                     indoor=engine._get_indoor_temp_f(),

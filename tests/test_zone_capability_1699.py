@@ -1024,11 +1024,11 @@ def test_stranded_restore_records_the_mode_actually_written():
         {"cool_lockout_outdoor_temp": 60.8, "fan_mode": "whole_house_fan", "fan_entity": "fan.whf"}, state="off"
     )
     engine._current_classification = _classification("cold", "heat")
-    engine._pre_fan_hvac_mode = "cool"
-    engine._fan_active = False
+    engine.fan_owner.pre_fan_hvac_mode = "cool"
+    engine.fan_owner.active = False
     with scheduler.installed():
         engine.update_outdoor_temp(44.6)
-        asyncio.run(engine._deactivate_fan(reason="t", restore_hvac=True, release_suppression=True))
+        asyncio.run(engine.fan_owner.deactivate(reason="t", restore_hvac=True, release_suppression=True))
     rows = [p for et, p, _ in events if et == "stranded_hvac_suppression_restored"]
     assert rows and rows[-1]["restore_mode"] == "heat"
     assert "cool" not in [a["data"].get("hvac_mode") for a in _climate_calls(hass)]

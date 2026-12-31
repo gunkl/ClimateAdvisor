@@ -18,7 +18,7 @@ see that module's docstring for why, mirroring ``nat_vent_gate.py``'s own scope
 boundary relative to ``nat_vent_fsm.py``).
 
 Mirrors the exact eligibility/phase-selection logic in ``automation.py``'s
-``check_window_cooling_opportunity()`` (Issue #27, with the Issue #327/#429
+``window_cooling.check()`` (Issue #27, with the Issue #327/#429
 direction-guard consolidation) — this function exists to be differentially
 validated against that method, not to introduce new behavior. Reuses
 ``temperature.free_cooling_direction_ok()`` unchanged rather than re-deriving
@@ -41,7 +41,7 @@ class EconomizerGateInputs:
     """Every input the eligibility/phase gate may read — explicit, nothing hidden.
 
     Field-by-field correspondence to the real
-    ``check_window_cooling_opportunity()`` code:
+    ``window_cooling.check()`` code:
       outdoor                 -> outdoor_temp parameter
       indoor                  -> indoor_temp parameter
       comfort_cool             -> config "comfort_cool"
@@ -77,7 +77,7 @@ class EconomizerDecision:
 
 def decide_economizer_transition(inputs: EconomizerGateInputs) -> EconomizerDecision:
     """Pure reimplementation of the eligibility + phase-selection logic inside
-    ``check_window_cooling_opportunity()`` (the part reached once the caller has
+    ``window_cooling.check()`` (the part reached once the caller has
     already confirmed it's a hot day and natural ventilation is not active —
     those two short-circuits are session-level concerns handled by
     ``economizer_fsm.py``, not this gate).

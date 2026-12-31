@@ -1574,7 +1574,7 @@ class ChartLive(ZonePart):
         # known now, so the walk holds the current sealed state for every forecast hour; hours where the
         # walk plans a nat-vent/WHF session skip the guard inside walk_forward_regime() (the FSM's
         # WHF-archetype defer). One predicate, one ceiling -- the chart never disagrees with the guard.
-        _house_sealed = bool(_ae and _ae._whf_house_sealed_with_known_sensors())
+        _house_sealed = bool(_ae and _ae.whf_safety.house_sealed_with_known_sensors())
         _ceiling_threshold = _ae._ceiling_threshold(_comfort_cool_raw, house_sealed=_house_sealed) if _ae else None
         # Issue #1230 R6b: with a non-v3 primary the walk mirrors what the decisions read (the primary's path and
         # rates), so the chart's "effective target" never promises a guard escalation the house will not make.

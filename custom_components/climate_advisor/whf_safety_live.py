@@ -3,7 +3,7 @@
 This part reads the ground truth (the fan's physical state, the doors and windows, the thermostat, and when a person
 turned either of them on) and asks the engine for a check whenever one of them changes, and every 15 seconds while the
 fan runs. The rules are in ``whf_safety_decision``; the engine enforces them and sends the commands
-(``AutomationEngine.request_whf_safety_check``).
+(``automation_engine.whf_safety.request_check``).
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ class WhfSafetyLive(ZonePart):
         except Exception:
             _LOGGER.debug("WHF rule-2 overlap tracking failed", exc_info=True)
         try:
-            self.host.decide_sync(engine.request_whf_safety_check, trigger)
+            self.host.decide_sync(engine.whf_safety.request_check, trigger)
         except Exception:
             _LOGGER.warning("WHF safety check request failed: trigger=%s", trigger, exc_info=True)
 
@@ -366,19 +366,19 @@ class WhfSafetyLive(ZonePart):
         the enforcer's newest-action-wins rule 2 could not see the fan-on as newer than the AC. This ground-truth
         stamp is the state-based backstop for every such case; the engine prefers its own press stamp when it has
         one. Climate Advisor's own fan activity never counts (owner decision 7): a CA-owned fan
-        (``_fan_active`` / nat-vent) or an on-transition within ``WHF_OWN_COMMAND_ECHO_S`` of CA's last real
+        (``fan_owner.active`` / nat-vent) or an on-transition within ``WHF_OWN_COMMAND_ECHO_S`` of CA's last real
         fan command is not an occupant action. A fan that was already on when Home Assistant started has no
         transition to date, so it yields no stamp.
         """
         ae: AutomationEngine | None = self.host.engine  # None on a partially built coordinator (tests)
         if ae is None:
             return None
-        if fan_on is not True or fan_on_for_s is None or ae._fan_active or ae._natural_vent_active:
+        if fan_on is not True or fan_on_for_s is None or ae.fan_owner.active or ae._natural_vent_active:
             return None
         on_at = dt_util.now() - timedelta(seconds=fan_on_for_s)
         if not self._after_startup(on_at):
             return None
-        own = ae._fan_toggle_command_time
+        own = ae.fan_owner.fan_toggle_command_time
         if isinstance(own, datetime) and abs((on_at - own).total_seconds()) <= WHF_OWN_COMMAND_ECHO_S:
             return None
         # Issue #1178: an entity that woke from unavailable/unknown already on was reconnected, not pressed.
@@ -390,7 +390,7 @@ class WhfSafetyLive(ZonePart):
     def _occupant_hvac_on_at(self) -> datetime | None:
         """When the occupant turned HVAC on (heat/cool/heat_cool/auto), from the thermostat's mode age (Issue #1144).
 
-        The mirror of ``_occupant_fan_on_at``: thermostat override detection is suppressed
+        The mirror of ``fan_owner.occupant_fan_on_at``: thermostat override detection is suppressed
         during startup coalescing (Issue #321), so ``handle_manual_override`` never stamps the occupant's HVAC-on
         and rule 2 would wrongly let an OLDER fan win over it (the enforcer would suppress the occupant's heat).
         Climate Advisor's own mode writes never count: a mode change within ``WHF_OWN_COMMAND_ECHO_S`` of CA's last

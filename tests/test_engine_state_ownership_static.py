@@ -309,7 +309,7 @@ def _reaching() -> set[tuple[str, str]]:
     on some path.
 
     A use is followed to its owner: ``self.x``, ``self.<part>.x`` (the engine asks a part), ``self.host.x`` (a part asks
-    its host) and ``self._engine.x`` (a host asks the engine)."""
+    its host), ``self.host.<part>.x`` (a part asks another part) and ``self._engine.x`` (a host asks the engine)."""
     uses: dict[tuple[str, str], set[tuple[str, str]]] = {}
     hosts: set[str] = set()
     for name in engine_files():
@@ -319,6 +319,13 @@ def _reaching() -> set[tuple[str, str]]:
         hosts |= {host} - {""}
         for cls in classes:
             owners = {"self": cls.name, "self.host": host, "self._engine": "AutomationEngine"}
+            owners |= {
+                f"self.host.{fn.name}": ast.unparse(fn.returns)  # ``self.host.fan.x``: a part asks another part
+                for c in classes
+                if c.name == host
+                for fn in c.body
+                if isinstance(fn, ast.FunctionDef) and fn.returns and ast.unparse(fn.returns) in _PART_SLOTS.values()
+            }
             if cls.name == "AutomationEngine":
                 owners |= {f"self.{slot}": part for slot, part in _PART_SLOTS.items()}
             for fn in cls.body:
@@ -433,6 +440,7 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
     assert {"handle_door_window_open", "check_natural_vent_conditions", "handle_occupancy_away"} <= methods
     assert "comfort_family_temperature_check" in methods  # through a part and its host
     assert "overcool_check" in methods
+    assert "activate" in methods
     direct: list[str] = []
     for path in sorted((REPO / "custom_components").rglob("*.py")):
         if path.resolve() == _ENGINE_MODULE.resolve():

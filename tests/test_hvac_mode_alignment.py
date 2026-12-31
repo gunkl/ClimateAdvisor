@@ -291,7 +291,7 @@ class TestReadBackEpisode:
         [
             lambda e: setattr(e, "_manual_override_active", True),
             lambda e: setattr(e, "_override_confirm_pending", True),
-            lambda e: setattr(e, "_whf_owns_hvac", lambda: True),
+            lambda e: setattr(e.fan_owner, "owns_hvac", lambda: True),
         ],
     )
     def test_user_or_fan_owned_thermostat_is_never_reported(self, setup):
@@ -372,7 +372,7 @@ class TestHonestWriteOutcomes:
 
     def test_whf_blocked_is_not_reported_as_applied(self):
         engine = _engine("cool")
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         self._band(engine)
         assert self._applied(engine)[0]["outcome"] == "blocked"
 

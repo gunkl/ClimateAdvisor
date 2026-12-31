@@ -69,10 +69,10 @@ class TestCancelOverrideEndsAnUnconfirmedChange:
             _occupant_overrides(engine)
             assert engine._manual_override_active
         else:
-            engine.handle_fan_manual_override(fan_before="auto", fan_after="on")
-            assert engine._fan_override_active
+            engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on")
+            assert engine.fan_owner.override_active
         assert engine.cancel_override(reason="user_cancel_override") is True
-        assert not engine._manual_change_protected() and not engine._fan_override_active
+        assert not engine._manual_change_protected() and not engine.fan_owner.override_active
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +171,7 @@ class TestConfirmedOverrideWithAReplacementGraceStillEnds:
         _occupant_overrides(engine)
         assert engine._manual_override_active and engine._grace_protects_override
         engine._window_open = True
-        engine._clear_fan_flags_and_start_grace(reason="occupant switched the thermostat fan off")
+        engine.fan_owner._clear_fan_flags_and_start_grace(reason="occupant switched the thermostat fan off")
         assert engine._grace_active and not engine._grace_protects_override
         assert engine._manual_override_active, "fan-off leaves the thermostat override live"
 
@@ -226,7 +226,7 @@ class TestSecondPendingChangeBehindAConfirmedOverride:
         _occupant_overrides(engine)
         timers.fire(600)  # first change confirmed, protecting grace running
         assert engine._manual_override_active and engine._grace_protects_override
-        engine._clear_fan_flags_and_start_grace(reason="occupant switched the thermostat fan off")
+        engine.fan_owner._clear_fan_flags_and_start_grace(reason="occupant switched the thermostat fan off")
         assert engine._grace_active and not engine._grace_protects_override
         engine._window_open = window_open
         _occupant_overrides(engine)  # second change while the override is live

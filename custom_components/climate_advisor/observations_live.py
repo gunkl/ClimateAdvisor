@@ -289,7 +289,7 @@ class ObservationsLive(ZonePart):
             "last_sample_time": None,
             "flags_at_start": {
                 "sensor_open": self.host.any_sensor_open(),
-                "fan_active": self.host.engine._fan_active,
+                "fan_active": self.host.engine.fan_owner.active,
                 "nat_vent_active": self.host.engine._natural_vent_active,
             },
             "schema_version": 1,
@@ -426,7 +426,7 @@ class ObservationsLive(ZonePart):
             and str(_cs.state) in ("heat", "cool", "heat_cool", "auto")
             and _hvac_action_str in ("", "fan")
         )
-        _fan_active = ae._fan_active or ae._natural_vent_active
+        _fan_active = ae.fan_owner.active or ae._natural_vent_active
         # Issue #1505: the vent split keys on the PHYSICAL fan (the same read the chart log's ``fan_running`` uses);
         # a session armed with the fan paused between cycles is neither windows-only nor fan.
         _fan_running = bool(self.host.fan_running())
@@ -445,7 +445,7 @@ class ObservationsLive(ZonePart):
                 indoor,
                 outdoor,
                 _delta,
-                ae._fan_active,
+                ae.fan_owner.active,
                 ae._natural_vent_active,
                 _sensor_open,
                 _hvac_action_str,

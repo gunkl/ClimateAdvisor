@@ -141,8 +141,8 @@ def _make_coordinator_for_whf_status(
 
     ae = MagicMock()
     ae.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE}
-    ae._fan_active = fan_active
-    ae._fan_override_active = fan_override_active
+    ae.fan_owner.active = fan_active
+    ae.fan_owner.override_active = fan_override_active
     ae._natural_vent_active = natural_vent_active
     coord.automation_engine = ae
 
@@ -173,8 +173,8 @@ def _make_coordinator_for_hvac_fan_status(
 
     ae = MagicMock()
     ae.config = {CONF_FAN_MODE: FAN_MODE_HVAC}
-    ae._fan_active = fan_active
-    ae._fan_override_active = fan_override_active
+    ae.fan_owner.active = fan_active
+    ae.fan_owner.override_active = fan_override_active
     ae._natural_vent_active = natural_vent_active
     coord.automation_engine = ae
 
@@ -198,7 +198,7 @@ class TestFix1WhfWriteBlockedInfo:
 
     def test_set_hvac_mode_blocked_by_whf_logs_info_not_warning(self, caplog):
         engine = _make_automation_engine()
-        engine._whf_owns_hvac = MagicMock(return_value=True)
+        engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         with caplog.at_level(logging.INFO, logger=AUTOMATION_LOGGER):
             asyncio.run(engine._set_hvac_mode("cool", reason="test"))
         assert not any(r.levelno == logging.WARNING for r in caplog.records)

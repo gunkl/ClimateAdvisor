@@ -68,9 +68,9 @@ def _fan_modes_sent(engine: AutomationEngine) -> list[str]:
 def _ventilating_blower(*, sensor_open: bool = False) -> AutomationEngine:
     engine = _blower_engine(sensor_open=sensor_open)
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = (_DAY - timedelta(seconds=30)).isoformat()
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=30)  # blower started 30 s ago
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = (_DAY - timedelta(seconds=30)).isoformat()
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=30)  # blower started 30 s ago
     return engine
 
 
@@ -113,7 +113,7 @@ class TestDeferredClosedExitIsRetried:
         timers: list = []
         _close_windows(engine, timers)
         assert engine._natural_vent_active is True, "blower-off deferred by the floor keeps the session (#931)"
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         floor_timers = [t for t in timers if 200 < t[0] < 299]
         assert floor_timers, f"nothing was scheduled to finish the exit when the floor ends: {timers}"
         assert 260 <= floor_timers[0][0] <= 298, "the retry is due when the 5-minute floor ends (270 s left + slack)"
@@ -126,7 +126,7 @@ class TestDeferredClosedExitIsRetried:
         assert floor_timers
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
         assert engine._natural_vent_active is False, "the occupant's windows are shut: no more nat-vent"
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert "auto" in _fan_modes_sent(engine), "the blower went back to auto"
         assert engine._grace_active is True, "the usual nat_vent_exit_resume grace starts once the exit completes"
 
@@ -138,7 +138,7 @@ class TestDeferredClosedExitIsRetried:
         engine._sensor_check_callback = lambda: True  # reopened: the session is legitimate again
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
         assert engine._natural_vent_active is True
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert _fan_modes_sent(engine) == []
 
     def test_retry_is_a_noop_when_the_session_already_ended(self):
@@ -147,14 +147,14 @@ class TestDeferredClosedExitIsRetried:
         _close_windows(engine, timers)
         floor_timers = [t for t in timers if 200 < t[0] < 299]
         engine._natural_vent_active = False
-        engine._fan_active = False
+        engine.fan_owner.active = False
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
         assert _fan_modes_sent(engine) == []
 
     def test_no_retry_scheduled_when_the_exit_ran_immediately(self):
         """Positive control: floor already over -> the blower stops at once and no retry timer is needed."""
         engine = _ventilating_blower()
-        engine._fan_toggle_command_time = _DAY - timedelta(minutes=20)
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)
         timers: list = []
         _close_windows(engine, timers)
         assert engine._natural_vent_active is False
@@ -188,49 +188,49 @@ def _restricted_engine(**kw) -> AutomationEngine:
 
 def _activate(engine: AutomationEngine, *, at: datetime = _DAY) -> FanCommandResult:
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=at):
-        return _run(engine._activate_fan(reason="nat-vent test"))
+        return _run(engine.fan_owner.activate(reason="nat-vent test"))
 
 
 class TestRefusedStartIsNotAToggle:
     def test_restricted_start_is_suppressed_and_stamps_no_toggle(self):
         engine = _restricted_engine()
-        assert engine._fan_toggle_command_time is None
+        assert engine.fan_owner.fan_toggle_command_time is None
         assert _activate(engine) is FanCommandResult.SUPPRESSED
-        assert engine._fan_toggle_command_time is None, "a refused start sent nothing: it is not a toggle"
-        assert engine._fan_command_time is None
+        assert engine.fan_owner.fan_toggle_command_time is None, "a refused start sent nothing: it is not a toggle"
+        assert engine.fan_owner.command_time is None
         assert _fan_modes_sent(engine) == []
 
     def test_second_attempt_is_still_suppressed_not_rate_limited(self):
         engine = _restricted_engine()
         assert _activate(engine) is FanCommandResult.SUPPRESSED
         assert _activate(engine, at=_DAY + timedelta(seconds=5)) is FanCommandResult.SUPPRESSED
-        assert engine._fan_rate_limited_until is None
+        assert engine.fan_owner.rate_limited_until is None
 
     def test_restricted_start_inside_a_real_floor_is_suppressed_not_deferred(self):
         """A real toggle 10 s ago would defer the start -- but the restriction refuses it anyway, so no
         'deferred activation' is recorded to be applied later."""
         engine = _restricted_engine()
         real_toggle = _DAY - timedelta(seconds=10)
-        engine._fan_toggle_command_time = real_toggle
+        engine.fan_owner.fan_toggle_command_time = real_toggle
         assert _activate(engine) is FanCommandResult.SUPPRESSED
-        assert engine._fan_rate_limited_until is None
-        assert engine._fan_toggle_command_time == real_toggle, "the earlier real toggle's stamp is untouched"
+        assert engine.fan_owner.rate_limited_until is None
+        assert engine.fan_owner.fan_toggle_command_time == real_toggle, "the earlier real toggle's stamp is untouched"
 
     def test_blower_without_an_on_mode_stamps_no_toggle(self):
         engine = _blower_engine()
         engine._test_state.attributes["fan_modes"] = ["auto"]  # nothing resolves to "on"
         assert _activate(engine) is FanCommandResult.SUPPRESSED
-        assert engine._fan_toggle_command_time is None
-        assert engine._fan_command_time is None
+        assert engine.fan_owner.fan_toggle_command_time is None
+        assert engine.fan_owner.command_time is None
 
     def test_positive_control_a_sent_start_stamps_the_toggle(self):
         engine = _blower_engine()
         assert _activate(engine) is FanCommandResult.EXECUTED
-        assert engine._fan_toggle_command_time == _DAY
+        assert engine.fan_owner.fan_toggle_command_time == _DAY
         assert _fan_modes_sent(engine) == ["on"]
         # ...and the floor then genuinely holds an immediate stop
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY + timedelta(seconds=10)):
-            assert _run(engine._deactivate_fan(reason="test")) is FanCommandResult.RATE_LIMITED_NEW
+            assert _run(engine.fan_owner.deactivate(reason="test")) is FanCommandResult.RATE_LIMITED_NEW
 
 
 def _paused_restricted_engine(**kw) -> AutomationEngine:
@@ -253,8 +253,8 @@ class TestStaleMarkerNeverArmedForARefusedStart:
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
             _run(engine.check_natural_vent_conditions())
             _run(engine._re_pause_for_open_sensor())
-        assert engine._fan_active is False
-        assert engine._fan_manual_origin_unclosed is False, "no CA blower run is pending: nothing to mark"
+        assert engine.fan_owner.active is False
+        assert engine.fan_owner.fan_manual_origin_unclosed is False, "no CA blower run is pending: nothing to mark"
         assert engine._natural_vent_active is False
 
     def test_a_really_deferred_start_still_records_the_pending_fact(self):
@@ -264,28 +264,28 @@ class TestStaleMarkerNeverArmedForARefusedStart:
         tests/test_stale_fan_marker_1205.py); no marker is armed for a run that does not exist yet."""
         engine = _paused_restricted_engine()
         engine.config[CONF_HVAC_FAN_RESTRICT_MODE] = "both"
-        engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
             _run(engine._re_pause_for_open_sensor())
-        assert engine._fan_rate_limited_until is not None, "precondition: the start is genuinely deferred"
-        assert engine._fan_manual_origin_pending is not None
-        assert engine._fan_manual_origin_unclosed is False
+        assert engine.fan_owner.rate_limited_until is not None, "precondition: the start is genuinely deferred"
+        assert engine.fan_owner._fan_manual_origin_pending is not None
+        assert engine.fan_owner.fan_manual_origin_unclosed is False
 
     def test_marker_is_not_armed_when_nothing_is_pending(self):
         """Direct guard: even if the activation reports RATE_LIMITED, no marker without a pending start."""
         engine = _paused_restricted_engine()
         engine.config[CONF_HVAC_FAN_RESTRICT_MODE] = "both"
-        engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
 
         async def _limited(**_kw):
             return FanCommandResult.RATE_LIMITED_DUP  # reported, but no deferred activation recorded
 
-        engine._activate_fan = _limited
-        engine._fan_rate_limited_until = None
+        engine.fan_owner.activate = _limited
+        engine.fan_owner.rate_limited_until = None
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
             _run(engine._re_pause_for_open_sensor())
-        assert engine._fan_manual_origin_unclosed is False
-        assert engine._fan_manual_origin_pending is None
+        assert engine.fan_owner.fan_manual_origin_unclosed is False
+        assert engine.fan_owner._fan_manual_origin_pending is None
 
 
 # ---------------------------------------------------------------------------
@@ -339,11 +339,11 @@ class TestRetryIsTiedToItsSession:
                 engine._natural_vent_active = True
 
         _run(_end_then_new_session())
-        engine._fan_toggle_command_time = _DAY - timedelta(minutes=20)  # floor over: a stale exit WOULD run
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)  # floor over: a stale exit WOULD run
         engine._nat_vent_closed_exit_retry_cancel = None
         _fire_exit_retry(engine, floor_timer, at=_DAY + timedelta(seconds=floor_timer[0][0]))
         assert engine._natural_vent_active is True
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert _fan_modes_sent(engine) == []
 
     def test_latched_engine_retry_does_nothing(self):
@@ -351,7 +351,7 @@ class TestRetryIsTiedToItsSession:
         timers, _ = _scheduled_retry(engine)
         floor_timer = [t for t in timers if 200 < t[0] < 299]
         engine._ha_stopping = True
-        engine._fan_toggle_command_time = _DAY - timedelta(minutes=20)
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)
         _fire_exit_retry(engine, floor_timer, at=_DAY + timedelta(seconds=floor_timer[0][0]))
         assert engine._natural_vent_active is True
         assert _fan_modes_sent(engine) == []
@@ -404,33 +404,35 @@ class TestWholeHouseFanStampOnlyForRealCommand:
         engine._sensor_check_callback = lambda: True  # open house: the sealed-house gate allows the start
         assert not engine.config.get(CONF_FAN_ENTITY)
         assert _activate(engine) is FanCommandResult.EXECUTED
-        assert engine._fan_active is True, "the session bookkeeping is unchanged"
-        assert engine._fan_toggle_command_time is None, "no command went out, so no toggle happened"
-        assert engine._fan_command_time is None, "and no echo window opens for a real fan switch (#1144)"
+        assert engine.fan_owner.active is True, "the session bookkeeping is unchanged"
+        assert engine.fan_owner.fan_toggle_command_time is None, "no command went out, so no toggle happened"
+        assert engine.fan_owner.command_time is None, "and no echo window opens for a real fan switch (#1144)"
 
     def test_failed_activation_rolls_back_both_stamps(self):
         engine = _blower_engine()
         engine.hass.services.async_call.side_effect = RuntimeError("thermostat unreachable")
         with pytest.raises(RuntimeError):
             _activate(engine)
-        assert engine._fan_toggle_command_time is None
-        assert engine._fan_command_time is None
+        assert engine.fan_owner.fan_toggle_command_time is None
+        assert engine.fan_owner.command_time is None
 
 
 class TestEarlyGateClearsStaleDeferral:
     def test_restricted_start_clears_an_earlier_activate_deferral(self):
         engine = _restricted_engine()
-        engine._fan_rate_limited_until = _DAY + timedelta(seconds=100)
-        engine._fan_rate_limited_direction = "activate"
+        engine.fan_owner.rate_limited_until = _DAY + timedelta(seconds=100)
+        engine.fan_owner.rate_limited_direction = "activate"
         assert _activate(engine) is FanCommandResult.SUPPRESSED
-        assert engine._fan_rate_limited_until is None
-        assert engine._fan_rate_limited_direction is None
+        assert engine.fan_owner.rate_limited_until is None
+        assert engine.fan_owner.rate_limited_direction is None
 
 
 class TestRetryLatchAndErrors:
     def test_latched_while_waiting_for_the_lock_does_nothing(self):
         engine = _ventilating_blower()
-        engine._fan_toggle_command_time = _DAY - timedelta(minutes=20)  # floor over: an un-latched retry WOULD stop it
+        engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(
+            minutes=20
+        )  # floor over: an un-latched retry WOULD stop it
 
         async def _scenario():
             await engine._decision_lock.acquire()
@@ -454,7 +456,7 @@ class TestRetryLatchAndErrors:
 
     def test_reschedule_without_an_event_keeps_the_first_exits_event_and_adds_the_suffix_once(self):
         engine = _ventilating_blower()
-        engine._fan_rate_limited_until = _DAY + timedelta(seconds=100)
+        engine.fan_owner.rate_limited_until = _DAY + timedelta(seconds=100)
         with (
             patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=lambda: None),

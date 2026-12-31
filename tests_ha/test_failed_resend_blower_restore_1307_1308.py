@@ -309,8 +309,8 @@ async def test_failed_whf_release_restore_is_resent(make_house, monkeypatch) -> 
         await house.open("window")
         await house.advance(seconds=90)
         await house.advance(minutes=6)  # past the 5-minute fan toggle floor
-        assert engine._natural_vent_active and engine._fan_active, "precondition: Climate Advisor is ventilating"
-        assert engine._pre_fan_hvac_mode == "cool", "precondition: the AC is held for the fan"
+        assert engine._natural_vent_active and engine.fan_owner.active, "precondition: Climate Advisor is ventilating"
+        assert engine.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the AC is held for the fan"
         events = _tee_events(house)
         refused = _refuse_mode(house, monkeypatch, "cool", for_s=13)
 
@@ -318,7 +318,7 @@ async def test_failed_whf_release_restore_is_resent(make_house, monkeypatch) -> 
         assert not house.fan.is_on, "precondition: the fan stopped"
         took = await _seconds_until_mode(house, "cool", 30)
         assert took is not None, "the AC did not come back within ~30 s of a failed release restore"
-        assert not engine._whf_owns_hvac()
+        assert not engine.fan_owner.owns_hvac()
         await house.advance(minutes=8)
         assert engine._pending_restore is None and engine._restore_resend_cancel is None, "nothing pending (G2)"
         assert len(_rows(events, "restore_retry")) <= 1

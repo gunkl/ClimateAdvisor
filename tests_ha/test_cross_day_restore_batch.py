@@ -210,7 +210,7 @@ async def test_fan_off_by_occupant_stays_off_after_restart(make_house, fan, down
     await house.occupant_presses_fan(False)
     await _steps(house, 30)
     assert not _fan_on(house)
-    assert house.coordinator.automation_engine._fan_off_hold_active(), "precondition: the fan-off hold is running"
+    assert house.coordinator.automation_engine.fan_owner.off_hold_active(), "precondition: the fan-off hold is running"
     await house.advance_to(datetime(2026, 7, 15, 23, 30 if down_for_s <= _SHORT_S else 40, tzinfo=UTC))
     graces_before = _fan_off_grace_rows(house)
 
@@ -219,7 +219,7 @@ async def test_fan_off_by_occupant_stays_off_after_restart(make_house, fan, down
     assert house.crossed_midnight is (label == "across_midnight")
     assert not any(seen[:-1]), f"the fan came back on after the restart: {seen}"
     assert seen[-1] is False, "Climate Advisor commanded the fan on after the restart"
-    assert house.coordinator.automation_engine._fan_off_hold_active()
+    assert house.coordinator.automation_engine.fan_owner.off_hold_active()
     # Issue #1362: the Activity log shows the hold was re-armed by the restart (the event-log restore used to
     # run after the re-arm and drop its grace_started row).
     assert _fan_off_grace_rows(house) == graces_before + 1, "re-armed fan-off grace missing from the Activity log"

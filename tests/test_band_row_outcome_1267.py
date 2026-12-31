@@ -45,8 +45,8 @@ def _trigger(engine, kind):
 
 def _whf_session(engine):
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._pre_fan_hvac_mode = "cool"  # a WHF suppression session owns the thermostat
+    engine.fan_owner.active = True
+    engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session owns the thermostat
     engine._test_state.state = "off"
 
 
@@ -198,8 +198,8 @@ def test_blocked_then_sent_within_the_dedup_window_gives_two_rows(kind):
     _whf_session(engine)
     _trigger(engine, kind)
     engine._natural_vent_active = False
-    engine._fan_active = False
-    engine._pre_fan_hvac_mode = None  # the session ended; the same band is now written
+    engine.fan_owner.active = False
+    engine.fan_owner.pre_fan_hvac_mode = None  # the session ended; the same band is now written
     engine._clock.advance(minutes=2)
     mark = len(engine.hass.services.async_call.call_args_list)
     handler = engine.handle_occupancy_away if kind == "occupancy_setback" else engine.handle_morning_wakeup

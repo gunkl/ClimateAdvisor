@@ -79,7 +79,9 @@ class CallRecorder:
             if matcher is not None:
                 if any(matcher(kind, ctx_id, parent_id) for kind in ("fan", "climate")):
                     return f"ca:{n}"
-            elif engine.fan_command_context_matches(ctx_id, parent_id):  # older trees (revert-proof): fan kind only
+            elif engine.fan_owner.fan_command_context_matches(
+                ctx_id, parent_id
+            ):  # older trees (revert-proof): fan kind only
                 return f"ca:{n}"
         return "other"
 

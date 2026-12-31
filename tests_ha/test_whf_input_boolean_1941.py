@@ -49,7 +49,7 @@ async def test_climate_advisor_runs_the_helper_like_a_fan(make_house) -> None:
         await house.open("window")
         await _steps(house, 9)
         assert house.hass.states.get(WHF_HELPER_ENTITY).state == "on", "the helper was not turned on"
-        assert ae._natural_vent_active and ae._fan_active
+        assert ae._natural_vent_active and ae.fan_owner.active
         assert _helper_calls(house, "turn_on"), "turned on with input_boolean.turn_on"
 
         await _steps(house, 35)  # past the 5-minute fan toggle floor

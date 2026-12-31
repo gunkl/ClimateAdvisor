@@ -501,12 +501,12 @@ The virtual clock `start` must be timezone-aware (`FakeScheduler.__init__` raise
 | `bedtime` | `engine.handle_bedtime()`. With a coordinator: nothing when the coordinator's own daily `sleep_time` timer (default 22:30) is in the event's minute, because the clock already fired it (Issue #1420) |
 | `wakeup` | `engine.handle_morning_wakeup()`. With a coordinator: nothing when its own daily `wake_time` timer (default 06:30) is in the event's minute (Issue #1420) |
 | `pre_cool` | Indoor inject + `engine.handle_pre_cool(indoor_temp, nat_vent_just_closed)`. With a coordinator: inject only, when the coordinator's own pre-cool trigger (`_async_pre_cool_trigger`) fired in the event's minute (Issue #1420) |
-| `economizer_check` | `engine.check_window_cooling_opportunity(...)` |
+| `economizer_check` | `window_cooling.check(...)` |
 | `thermostat_state_changed` | Injects thermostat state + `engine.handle_manual_override(...)` if conditions met |
 | `cancel_override` (coordinator mode) | The dashboard's Cancel Override button: the same two production calls as `api.py`'s `ClimateAdvisorCancelOverrideView.post()`, `decide_sync(coordinator, ae.cancel_override, reason="user_cancel_override")`, then, when it cancelled something, `api._schedule_reclassify_after_cancel()` (its 10 s re-apply runs on the virtual clock: FakeScheduler patches `api.async_call_later`). So a lone grace, a fan-off hold and a fan-only override are cancelled as in production, with production's reason, FSM dispatch, `grace_cancelled` row and fan reconcile. Before Issue #1243 it replayed the pre-#508 path (`clear_manual_override()` + `_cancel_grace_timers()`, only when `_manual_override_active`). The real-HA adapter posts to the real view |
 | `cancel_fan_override` (coordinator mode) | The dashboard's Cancel Fan Override button: the same, with `reason="user_cancel_fan_override"` (`ClimateAdvisorCancelFanOverrideView.post()`, Issue #1243). The real-HA adapter posts to the real view. Pending scenarios `tools/simulations/pending/issue_1243_*.json` (a lone automation grace, the fan-off pause, a fan-only override) are enforced by `tests/test_production_harness.py` and run on real HA in `tests_ha/test_cancel_events_realha_1243.py` |
 | (coordinator start, `skip_startup_coalesce` false) | `build_headless_coordinator()` leaves `_startup_coalesce_active = True` and arms the same 300 s timer as `simulate_restart` (`arm_startup_coalesce_end()`), so the initial window ends as in production 300 s after the coordinator starts, one second before the first event (Issue #1297). With `skip_startup_coalesce` true the window is closed by flag and no coalesce runs |
-| `simulate_restart` (coordinator mode) | `engine.restore_state(engine.get_serializable_state())`, fresh-instance defaults (the door-pause fields, #645, and the un-persisted observe-only WHF notice flags `_whf_observe_notified` / `_whf_observe_rule2_notified`, #1513: a real restart's new engine notifies again, which reopens the P9/P2 notice span the journal reset dropped), `coordinator._startup_coalesce_active = True`, and a 300 s virtual timer that runs the real `coordinator._do_startup_coalesce()` behind production's gate, so the window ends as in production (Issue #1291; docs/08 §11) |
+| `simulate_restart` (coordinator mode) | `engine.restore_state(engine.get_serializable_state())`, fresh-instance defaults (the door-pause fields, #645, and the un-persisted observe-only WHF notice flags `whf_safety._whf_observe_notified` / `whf_safety._whf_observe_rule2_notified`, #1513: a real restart's new engine notifies again, which reopens the P9/P2 notice span the journal reset dropped), `coordinator._startup_coalesce_active = True`, and a 300 s virtual timer that runs the real `coordinator._do_startup_coalesce()` behind production's gate, so the window ends as in production (Issue #1291; docs/08 §11) |
 | `startup_coalesce` (coordinator mode) | `coordinator._do_startup_coalesce()` directly, at the scenario's time; once it has run, the start-up/restart timer's gate is false and it does not run again. If that timer already ran it (the event at or after +300 s), the event does nothing: production coalesces once per window (Issue #1297) |
 | `remote_sensor_report` (Issue #1194 e, coordinator mode) | `states.async_set(entity, value_f)` stamped with `last_reported` / `last_updated` = the virtual clock: the real sleep-sensor listener and the outer loop's 120-minute freshness rule see a real report |
 
@@ -557,7 +557,7 @@ These event types have no clean production entry point and are silently skipped 
 
 | Event type | Reason |
 |---|---|
-| `fan_cycle_on` | Internal timer callback only; production triggers via `start_min_fan_runtime_cycles()` + scheduler timers |
+| `fan_cycle_on` | Internal timer callback only; production triggers via `fan_owner.start_min_runtime_cycles()` + scheduler timers |
 | `fan_cycle_off` | Same; `advance_to()` drives the timer that covers this |
 | `grace_start` | Production grace starts automatically from sensor events; no external `start_grace()` method |
 | `grace_end` | Same; grace expiry fires via scheduler timer driven by `advance_to()` |
@@ -611,7 +611,7 @@ Assertions are evaluated by reading three sources:
 |---|---|
 | `result.event_log` | Engine decisions: event types, payloads, timestamps |
 | `result.action_log` | Service calls: domain, service, data, timestamp |
-| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `_fan_active`, `_fan_override_active`, `_occupancy_mode`, `_override_confirm_pending`, `_economizer_active`, `_current_classification` |
+| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `fan_owner.active`, `fan_owner.override_active`, `_occupancy_mode`, `_override_confirm_pending`, `window_cooling.running`, `_current_classification` |
 
 ### outcomes — Custom Assertion Types
 
@@ -623,7 +623,7 @@ Assertions are evaluated by reading three sources:
 | `nat_vent_still_active` | `engine_state["_natural_vent_active"] is True` | Windows still in control; HVAC not running |
 | `override_active` | `engine_state["_manual_override_active"] is True` | User's manual setting is still respected |
 | `override_cleared` | `engine_state["_manual_override_active"] is False` | CA has resumed automated control |
-| `nat_vent_fan_preserved` | `_natural_vent_active is True AND _fan_active is True` | Occupant still has airflow during nat-vent; regression would stop the fan |
+| `nat_vent_fan_preserved` | `_natural_vent_active is True AND fan_owner.active is True` | Occupant still has airflow during nat-vent; regression would stop the fan |
 | `dual_setback_applied` | `action_log` has a `climate.set_temperature` with both `target_temp_low` and `target_temp_high` | Both heat and cool setpoints applied; regression dropping one would run AC while away |
 | `ceiling_guard_fires_cool` / `ceiling_guard_would_fire` | `production_outcome_at(decisions, at) == "ceiling_guard_fired"` | Pre-cooling fired before forecast peak; occupant avoids overheating |
 | `ceiling_guard_dormant*` | `production_outcome_at(decisions, at) != "ceiling_guard_fired"` | Guard did not fire; no unnecessary pre-cooling |

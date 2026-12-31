@@ -82,12 +82,12 @@ class TestRoleTagInCommandLogs:
     def test_activate_fan_dry_run_logs_role(self, caplog):
         engine, _, _, _ = build_headless_engine(config={"fan_mode": "whole_house_fan"}, role="shadow", dry_run=True)
         with caplog.at_level(logging.INFO):
-            _run(engine._activate_fan(reason="test"))
+            _run(engine.fan_owner.activate(reason="test"))
         assert any("role=shadow" in r.message for r in caplog.records)
 
     def test_deactivate_fan_dry_run_logs_role(self, caplog):
         engine, _, _, _ = build_headless_engine(config={"fan_mode": "whole_house_fan"}, role="shadow", dry_run=True)
-        engine._fan_active = True  # otherwise _deactivate_fan short-circuits as a no-op
+        engine.fan_owner.active = True  # otherwise _deactivate_fan short-circuits as a no-op
         with caplog.at_level(logging.INFO):
-            _run(engine._deactivate_fan(reason="test"))
+            _run(engine.fan_owner.deactivate(reason="test"))
         assert any("role=shadow" in r.message for r in caplog.records)

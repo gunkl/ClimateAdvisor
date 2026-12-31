@@ -83,7 +83,7 @@ _LOGGER = logging.getLogger(__name__)
 # pre-cool counts as "cool ran" (R3), but its writes were labelled "selector" and the guard never saw them.
 _DELIBERATE_MODE_REASONS: frozenset[str] = frozenset({"user", "tou", "ode_guard", "pre_cool"})
 # Issues #1416/#1417: the side(s) a deliberate command of each reason stands for, for the "ran" record a deliberate
-# write leaves even when it does not change the mode (``_note_deliberate_command``). Pre-cool and the ceiling guard
+# write leaves even when it does not change the mode (``note_deliberate_command``). Pre-cool and the ceiling guard
 # are cool commands: a heat write the selector makes inside a pre-cool pass is not the pre-cool. A TOU bank stands
 # for whichever side it banked. ``user`` is absent on purpose: an occupant's MODE change is in the ring buffer
 # already, and a setpoint-only change says nothing about a side having run (raising the cool setpoint asks for LESS
@@ -218,7 +218,7 @@ class HeatOrCoolHost(EngineHost):
 
     @property
     def fan_active(self) -> bool:
-        return self._engine._fan_active
+        return self._engine.fan_owner.active
 
     def manual_change_protected(self) -> bool:
         return self._engine._manual_change_protected()
@@ -503,7 +503,7 @@ class HeatOrCool(EnginePart):
         """Issue #843: minutes elapsed since an ISO-formatted timestamp, or
         ``None`` if never recorded / unparseable. Shared conversion for the
         comfort-family FSM's recency-gated deadband — mirrors the tz-normalization
-        already used by ``_hvac_fan_restriction_block_reason()``'s local
+        already used by ``fan_owner.hvac_fan_restriction_block_reason()``'s local
         ``_recent()`` closure (Issue #835)."""
         if not ts_iso:
             return None

@@ -19,6 +19,7 @@ from typing import Any
 from tools.sim_harness.build_engine import _DEFAULT_CONFIG
 from tools.sim_harness.device_profiles import TIER_FAKEHASS, ProfileConflictError
 from tools.sim_harness.device_profiles import resolve as resolve_device_profiles
+from tools.sim_harness.engine_flags import engine_flag
 
 _FALLBACK_START = datetime(2024, 1, 15, 8, 0, 0, tzinfo=UTC)
 
@@ -331,7 +332,7 @@ def snapshot_engine_state(engine: Any) -> dict[str, Any]:
         "_fan_manual_origin_unclosed",  # Issue #829
         "_nat_vent_cutoff_already_reached",  # Issue #1230 R6b
     ):
-        snap[attr] = getattr(engine, attr, None)
+        snap[attr] = engine_flag(engine, attr)
     # Issue #821: "heating"/"cooling"/None.
     snap["_comfort_mode_family"] = engine.heat_or_cool.comfort_mode_family
     # Issue #633: today's outdoor peak/sample count. Issue #1443: the engine holds no copy; it reads them from the

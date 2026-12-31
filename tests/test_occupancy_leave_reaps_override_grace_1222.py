@@ -89,10 +89,10 @@ def _arm_thermostat_override(engine: AutomationEngine) -> None:
 def _arm_fan_beside_override(engine: AutomationEngine, fan_mode: str) -> None:
     """The occupant's fan override beside the thermostat change; the fan override's grace is the live one."""
     _arm_thermostat_override(engine)
-    engine._fan_override_active = True
-    engine._fan_override_time = _NOW.isoformat()
-    engine._fan_override_is_hvac_fan = fan_mode == FAN_MODE_HVAC
-    engine._fan_remote_timer_hours = 12.0
+    engine.fan_owner.override_active = True
+    engine.fan_owner.override_time = _NOW.isoformat()
+    engine.fan_owner.override_is_hvac_fan = fan_mode == FAN_MODE_HVAC
+    engine.fan_owner.remote_timer_hours = 12.0
     _arm_grace(engine, "fan_manual_override", protects=True)
 
 
@@ -125,7 +125,7 @@ def _watchdog_would_reap(engine: AutomationEngine) -> bool:
         grace_active=bool(engine._grace_active),
         grace_protects_override=bool(engine._grace_protects_override),
         manual_override_active=bool(engine._manual_override_active),
-        fan_override_active=bool(engine._fan_override_active),
+        fan_override_active=bool(engine.fan_owner.override_active),
         override_confirm_pending=bool(engine._override_confirm_pending),
     )
 
@@ -156,7 +156,7 @@ class TestLeavingHomeEndsTheClearedOverridesGrace:
 
         _leave(engine, handler)
 
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is False
         cancelled = _of(events, "grace_cancelled")
         assert [c["reason"] for c in cancelled] == [reason], events
@@ -183,7 +183,7 @@ class TestLeavingHomeEndsTheClearedOverridesGrace:
         engine = _make_engine(fan_mode)
         _arm_grace(engine, trigger, protects=False, source="automation")
         if trigger == "fan_off":
-            engine._fan_off_hold_until = _NOW + timedelta(minutes=5)
+            engine.fan_owner.off_hold_until = _NOW + timedelta(minutes=5)
         events = _wire(engine)
 
         _leave(engine, handler)
@@ -191,7 +191,7 @@ class TestLeavingHomeEndsTheClearedOverridesGrace:
         assert engine._grace_active is True, f"a {trigger} grace is not an override's grace"
         assert not _of(events, "grace_cancelled")
         if trigger == "fan_off":
-            assert engine._fan_off_hold_until is not None, "a fan-off hold survives away/vacation"
+            assert engine.fan_owner.off_hold_until is not None, "a fan-off hold survives away/vacation"
 
     @pytest.mark.parametrize("trigger", ["fan_off", "window_close", "nat_vent_exit"])
     def test_non_override_graces_survive_even_when_an_override_is_cleared(self, fan_mode, handler, reason, trigger):
@@ -232,12 +232,12 @@ class TestBedtimeAndWakeupShareTheHelper:
 
     def test_fan_off_grace_survives(self, fan_mode, handler, reason):
         engine = _make_engine(fan_mode)
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         _arm_grace(engine, "fan_off", protects=False, source="automation")
-        engine._fan_off_hold_until = _NOW + timedelta(minutes=5)
+        engine.fan_owner.off_hold_until = _NOW + timedelta(minutes=5)
         events = _wire(engine)
 
         _leave(engine, handler)
 
-        assert engine._grace_active is True and engine._fan_off_hold_until is not None
+        assert engine._grace_active is True and engine.fan_owner.off_hold_until is not None
         assert not _of(events, "grace_cancelled")

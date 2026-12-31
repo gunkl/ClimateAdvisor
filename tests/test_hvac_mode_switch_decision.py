@@ -158,7 +158,7 @@ class TestEngineModeSwitchBeforeWrite:
         asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
         assert _services(engine) == []
         engine = _mock_engine("off")
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
         assert _services(engine) == []
 

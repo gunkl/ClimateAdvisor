@@ -174,7 +174,9 @@ _OCCUPANT = _la(9, 10)  # 01:10 PST, 25 real minutes later
 def _coordinator_with_commands(at: datetime):
     mod = importlib.import_module("custom_components.climate_advisor.coordinator")
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
-    coord.automation_engine = SimpleNamespace(_hvac_command_time=at, _temp_command_time=at, _fan_command_time=at)
+    coord.automation_engine = SimpleNamespace(
+        _hvac_command_time=at, _temp_command_time=at, fan_owner=SimpleNamespace(command_time=at)
+    )
     return coord
 
 
@@ -233,19 +235,21 @@ def test_engine_fan_floor_is_five_real_minutes(monkeypatch, fan_mode, start_utc,
     assert clk.now == start_utc, "precondition: the fan start happens at the scenario instant"
     engine = home.engine
     if fan_mode == FAN_MODE_HVAC:
-        assert engine._fan_toggle_command_time.astimezone(UTC) == start_utc, "the blower start stamps the floor"
+        assert engine.fan_owner.fan_toggle_command_time.astimezone(UTC) == start_utc, (
+            "the blower start stamps the floor"
+        )
     else:
         # This harness's whole-house fan start takes the forced (off, then on in 5 s) path, whose second step is a
         # timer the harness does not fire; stamp the floor as that step's real command does (dt_util.now(), local).
-        engine._fan_toggle_command_time = sys.modules["homeassistant.util.dt"].now()
+        engine.fan_owner.fan_toggle_command_time = sys.modules["homeassistant.util.dt"].now()
     clk.advance(after_s)
-    result = asyncio.run(home.engine._deactivate_fan(reason="test"))
+    result = asyncio.run(home.engine.fan_owner.deactivate(reason="test"))
     home.drain()
     if deferred:
         assert result is FanCommandResult.RATE_LIMITED_NEW, "3 real minutes: the floor must still hold"
     else:
         assert result not in (FanCommandResult.RATE_LIMITED_NEW, FanCommandResult.RATE_LIMITED_DUP), result
-        assert not home.engine._fan_active
+        assert not home.engine.fan_owner.active
 
 
 @pytest.mark.parametrize(
@@ -275,8 +279,8 @@ def test_occupant_fan_press_pending_window_is_real_time(monkeypatch):
     """A press at 01:59:55 PDT is still pending 10 real seconds later (01:00:05 PST, wall clock -59:50)."""
     _make_clock(monkeypatch, datetime(2026, 11, 1, 9, 0, 5, tzinfo=UTC))
     engine = _make_engine(indoor=72.0, mode="cool")
-    engine._occupant_fan_action_at = _la(8, 59, s=55)
-    assert engine._occupant_fan_action_pending() is True
+    engine.fan_owner._occupant_fan_action_at = _la(8, 59, s=55)
+    assert engine.fan_owner._occupant_fan_action_pending() is True
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -437,10 +441,10 @@ def test_whf_forced_start_second_step_respects_an_occupant_press_in_the_gap(monk
 
     _make_clock(monkeypatch, datetime(2026, 11, 1, 9, 0, 3, tzinfo=UTC))
     engine = TestCommandWhfControlEntity._engine(None, control_state="on", ground_truth=False)
-    engine._fan_active = True
-    engine._whf_forced_start_at = _la(8, 59, s=58)
-    engine._occupant_fan_action_at = _la(9, 0, s=1)
-    asyncio.run(engine._finish_forced_whf_start("fan.whf", "fan", "test"))
+    engine.fan_owner.active = True
+    engine.fan_owner._whf_forced_start_at = _la(8, 59, s=58)
+    engine.fan_owner._occupant_fan_action_at = _la(9, 0, s=1)
+    asyncio.run(engine.fan_owner._finish_forced_whf_start("fan.whf", "fan", "test"))
     turned_on = [c for c in engine.hass.services.async_call.call_args_list if c.args[:2] == ("fan", "turn_on")]
     assert not turned_on, "CA switched the fan back on over the occupant's press"
 

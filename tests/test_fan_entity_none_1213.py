@@ -41,7 +41,7 @@ def test_drift_tick_with_a_none_fan_entity_never_asks_hass_for_entity_none():
         notify_service="notify.notify",
         config={"notify_service": "notify.notify", CONF_FAN_MODE: FAN_MODE_HVAC, CONF_FAN_ENTITY: None},
     )
-    engine._fan_active = True  # a stranded blower session
-    engine._reconcile_fan_physical_drift()
+    engine.fan_owner.active = True  # a stranded blower session
+    engine.fan_owner._reconcile_physical_drift()
     assert seen, "the drift tick read state"
     assert None not in seen

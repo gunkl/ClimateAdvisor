@@ -161,7 +161,7 @@ class TestSetpointWriteOutcomeIsRecorded:
     @pytest.mark.parametrize(
         ("setup", "expected"),
         [
-            (lambda e: setattr(e, "_whf_owns_hvac", lambda: True), "blocked"),
+            (lambda e: setattr(e.fan_owner, "owns_hvac", lambda: True), "blocked"),
             (lambda e: setattr(e, "dry_run", True), "dry_run"),
             (lambda e: None, "sent"),
         ],
@@ -338,7 +338,7 @@ class TestSetpointOverrideSemanticsUnchangedOutsideRecovery:
                 new_fan_mode="on",
             ),
         )
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 0
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 0
 
     def test_recovery_still_exempt(self):
         coord = _make_coordinator_stub()

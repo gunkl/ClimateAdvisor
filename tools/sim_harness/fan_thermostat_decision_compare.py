@@ -151,18 +151,19 @@ def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario
     from unittest.mock import patch  # noqa: PLC0415
 
     from custom_components.climate_advisor.automation import AutomationEngine  # noqa: PLC0415
+    from custom_components.climate_advisor.fan_owner import FanOwner  # noqa: PLC0415
     from custom_components.climate_advisor.fan_thermostat_decision import decide_fan_thermostat_check  # noqa: PLC0415
 
     original_check = AutomationEngine.fan_thermostat_check
     original_exit = AutomationEngine._exit_nat_vent
-    original_deactivate = AutomationEngine._deactivate_fan
+    original_deactivate = FanOwner.deactivate
 
     async def _wrapped_check(self: Any, *, indoor: float | None, outdoor: float | None, trigger: str) -> None:
         # Preconditions the real function itself guards on (fan active, not
         # overridden) — mirrored here only to decide whether comparison is
         # meaningful, never to change behavior.
         ca_fan_active = self._fan_running
-        fan_override_active = self._fan_override_active
+        fan_override_active = self.fan_owner.override_active
 
         # Capture the PRE-decision inputs before calling the real check — critical for
         # natural_vent_active, which the STOP_VIA_NAT_VENT_EXIT branch clears as a side
@@ -186,7 +187,7 @@ def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario
 
         with (
             patch.object(AutomationEngine, "_exit_nat_vent", _tracking_exit),
-            patch.object(AutomationEngine, "_deactivate_fan", _tracking_deactivate),
+            patch.object(FanOwner, "deactivate", _tracking_deactivate),
         ):
             await original_check(self, indoor=indoor, outdoor=outdoor, trigger=trigger)
 

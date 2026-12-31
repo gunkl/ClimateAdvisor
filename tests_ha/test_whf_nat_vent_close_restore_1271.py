@@ -56,8 +56,8 @@ async def test_closing_the_window_on_nat_vent_gives_the_ac_back_once_the_fan_sto
         await _seconds(house, 90)
         for _ in range(35):
             await house.advance(seconds=10)  # past the 5-minute fan toggle floor: the close's stop must not be deferred
-        assert ae._natural_vent_active and ae._fan_active, "precondition: Climate Advisor is ventilating"
-        assert house.fan.is_on and ae._pre_fan_hvac_mode == "cool", "precondition: the AC is held for the fan"
+        assert ae._natural_vent_active and ae.fan_owner.active, "precondition: Climate Advisor is ventilating"
+        assert house.fan.is_on and ae.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the AC is held for the fan"
 
         await house.close_contact("window")
         t0 = dt_util.utcnow()
@@ -74,11 +74,11 @@ async def test_closing_the_window_on_nat_vent_gives_the_ac_back_once_the_fan_sto
             and c.at >= t0
             and c.data.get("hvac_mode") == "cool"
         ]
-        if not restores or ae._whf_owns_hvac():
+        if not restores or ae.fan_owner.owns_hvac():
             raise _OccupantOutcomeViolated(
                 "the window was closed, the whole-house fan stopped, and the AC never came back "
-                f"(restores={restores!r}, whf_owns_hvac={ae._whf_owns_hvac()}, "
-                f"restore_pending={ae._whf_restore_pending}, pre_fan_mode={ae._pre_fan_hvac_mode})"
+                f"(restores={restores!r}, whf_owns_hvac={ae.fan_owner.owns_hvac()}, "
+                f"restore_pending={ae.whf_safety.restore_pending}, pre_fan_mode={ae.fan_owner.pre_fan_hvac_mode})"
             )
         if off_at is not None:
             waited = (restores[0].at - off_at).total_seconds()
@@ -122,11 +122,11 @@ async def test_a_house_left_stranded_by_the_old_release_recovers_after_the_deplo
         house.fan.enable_realistic_lag(remote_updates_command_entity=True)
     try:
         ae = house.coordinator.automation_engine
-        assert not house.fan.is_on and not ae._fan_active and not ae._natural_vent_active
-        ae._pre_fan_hvac_mode = "cool"  # the stranded snapshot the old release left behind (persisted)
+        assert not house.fan.is_on and not ae.fan_owner.active and not ae._natural_vent_active
+        ae.fan_owner.pre_fan_hvac_mode = "cool"  # the stranded snapshot the old release left behind (persisted)
         await ae._set_hvac_mode("off", reason="WHF suppression (the old session's own off)")  # CA's write, not hers
         await _seconds(house, 5)
-        assert ae._whf_owns_hvac() and house.thermostat.mode == "off", "precondition: the stranded state"
+        assert ae.fan_owner.owns_hvac() and house.thermostat.mode == "off", "precondition: the stranded state"
 
         t0 = dt_util.utcnow()
         await house.restart(settle=True)
@@ -142,8 +142,8 @@ async def test_a_house_left_stranded_by_the_old_release_recovers_after_the_deplo
             and c.at >= t0
             and c.data.get("hvac_mode") == "cool"
         ]
-        assert ae._whf_owns_hvac() is False and ae._pre_fan_hvac_mode is None, (
-            f"still stranded after the restart: pre_fan_mode={ae._pre_fan_hvac_mode}"
+        assert ae.fan_owner.owns_hvac() is False and ae.fan_owner.pre_fan_hvac_mode is None, (
+            f"still stranded after the restart: pre_fan_mode={ae.fan_owner.pre_fan_hvac_mode}"
         )
         assert restores and house.thermostat.mode == "cool", (
             f"the AC was not given back after the restart (mode={house.thermostat.mode}, restores={restores!r})"

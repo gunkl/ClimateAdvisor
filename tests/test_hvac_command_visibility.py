@@ -128,7 +128,7 @@ class TestHvacCommandResult:
 
     def test_whf_blocked(self):
         engine = _make_engine()
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         assert asyncio.run(engine._set_hvac_mode("heat", reason="t")) is HvacCommandResult.WHF_BLOCKED
 
     def test_failed(self):

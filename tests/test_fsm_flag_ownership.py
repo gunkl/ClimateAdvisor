@@ -40,7 +40,10 @@ import ast
 import re
 from pathlib import Path
 
+from tests.helpers.part_files import engine_files
+
 AUTOMATION_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "automation.py"
+_ENGINE_FILES = [AUTOMATION_PY.with_name(name) for name in engine_files()]
 
 # Pattern identifying the "apply an FSM transition result to real instance flags"
 # method family this test polices — matches _apply_door_window_fsm_state,
@@ -91,10 +94,10 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     # only ever None-cleared here (see _apply_fan_fsm_state()'s own docstring) — the
     # string value it's set TO on suppression entry remains a payload write owned by
     # the real _suppress_hvac_for_whf() caller.
-    "_fan_active": frozenset({"_apply_fan_fsm_state"}),
-    "_fan_override_active": frozenset({"_apply_fan_fsm_state"}),
-    "_fan_min_runtime_active": frozenset({"_apply_fan_fsm_state"}),
-    "_pre_fan_hvac_mode": frozenset({"_apply_fan_fsm_state"}),
+    "active": frozenset({"_apply_fan_fsm_state"}),
+    "override_active": frozenset({"_apply_fan_fsm_state"}),
+    "min_runtime_active": frozenset({"_apply_fan_fsm_state"}),
+    "pre_fan_hvac_mode": frozenset({"_apply_fan_fsm_state"}),
     # Issue #731 Phase 7: NOT written by _apply_fan_fsm_state() — same "excluded field,
     # real-caller direct write" category _apply_fan_fsm_state()'s own docstring lists
     # (_fan_on_since, _fan_toggle_command_time, _fan_rate_limited_until/_direction,
@@ -107,10 +110,10 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     # _manual_override_active above: listed here so this test immediately flags it if a
     # future refactor starts writing either field from an apply method without an
     # explicit decision to allow that.
-    "_fan_rate_limited_until": frozenset(),
-    "_fan_rate_limited_direction": frozenset(),
-    "_fan_on_since": frozenset(),
-    "_fan_drift_tick_count": frozenset(),
+    "rate_limited_until": frozenset(),
+    "rate_limited_direction": frozenset(),
+    "on_since": frozenset(),
+    "fan_drift_tick_count": frozenset(),
     # Issue #746 (strangler-fig completion program, Phase 5 — final subsystem
     # extraction): economizer's own 2-flag derivation, same shape as nat-vent's
     # 2-flag derivation above. Sole owner is _apply_economizer_fsm_state();
@@ -120,8 +123,8 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     # _check_window_cooling_opportunity_fsm()) but that's a real caller's direct
     # write, not a second _apply_*_fsm_state()-shaped method, so this test's AST
     # scan correctly does not see it.
-    "_economizer_active": frozenset({"_apply_economizer_fsm_state"}),
-    "_economizer_phase": frozenset({"_apply_economizer_fsm_state"}),
+    "running": frozenset({"_apply_economizer_fsm_state"}),
+    "phase": frozenset({"_apply_economizer_fsm_state"}),
 }
 
 
@@ -156,7 +159,7 @@ class TestFsmApplyMethodFlagOwnership:
     is a documented, registered owner of in _FLAG_OWNERS."""
 
     def test_no_unauthorized_flag_writes(self):
-        source = AUTOMATION_PY.read_text(encoding="utf-8")
+        source = "\n".join(p.read_text(encoding="utf-8") for p in _ENGINE_FILES)
         tree = ast.parse(source)
 
         apply_methods = _extract_apply_fsm_methods(tree)
@@ -198,7 +201,7 @@ class TestFsmApplyMethodFlagOwnership:
         """The inverse check: every flag an apply method actually writes today must
         have a _FLAG_OWNERS entry (not just the well-known 6) — otherwise a newly
         introduced flag could silently ship with no ownership check at all."""
-        source = AUTOMATION_PY.read_text(encoding="utf-8")
+        source = "\n".join(p.read_text(encoding="utf-8") for p in _ENGINE_FILES)
         tree = ast.parse(source)
 
         all_written: set[str] = set()

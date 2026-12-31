@@ -32,11 +32,11 @@ def _ventilating_engine(*, sensor_open: bool = True, pre_fan_mode: str = "cool")
     engine = _engine(mode="off", sensor_open=sensor_open)
     engine.config[CONF_FAN_ENTITY] = "fan.whf"
     engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = _DAY - timedelta(minutes=20)
-    engine._pre_fan_hvac_mode = pre_fan_mode
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = _DAY - timedelta(minutes=20)
+    engine.fan_owner.pre_fan_hvac_mode = pre_fan_mode
     # a fan toggle 10 s ago: a deactivate now falls inside the 5-minute floor
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
     return engine
 
 
@@ -47,7 +47,7 @@ def _exit(engine, *, at=_DAY):
 
 def _floor_over(engine):
     """The 5-minute floor has passed (the deferred fan-off may now run)."""
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=400)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=400)
 
 
 class TestDeferredFanOffRecordsNoPauseYet:
@@ -77,7 +77,7 @@ class TestDeferredFanOffRecordsNoPauseYet:
         assert engine._natural_vent_active is True
         assert engine._paused_by_door is False
         assert engine._grace_active is False, "session and grace must not both be active"
-        assert engine._pre_fan_hvac_mode == "cool", "WHF still owns the thermostat until the fan stops"
+        assert engine.fan_owner.pre_fan_hvac_mode == "cool", "WHF still owns the thermostat until the fan stops"
 
     def test_sensors_closed_retry_after_floor_ends_session_and_starts_grace(self):
         """Positive control / completion: once the fan-off can run, session ends and grace starts."""
@@ -116,7 +116,7 @@ class TestBothOrders:
             _run(engine.handle_all_doors_windows_closed())
         assert engine._natural_vent_active is False
         assert engine._paused_by_door is False
-        assert engine._pre_fan_hvac_mode is None, "WHF ownership of the thermostat is released"
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "WHF ownership of the thermostat is released"
 
 
 class TestRealTickRetryCompletesTheExit:

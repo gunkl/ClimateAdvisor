@@ -42,7 +42,7 @@ def _cleared(events):
 @pytest.mark.parametrize("grace_s", [0, 1800])
 def test_a_whf_press_announces_the_pending_change_it_replaces(timers, grace_s):  # noqa: F811
     engine, events = _pending_change(grace_s=grace_s)
-    engine.handle_fan_manual_override(fan_before="off", fan_after="on")
+    engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
     cleared = _cleared(events)
     assert len(cleared) == 1, events
     assert cleared[0]["reason"] == "new_override_during_grace"
@@ -61,7 +61,7 @@ def test_a_confirmed_override_is_announced_once_not_twice(timers):  # noqa: F811
     engine._override_confirm_pending = False
     engine._manual_override_active = True
     engine._manual_override_mode = "heat"
-    engine.handle_fan_manual_override(fan_before="off", fan_after="on")
+    engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
     assert len(_cleared(events)) == 1
     assert "pending" not in _cleared(events)[0]
 

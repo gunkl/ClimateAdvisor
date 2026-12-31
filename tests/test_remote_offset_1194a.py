@@ -645,7 +645,7 @@ class TestGatesKeepOffsetOff:
 
     def test_whole_house_fan_ownership(self):
         env = self._env()
-        env.engine._whf_owns_hvac = lambda: True
+        env.engine.fan_owner.owns_hvac = lambda: True
         env.check()
         assert env.sp_f() == [66.0]
 
@@ -722,10 +722,10 @@ class TestStrandedOffset:
 
     def test_whole_house_fan_gate(self):
         env = self._raised_to_cap()
-        env.engine._whf_owns_hvac = lambda: True
+        env.engine.fan_owner.owns_hvac = lambda: True
         env.advance(60)
         env.check()
-        env.engine._whf_owns_hvac = lambda: False
+        env.engine.fan_owner.owns_hvac = lambda: False
         env.advance(60)
         env.set_bedroom(69.0)
         env.check()
@@ -772,7 +772,7 @@ class TestReassertersNeverDoubleTheOffset:
 
     def test_post_fan_on_reassert(self):
         env = self._raised_then_reverted(config={"fan_mode": "hvac_fan"})
-        env.run(env.engine._activate_fan(reason="test"))
+        env.run(env.engine.fan_owner.activate(reason="test"))
         self._thermostat_reports(env, 66.0)  # e.g. an Ecobee reverting to its program after the fan command
         # Issue #1272 accepted cost: a revert to exactly the pre-write value while the write is still outstanding in
         # the echo memory reads as "not answered yet", so the verify repairs at the echo window end, not at 30 s.
@@ -781,11 +781,11 @@ class TestReassertersNeverDoubleTheOffset:
 
     def test_post_fan_off_reassert(self):
         env = self._raised_then_reverted(config={"fan_mode": "hvac_fan"})
-        env.run(env.engine._activate_fan(reason="test"))
+        env.run(env.engine.fan_owner.activate(reason="test"))
         env.advance(1800)  # past the fan toggle rate limit
         env.set_bedroom(65.0)
         n = len(env.sp_f())
-        env.run(env.engine._deactivate_fan(reason="test", restore_hvac=False))
+        env.run(env.engine.fan_owner.deactivate(reason="test", restore_hvac=False))
         self._thermostat_reports(env, 66.0)
         env.advance(31)
         assert env.sp_f()[n:] == [68.0], env.sp_f()
@@ -953,7 +953,7 @@ class TestCoordinatorWiring:
         coord.config = {"sleep_indoor_temp_entity": BEDROOM, "sleep_time": "22:30", "wake_time": "06:30"}
         ae = MagicMock()
         ae._natural_vent_active = False
-        ae._fan_active = False
+        ae.fan_owner.active = False
         ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
         ae.steering.remote_offset_check = AsyncMock()
         coord.automation_engine = ae

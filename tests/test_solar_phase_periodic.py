@@ -188,7 +188,7 @@ def _make_restore_coord_stub():
 
     ae = MagicMock()
     ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     coord.automation_engine = ae
 
     coord.observations._rejection_log = {}

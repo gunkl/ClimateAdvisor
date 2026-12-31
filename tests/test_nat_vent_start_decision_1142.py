@@ -96,7 +96,7 @@ def _fan_result(engine: AutomationEngine, result: FanCommandResult) -> None:
     async def _fake(**_kwargs):
         return result
 
-    engine._activate_fan = _fake
+    engine.fan_owner.activate = _fake
 
 
 def _nv_results(events) -> list[str]:
@@ -202,29 +202,31 @@ def _live_session_engine(mode: str = "cool") -> AutomationEngine:
     engine = _engine(mode=mode)
     _open(engine)
     assert engine._natural_vent_active is True
-    assert engine._fan_active is True
+    assert engine.fan_owner.active is True
     return engine
 
 
 def _fan_cycled_off(engine: AutomationEngine) -> None:
     """Cycling turned the fan off mid-session; the session (and its HVAC suppression) stays live."""
-    engine._fan_active = False
+    engine.fan_owner.active = False
 
 
 def _assert_second_window_keeps_the_session(engine: AutomationEngine, mode: str) -> None:
     """While the second window is open: session intact, rule 2 (no WHF + HVAC together), rule 3 (HVAC off)."""
     assert engine._natural_vent_active is True, "a second window must not end a live session"
     assert engine._test_state.state == "off", "rule 3: HVAC stays off while a window is open"
-    assert not (engine._fan_active and engine._test_state.state != "off"), "rule 2: WHF and HVAC never together"
-    assert engine._pre_fan_hvac_mode == mode, "the WHF suppression record must survive for the close to release"
-    assert engine._whf_owns_hvac() is True
+    assert not (engine.fan_owner.active and engine._test_state.state != "off"), "rule 2: WHF and HVAC never together"
+    assert engine.fan_owner.pre_fan_hvac_mode == mode, (
+        "the WHF suppression record must survive for the close to release"
+    )
+    assert engine.fan_owner.owns_hvac() is True
 
 
 def _assert_closing_restores_hvac(engine: AutomationEngine, mode: str) -> None:
     _close(engine)
     assert engine._test_state.state == mode, "HVAC must not be left stuck off after every window closed"
-    assert engine._whf_owns_hvac() is False, "no stale WHF suppression after every window closed"
-    assert engine._pre_fan_hvac_mode is None
+    assert engine.fan_owner.owns_hvac() is False, "no stale WHF suppression after every window closed"
+    assert engine.fan_owner.pre_fan_hvac_mode is None
     assert engine._natural_vent_active is False
     assert engine._paused_by_door is False
 
@@ -234,10 +236,10 @@ class TestSecondWindowKeepsALiveSession:
     def test_second_window_with_a_working_fan_control(self, mode):
         engine = _live_session_engine(mode)
         _open(engine)
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         assert engine._natural_vent_active is True
         assert engine._test_state.state == "off"
-        assert engine._whf_owns_hvac() is True
+        assert engine.fan_owner.owns_hvac() is True
         _assert_closing_restores_hvac(engine, mode)
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -245,9 +247,9 @@ class TestSecondWindowKeepsALiveSession:
         """The reviewer's scenario: cycling turned the fan off, the read-back gave up (#1050)."""
         engine = _live_session_engine(mode)
         _fan_cycled_off(engine)
-        engine._fan_readback_gave_up = True
+        engine.fan_owner._fan_readback_gave_up = True
         _open(engine)
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         _assert_second_window_keeps_the_session(engine, mode)
         _assert_closing_restores_hvac(engine, mode)
 
@@ -279,7 +281,7 @@ class TestSecondWindowKeepsALiveSession:
         assert engine._test_state.state == "off"
         _close(engine)
         assert engine._test_state.state == "cool"
-        assert engine._whf_owns_hvac() is False
+        assert engine.fan_owner.owns_hvac() is False
 
 
 class TestFanClaimOnlyWhenTheFanRan:
@@ -409,9 +411,7 @@ class TestGuardsAreOnlyOnStarts:
             patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
         ):
             _run(
-                engine.reconcile_fan_on_startup(
-                    indoor=72.0, outdoor=65.0, thermostat_fan_running=True, any_sensor_open=True
-                )
+                engine.fan_owner.reconcile(indoor=72.0, outdoor=65.0, thermostat_fan_running=True, any_sensor_open=True)
             )
         assert engine._natural_vent_active is True
 

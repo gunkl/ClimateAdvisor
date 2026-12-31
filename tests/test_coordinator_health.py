@@ -458,7 +458,7 @@ def _make_status_coord(healthy: bool, last_error=None, stale_since=None):
     ae = MagicMock()
     ae._manual_override_active = False
     ae._override_confirm_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
     ae._pre_condition_achieved = False
     ae._natural_vent_active = False
     ae.is_paused_by_door = False

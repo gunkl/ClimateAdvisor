@@ -26,7 +26,7 @@ def day():
     coord = MagicMock()
     coord.config = {"climate_entity": "climate.main"}
     coord.sources.router = None
-    coord.automation_engine._fan_active = False
+    coord.automation_engine.fan_owner.active = False
     coord.automation_engine._natural_vent_active = False
     coord.observations.start_hvac = AsyncMock()
     part = drl.DayRecordLive(coord)
@@ -59,7 +59,7 @@ def test_another_thermostats_edge_leaves_the_run_alone(day):
 
 
 def test_our_own_fan_is_no_fan_only_run(day):
-    day.coord.automation_engine._fan_active = True
+    day.coord.automation_engine.fan_owner.active = True
     _follow(day, _state("off", "off"), _state("fan_only", "fan"), T0)
     assert day._session_mode is None
 

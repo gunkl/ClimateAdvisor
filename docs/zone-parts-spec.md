@@ -15,6 +15,7 @@ Issue #2113. How a feature plugs into a zone without growing `coordinator.py`.
 | How do I move an older feature out? | Check first, move it unchanged in a change of its own, check again. | [Moving a feature](#moving-a-feature) |
 | Which decisions are hard to undo? | Saved keys and their format, entity ids, setting names, event names. | [Doors](#one-way-and-two-way-doors) |
 | Which features are still in the coordinator? | See the list. | [Progress](#progress) |
+| How is the automation engine split? | The same way, with a smaller base: an `EnginePart` and its own host. | [Engine parts](#engine-parts) |
 
 ## Who owns what
 
@@ -94,6 +95,38 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 - *Blast radius:* every reader on the list still works, and no string still names the old place.
 - Checks that read source files cover the new file (`tests/helpers/part_files.py` finds parts by itself).
 - Saved state written before the move loads after it, and the other way round.
+
+## Engine parts
+
+The automation engine (`automation.py`) decides what the thermostat and the fan are told, in one fixed order. That order
+stays in the engine; a subject with its own rules, state and timers becomes an **engine part** (`engine_part.py`).
+"Moving a feature" above applies unchanged. What differs from a zone part:
+
+- **No life cycle.** The engine calls a part's methods where the code used to stand: the order of the steps is part of
+  the behaviour. A part that saves something has `to_state()` and `restore(state)`; one with timers has `cleanup()`. The
+  engine calls them from its own save, restore and cleanup, and the saved keys stay as they were.
+- **On the engine:** `<slot> = PartSlot(<Part>)`, nothing else. No forwarding methods: callers say
+  `engine.fan_owner.activate(...)`.
+- **The host stands beside the part**, as a subclass of `EngineHost`, and holds only what this part asks. What several
+  parts ask belongs in `EngineHost`.
+- **A part never writes what somebody else owns.** The owner gets a method that says what happens for the home
+  (`adopt_nat_vent_session`), and the host calls it. Nobody else writes a part's state:
+  `tests/test_engine_parts_static.py` checks both.
+- **A part that decides has `decision_facts()`** and passes it to its host. `engine_inputs.decide()` asks the object it
+  calls for it; without it the facts of that call are silently dropped. `tests/test_engine_state_ownership_static.py`
+  checks it.
+- **A new part also joins** `.strict-typing`, `tools/coverage_floors.json`, the weekly mutation tests
+  (`tools/mutation_tests.json`, `setup.cfg`) and the table below. Tests that replace the clock or the log replace them in the
+  part's module.
+
+| Slot on the engine | Module | Owns |
+|---|---|---|
+| `fan_owner` | `fan_owner.py` | The fan: every command to it, who runs it, the occupant's own changes, the minimum hourly run, holds after a stop, the blower's test minutes |
+| `heat_or_cool` | `heat_or_cool.py` | Heating or cooling: which side of the comfort range is guarded, when it changes, what ran last on each side |
+| `radiator` | `radiator_stop.py` | Radiators and underfloor heating: the heating runs of the last hours, the overshoot limiter, the early stop before bedtime |
+| `steering` | `setpoint_steering.py` | What is added to the comfort target on its way to the thermostat: another room's reading, humid overcool; which thermostat steers; the adjustments in force |
+| `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
+| `window_cooling` | `window_cooling.py` | Window cooling (the economizer): when it starts and ends, its phase, the fan it runs for it |
 
 ## One-way and two-way doors
 

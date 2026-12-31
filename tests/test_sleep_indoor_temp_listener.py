@@ -46,7 +46,7 @@ def _make_coord(*, sleep_time: str = "22:30", wake_time: str = "06:30") -> Magic
 
     ae = MagicMock()
     ae._natural_vent_active = True
-    ae._fan_active = False
+    ae.fan_owner.active = False
     ae.nat_vent_temperature_check = AsyncMock()
     ae.fan_thermostat_check = AsyncMock()
     ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
@@ -100,7 +100,7 @@ class TestSleepIndoorTempListener:
         reuse it for all three checks (Issue #964 DRY requirement — previously two
         of the three checks independently re-derived their own, inconsistent value)."""
         coord = _make_coord()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         _during_sleep = datetime(2026, 9, 22, 2, 0)
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_during_sleep):

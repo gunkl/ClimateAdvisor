@@ -30,7 +30,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.helpers.part_files import engine_files
+
 AUTOMATION_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "automation.py"
+_ENGINE_FILES = [AUTOMATION_PY.with_name(name) for name in engine_files()]
 
 # Issue #591: Delta 2's audit found occupancy_setback and hvac_write_blocked_whf_active
 # emitted from 2 call sites each. Both were first tried against PERMANENT (content-keyed,
@@ -123,7 +126,7 @@ def _recent_duplicate_guarded_lines(tree: ast.AST) -> set[int]:
 
 
 def test_multi_site_events_are_deduped_or_allowlisted():
-    source = AUTOMATION_PY.read_text(encoding="utf-8")
+    source = "\n".join(p.read_text(encoding="utf-8") for p in _ENGINE_FILES)
     tree = ast.parse(source)
 
     sites = _emit_call_sites(tree)

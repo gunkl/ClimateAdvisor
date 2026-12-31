@@ -78,7 +78,7 @@ def _make_coord_stub():
 
     coord.automation_engine = MagicMock()
     coord.automation_engine._natural_vent_active = False
-    coord.automation_engine._fan_override_active = False
+    coord.automation_engine.fan_owner.override_active = False
     coord.automation_engine.cleanup = MagicMock()
 
     coord.day_record.flush_hvac_runtime = MagicMock()

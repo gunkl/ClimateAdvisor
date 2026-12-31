@@ -118,8 +118,6 @@ def _make_ae_stub(**overrides):
     """
     ae = MagicMock()
     ae._natural_vent_active = False
-    ae._economizer_active = False
-    ae.economizer_session_active = False  # Issue #1705: the one read accessor
     ae._manual_override_active = False
     ae._grace_active = False
     ae.is_paused_by_door = False
@@ -127,11 +125,11 @@ def _make_ae_stub(**overrides):
     # _fan_override_active read inside it) — both must default False here for the same
     # reason as the flags above.
     ae._override_confirm_pending = False
-    ae._fan_override_active = False
+    ae.fan_owner.override_active = False
+    cooling = overrides.pop("window_cooling_active", False)
+    ae.window_cooling.running = ae.window_cooling.session_active = cooling  # Issue #1705: the one read accessor
     for key, value in overrides.items():
         setattr(ae, key, value)
-    if "_economizer_active" in overrides and "economizer_session_active" not in overrides:
-        ae.economizer_session_active = bool(overrides["_economizer_active"])  # Issue #1705: the one read accessor
     return ae
 
 
@@ -622,7 +620,7 @@ class TestComputeNextAction:
             window_opportunity_morning=False,
             window_opportunity_evening=False,
         )
-        ae = _make_ae_stub(_economizer_active=True)
+        ae = _make_ae_stub(window_cooling_active=True)
         result = _compute_next_action(c, {}, time(13, 0), ae=ae)
         assert result == "-"
 

@@ -498,7 +498,7 @@ time the blower runs on its own (the thermostat's after-run fan, Fan Minimum Run
 from short tests it runs while the home is away. Running the blower to balance the rooms is step 5 (below).
 
 Code: `blower_learning.py` (the pure rules, strict typed), `blower_balance_live.py` (one per zone, owned by the
-coordinator: listeners, the 5-minute tick, the tests), `AutomationEngine.command_blower_trial` (the fan-only command).
+coordinator: listeners, the 5-minute tick, the tests), `fan_owner.command_blower_trial` (the fan-only command).
 
 - **The spread it measures.** Each balancing room's distance from the main sensor's reading plus the room's offset
   (`balance_spread_f` with a zero-width band at that target), priority-weighted. While home only rooms in use count;
@@ -573,7 +573,7 @@ would.
 
 Code: `blower_learning.py` (`balance_refusal`, `would_help`, `balance_stop_f`, the constants), `blower_balance_live.py`
 (one blower-run slot shared by tests and balancing runs, kind `trial` or `balance`), `binary_sensor.py`
-(`ClimateAdvisorBlowerWouldHelpBinarySensor`), the existing `AutomationEngine.command_blower_trial` for the command.
+(`ClimateAdvisorBlowerWouldHelpBinarySensor`), the existing `fan_owner.command_blower_trial` for the command.
 
 - **The spread** is the same one the learning uses: the priority-weighted average distance of the in-use balancing rooms
   from their targets (`room_targets`).

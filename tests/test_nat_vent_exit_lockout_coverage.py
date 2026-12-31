@@ -39,6 +39,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).parent.parent
 _AUTOMATION_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "automation.py"
+_FAN_OWNER_PY = _AUTOMATION_PY.with_name("fan_owner.py")
 
 # Key: (enclosing method name, 1-based ordinal of the _exit_nat_vent() call within that
 # method's source order). Ordinal keying (not line numbers) stays stable across edits
@@ -129,7 +130,7 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "the floor between ticks). This tick-level check runs on every sensor update, a "
         "higher-frequency trigger than #696's, so now sets set_outdoor_exit_time=True too."
     ),
-    ("_reconcile_fan_on_startup_locked", 1): (
+    ("_reconcile_locked", 1): (
         "arms lockout — Issue #790: previously exempted on the same 'runs at most once per "
         "restart/30-min backstop' claim disproven for this method's check-side bypass (see "
         "nat_vent_reactivation_lockout.py's module docstring) — 2 of this method's 4 real "
@@ -151,7 +152,7 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "separately covered by the Issue #641 rate-limit backstop (Part B, "
         "_fan_toggle_rate_limited())"
     ),
-    ("stop_fan_for_fireplace", 1): (
+    ("stop_for_fireplace", 1): (
         "exempted: Issue #1545 -- a fireplace was lit; every Climate Advisor fan start is refused while it burns "
         "(_activate_fan's fireplace gate), so the reactivation gate cannot restart nat-vent on the next tick and "
         "the paused-reactivation lockout has nothing to guard"
@@ -165,15 +166,20 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
 }
 
 
+def _exit_callers() -> list[ast.stmt]:
+    """The members of the engine and of the fan's owner."""
+    out: list[ast.stmt] = []
+    for path, name in ((_AUTOMATION_PY, "AutomationEngine"), (_FAN_OWNER_PY, "FanOwner")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        out += next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name).body
+    return out
+
+
 def _find_exit_nat_vent_call_sites() -> list[tuple[str, int]]:
     """AST-scan AutomationEngine for every ``self._exit_nat_vent(...)`` call, keyed by
     (enclosing method name, 1-based ordinal within that method's source order)."""
-    tree = ast.parse(_AUTOMATION_PY.read_text(encoding="utf-8"))
-    engine_class = next(
-        node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "AutomationEngine"
-    )
     sites: list[tuple[str, int]] = []
-    for node in engine_class.body:
+    for node in _exit_callers():
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         calls = [
@@ -181,9 +187,7 @@ def _find_exit_nat_vent_call_sites() -> list[tuple[str, int]]:
             for sub in ast.walk(node)
             if isinstance(sub, ast.Call)
             and isinstance(sub.func, ast.Attribute)
-            and sub.func.attr == "_exit_nat_vent"
-            and isinstance(sub.func.value, ast.Name)
-            and sub.func.value.id == "self"
+            and ast.unparse(sub.func) in ("self._exit_nat_vent", "self.host.exit_nat_vent")
         ]
         calls.sort(key=lambda c: (c.lineno, c.col_offset))
         for ordinal, _call in enumerate(calls, start=1):
@@ -195,12 +199,8 @@ def _find_calls_with_lockout_flag() -> dict[tuple[str, int], bool]:
     """Same scan as above, but also records whether each call passes
     set_outdoor_exit_time=True — lets the registry's "arms lockout" claim be checked
     against the actual code, not just trusted."""
-    tree = ast.parse(_AUTOMATION_PY.read_text(encoding="utf-8"))
-    engine_class = next(
-        node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "AutomationEngine"
-    )
     result: dict[tuple[str, int], bool] = {}
-    for node in engine_class.body:
+    for node in _exit_callers():
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         calls = [
@@ -208,9 +208,7 @@ def _find_calls_with_lockout_flag() -> dict[tuple[str, int], bool]:
             for sub in ast.walk(node)
             if isinstance(sub, ast.Call)
             and isinstance(sub.func, ast.Attribute)
-            and sub.func.attr == "_exit_nat_vent"
-            and isinstance(sub.func.value, ast.Name)
-            and sub.func.value.id == "self"
+            and ast.unparse(sub.func) in ("self._exit_nat_vent", "self.host.exit_nat_vent")
         ]
         calls.sort(key=lambda c: (c.lineno, c.col_offset))
         for ordinal, call in enumerate(calls, start=1):

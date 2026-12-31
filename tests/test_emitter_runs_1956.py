@@ -637,8 +637,7 @@ class _Rig:
         c.fireplace = SimpleNamespace(burning_or_fading=False)
         self.mark: dict | None = None
         c.automation_engine = SimpleNamespace(
-            _fan_active=False,
-            _fan_override_active=False,
+            fan_owner=SimpleNamespace(active=False, override_active=False),
             _natural_vent_active=False,
             _manual_override_active=False,
             _override_confirm_pending=False,

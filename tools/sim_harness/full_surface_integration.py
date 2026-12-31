@@ -33,10 +33,10 @@ from .nat_vent_gate_integration import break_nat_vent_gate
 def _break_fan_drift_reconciliation():
     from unittest.mock import patch  # noqa: PLC0415
 
-    from custom_components.climate_advisor.automation import (
+    from custom_components.climate_advisor.fan_drift_reconciliation import FanDriftOutcome  # noqa: PLC0415
+    from custom_components.climate_advisor.fan_owner import (
         decide_fan_drift_reconciliation as original,  # noqa: PLC0415
     )
-    from custom_components.climate_advisor.fan_drift_reconciliation import FanDriftOutcome  # noqa: PLC0415
 
     rotation = {
         FanDriftOutcome.RESET: FanDriftOutcome.AWAITING,
@@ -49,7 +49,7 @@ def _break_fan_drift_reconciliation():
         outcome, tick_count = original(inputs)
         return rotation[outcome], tick_count
 
-    with patch("custom_components.climate_advisor.automation.decide_fan_drift_reconciliation", _broken):
+    with patch("custom_components.climate_advisor.fan_owner.decide_fan_drift_reconciliation", _broken):
         yield
 
 

@@ -279,8 +279,8 @@ def _natvent_engine(**cfg) -> AutomationEngine:
     engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
     engine.config[CONF_FAN_ENTITY] = "switch.whf"
     engine._natural_vent_active = True
-    engine._pre_fan_hvac_mode = "cool"
-    engine._fan_active = False
+    engine.fan_owner.pre_fan_hvac_mode = "cool"
+    engine.fan_owner.active = False
     return engine
 
 
@@ -299,8 +299,8 @@ class TestNatVentExitKeepsTheOccupantsChange:
         assert [w for w in _climate_writes(engine) if w[0] in ("set_hvac_mode", "set_temperature")] == []
         assert engine._test_state.state == "off", "the occupant's Off must survive the session ending"
         assert engine._natural_vent_active is False
-        assert engine._pre_fan_hvac_mode is None, "the WHF's hold on the thermostat must be released"
-        assert engine._whf_owns_hvac() is False
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "the WHF's hold on the thermostat must be released"
+        assert engine.fan_owner.owns_hvac() is False
         assert engine._paused_by_door is False, "no window pause over the occupant's change"
         assert engine._grace_end_time == grace_end_before and engine._last_resume_source == "manual"
 
@@ -357,7 +357,7 @@ class TestNatVentExitsThatBypassTheChokePointKeepTheOccupantsChange:
         assert _no_hvac_writes(engine) == [], _climate_writes(engine)
         assert engine._test_state.state == "off"
         assert engine._natural_vent_active is False, "the session still ends"
-        assert engine._pre_fan_hvac_mode is None and engine._whf_owns_hvac() is False
+        assert engine.fan_owner.pre_fan_hvac_mode is None and engine.fan_owner.owns_hvac() is False
         assert engine._last_resume_source != "automation", "no automation grace on top of the occupant's change"
 
     def test_slow_loop_comfort_floor_exit(self, timers, confirm_s, source):
@@ -383,9 +383,9 @@ class TestNatVentExitsThatBypassTheChokePointKeepTheOccupantsChange:
     def test_any_fan_stop_that_would_restore_hvac(self, timers, confirm_s, source):
         """The shared write: _deactivate_fan(restore_hvac=True) is the one place a fan stop writes a mode back."""
         engine = self._session(confirm_s, source)
-        _run(engine._deactivate_fan(reason="reconcile / bedtime / wake-up style stop"))
+        _run(engine.fan_owner.deactivate(reason="reconcile / bedtime / wake-up style stop"))
         assert _no_hvac_writes(engine) == []
-        assert engine._pre_fan_hvac_mode is None, "suppression is still released"
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "suppression is still released"
 
 
 @pytest.mark.parametrize("protected", [True, False], ids=["protected", "control"])
@@ -393,13 +393,13 @@ def test_economizer_off_does_not_rearm_cooling_over_the_occupants_change(timers,
     engine = _engine(
         "off", indoor=74.0, setpoint=79.0, day="hot", manual_grace_seconds=1800, override_confirm_seconds=0
     )
-    engine._economizer_active = True
-    engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+    engine.window_cooling.running = True
+    engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
     if protected:
         _occupant_overrides(engine, new_mode="off")
         assert engine._manual_change_protected()
     engine.hass.services.async_call.reset_mock()
-    _run(engine._deactivate_economizer(outdoor_temp=60.0))
+    _run(engine.window_cooling.end(outdoor_temp=60.0))
     assert (_no_hvac_writes(engine) == []) is protected
 
 
@@ -587,8 +587,8 @@ def _occupant_heat_then_fan_press(*, grace_s: int, confirmed: bool = True) -> tu
     engine._test_state.attributes["temperature"] = 74.0
     _occupant_overrides(engine, source="normal", new_mode="heat")
     assert engine._manual_change_protected()
-    engine.handle_fan_manual_override(fan_before="off", fan_after="on")
-    engine._fan_active = True
+    engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
+    engine.fan_owner.active = True
     for c in list(tasks):
         _run(c)
     tasks.clear()
@@ -601,7 +601,9 @@ class TestFanSessionEndRestoresThePreFanModeAndResumesCaPlan:
     def _pressed(self, grace_s):
         engine, tasks = _occupant_heat_then_fan_press(grace_s=grace_s)
         assert engine._manual_change_protected() is False, "the fan press replaced the thermostat change"
-        assert engine._test_state.state == "off" and engine._pre_fan_hvac_mode == "heat", "the fan paused the heat"
+        assert engine._test_state.state == "off" and engine.fan_owner.pre_fan_hvac_mode == "heat", (
+            "the fan paused the heat"
+        )
         return engine, tasks
 
     def test_the_press_replaces_a_confirmed_change_at_any_grace(self, timers, grace_s):
@@ -617,24 +619,24 @@ class TestFanSessionEndRestoresThePreFanModeAndResumesCaPlan:
             side_effect=lambda coro: coro.close()
         )  # the stop's notify and cycle restart
         # Issue #1144: the sealed-house stop is the WHF safety enforcer (the old event-driven guard is gone).
-        _run(engine.enforce_whf_safety("sealed", sealed_confirmed=True))
+        _run(engine.whf_safety.enforce("sealed", sealed_confirmed=True))
         # Issue #1176: this fan's physical state is unreadable (command-only), so the restore waits for the
         # stop's verify window instead of starting heating in the same instant as the off command.
         assert engine._test_state.state == "off", "heating was restored before the fan was confirmed off"
-        _run(engine.enforce_whf_safety("stop_verify"))
+        _run(engine.whf_safety.enforce("stop_verify"))
         assert engine._test_state.state == "heat", "the normal pre-fan restore ran"
-        assert engine._pre_fan_hvac_mode is None and engine._whf_owns_hvac() is False
+        assert engine.fan_owner.pre_fan_hvac_mode is None and engine.fan_owner.owns_hvac() is False
         assert engine._manual_change_protected() is False, "no earlier change was revived as an override"
 
     def test_occupant_turning_the_fan_off_releases_and_reclassifies_with_no_override(self, timers, grace_s):
         engine, tasks = self._pressed(grace_s)
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._reclassify_callback = MagicMock()
         with patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat):
-            engine.on_fan_turned_off(fan_before="on", fan_after="off")
+            engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
         for c in list(tasks):
             _run(c)
-        assert engine._pre_fan_hvac_mode is None and engine._whf_owns_hvac() is False
+        assert engine.fan_owner.pre_fan_hvac_mode is None and engine.fan_owner.owns_hvac() is False
         engine._reclassify_callback.assert_called_once_with()  # CA's own plan resumes through the reclassify
         assert not hasattr(engine, "_whf_release_restore_mode"), "no hand-back stash exists any more"
         assert engine._manual_change_protected() is False
@@ -671,10 +673,10 @@ class TestOwnFanStartsRefuseAProtectedActiveMode:
         assert engine._manual_change_protected()
         engine.hass.services.async_call.reset_mock()
 
-        result = _run(engine._activate_fan(reason="min-runtime cycle"))
+        result = _run(engine.fan_owner.activate(reason="min-runtime cycle"))
 
         assert result.name == "OVERRIDDEN"
-        assert engine._test_state.state == "heat" and engine._pre_fan_hvac_mode is None
+        assert engine._test_state.state == "heat" and engine.fan_owner.pre_fan_hvac_mode is None
         assert engine.hass.services.async_call.call_args_list == []
 
     def test_an_occupant_off_is_not_an_active_mode(self, timers):
@@ -702,8 +704,8 @@ def _whf_session(*, pre_fan: str | None, day: str = "cold", confirm_s: int = 0) 
     )
     engine.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
     engine.config[CONF_FAN_ENTITY] = "switch.whf"
-    engine._pre_fan_hvac_mode = pre_fan
-    engine._fan_active = True
+    engine.fan_owner.pre_fan_hvac_mode = pre_fan
+    engine.fan_owner.active = True
     engine._natural_vent_active = True
     tasks: list = []
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: tasks.append(coro))
@@ -737,7 +739,7 @@ def _coordinator_setpoint_event(*, whf_owns: bool, new_temp, mode: str = "off", 
     coord = _make_coordinator_stub(last_commanded_hvac_mode=mode)
     if fan_mode is not None:
         coord.config["fan_mode"] = fan_mode
-    coord.automation_engine._whf_owns_hvac = MagicMock(return_value=whf_owns)
+    coord.automation_engine.fan_owner.owns_hvac = MagicMock(return_value=whf_owns)
     event = _make_event(old_hvac_mode=mode, new_hvac_mode=mode, old_temp=68.0, new_temp=new_temp)
     mock_dt = MagicMock()
     mock_dt.now.return_value = _NOW_BASE
@@ -838,10 +840,10 @@ def test_the_30s_setpoint_verify_does_not_reassert_over_a_pending_change(timers,
     engine._pending_setpoint_single = 68.0  # what CA last commanded: the verify timer would restore this
     engine._last_commanded_hvac_mode = "heat"
     if which == "fan_on":
-        _run(engine._activate_fan(reason="min-runtime cycle"))  # no override yet: CA starts the fan
+        _run(engine.fan_owner.activate(reason="min-runtime cycle"))  # no override yet: CA starts the fan
     else:
-        engine._fan_active = True
-        _run(engine._deactivate_fan(reason="stop", restore_hvac=False, release_suppression=False))
+        engine.fan_owner.active = True
+        _run(engine.fan_owner.deactivate(reason="stop", restore_hvac=False, release_suppression=False))
     verify = [fn for d, fn in timers.pending if d == 30.0]
     assert verify, "the fan command armed a 30 s setpoint verify"
     engine._test_state.attributes["temperature"] = 74.0  # the occupant's new value ...
@@ -954,12 +956,12 @@ def _pending_then_whf(timers, *, day: str, source: str, grace_s: int):
     else:
         _occupant_overrides(engine, source="normal", new_mode="heat")
     assert engine._override_confirm_pending and engine._override_confirm_mode == "heat"
-    engine.handle_fan_manual_override(fan_before="off", fan_after="on")
-    engine._fan_active = True
+    engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
+    engine.fan_owner.active = True
     for c in list(tasks):
         _run(c)
     tasks.clear()
-    assert engine._test_state.state == "off" and engine._pre_fan_hvac_mode == "heat", "the fan suppressed HVAC"
+    assert engine._test_state.state == "off" and engine.fan_owner.pre_fan_hvac_mode == "heat", "the fan suppressed HVAC"
     return engine, tasks
 
 
@@ -987,13 +989,13 @@ class TestPendingChangeIsDroppedByAFanPress:
 
     def test_the_fans_end_resumes_cas_plan_with_no_override(self, timers, day, source, grace_s):
         engine, tasks = _pending_then_whf(timers, day=day, source=source, grace_s=grace_s)
-        engine._fan_active = False
+        engine.fan_owner.active = False
         engine._reclassify_callback = MagicMock()
         with patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat):
-            engine.on_fan_turned_off(fan_before="on", fan_after="off")
+            engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
         for c in list(tasks):
             _run(c)
-        assert engine._pre_fan_hvac_mode is None
+        assert engine.fan_owner.pre_fan_hvac_mode is None
         engine._reclassify_callback.assert_called_once_with()
         assert engine._manual_change_protected() is False
 
@@ -1073,11 +1075,11 @@ class TestDeferralFlagLifecycle:
         engine = _engine(
             "off", indoor=74.0, setpoint=79.0, day="hot", manual_grace_seconds=1800, override_confirm_seconds=600
         )
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         _occupant_overrides(engine, new_mode="off")
         assert engine._override_confirm_pending
-        _run(engine._deactivate_economizer(outdoor_temp=60.0))
+        _run(engine.window_cooling.end(outdoor_temp=60.0))
         assert engine._deferred_while_pending is True
 
     def test_set_by_the_protected_comfort_floor_exit(self, timers):
@@ -1164,7 +1166,7 @@ def _heat_change_then_press(*, fan_mode: str, confirmed: bool, grace_s: int, hva
     engine._test_state.attributes["temperature"] = 74.0  # the occupant's heat 74
     _occupant_overrides(engine, source="normal", new_mode="heat")
     assert engine._manual_change_protected()
-    engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=hvac_fan)
+    engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=hvac_fan)
     for c in tasks:
         c.close()  # not run: the (pre-existing) HVAC suppression task is not under test here
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())  # later tasks: closed too
@@ -1203,7 +1205,7 @@ class TestOnlyAWholeHouseFanPressReplacesAThermostatChange:
     def test_both_the_thermostat_leg_keeps_it_and_the_whf_leg_replaces_it(self, timers):
         engine = _heat_change_then_press(fan_mode="both", confirmed=True, grace_s=0, hvac_fan=True)
         assert engine._manual_change_protected() is True, "thermostat-fan leg of BOTH"
-        engine.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=False)
+        engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=False)
         assert engine._manual_change_protected() is False, "whole-house-fan leg of BOTH"
 
     def test_with_fan_mode_hvac_fan_a_whole_house_style_press_cannot_replace_it(self, timers):
@@ -1225,7 +1227,7 @@ def test_one_thermostat_event_with_a_mode_change_and_a_fan_mode_change_keeps_the
     )
 
     coord = _make_coordinator_stub(last_commanded_hvac_mode="heat")
-    coord.automation_engine._whf_owns_hvac = MagicMock(return_value=False)
+    coord.automation_engine.fan_owner.owns_hvac = MagicMock(return_value=False)
     event = _make_event(
         old_hvac_mode="heat", new_hvac_mode="cool", old_temp=68.0, new_temp=68.0, old_fan_mode="auto", new_fan_mode="on"
     )
@@ -1235,7 +1237,7 @@ def test_one_thermostat_event_with_a_mode_change_and_a_fan_mode_change_keeps_the
         asyncio.run(coord._async_thermostat_changed(event))
     ae = coord.automation_engine
     assert ae.handle_manual_override.call_count == 1, "the cool change is registered"
-    assert ae.handle_fan_manual_override.call_count == 0, "...and the fan_mode block did not replace it"
+    assert ae.fan_owner.handle_fan_manual_override.call_count == 0, "...and the fan_mode block did not replace it"
 
 
 def test_a_thermostat_fan_mode_change_alone_is_an_hvac_fan_press():
@@ -1255,7 +1257,7 @@ def test_a_thermostat_fan_mode_change_alone_is_an_hvac_fan_press():
     mock_dt.now.return_value = _NOW_BASE
     with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
         asyncio.run(coord._async_thermostat_changed(event))
-    call = coord.automation_engine.handle_fan_manual_override.call_args
+    call = coord.automation_engine.fan_owner.handle_fan_manual_override.call_args
     assert call is not None and call.kwargs.get("hvac_fan") is True
 
 
@@ -1267,7 +1269,7 @@ def test_the_shared_replace_helper_for_mode_to_mode_supersession_keeps_the_grace
 
     engine = _engine("heat", day="cold", manual_grace_seconds=1800, override_confirm_seconds=0)
     _occupant_overrides(engine, source="normal", new_mode="heat")
-    engine._fan_override_active = True
+    engine.fan_owner.override_active = True
     assert engine._manual_override_active and engine._grace_active
 
     was_pending = engine._replace_thermostat_override(
@@ -1276,7 +1278,7 @@ def test_the_shared_replace_helper_for_mode_to_mode_supersession_keeps_the_grace
 
     assert was_pending is False
     assert engine._manual_override_active is False and engine._manual_override_mode is None
-    assert engine._fan_override_active is False, "mode-to-mode supersession clears the fan override too"
+    assert engine.fan_owner.override_active is False, "mode-to-mode supersession clears the fan override too"
     assert engine._grace_active is True, "OVERRIDE_SUPERSEDED leaves the running grace in place"
 
 
@@ -1293,7 +1295,7 @@ def test_a_pending_change_survives_a_thermostat_fan_press_and_still_confirms(tim
     engine = _engine("heat", day="hot", manual_grace_seconds=grace_s, override_confirm_seconds=600)
     engine.config[CONF_FAN_MODE] = "hvac_fan"
     _occupant_overrides(engine, source="normal", new_mode="heat")
-    engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+    engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
     assert engine._override_confirm_pending is True
 
     timers.fire(600)
@@ -1314,7 +1316,7 @@ def _capture(engine) -> list:
 
 
 def _suppressed(names) -> bool:
-    return any("_suppress_hvac_for_whf" in n for n in names)
+    return any("FanOwner.suppress_hvac" in n for n in names)
 
 
 class TestOnePredicateGatesTheWhfConsequences:
@@ -1337,7 +1339,7 @@ class TestOnePredicateGatesTheWhfConsequences:
 
         engine = _engine("heat", day="cold")
         engine.config[CONF_FAN_MODE] = fan_mode
-        assert engine._is_whf_press(hvac_fan) is is_whf_press
+        assert engine.fan_owner._is_whf_press(hvac_fan) is is_whf_press
 
     @pytest.mark.parametrize("fan_mode", ["whole_house_fan", "both"])
     def test_a_thermostat_blower_press_does_not_suppress_hvac(self, timers, fan_mode):
@@ -1346,7 +1348,7 @@ class TestOnePredicateGatesTheWhfConsequences:
         engine = _engine("heat", day="cold", manual_grace_seconds=1800)
         engine.config[CONF_FAN_MODE] = fan_mode
         tasks = _capture(engine)
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
         assert _suppressed(tasks) is False, "the blower does not fight the compressor"
 
     @pytest.mark.parametrize("fan_mode", ["whole_house_fan", "both"])
@@ -1358,9 +1360,9 @@ class TestOnePredicateGatesTheWhfConsequences:
         engine.config[CONF_FAN_MODE] = fan_mode
         tasks = _capture(engine)
         if kind == "entity":
-            engine.handle_fan_manual_override(fan_before="off", fan_after="on")
+            engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
         else:
-            engine.handle_fan_manual_override(
+            engine.fan_owner.handle_fan_manual_override(
                 fan_before="off", fan_after="on", duration_override=7200.0, remote_timer_hours=2.0, is_remote_event=True
             )
         assert _suppressed(tasks) is True
@@ -1369,7 +1371,7 @@ class TestOnePredicateGatesTheWhfConsequences:
         engine = _engine("heat", day="cold", manual_grace_seconds=1800)
         engine.config["fan_mode"] = "hvac_fan"
         tasks = _capture(engine)
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
         assert _suppressed(tasks) is False
 
 
@@ -1381,41 +1383,41 @@ class TestAFanOffReportOnlyEndsItsOwnFansOverride:
         engine.config["fan_mode"] = "both"
         engine.config[CONF_FAN_ENTITY] = "switch.whf"
         _capture(engine)
-        engine.handle_fan_manual_override(
+        engine.fan_owner.handle_fan_manual_override(
             fan_before="off", fan_after="on", duration_override=7200.0, remote_timer_hours=2.0, is_remote_event=True
         )
-        assert engine._fan_override_active and engine._fan_remote_timer_hours == 2.0
+        assert engine.fan_owner.override_active and engine.fan_owner.remote_timer_hours == 2.0
         return engine
 
     def test_blower_off_does_not_end_a_whf_rf_timer_override(self, timers):
         engine = self._whf_on_rf_timer()
-        engine.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
-        assert engine._fan_override_active is True
-        assert engine._fan_remote_timer_hours == 2.0, "the 2 h RF timer is intact"
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
+        assert engine.fan_owner.override_active is True
+        assert engine.fan_owner.remote_timer_hours == 2.0, "the 2 h RF timer is intact"
         assert engine._last_grace_trigger != "fan_off", "no fan-off cooldown replaced the override's grace"
 
     def test_the_whf_going_off_does_end_the_whf_override(self, timers):
         engine = self._whf_on_rf_timer()
-        engine.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=False)
-        assert engine._fan_override_active is False
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=False)
+        assert engine.fan_owner.override_active is False
 
     def test_blower_off_still_ends_a_thermostat_fan_override(self, timers):
         engine = _engine("heat", day="cold", manual_grace_seconds=1800)
         engine.config["fan_mode"] = "hvac_fan"
         _capture(engine)
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
-        assert engine._fan_override_active is True
-        engine.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
-        assert engine._fan_override_active is False
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+        assert engine.fan_owner.override_active is True
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=True)
+        assert engine.fan_owner.override_active is False
 
     def test_symmetry_a_whf_off_report_does_not_end_a_thermostat_fan_override(self, timers):
         engine = _engine("heat", day="cold", manual_grace_seconds=1800)
         engine.config["fan_mode"] = "both"
         engine.config[CONF_FAN_ENTITY] = "switch.whf"
         _capture(engine)
-        engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
-        engine.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=False)
-        assert engine._fan_override_active is True
+        engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=False)
+        assert engine.fan_owner.override_active is True
 
 
 def _mode_change_plus_fan_event(*, new_fan_mode):
@@ -1429,7 +1431,7 @@ def _mode_change_plus_fan_event(*, new_fan_mode):
     )
 
     coord = _make_coordinator_stub(last_commanded_hvac_mode="heat")
-    coord.automation_engine._whf_owns_hvac = MagicMock(return_value=False)
+    coord.automation_engine.fan_owner.owns_hvac = MagicMock(return_value=False)
     old_fan = "auto" if new_fan_mode == "on" else "on"
     event = _make_event(
         old_hvac_mode="heat",
@@ -1451,14 +1453,14 @@ def test_a_mode_change_event_still_processes_the_fan_off_direction():
     override (found by code reading; verified here)."""
     ae = _mode_change_plus_fan_event(new_fan_mode="auto")
     assert ae.handle_manual_override.call_count == 1
-    ae.on_fan_turned_off.assert_called_once()
-    assert ae.on_fan_turned_off.call_args.kwargs.get("hvac_fan") is True
+    ae.fan_owner.on_fan_turned_off.assert_called_once()
+    assert ae.fan_owner.on_fan_turned_off.call_args.kwargs.get("hvac_fan") is True
 
 
 def test_a_mode_change_event_still_skips_the_fan_on_press():
     ae = _mode_change_plus_fan_event(new_fan_mode="on")
     assert ae.handle_manual_override.call_count == 1
-    assert ae.handle_fan_manual_override.call_count == 0
+    assert ae.fan_owner.handle_fan_manual_override.call_count == 0
 
 
 # ---------------------------------------------------------------------------
@@ -1490,22 +1492,22 @@ class TestWholeHouseFanHouseIgnoresTheThermostatBlower:
     def test_blower_on_creates_no_override(self, caplog):
         with caplog.at_level("INFO"):
             ae = _thermostat_fan_event(fan_mode_config="whole_house_fan", old_fan="auto", new_fan="on")
-        assert ae.handle_fan_manual_override.call_count == 0
+        assert ae.fan_owner.handle_fan_manual_override.call_count == 0
         assert "Thermostat blower change ignored: not Climate Advisor's fan (fan_mode=whole_house_fan)" in caplog.text
 
     def test_blower_off_does_not_start_a_fan_off_grace(self):
         ae = _thermostat_fan_event(fan_mode_config="whole_house_fan", old_fan="on", new_fan="auto")
-        assert ae.on_fan_turned_off.call_count == 0
+        assert ae.fan_owner.on_fan_turned_off.call_count == 0
 
     @pytest.mark.parametrize("fan_mode_config", ["hvac_fan", "both"])
     def test_control_blower_on_is_still_an_override_where_the_blower_is_ca_fan(self, fan_mode_config):
         ae = _thermostat_fan_event(fan_mode_config=fan_mode_config, old_fan="auto", new_fan="on")
-        assert ae.handle_fan_manual_override.call_args.kwargs.get("hvac_fan") is True
+        assert ae.fan_owner.handle_fan_manual_override.call_args.kwargs.get("hvac_fan") is True
 
     @pytest.mark.parametrize("fan_mode_config", ["hvac_fan", "both"])
     def test_control_blower_off_still_routes_to_the_fan_off_handler(self, fan_mode_config):
         ae = _thermostat_fan_event(fan_mode_config=fan_mode_config, old_fan="on", new_fan="auto")
-        assert ae.on_fan_turned_off.call_args.kwargs.get("hvac_fan") is True
+        assert ae.fan_owner.on_fan_turned_off.call_args.kwargs.get("hvac_fan") is True
 
     def test_the_one_predicate(self):
         from custom_components.climate_advisor.fan_mode_resolver import thermostat_blower_is_ca_fan
@@ -1525,7 +1527,7 @@ def _blower_override_house(*, grace_s: int = 1800, fan_mode: str = "hvac_fan") -
     engine.config[CONF_FAN_MODE] = fan_mode
     engine._test_state.attributes.update(fan_mode="on", fan_modes=["auto", "on"])
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
-    engine.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
+    engine.fan_owner.handle_fan_manual_override(fan_before="auto", fan_after="on", hvac_fan=True)
     engine.hass.services.async_call.reset_mock()
     return engine
 
@@ -1541,7 +1543,7 @@ class TestBlowerOverrideGraceDoesNotBlockTheWindowPause:
     def test_the_blower_grace_is_what_is_running(self, timers):
         engine = _blower_override_house()
         assert engine._grace_active and engine._last_grace_trigger == "fan_manual_override"
-        assert engine._fan_override_is_hvac_fan is True
+        assert engine.fan_owner.override_is_hvac_fan is True
         assert engine._manual_change_protected() is False
 
     def test_open_window_pauses_hvac_despite_the_blower_grace(self, timers, caplog):
@@ -1555,7 +1557,7 @@ class TestBlowerOverrideGraceDoesNotBlockTheWindowPause:
     def test_the_occupants_blower_keeps_running_after_the_pause(self, timers):
         engine = _blower_override_house()
         _open_window(engine)
-        assert engine._fan_override_active is True and engine._fan_override_is_hvac_fan is True
+        assert engine.fan_owner.override_active is True and engine.fan_owner.override_is_hvac_fan is True
         assert _fan_mode_writes(engine) == [], "no set_fan_mode(auto) over the occupant's blower (#1180)"
 
     @pytest.mark.parametrize("grace_s", [0, 1800], ids=["grace0", "grace30m"])
@@ -1599,7 +1601,7 @@ def _fan_off_house(
         engine._test_state.attributes.update(fan_mode="auto", fan_modes=["auto", "on"])
     engine.hass.async_create_task = MagicMock(side_effect=lambda coro: coro.close())
     if with_grace:
-        engine.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=fan_mode != FAN_MODE_WHOLE_HOUSE)
+        engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="auto", hvac_fan=fan_mode != FAN_MODE_WHOLE_HOUSE)
     engine.hass.services.async_call.reset_mock()
     return engine
 
@@ -1632,7 +1634,7 @@ class TestFanOffGraceDoesNotBlockTheWindowPause:
         with caplog.at_level("INFO"):
             _open_window(engine)
         assert engine._natural_vent_active is False
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         assert engine._paused_by_door is True
         assert _off_writes(engine)
         starts = [

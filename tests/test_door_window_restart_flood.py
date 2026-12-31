@@ -54,8 +54,8 @@ def _make(*, live: str, paused: bool = False, nat_vent: bool = False, inverted: 
     ae = MagicMock()
     ae._paused_by_door = paused
     ae._natural_vent_active = nat_vent
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae.handle_all_doors_windows_closed = AsyncMock()
     coord.automation_engine = ae
     coord.day_record.record = None

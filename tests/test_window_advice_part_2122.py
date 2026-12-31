@@ -28,7 +28,7 @@ def _broken(*_a, **_k):
 def zone() -> SimpleNamespace:
     engine = MagicMock()
     engine._grace_active = False
-    engine._fan_off_hold_until = None
+    engine.fan_owner.off_hold_until = None
     engine._natural_vent_active = False
     engine.outdoor_air_blocked = lambda: False
     engine.humid_air_verdict = lambda **_k: SimpleNamespace(blocks=False)
@@ -80,13 +80,14 @@ def test_the_scan_waits_for_the_end_of_a_pause_after_a_change(zone, scan, monkey
     [
         {"_grace_active": True, "_grace_end_time": "2026-07-15T22:00:00"},  # no time zone: cannot be ordered
         {"_grace_active": True, "_grace_end_time": None},
-        {"_fan_off_hold_until": datetime(2026, 7, 15, 22, 0)},  # noqa: DTZ001 - the case under test
+        {"off_hold_until": datetime(2026, 7, 15, 22, 0)},  # noqa: DTZ001 - the case under test
     ],
 )
 def test_no_fan_start_is_promised_while_the_end_of_a_pause_is_unknown(zone, scan, monkeypatch, state):
     monkeypatch.setattr(wal.dt_util, "parse_datetime", datetime.fromisoformat)
     for name, value in state.items():
-        setattr(zone.automation_engine, name, value)
+        owner = zone.automation_engine.fan_owner if name == "off_hold_until" else zone.automation_engine
+        setattr(owner, name, value)
     assert zone.part.predict_nat_vent_start(NOW, None) == (None, None)
     assert scan == []
 

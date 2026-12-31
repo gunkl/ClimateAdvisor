@@ -594,7 +594,7 @@ class StatusLive(ZonePart):
                 # Issue #1095: was a bare string with no timing; the resume starts a real
                 # grace whose end time the occupant needs. The cause is already in the
                 # wording, so only the duration/end clause is appended (same #860 rule).
-                if self.host.engine._fan_remote_timer_hours is not None:
+                if self.host.engine.fan_owner.remote_timer_hours is not None:
                     return _status("resumed_door_window", remaining="")
                 return _status(
                     "resumed_door_window",
@@ -612,14 +612,14 @@ class StatusLive(ZonePart):
             # Issue #1095: the label + #860 duration rule below now live in
             # _grace_detail() so the door/window-paused branch above shares them.
             # Issue #860: when a Fan (WHF)/(HVAC) remote timer is active
-            # (_fan_remote_timer_hours is not None), that card already displays this
+            # (fan_owner.remote_timer_hours is not None), that card already displays this
             # grace's original duration + expiry ("remote timer: Xh (ends HH:MM)") —
             # sourced from the original RF-remote token. Status's own duration clause is
             # derived from a DIFFERENT field (_grace_duration_seconds, the
             # remaining-from-arm value), which legitimately diverges from the remote-timer
             # token after an HA-restart re-arm (Issue #677: the restart reconcile sets
             # remaining-time into _grace_duration_seconds for real timer scheduling but
-            # leaves _fan_remote_timer_hours as the original token for session-identity
+            # leaves fan_owner.remote_timer_hours as the original token for session-identity
             # matching, per Issue #530) — showing both produced two different numbers for
             # what the occupant understands as one timer. Omit Status's clause entirely
             # whenever the Fan card already owns this information; the Fan card becomes
@@ -689,14 +689,14 @@ class StatusLive(ZonePart):
         """Status-card grace detail: ' — <cause>' plus ' — <duration> (ends HH:MM)' (Issues #625/#860/#1095).
 
         Single definition used by every Status string that mentions a grace period.
-        Issue #860: when a Fan remote timer is active (`_fan_remote_timer_hours` set) the
+        Issue #860: when a Fan remote timer is active (`fan_owner.remote_timer_hours` set) the
         Fan card owns the duration/expiry, so only the cause label is returned here.
         """
         _trigger = getattr(ae, "_last_grace_trigger", None) or ""
         _label_key = _GRACE_TRIGGER_LABELS.get(_trigger, "")
         _cause = i18n.Msg("status.part.cause", cause=i18n.Msg(_label_key)) if _label_key else ""
         _fan = msg_of(self.host.fan.occupant_requests_text(ae, _trigger))
-        _remaining = "" if ae._fan_remote_timer_hours is not None else msg_of(self._grace_remaining(ae))
+        _remaining = "" if ae.fan_owner.remote_timer_hours is not None else msg_of(self._grace_remaining(ae))
         if not _cause and _fan is None and not _remaining:
             return ""
         return CodedText(
@@ -718,7 +718,7 @@ class StatusLive(ZonePart):
         when it would end, the single most useful piece of information during an override).
 
         Issue #860: as of the caller's fan-remote-timer check in `automation_status()`,
-        this is only invoked when `ae._fan_remote_timer_hours is None` — whenever a Fan
+        this is only invoked when `fan_owner.remote_timer_hours is None` — whenever a Fan
         (WHF)/(HVAC) remote timer is active, that card already owns and displays the
         duration + expiry (from the original RF-remote token), and Status's own duration
         source (`_grace_duration_seconds`, a remaining-from-arm value) can legitimately
@@ -924,7 +924,7 @@ class StatusLive(ZonePart):
             f"{outdoor_temp:.1f}" if outdoor_temp is not None else "?",
             windows_physically_open,
             ae._natural_vent_active if ae else "?",
-            ae.economizer_session_active if ae else "?",
+            ae.window_cooling.session_active if ae else "?",
             ae._manual_override_active if ae else "?",
             ae._grace_active if ae else "?",
             ae.is_paused_by_door if ae else "?",
@@ -1224,7 +1224,7 @@ class StatusLive(ZonePart):
                     "hot_open_from",
                     i18n.Msg("status.next_action.hot_open_from", t=clock_time(_evening_open_time)),
                 )
-            if ae is not None and (ae._natural_vent_active or ae.economizer_session_active):
+            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             return _decide("keep_windows_blinds_closed", i18n.Msg("status.next_action.keep_windows_blinds_closed"))
         elif c.day_type == DAY_TYPE_COLD:
@@ -1242,7 +1242,7 @@ class StatusLive(ZonePart):
 
         if cooling_needed:
             indoor_f = cast(float, indoor_temp)  # cooling_needed implies a reading
-            if ae is not None and (ae._natural_vent_active or ae.economizer_session_active):
+            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             if windows_physically_open:
                 if outdoor_temp is not None and not direction_ok:
@@ -1666,7 +1666,7 @@ class StatusLive(ZonePart):
     ) -> dict[str, Any]:
         """What the sensors, the dashboard and the assistant read (``coordinator.data``)."""
         next_auto = self.next_automation_action(c)
-        fan_running = self.host.engine._fan_active
+        fan_running = self.host.engine.fan_owner.active
 
         # Issue #998: always-populated "what is the house aiming for right now"
         # value — see target_band.effective_target_now()'s docstring for the 3-tier
@@ -1705,8 +1705,8 @@ class StatusLive(ZonePart):
             ATTR_FAN_STATUS: self.host.fan.status(),
             ATTR_WHF_STATUS: self.host.fan.with_blind_note(self.host.fan.whf_status(), card="whf"),
             ATTR_HVAC_FAN_STATUS: self.host.fan.with_blind_note(self.host.fan.hvac_status(), card="hvac"),
-            ATTR_FAN_RUNTIME: self.host.engine._get_fan_runtime_minutes(),
-            ATTR_FAN_OVERRIDE_SINCE: self.host.engine._fan_override_time,
+            ATTR_FAN_RUNTIME: self.host.engine.fan_owner.get_fan_runtime_minutes(),
+            ATTR_FAN_OVERRIDE_SINCE: self.host.engine.fan_owner.override_time,
             "blower_balance": self.host.blower_balance(),  # Issue #1587 step 4: the Fan Status attribute
             ATTR_FAN_RUNNING: fan_running,
             ATTR_HVAC_ACTION: thermostat.hvac_action,
@@ -1754,7 +1754,7 @@ class StatusLive(ZonePart):
         self.host.show({ATTR_FAN_STATUS: self.host.fan.status()})
         self.host.show({ATTR_WHF_STATUS: self.host.fan.with_blind_note(self.host.fan.whf_status(), card="whf")})
         self.host.show({ATTR_HVAC_FAN_STATUS: self.host.fan.with_blind_note(self.host.fan.hvac_status(), card="hvac")})
-        self.host.show({ATTR_FAN_OVERRIDE_SINCE: self.host.engine._fan_override_time})
+        self.host.show({ATTR_FAN_OVERRIDE_SINCE: self.host.engine.fan_owner.override_time})
         self.host.update_entities()
 
     def refresh_plan_cards(self) -> None:

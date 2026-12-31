@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from tools.sim_harness.engine_flags import engine_flag
 from tools.sim_harness.ha_stubs import install_ha_stubs
 from tools.sim_harness.mechanism import FSM_FLAGS, build_mechanism, current_commit
 
@@ -381,7 +382,7 @@ class FakeHassPromiseSource:
         engine = self._s.engine
         out: dict[str, Any] = {}
         for attr, suffix in FSM_FLAGS:
-            value = getattr(engine, attr, None)
+            value = engine_flag(engine, attr)
             out[f"fsm_{suffix}"] = value if isinstance(value, bool) else None
         grace = self._s.config.get(CONF_MANUAL_GRACE_PERIOD)
         out["configured_grace_seconds"] = (

@@ -238,9 +238,9 @@ class TestAutomationStatus:
         engine = _make_automation_engine(
             grace_active=True, last_resume_source="automation", last_grace_trigger="override_confirmed"
         )
-        engine._fan_off_hold_until = NOW.replace(hour=16)
-        engine._fan_override_until = None
-        engine._fan_override_active = False
+        engine.fan_owner.off_hold_until = NOW.replace(hour=16)
+        engine.fan_owner.override_until = None
+        engine.fan_owner.override_active = False
         status = _compute_automation_status(True, engine, now_dt=NOW)
         assert str(status).count("fan held off until 4:00 PM") == 1
 

@@ -108,10 +108,10 @@ async def test_a_reconcile_turn_off_deferred_by_the_toggle_floor_still_lands(mak
     offs_before = len(_ca_fan_offs(house))
     # Restart state: the nat-vent session is gone, the fan still runs; a CA toggle 220 s ago started the floor.
     engine._natural_vent_active = False
-    engine._fan_active = False
-    engine._fan_toggle_command_time = dt_util.now() - timedelta(seconds=220)
+    engine.fan_owner.active = False
+    engine.fan_owner.fan_toggle_command_time = dt_util.now() - timedelta(seconds=220)
     house.set_indoor(69.4)  # below the 70 comfort floor: free cooling is no longer warranted
-    await engine.reconcile_fan_on_startup(
+    await engine.fan_owner.reconcile(
         indoor=69.4, outdoor=64.0, thermostat_fan_running=True, any_sensor_open=True, trigger="ha_restart"
     )
     await house.advance(seconds=30)

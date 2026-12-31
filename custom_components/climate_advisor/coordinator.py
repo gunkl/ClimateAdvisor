@@ -673,10 +673,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # Issue #1390: re-run the reconcile once its deferred turn-off can land.
             deferred_reconcile=self.fan.on_deferred_reconcile,
             # Issue #423: physical fan ground-truth callbacks for
-            # _reconcile_fan_physical_drift().
+            # fan_owner._reconcile_physical_drift().
             get_fan_physical_state=self.fan.physical_state,
             is_recent_fan_command=self.fan.is_recent_command,
-            # Issue #495: reclassify callback — called by _release_whf_and_reclassify()
+            # Issue #495: reclassify callback — called by fan_owner.release_hvac_and_reclassify()
             # when a manual/remote WHF session ends, reusing the existing fan-off
             # reassert path (Issue #359 Fix A) so the thermostat converges on CA's
             # current classification rather than a blindly-restored, potentially
@@ -1195,7 +1195,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     # of the outer loop, exactly as every bedroom-sensor report is (``_on_sleep_indoor_temp_changed``).
                     self._spawn(self._async_remote_offset_tick(event))
                 ae = self.automation_engine
-                if ae._fan_active or ae._natural_vent_active:
+                if ae.fan_owner.active or ae._natural_vent_active:
                     self.hass.async_create_task(
                         decide(
                             self,
@@ -1268,7 +1268,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     )
                 self.readings.refresh_outdoor_temp(min_delta_f=0.1)
                 ae = self.automation_engine
-                if ae._fan_active or ae._natural_vent_active:
+                if ae.fan_owner.active or ae._natural_vent_active:
                     self.hass.async_create_task(
                         decide(
                             self,
@@ -1331,7 +1331,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
 
         # Start minimum fan runtime rolling cycle (Issue #77) — not clock-aligned
-        await decide(self, self.automation_engine.start_min_fan_runtime_cycles)
+        await decide(self, self.automation_engine.fan_owner.start_min_runtime_cycles)
 
         # Listener: detect user-initiated HA restart/stop (Issue #403) — best-effort restart
         # cause diagnostics. Distinguishes a user pressing "Restart Home Assistant" from a
@@ -1744,7 +1744,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Automation state. restore_state() does not restore _natural_vent_active or the classification
         # (its own documented clean-slate design); the fan-activity hints it keeps feed
-        # reconcile_fan_on_startup().
+        # fan_owner.reconcile().
         auto_state = state.get("automation_state", {})
         with _restored_part("automation state"):
             if auto_state:
@@ -2296,7 +2296,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 windows_open = self._economizer_windows_open()
                 await decide(
                     self,
-                    self.automation_engine.check_window_cooling_opportunity,
+                    self.automation_engine.window_cooling.check,
                     outdoor,
                     indoor,
                     windows_open,
@@ -2410,7 +2410,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _LOGGER.debug("[coalesce-diag] before reconcile_fan_on_startup()")
         await decide(
             self,
-            self.automation_engine.reconcile_fan_on_startup,
+            self.automation_engine.fan_owner.reconcile,
             indoor=indoor,
             outdoor=outdoor,
             thermostat_fan_running=_thermostat_fan_running,
@@ -2801,7 +2801,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             windows_open = self._economizer_windows_open()
             await decide(
                 self,
-                self.automation_engine.check_window_cooling_opportunity,
+                self.automation_engine.window_cooling.check,
                 forecast.current_outdoor_temp,
                 forecast.current_indoor_temp,
                 windows_open,
@@ -3376,7 +3376,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             await decide(
                 self, self.automation_engine.nat_vent_temperature_check, indoor, outdoor=self._last_outdoor_temp
             )
-        if self.automation_engine._fan_active or self.automation_engine._natural_vent_active:
+        if self.automation_engine.fan_owner.active or self.automation_engine._natural_vent_active:
             await decide(
                 self,
                 self.automation_engine.fan_thermostat_check,
@@ -3561,7 +3561,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # but only fan_thermostat_check() resolved the actual value through the
         # sleep-aware readings.indoor_temp() (which swaps to sleep_indoor_temp_entity
         # during the sleep window) — nat_vent_temperature_check() and
-        # comfort_family_temperature_check() each read the raw climate-entity
+        # heat_or_cool.comfort_family_temperature_check() each read the raw climate-entity
         # attribute directly, so on any install with a sleep sensor configured they
         # were making sleep-window decisions against the hallway thermostat's
         # reading instead of the bedroom's. Raw attrs are still used here ONLY for
@@ -3593,16 +3593,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             and old_action != "fan"
             and new_action == "fan"
             and _old_fan_mode_347 == _new_fan_mode_347
-            and not _ae_347._fan_active
+            and not _ae_347.fan_owner.active
             and not _ae_347._natural_vent_active
-            and not _ae_347._fan_override_active
+            and not _ae_347.fan_owner.override_active
             # Issue #417: every sibling race-sensitive check in this file (e.g. lines
             # ~2875, ~2916, ~2939, ~3225, ~3300, and fan_remote.async_remote_changed() ~4106,
             # added for Issue #567) guards against CA's own in-flight fan commands with
             # these two checks — this was the one place that didn't, letting a CA-issued
             # nat-vent cycle-on transiently look "unowned" to this listener before
-            # _activate_fan()'s flags settle.
-            and not _ae_347._fan_command_pending
+            # fan_owner.activate()'s flags settle.
+            and not _ae_347.fan_owner.command_pending
             and not self.fan.is_recent_command(threshold_seconds=30.0)
         ):
             _LOGGER.info(
@@ -3643,7 +3643,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     ) -> None:
         """Note why the thermostat's fan started, or that it stopped."""
         if old_action != "fan" and new_action == "fan":
-            engine.note_observed_fan_origin(
+            engine.fan_owner.note_observed_fan_origin(
                 "post_heat_tail"
                 if old_action in ("heating", "cooling") or self.day_record.blower_overrun_recent()
                 else "thermostat_schedule"
@@ -3651,20 +3651,20 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 else "unknown"
             )
         elif old_action == "fan" and new_action != "fan":
-            engine._note_observed_fan_stopped()
+            engine.fan_owner.note_observed_fan_stopped()
         if not fan_controlled:
             # No fan configured: the thermostat's blower is not CA's to adopt or reconcile — log the edge only.
             if old_action != "fan" and new_action == "fan":
                 _LOGGER.info("HVAC fan started outside CA control (fan_mode=disabled)")
-                engine._note_observed_fan_started()
+                engine.fan_owner.note_observed_fan_started()
             elif old_action == "fan" and new_action != "fan":
                 _LOGGER.info("HVAC fan stopped outside CA control (fan_mode=disabled)")
         elif (
             old_action == "fan"
             and new_action != "fan"
-            and not engine._fan_active
+            and not engine.fan_owner.active
             and not engine._natural_vent_active
-            and not engine._fan_override_active
+            and not engine.fan_owner.override_active
             and not self.fan.is_recent_command(threshold_seconds=30.0)
         ):
             _LOGGER.info("HVAC fan stopped outside CA control (thermostat schedule)")
@@ -3683,17 +3683,17 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             not recheck
             and new_state.state == "off"
             and old_state.state != "off"
-            and ae._fan_active
-            and not ae._fan_override_active
+            and ae.fan_owner.active
+            and not ae.fan_owner.override_active
         ):
             _fan_mode = ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
             if (
                 _fan_mode in (FAN_MODE_HVAC, FAN_MODE_BOTH)
                 and not ae._natural_vent_active
-                and not ae.economizer_session_active
+                and not ae.window_cooling.session_active
             ):
                 _LOGGER.warning("Thermostat set to off while HVAC fan was marked active — clearing stale fan state")
-                ae.clear_stale_hvac_fan_flag()
+                ae.fan_owner.clear_stale_hvac_fan_flag()
 
     async def _async_chart_thermostat_change(
         self, old_state: Any, new_state: Any, old_action: str, new_action: str, *, recheck: bool
@@ -3808,7 +3808,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         all — unlike every sibling override-detection check in this file. HA-restart-
         triggered extra coordinator refreshes (fan-state listener churn) gave this
         ungated call multiple chances to activate nat-vent for real before
-        ``_do_startup_coalesce()``'s ``reconcile_fan_on_startup()`` — the single-shot,
+        ``_do_startup_coalesce()``'s ``fan_owner.reconcile()`` — the single-shot,
         purpose-built startup-reconciliation mechanism (#321/#327) — had run, so the
         reconciliation's own decision arrived minutes late and against a fan state it
         never actually chose. Extracted to its own method so this exact predicate can be
@@ -3819,7 +3819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
 
     def _should_run_regular_cycle_window_cooling_check(self) -> bool:
-        """Whether the regular-cycle ``check_window_cooling_opportunity()`` call should fire now.
+        """Whether the regular-cycle ``window_cooling.check()`` call should fire now.
 
         Issue #670: sibling gap to ``_should_run_regular_cycle_nat_vent_check`` above, same
         file, same missing gate, same fix. This check can command real AC and was never

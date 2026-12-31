@@ -412,7 +412,7 @@ class DayRecordLive(ZonePart):
         Issue #912: mirrors ``hvac_runtime_today()`` but for fan_only
         sessions — kept as a physically distinct counter from both
         ``hvac_runtime_minutes`` (true compressor/burner runtime) and
-        ``automation.py``'s unrelated WHF ``_get_fan_runtime_minutes()``.
+        ``automation.py``'s unrelated WHF ``fan_owner.get_fan_runtime_minutes()``.
         """
         return self._runtime_today("fan_only")
 
@@ -440,7 +440,7 @@ class DayRecordLive(ZonePart):
         if (
             is_running
             and not is_hvac_compressor_active(new_action)
-            and (self.host.engine._fan_active or self.host.engine._natural_vent_active)
+            and (self.host.engine.fan_owner.active or self.host.engine._natural_vent_active)
         ):
             is_running = False
 
@@ -663,7 +663,7 @@ class DayRecordLive(ZonePart):
         return thermostat_reports_running(
             state.state,
             str(state.attributes.get("hvac_action", "")).lower(),
-            ca_ventilating=bool(ae._fan_active or ae._natural_vent_active),
+            ca_ventilating=bool(ae.fan_owner.active or ae._natural_vent_active),
         )
 
     # ---- when it last ran ----
@@ -720,7 +720,7 @@ class DayRecordLive(ZonePart):
                 "band and will not participate until the mode changes"
             )
         # Issue #835: track last-heating/last-cooling timestamps for the
-        # hvac_fan_restrict_mode guard in _activate_fan() — the only per-cycle
+        # hvac_fan_restrict_mode guard in fan_owner.activate() — the only per-cycle
         # ground-truth read of hvac_action, so this piggybacks on it rather than
         # polling separately.
         # Issue #843: same piggyback pattern, extended to fan/nat-vent activity

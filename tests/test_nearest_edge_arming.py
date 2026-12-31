@@ -404,7 +404,7 @@ class TestOtherBandsAndCapabilities:
 
     def test_whf_ownership_does_not_switch(self):
         engine = _make_engine(indoor=66.0, mode="cool")
-        with patch.object(engine, "_whf_owns_hvac", return_value=True):
+        with patch.object(engine.fan_owner, "owns_hvac", return_value=True):
             resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
                 "cool", floor=68.0, ceiling=74.0, now=_T0, day_type="mild"
             )

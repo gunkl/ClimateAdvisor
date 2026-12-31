@@ -51,7 +51,7 @@ class DoorOpenResponseInputs:
                                 on (#1172, #1201)
     start_viable             -> the nat-vent FSM's answer is a start (full gate or soft start)
     start_vetoed             -> the temperature gate passed but a start rule refused it (``veto`` is set)
-    fan_off_hold_active      -> self._fan_off_hold_active()
+    fan_off_hold_active      -> fan_owner.off_hold_active()
     reactivation_locked_out  -> is_reactivation_locked_out(...)
     """
 

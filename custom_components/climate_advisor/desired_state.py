@@ -271,11 +271,11 @@ def decide_override_confirm(
 def decide_fan_thermo_backstop(
     *, fan_running: bool, delay_seconds: float, now: datetime
 ) -> ScheduledReevaluation | None:
-    """Pure reimplementation of _thermo_backstop_task()'s re-arm decision: the
+    """Pure reimplementation of fan_owner._thermo_backstop_task()'s re-arm decision: the
     backstop timer only reschedules itself while a CA-owned fan is still active.
 
     Returns None when the fan is no longer running (mirrors the real method's
-    `if self._fan_running: self._start_fan_thermo_backstop()` — only re-arms in
+    `if self._fan_running: fan_owner.start_fan_thermo_backstop()` — only re-arms in
     that case). The shell still owns scheduling the real `async_call_later` and
     invoking `fan_thermostat_check()`/`nat_vent_temperature_check()`.
     """
@@ -290,7 +290,7 @@ _FAN_MODE_DISABLED = "disabled"  # mirrors const.FAN_MODE_DISABLED — duplicate
 # Issue #641: mirrors const.FAN_MIN_TOGGLE_INTERVAL_S (same import-independence convention as
 # above). CONF_FAN_MIN_RUNTIME_PER_HOUR's config-flow selector allows 1-59 minutes, but values
 # below 5 (short ON segment) or above 55 (short OFF segment) would otherwise compute an on/off
-# phase duration shorter than the hard safety floor _activate_fan()/_deactivate_fan() now
+# phase duration shorter than the hard safety floor fan_owner.activate()/fan_owner.deactivate() now
 # enforce — every such off/on command would be silently suppressed by that backstop, stranding
 # the fan on far longer than the configured cycle intended. Flooring both phase durations here
 # keeps this feature's own schedule always compatible with the safety floor, for both new and
@@ -300,7 +300,7 @@ _FAN_MIN_TOGGLE_INTERVAL_S = 300.0
 
 
 class FanCycleOutcome(Enum):
-    """The real outcomes _fan_cycle_on() can produce."""
+    """The real outcomes fan_owner._cycle_on() can produce."""
 
     DISABLED = "disabled"  # feature disabled (min_runtime<=0 or fan_mode disabled) — no-op
     OVERRIDE_SUSPENDED = "override_suspended"  # user has manual control — cycle suspended
@@ -316,7 +316,7 @@ def decide_fan_cycle_on(
     fan_override_active: bool,
     fan_active: bool,
 ) -> tuple[FanCycleOutcome, float | None]:
-    """Pure reimplementation of _fan_cycle_on()'s decision (min-runtime cycling "on" phase).
+    """Pure reimplementation of fan_owner._cycle_on()'s decision (min-runtime cycling "on" phase).
 
     Returns (outcome, delay_seconds). delay_seconds is a raw duration (not an
     absolute time) — this mechanism only ever needs a relative re-check delay,
@@ -329,7 +329,7 @@ def decide_fan_cycle_on(
     delay_seconds is None for DISABLED/OVERRIDE_SUSPENDED/ACTIVATE_ALWAYS_ON
     (nothing further to schedule); for ACTIVATE_WITH_OFF_TIMER it's the
     off-phase re-check delay; for RETRY_LATER it's the 60-minute retry delay.
-    The shell owns actually calling _activate_fan() when the outcome starts
+    The shell owns actually calling fan_owner.activate() when the outcome starts
     with ACTIVATE, and converting delay_seconds into a real async_call_later.
     """
     if min_runtime_minutes <= 0 or fan_mode == _FAN_MODE_DISABLED:
@@ -347,12 +347,12 @@ def decide_fan_cycle_on(
 
 
 def decide_fan_cycle_off(*, fan_min_runtime_active: bool, min_runtime_minutes: float) -> tuple[bool, float]:
-    """Pure reimplementation of _fan_cycle_off()'s decision (min-runtime cycling "off" phase).
+    """Pure reimplementation of fan_owner._cycle_off()'s decision (min-runtime cycling "off" phase).
 
     Returns (should_deactivate, wait_seconds) — wait_seconds is a raw duration,
     same rationale as decide_fan_cycle_on (no `now` parameter needed).
-    should_deactivate mirrors the real method's `if self._fan_min_runtime_active:`
-    guard — the shell calls _deactivate_fan() only when True. wait_seconds (the
+    should_deactivate mirrors the real method's `if fan_owner.min_runtime_active:`
+    guard — the shell calls fan_owner.deactivate() only when True. wait_seconds (the
     "on" phase re-check delay) is ALWAYS returned, matching the real method's
     unconditional final `async_call_later` call.
 
@@ -561,8 +561,8 @@ def decide_scheduled_band_gate(
 
     `whf_owns_hvac` is OR'd with `natural_vent_active` for the same reason
     apply_classification()'s original inline check did (Issue #495): a manually/
-    remotely-detected WHF session sets `_pre_fan_hvac_mode` via
-    `_suppress_hvac_for_whf()` without setting `_natural_vent_active` (a manual
+    remotely-detected WHF session sets `fan_owner.pre_fan_hvac_mode` via
+    `fan_owner.suppress_hvac()` without setting `_natural_vent_active` (a manual
     override isn't a nat-vent decision), so both flags must be checked to catch
     every case where the whole-house fan currently owns the thermostat.
     """

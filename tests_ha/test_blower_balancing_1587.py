@@ -136,7 +136,7 @@ async def test_the_blower_runs_at_home_until_the_rooms_even_out(make_house) -> N
     assert signal.attributes["spread"] == pytest.approx(4.0) and signal.attributes["start_spread"] == 2.0
     assert house.sensor("fan_status").state == "active", "Climate Advisor's own blower"
     assert house.sensor("fan_status").attributes["blower_balance"]["balancing"] is True
-    assert not house.coordinator.automation_engine._fan_override_active, "its own blower is not an override"
+    assert not house.coordinator.automation_engine.fan_owner.override_active, "its own blower is not an override"
     status = await _status(house)
     assert status["blower_balancing"]["until"] == live.balancing.until.isoformat()
     assert status["blower_test"] is None
@@ -152,7 +152,7 @@ async def test_the_blower_runs_at_home_until_the_rooms_even_out(make_house) -> N
     assert _events(house, "blower_balance_ended")[-1]["why"] == "the rooms evened out"
     assert house.sensor(KEY).state == "off"
     assert (await _status(house))["blower_balancing"] is None
-    assert house.coordinator.automation_engine.blower_trial_credit_s(datetime.now(UTC)) > 0, (
+    assert house.coordinator.automation_engine.fan_owner.blower_trial_credit_s(datetime.now(UTC)) > 0, (
         "its minutes count toward Fan Minimum Runtime"
     )
     # measured like any other blower run (here against the quiet stretch after it: the test clock stands still

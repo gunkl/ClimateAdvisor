@@ -643,13 +643,13 @@ def test_remote_main_1838_the_loop_itself_stands_down(slug: str, monkeypatch: py
 
     async def probe(self, target, mode):
         await real(self, target, mode)
-        gate, reason = self.steering._remote_offset_gate_and_reason()
+        gate, reason = self._remote_offset_gate_and_reason()
         seen.append(
             (
                 automation.dt_util.now().strftime("%Y-%m-%dT%H:%M:%S"),
                 gate.value,
                 reason,
-                self.steering._remote_context_key,
+                self._remote_context_key,
             )
         )
 

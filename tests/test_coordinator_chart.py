@@ -519,8 +519,8 @@ class TestSingleChokePointBandConsolidation:
 
     def _capture_old_internal_band(self, coord_mod, **build_kwargs) -> dict:
         """Invoke the OLD internal-fallback path (band_schedule omitted) and capture the
-        band _compute_target_band_schedule() actually computed inside it, keyed by ts."""
-        original = target_band._compute_target_band_schedule
+        band compute_target_band_schedule() actually computed inside it, keyed by ts."""
+        original = target_band.compute_target_band_schedule
         captured: list = []
 
         def _spy(*args, **kwargs):
@@ -528,10 +528,10 @@ class TestSingleChokePointBandConsolidation:
             captured.append(result)
             return result
 
-        with patch.object(indoor_prediction, "_compute_target_band_schedule", side_effect=_spy):
+        with patch.object(indoor_prediction, "compute_target_band_schedule", side_effect=_spy):
             indoor_prediction._build_predicted_indoor_future(**build_kwargs)
 
-        assert captured, "internal fallback must have called _compute_target_band_schedule()"
+        assert captured, "internal fallback must have called compute_target_band_schedule()"
         return {b["ts"]: b for b in captured[-1]}
 
     def test_new_resolution_matches_old_fallback_when_no_divergent_input_is_exercised(self):

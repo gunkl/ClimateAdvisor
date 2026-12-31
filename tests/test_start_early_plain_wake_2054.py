@@ -31,7 +31,7 @@ from custom_components.climate_advisor.early_start import (
 )
 from custom_components.climate_advisor.early_start_live import EarlyStartLive
 from custom_components.climate_advisor.schedule_times import coming_wake_up
-from custom_components.climate_advisor.target_band import _compute_target_band_schedule
+from custom_components.climate_advisor.target_band import compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tests.test_start_early_live import DAYS, Zone
 
@@ -130,7 +130,7 @@ def test_it_starts_and_every_surface_says_so_then_hands_over_at_the_wake_up():
         zone.c.timeline.run("test")
         timeline = zone.c.timeline.shown(live=False)
         upcoming = str(next_automation(timeline, zone.clock.now(), "fahrenheit"))
-        rows = _compute_target_band_schedule(hours, zone.c.config, "home", NIGHT)
+        rows = compute_target_band_schedule(hours, zone.c.config, "home", NIGHT)
     (step,) = [s for s in timeline.steps if s.reason == "pre_heat_start.early"]
     assert step.facts["ready"] == WAKE.isoformat() and "early" in upcoming
     floors = {h.strftime("%H:%M"): row["lower"] for h, row in zip(hours, rows, strict=True)}

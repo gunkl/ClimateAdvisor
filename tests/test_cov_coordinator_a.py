@@ -505,7 +505,7 @@ class TestDisplaySurfacesNeverRaise:
     def test_decision_rates_summary_fallback(self):
         coord = _coord()
         coord.predictions.control_thermal_model = MagicMock(side_effect=_BOOM)
-        assert coord.predictions.decision_rates_summary() == []
+        assert coord.debug.decision_rates() == []
 
     def test_night_strategy_payload_error(self):
         coord = _coord()

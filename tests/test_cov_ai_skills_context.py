@@ -597,7 +597,7 @@ class TestThermalPipeline:
         coord.learning.get_thermal_model.return_value = {}
         coord.learning.get_engine_status.return_value = {}
         coord.predictions.prediction_refit_note.return_value = ""
-        coord.predictions.decision_rates_summary.return_value = rows or []
+        coord.debug.decision_rates.return_value = rows or []
         for k, v in overrides.items():
             setattr(coord, k, v)
         return coord
@@ -641,7 +641,7 @@ class TestThermalPipeline:
         coord.learning.get_thermal_model.side_effect = RuntimeError("x")
         coord.learning.get_engine_status.side_effect = RuntimeError("x")
         coord.predictions.prediction_refit_note.side_effect = RuntimeError("x")
-        coord.predictions.decision_rates_summary.side_effect = RuntimeError("x")
+        coord.debug.decision_rates.side_effect = RuntimeError("x")
         text = _run(m.build_thermal_pipeline_context(None, coord))
         assert text.startswith("=== THERMAL OBSERVATION PIPELINE ===")
         assert "Engine status:\n  unavailable" in text

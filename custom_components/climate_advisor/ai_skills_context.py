@@ -1228,8 +1228,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
         crow = [
             r
             for r in (
-                coordinator.predictions.decision_rates_summary()
-                if callable(getattr(getattr(coordinator, "predictions", None), "decision_rates_summary", None))
+                coordinator.debug.decision_rates()
+                if callable(getattr(getattr(coordinator, "debug", None), "decision_rates", None))
                 else []
             )
             if isinstance(r, dict) and r.get("source") in ("cycle", "notice")
@@ -1324,8 +1324,8 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
     # learner's above; say which value is in use and where it comes from.
     try:
         rows = (
-            coordinator.predictions.decision_rates_summary()
-            if callable(getattr(getattr(coordinator, "predictions", None), "decision_rates_summary", None))
+            coordinator.debug.decision_rates()
+            if callable(getattr(getattr(coordinator, "debug", None), "decision_rates", None))
             else []
         )
         vent = [r for r in rows if r.get("key") in ("k_passive", "k_vent_window", "k_vent_fan")]

@@ -17,7 +17,7 @@
 | What temperature does pre-conditioning actually bank toward? | Whatever `resolve_comfort_heat()`/`resolve_comfort_cool()` (nat_vent_gate.py) already resolves for that moment — plain `comfort_heat`/`comfort_cool`, or the sleep-window value if the high-cost period's START falls inside the sleep window (`_in_sleep_window(schedule_start)`, `scheduler.py`; corrected 2026-11-15: it is not an overlap test), capped by the schedule's own pre-heat / pre-cool limit when it has one (Issue #1984). | [Banking Target Resolution](#banking-target-resolution) |
 | Why does the "coast" phase after pre-conditioning need no dedicated code? | `_apply_comfort_band()` issues a single-setpoint *threshold* command; a real thermostat only acts once indoor crosses it. Confirmed by a prerequisite test before any implementation began — not assumed. | [Coast Phase — Confirmed, Not Assumed](#coast-phase--confirmed-not-assumed) |
 | How is the pre-conditioning lead time computed? | `thermal_lead_time.compute_lead_minutes_from_rate()` — one formula shared by 4 call sites (this feature, adaptive pre-heat, ODE ceiling guard, warm-day briefing), each with its own bounds/fallback. | [Lead-Time Computation](#lead-time-computation) |
-| Where does the chart's Target Band show pre-conditioning, and how does it stay in sync with what's actually commanded? | `_compute_target_band_schedule()`'s `tou_precondition_window` parameter — an additive override applied after the normal band, same shape as the existing `pre_cool_target` mechanism. Both call sites (chart builder, ODE curve builder) always receive the same resolved window. | [Chart Coverage](#chart-coverage) |
+| Where does the chart's Target Band show pre-conditioning, and how does it stay in sync with what's actually commanded? | `compute_target_band_schedule()`'s `tou_precondition_window` parameter — an additive override applied after the normal band, same shape as the existing `pre_cool_target` mechanism. Both call sites (chart builder, ODE curve builder) always receive the same resolved window. | [Chart Coverage](#chart-coverage) |
 | Does the chart show the actual system target (not just the comfort band range), and does it know about TOU/nat-vent? | Yes — one bold "Target" line, historical half from `chart_log`'s `setpoint`/`nat_vent_target` fields (on rows where the remote-sensor outer loop holds an offset, `comfort_target` takes precedence so the line stays at the room's target and the commanded value is the separate `commanded_setpoint_history` series, Issue #1194 d), forward half from `chart_data.compute_effective_target_forward()`'s 3-tier TOU→nat-vent→band-edge derivation. Supersedes the old dead `predicted_setpoint`/`historical_setpoint` fields and the thin `defense_lines` overlay. | [Unified Target Line](#unified-target-line-issue-786-follow-up-phase-3) |
 | Does TOU pre-conditioning work while Away/Vacation? | Yes (Issue #899) — but NOT by banking to the comfort-band edge like Home/Guest. Instead it predicts passive drift over the window (`k_passive * (indoor - outdoor)`, capped), splits the capped amount in half: half becomes precool/preheat depth, half becomes a temporary widening of the away/vacation setback edge for the window's duration. | [Away/Vacation Extension](#awayvacation-extension-issue-899) |
 
@@ -27,7 +27,7 @@
   - `custom_components/climate_advisor/scheduler.py` — schedule storage shape, resolution, banking-phase decision (the whole module)
   - `custom_components/climate_advisor/thermal_lead_time.py` — shared lead-time-from-rate helper (the whole module)
   - `custom_components/climate_advisor/time_of_use_live.py` — the live side, `coordinator.tou` ([zone parts](zone-parts-spec.md)): `resolve()`, `async_apply_bank()`, `bank_window()`, the period's timers and Activity events, the enable-entity and hours listeners, the Status values
-  - `custom_components/climate_advisor/target_band.py` / `indoor_prediction.py` — the `_compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter
+  - `custom_components/climate_advisor/target_band.py` / `indoor_prediction.py` — the `compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter
   - `custom_components/climate_advisor/coordinator.py` — the `status.automation_status()` TOU branch, `current_hold()`
   - `custom_components/climate_advisor/automation.py` — `apply_tou_precondition()` (L7502), `_set_temperature_for_mode()`'s `target_override` parameter (L3100)
   - `custom_components/climate_advisor/config_flow.py` — `async_step_scheduler()` (L1518), `async_step_scheduler_edit()` (L1543)
@@ -102,7 +102,7 @@ Until Issue #1984 no temperature field existed in this shape, deliberately (see 
 
 ## Invariants
 
-1. **No second band-computation engine.** `_compute_target_band_schedule()` remains the single source of truth for the chart Target Band; TOU pre-conditioning's chart representation is an additive override parameter (`tou_precondition_window`) on that same function, applied after whichever branch computed the base band — never a parallel implementation.
+1. **No second band-computation engine.** `compute_target_band_schedule()` remains the single source of truth for the chart Target Band; TOU pre-conditioning's chart representation is an additive override parameter (`tou_precondition_window`) on that same function, applied after whichever branch computed the base band — never a parallel implementation.
 2. **The Issue #85 occupancy safety net always applies.** `apply_tou_precondition()` routes exclusively through `_set_temperature_for_mode()`, never `_set_temperature()` directly — away/vacation redirects to setback regardless of an active pre-conditioning window, and the `tou_precondition_applied` event is suppressed in that case so it never misrepresents what was actually commanded.
 3. **TOU and weather-trend pre-cool stay architecturally separate.** `resolve_tou_phase()`/`apply_tou_precondition()` never call or are called by `resolve_pre_cool_modifier()`/`compute_pre_cool_target()`/`_schedule_pre_condition()` — two independently-gated reasons to pre-cool/pre-heat, not one mechanism serving two purposes.
 4. **The lead-time formula has exactly one implementation.** `thermal_lead_time.compute_lead_minutes_from_rate()` is the sole implementation of `delta_t / rate * 60 * safety, clamped, with a fallback` — used by this feature, `automation.py::_schedule_pre_condition()`, `ode_ceiling_guard.py`, and `briefing.py::_derive_warm_day_events()`. Each caller keeps its own bounds/safety-multiplier/fallback constants (these genuinely differ per use); only the shape is shared.
@@ -111,7 +111,7 @@ Until Issue #1984 no temperature field existed in this shape, deliberately (see 
 
 ## Midnight & Day-of-Week Resolution
 
-`_compute_target_band_schedule()` (`target_band.py`) already solves midnight wraparound for a single wake/sleep pair via `h_n = h + 24 if (night_owl and h < wake_h) else h`. This idiom alone is **insufficient** once day-of-week is added: shifting the hour by +24 silently attributes the post-midnight portion of a window to *whatever calendar day `now` actually is* — wrong for a schedule like "Friday 11pm–1am" evaluated at 12:30am Saturday, where the post-midnight portion is still Friday's schedule.
+`compute_target_band_schedule()` (`target_band.py`) already solves midnight wraparound for a single wake/sleep pair via `h_n = h + 24 if (night_owl and h < wake_h) else h`. This idiom alone is **insufficient** once day-of-week is added: shifting the hour by +24 silently attributes the post-midnight portion of a window to *whatever calendar day `now` actually is* — wrong for a schedule like "Friday 11pm–1am" evaluated at 12:30am Saturday, where the post-midnight portion is still Friday's schedule.
 
 `is_schedule_active_at()` (`scheduler.py:139`) instead tests two explicit calendar days when `end_h <= start_h` (spans midnight):
 
@@ -122,7 +122,7 @@ active = (today in schedule.days and start_h <= h < 24)
       or (yesterday in schedule.days and 0 <= h < end_h)
 ```
 
-All hour comparisons use local wall-clock `now.hour + now.minute/60.0` — civil time, matching `_compute_target_band_schedule()`'s own convention, not the UTC-delta elapsed-duration convention `forecast_source.interpolate_outdoor()` uses for a different class of problem (schedule boundaries are civil-time definitions, not elapsed durations).
+All hour comparisons use local wall-clock `now.hour + now.minute/60.0` — civil time, matching `compute_target_band_schedule()`'s own convention, not the UTC-delta elapsed-duration convention `forecast_source.interpolate_outdoor()` uses for a different class of problem (schedule boundaries are civil-time definitions, not elapsed durations).
 
 `_parse_hhmm()` accepts both `"HH:MM"` and `"HH:MM:SS"` (HA's `TimeSelector` returns the latter) — any seconds component is ignored.
 
@@ -150,7 +150,7 @@ Tests: `tests/test_tou_preheat_limit_1984.py`, `tests_ha/test_tou_preheat_limit_
 - `automation.apply_tou_peak(band, peak, day_mode, occupancy_mode, config)`: Lower at home (Home / Guest), heat or cool day (Off: the held edges, below). Heat: `floor = max(floor - lower_by, safety_limits(config).low_f)` (never raised); cool: `ceiling = min(ceiling + lower_by, safety_limits(config).high_f)`. The safety limits fall back to the Vacation temperatures, never Away. Context `tou_peak_lower`, reason `reason_tou_peak_lower`. `select_comfort_band(..., tou_peak=)` applies it after the #899 widening and before `clamp_band_to_safety`, so every reader (thresholds, current hold, bedtime / wake-up bands, chart, Status) sees the same band. Away / Vacation are unchanged (the period's Away widening already applies).
 - **Facts.** `EngineFacts.tou_peak` (the coordinator's `tou.peak_at(now)`); `resolve_active_band` applies the peak only while `TouPeak.covers(now)`.
 - **On time.** `tou._arm_edge` arms one timer at the next period edge (24 h horizon) after each schedule resolve; it re-resolves and re-applies the band (`tou.async_check_period`). The 5-minute TOU tick runs the same check as a backstop (`tou._async_edge_backstop`), and an enable-entity change re-checks at once. A check writes only when the band in force differs from the last applied one (dedup key), so the #1405 bank-end timer and the edge timer never double-write.
-- **Surfaces.** Status `status.auto.tou_high_cost_lower`; current hold label `status.hold.band_tou_peak`; plan steps `setpoint_change.tou_peak_heat_start` / `_heat_end` / `_cool_start` / `_cool_end` (Next Automation `tou_peak_start.heat|cool`, `tou_peak_end.heat|cool`); chart target band per hour (`_compute_target_band_schedule(tou_peaks=)`); describe_zone `features.time_of_use_period` (`during`, `until`, `heating_to` / `cooling_to`); Settings tab TOU table columns "During the period" and "Lower by".
+- **Surfaces.** Status `status.auto.tou_high_cost_lower`; current hold label `status.hold.band_tou_peak`; plan steps `setpoint_change.tou_peak_heat_start` / `_heat_end` / `_cool_start` / `_cool_end` (Next Automation `tou_peak_start.heat|cool`, `tou_peak_end.heat|cool`); chart target band per hour (`compute_target_band_schedule(tou_peaks=)`); describe_zone `features.time_of_use_period` (`during`, `until`, `heating_to` / `cooling_to`); Settings tab TOU table columns "During the period" and "Lower by".
 - **Promise.** P7 (comfort kept) does not judge a reading while a Lower period lowers the band (`Reading.tou_peak_adjusted`, like the fireplace hold).
 - **Coming home during the period** (`on_arrival`). `peak_arrival.PeakArrival` remembers whether the house is empty and the last arrival (Away / Vacation ending; saved in the zone state under `peak_arrival`). While a schedule says Go to comfort and that arrival fell inside its period in force, `tou.peak_at` and `tou.peak_windows` read the period as none, so the band, plan, chart, briefing, forecast and Status all follow; Status is `status.auto.tou_high_cost_arrival`. Leaving again keeps those temperatures until the away setback applies, then the schedule's choice is back. While away, the plan and forecast assume nobody comes home. With overlapping schedules each follows its own choice.
 - **A manual change** during the period is handled by the usual override rules; when it ends the band in force (the period band while the period lasts) returns.
@@ -289,7 +289,7 @@ widening since Issue #1080: they all resolve the band through `automation.resolv
 
 ## Chart Coverage
 
-`_compute_target_band_schedule()` gained one new optional parameter: `tou_precondition_window: tuple[datetime, datetime, float, str] | None` — `(window_start, window_end, target, mode)`. Applied **after** whichever of the 5 existing branches computed the base `lower`/`upper` for a timestamp:
+`compute_target_band_schedule()` gained one new optional parameter: `tou_precondition_window: tuple[datetime, datetime, float, str] | None` — `(window_start, window_end, target, mode)`. Applied **after** whichever of the 5 existing branches computed the base `lower`/`upper` for a timestamp:
 
 ```python
 if tou_precondition_window is not None:
@@ -301,7 +301,7 @@ if tou_precondition_window is not None:
             upper = target
 ```
 
-`tou.bank_window()` builds this tuple from the cached `tou.phase` (`(precondition_start, schedule_start, target, mode)`), returning `None` when no upcoming `high` schedule was resolved. Both call sites that build the chart Target Band and the ODE prediction curve (`get_chart_data()`'s own `_compute_target_band_schedule()` call, and `_build_predicted_indoor_future()`'s internal one when it isn't handed a pre-computed `band_schedule`) always receive the same tuple, so they can never disagree — the mandatory Chart Coverage rule (`CLAUDE.md`).
+`tou.bank_window()` builds this tuple from the cached `tou.phase` (`(precondition_start, schedule_start, target, mode)`), returning `None` when no upcoming `high` schedule was resolved. Both call sites that build the chart Target Band and the ODE prediction curve (`get_chart_data()`'s own `compute_target_band_schedule()` call, and `_build_predicted_indoor_future()`'s internal one when it isn't handed a pre-computed `band_schedule`) always receive the same tuple, so they can never disagree — the mandatory Chart Coverage rule (`CLAUDE.md`).
 
 **The band the chart draws (Issue #1404).** The `lower = target` / `upper = target` override above is the band SCHEDULE (prediction, chart_log, comfort score, v4 plan) and is unchanged. What the chart draws (`get_chart_data()`'s `target_band`, `predicted_setpoint`, `defense_lines`) is `coordinator.chart.display_band()`: each bank hour is the hold the thermostat is told (`automation.tou_bank_band`: pre-cool ceiling = target, pre-heat floor = target), the band Status, the briefing and `ca_target_heat/cool` quote. An Away cool bank to 77 °F in a 60–80 °F band was drawn 77–80 (heat defense line at 77) and is now 60–77.
 
@@ -450,7 +450,7 @@ nulls out (the original Phase 3c implementation) was a real bug: when the two re
 bracketing a dropped stretch happened to be numerically equal (e.g. the same flat daytime
 value before and after an overnight off-mode gap), the connector rendered as a misleadingly
 flat line implying a target that was never actually computed or enforced. Verified by
-reproducing `_compute_target_band_schedule()` + `chart_data.compute_effective_target_forward()` locally
+reproducing `compute_target_band_schedule()` + `chart_data.compute_effective_target_forward()` locally
 against real production config values — the underlying per-hour derivation already varies
 correctly whenever a tier applies (confirmed: nat-vent tier steps from the daytime midpoint to
 `sleep_heat + hysteresis` exactly at the sleep-window boundary); the bug was purely in how the

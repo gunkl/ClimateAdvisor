@@ -94,7 +94,7 @@ def _no_phantom(house, mode: str) -> list[dict]:
 def _notice(house, mode: str) -> dict | None:
     rows = [
         r
-        for r in house.coordinator.predictions.decision_rates_summary()
+        for r in house.coordinator.debug.decision_rates()
         if r.get("source") == "cycle" and r.get("mode") == mode
     ]
     return rows[0].get("coarse_sensor") if rows else None
@@ -265,7 +265,7 @@ async def test_a_thermostat_that_never_reports_runs(make_sim, mode) -> None:
     watch["unreported_s"] = 3 * 86400 - 1800
     assert coord.thermostat.no_report_notice() is None
     await house.advance(hours=1)  # past 3 days in the mode
-    rows = [r for r in coord.predictions.decision_rates_summary() if r.get("source") == "notice"]
+    rows = [r for r in coord.debug.decision_rates() if r.get("source") == "notice"]
     assert rows and rows[0]["rate_in_use"] in ("default", "learned") and "has not reported" in rows[0]["text"]
     # and "Is my Climate Advisor set up right?" says so too, naming the thermostat (Issue #1350)
     (problem,) = llm._no_report_problems(house.ca_entry)

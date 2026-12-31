@@ -36,7 +36,6 @@ from .const import (
 from .indoor_prediction import _build_predicted_indoor_future, _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
 from .schedule_times import _parse_time
-from .temperature import display_delta
 from .time_utils import instant_after
 from .v4_archive import V3Archive
 from .v4_live import ForecastHost
@@ -224,64 +223,6 @@ class PredictionsLive(ZonePart):
             return None
         gains, tau = planned
         return self.host.control_stepper(gains=gains or None, heat_tau_e=tau)
-
-    def decision_rates_summary(self) -> list[dict[str, Any]]:
-        """Debug tab: each rate the decisions read now, in the user's unit, and where it comes from.
-
-        ``source`` is the primary engine's id for the scalars it lays over the v3 model (``control_model`` with an
-        empty base returns exactly those), ``"v3"`` for a value the learning observations hold, ``"default"`` for a
-        rate blanked while the primary is still learning, ``"none"`` when nothing is learned yet. Never raises."""
-        try:
-            unit = self.host.config.get("temp_unit", "fahrenheit")
-            base = dict(self.thermal_model or {})
-            model = dict(self.control_thermal_model(dict(base)) or {})
-            engine = prediction_engines.primary_id(self.host.config)
-            ready = self.host.control_ready()
-            v3 = engine == ENGINE_V3
-            own = set() if v3 or not ready else set(self.host.control_model({}) or {})
-            blank = set() if v3 or ready else set(prediction_engines.CONTROL_BLANK_MODEL)
-            rows: list[dict[str, Any]] = []
-            for key, kind in (
-                ("confidence", "grade"),
-                ("k_passive", "per_hour"),
-                ("k_active_heat", "rate"),
-                ("k_active_cool", "rate"),
-                ("k_solar", "rate"),
-                ("solar_phase_offset_h", "hours"),
-                ("k_vent_window", "per_hour"),
-                ("k_vent_fan", "per_hour"),
-            ):
-                raw = model.get(key)
-                value = display_delta(raw, unit, 3) if kind == "rate" and isinstance(raw, (int, float)) else raw
-                if key in own:
-                    source = engine
-                elif key in blank:
-                    source = "default"
-                elif raw is None or (key == "confidence" and raw == "none"):
-                    source = "none"
-                else:
-                    source = ENGINE_V3
-                rows.append({"key": key, "kind": kind, "value": value, "source": source})
-            # the notices name the rates the decisions actually use (display only): another primary engine's own while
-            # it is in control (ready); while it is still learning the blank default model (CONTROL_BLANK_MODEL), so
-            # the defaults; on a v3 zone v3's rates, which hold the cycle fit
-            in_control = engine if engine != ENGINE_V3 and ready else None
-            learning_engine = engine if engine != ENGINE_V3 and not ready else None
-            rows.extend(
-                self.host.cycles.model_rows(
-                    unit, decisions=in_control, fit_applied=engine == ENGINE_V3, engine_learning=learning_engine
-                )
-            )
-            # owner decision 2026-11-13: a thermostat that never reports heating/cooling is told so (display only)
-            no_report = self.host.thermostat.no_report_notice(in_control, learning_engine)
-            if no_report:
-                rows.append(
-                    {"key": "thermostat_reports", "kind": "notice", "source": "notice", "value": None, **no_report}
-                )
-            return rows
-        except Exception:  # noqa: BLE001 - a debug field must never break the debug payload
-            _LOGGER.debug("decision_rates_summary failed", exc_info=True)
-            return []
 
     # ---- the curve ----
 

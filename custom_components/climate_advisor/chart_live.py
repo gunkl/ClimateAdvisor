@@ -1080,7 +1080,7 @@ class ChartLive(ZonePart):
         ``lower``/``upper`` persist for the replay tools, the prediction and the comfort score) keeps 77-80. This is the
         live chart's own function, ``display_band()``, run on this cycle's cached schedule
         (``_target_band_schedule``) with the same thermal model the cycle built it with, and read at the same bucket
-        (``_band_entry_at``) as ``_target_band_lower_upper_now()``, so a row's hold is what the live chart drew for
+        (``band_entry_at``) as ``_target_band_lower_upper_now()``, so a row's hold is what the live chart drew for
         it: the bank as the hold while it owns the thermostat, the schedule band while it is deferred, the
         Away/Vacation period widened. DISPLAY ONLY: no decision reads it. Never raises (a chart row must never fail).
         """
@@ -1280,7 +1280,7 @@ class ChartLive(ZonePart):
             return display_temp(v, unit)
 
         # Issue #470/#514: the band (timestamps, pre-cool trigger/target, and the
-        # _compute_target_band_schedule() call itself) is computed once, HERE, via the
+        # compute_target_band_schedule() call itself) is computed once, HERE, via the
         # shared _build_target_band_for() helper — the canonical "call site A" — and
         # threaded into _build_predicted_indoor_future() below via its band_schedule=
         # parameter, so the displayed band and the ODE prediction curve always agree.

@@ -365,13 +365,13 @@ def test_the_plan_names_the_start_and_the_end():
 def test_the_chart_band_follows_the_period():
     from datetime import UTC  # noqa: PLC0415
 
-    from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: PLC0415
+    from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: PLC0415
 
     day = datetime(2025, 6, 15, tzinfo=UTC)
     cfg = {**_SAFE, "sleep_heat": 66.0, "sleep_cool": 78.0, "wake_time": "07:00", "sleep_time": "22:00"}
     peak = TouPeak(during=DURING_OFF, schedule_id="s", start=day.replace(hour=14), end=day.replace(hour=17))
     hours = [day.replace(hour=h) for h in (13, 14, 16, 17)]
-    rows = _compute_target_band_schedule(
+    rows = compute_target_band_schedule(
         hours, cfg, "home", day.replace(hour=8), classification=SimpleNamespace(hvac_mode="heat"), tou_peaks=(peak,)
     )
     assert [r["lower"] for r in rows] == [68.0, 61.0, 61.0, 68.0]

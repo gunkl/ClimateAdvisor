@@ -314,12 +314,12 @@ class TestBandScheduleComputedOnce:
 
         # Non-historical path (no before_ts) exercises both the ODE prediction curve
         # and the displayed target_band — the two call sites this issue deduplicates.
-        original = target_band._compute_target_band_schedule
+        original = target_band.compute_target_band_schedule
         wrapped = MagicMock(side_effect=original)
 
         with (
-            patch.object(coord_mod, "_compute_target_band_schedule", wrapped),
-            patch.object(indoor_prediction, "_compute_target_band_schedule", wrapped),
+            patch.object(coord_mod, "compute_target_band_schedule", wrapped),
+            patch.object(indoor_prediction, "compute_target_band_schedule", wrapped),
             # Issue #558: today+tomorrow both hot now makes _compute_pre_cool_trigger_time()'s
             # wake-time fallback branch reachable (previously short-circuited before any
             # datetime comparison since setback_modifier=0.0 skipped pre-cool entirely) —
@@ -335,7 +335,7 @@ class TestBandScheduleComputedOnce:
 
         assert result["predicted_indoor"], "fixture must actually reach the ODE prediction path"
         assert wrapped.call_count == 1, (
-            f"_compute_target_band_schedule() must be called exactly once per get_chart_data() "
+            f"compute_target_band_schedule() must be called exactly once per get_chart_data() "
             f"invocation, got {wrapped.call_count}"
         )
 
@@ -791,7 +791,7 @@ class TestBuildPredictedIndoorFutureOccupancy:
     def test_away_uses_setback_setpoints_in_fallback(self):
         """Away today → all today entries should use setback_heat, not comfort_heat.
 
-        Cold day (high=40°F → heat mode). Away → _compute_target_band_schedule returns
+        Cold day (high=40°F → heat mode). Away → compute_target_band_schedule returns
         lower=setback_heat=60 for today. Fallback path (no thermal model) → predicted
         temp = band lower = 60, not comfort_heat=70.
         """
@@ -827,7 +827,7 @@ class TestBuildPredictedIndoorFutureOccupancy:
     def test_away_tomorrow_reverts_to_normal_schedule(self):
         """Away today but tomorrow entries should use the normal comfort schedule.
 
-        _compute_target_band_schedule applies setback only when ts_date == now_date.
+        compute_target_band_schedule applies setback only when ts_date == now_date.
         Tomorrow should revert to the wake/sleep schedule → waking hours at comfort_heat=70.
         """
         now = self._NOW  # 2026-04-10 06:00 UTC
@@ -894,7 +894,7 @@ class TestBuildPredictedIndoorFuturePhysics:
     """TG1: Physics ODE path uses the correct setpoint based on occupancy mode.
 
     Verifies that occupancy_mode is threaded through to the ODE setpoint source
-    (_compute_target_band_schedule via _band["lower"]/"upper"), not hardcoded.
+    (compute_target_band_schedule via _band["lower"]/"upper"), not hardcoded.
     """
 
     _NOW = datetime(2026, 4, 10, 6, 0, 0, tzinfo=UTC)  # 6 AM — all daytime is future

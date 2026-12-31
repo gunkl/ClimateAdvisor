@@ -1,8 +1,9 @@
-"""The target band: the lowest and highest temperature the zone keeps to, for each hour of the forecast (pure).
+"""The hourly target band: which temperatures the house is kept between at each hour.
 
-Occupant view: the shaded band of the Status chart, which is also what the predicted indoor line, the plan and the
-Comfort Score follow. The coordinator collects what decides it (occupancy, pre-cool, high-cost periods);
-``chart_setback`` then draws the Away and Vacation hours as the thermostat holds them.
+Occupant view: the band the chart draws, with the ramps at wake-up and bedtime, Away, Vacation, a pre-cool, a planned
+arrival, "Start early" and the high-cost periods in it. The forecast, the plan and the Comfort Score read the same one.
+
+Pure: everything comes in as arguments. ``target_band_live`` collects them for a running zone.
 """
 
 from __future__ import annotations
@@ -22,13 +23,13 @@ from .const import (
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
 )
+from .engine_inputs import TouPeak
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, _parse_time, schedule_time, sleep_plan
-from .scheduler import TouPeak
 from .setpoint_combinations import clamp_to_safety, vacation_edges
 from .temperature_settings import setting_f as temperature_setting_f
 
 
-def _compute_target_band_schedule(
+def compute_target_band_schedule(
     hourly_timestamps: list,
     config: dict,
     occupancy_mode: str,
@@ -229,10 +230,10 @@ def _compute_target_band_schedule(
     return result
 
 
-def _band_entry_at(schedule: list[dict], now: datetime) -> dict:
+def band_entry_at(schedule: list[dict], now: datetime) -> dict:
     """The band-schedule entry in force at ``now``: the latest ``ts`` at or before ``now``, else the first entry.
 
-    Shared by ``_target_band_lower_upper_now()`` (chart_log ``lower``/``upper``) and
+    Shared by ``TargetBandLive.edges_now()`` (chart_log ``lower``/``upper``) and
     ``ChartLive._hold_now()`` (``hold_lower``/``hold_upper``, Issue #1406) so both read the same bucket.
     ``schedule`` must be non-empty.
     """

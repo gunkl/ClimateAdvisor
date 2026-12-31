@@ -41,7 +41,7 @@ from .const import (
 )
 from .outdoor_curve import _synthesize_hourly_day
 from .schedule_times import CONF_WAKE_TIME, schedule_time
-from .target_band import _compute_target_band_schedule
+from .target_band import compute_target_band_schedule
 from .thermal_confidence import physics_eligibility
 
 _LOGGER = logging.getLogger(__name__)
@@ -422,9 +422,9 @@ def _build_predicted_indoor_future(
     - off days: outdoor + 2°F buffer, floored at setback_heat
 
     Args:
-        band_schedule: Pre-computed _compute_target_band_schedule() output (Issue #470).
+        band_schedule: Pre-computed compute_target_band_schedule() output (Issue #470).
             When provided, reused directly instead of recomputing pre-cool trigger/target
-            and calling _compute_target_band_schedule() again — the caller (get_chart_data())
+            and calling compute_target_band_schedule() again — the caller (get_chart_data())
             already computes it once via the canonical self._compute_pre_cool_trigger_time().
             When omitted (e.g. direct unit tests of this function), falls back to computing
             it internally as before, for full backward compatibility.
@@ -599,7 +599,7 @@ def _build_predicted_indoor_future(
                 _ode_pc_trigger_h = _wake_h_raw - PRE_COOL_WAKE_OFFSET_HOURS
             _ode_pc_target = compute_pre_cool_target(config, _ode_pc_modifier)
 
-        _computed_band_schedule = _compute_target_band_schedule(
+        _computed_band_schedule = compute_target_band_schedule(
             _future_timestamps_for_band,
             config,
             occupancy_mode,

@@ -285,7 +285,7 @@ from .status_text import CodedText, code_of, msg_of, wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .sunlight_forecast_live import SunlightForecastLive
 from .swing_live import SwingLive
-from .target_band import _band_entry_at, _compute_target_band_schedule
+from .target_band import band_entry_at, compute_target_band_schedule
 from .temperature import (
     display_delta,
     display_temp,
@@ -5024,7 +5024,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         Extracted verbatim from ``get_chart_data()`` (the canonical "call site A" per the
         Issue #514/#470 investigation) so there is exactly one place that builds the
         hourly-timestamp list, resolves the pre-cool trigger/target, and calls
-        ``_compute_target_band_schedule()`` — no second, independently-maintained copy of
+        ``compute_target_band_schedule()`` — no second, independently-maintained copy of
         this block anywhere in the module.
 
         ``occupancy_mode`` (Issue #1425) overrides the zone's occupancy for a DISPLAY layer only (the home band drawn
@@ -5060,7 +5060,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 _pc_target = compute_pre_cool_target(self.config, _pc_modifier)
 
         band = list(
-            _compute_target_band_schedule(
+            compute_target_band_schedule(
                 _band_timestamps,
                 self.config,
                 occupancy_mode if occupancy_mode is not None else self._occupancy_mode,
@@ -5153,7 +5153,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         schedule = getattr(self, "_target_band_schedule", None)
         if not schedule:
             return None, None
-        chosen = _band_entry_at(schedule, dt_util.now())
+        chosen = band_entry_at(schedule, dt_util.now())
         if live_periods(getattr(self, "config", None)) is not None:
             # Issue #2004: a comfort period can start or end inside the hour the cached entry covers.
             now = dt_util.now()
@@ -7678,7 +7678,7 @@ def _compute_pre_cool_trigger_time_pure(
 ) -> datetime | None:
     """Pure computation behind ``ClimateAdvisorCoordinator._compute_pre_cool_trigger_time()``
     (Issue #514) — takes ``classification``/``config``/``now`` explicitly instead of reading
-    ``self.*`` or calling ``dt_util.now()`` internally, mirroring ``_compute_target_band_schedule()``'s
+    ``self.*`` or calling ``dt_util.now()`` internally, mirroring ``compute_target_band_schedule()``'s
     own already-pure shape. This is the root fix for the call-site-divergence bug class: because
     the canonical trigger-time logic previously lived only as a bound method,
     ``_build_predicted_indoor_future()`` (a module-level function with no ``self``) couldn't call

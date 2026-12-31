@@ -346,7 +346,7 @@ class TestInvestigatorContext:
         coord.observations.learning_health.return_value = health
         coord.learning.get_thermal_model.return_value = {"k_active_heat": 1.0, "k_active_cool": 1.0}
         coord.observations.pipeline_summary.return_value = {"pending": [], "rejection_log_counts": {}}
-        coord.predictions.decision_rates_summary.return_value = []
+        coord.debug.decision_rates.return_value = []
         return asyncio.run(asc.build_thermal_pipeline_context(MagicMock(), coord))
 
     def test_stretch_ends_are_not_rejections_or_failures(self):

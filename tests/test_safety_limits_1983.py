@@ -266,13 +266,13 @@ class TestTheThermostatIsTold:
 
 class TestSurfaces:
     def test_chart_band_is_clamped(self):
-        from custom_components.climate_advisor.target_band import _compute_target_band_schedule
+        from custom_components.climate_advisor.target_band import compute_target_band_schedule
 
         now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
         config = {**_OK, "vacation_heat": 50.0, "vacation_cool": 90.0, "safety_heat": 55.0, "safety_cool": 86.0}
-        rows = _compute_target_band_schedule([now], config, "vacation", now)
+        rows = compute_target_band_schedule([now], config, "vacation", now)
         assert (rows[0]["lower"], rows[0]["upper"]) == (55.0, 86.0)
-        rows = _compute_target_band_schedule([now], {**_OK, "vacation_heat": 50.0}, "vacation", now)
+        rows = compute_target_band_schedule([now], {**_OK, "vacation_heat": 50.0}, "vacation", now)
         assert rows[0]["lower"] == 50.0  # unset: unchanged
 
     def test_thresholds_name_the_clamped_edge(self):

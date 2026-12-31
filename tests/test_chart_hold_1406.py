@@ -350,5 +350,5 @@ def test_band_entry_at_is_the_lower_upper_bucket() -> None:
         for h in (13, 14, 15)
     ]
     with patch.object(mod.dt_util, "as_local", side_effect=lambda x: x):
-        assert target_band._band_entry_at(sched, datetime(2026, 7, 13, 14, 59, tzinfo=UTC))["lower"] == 14.0
-        assert target_band._band_entry_at(sched, datetime(2026, 7, 13, 12, 0, tzinfo=UTC))["lower"] == 13.0
+        assert target_band.band_entry_at(sched, datetime(2026, 7, 13, 14, 59, tzinfo=UTC))["lower"] == 14.0
+        assert target_band.band_entry_at(sched, datetime(2026, 7, 13, 12, 0, tzinfo=UTC))["lower"] == 13.0

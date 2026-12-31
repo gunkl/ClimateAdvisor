@@ -109,7 +109,7 @@ class TestDecisionRates:
         v4 = prediction_engines.ENGINES["v4"]
         monkeypatch.setattr(v4, "state_of", lambda source: {})
         monkeypatch.setattr(v4, "control_model", lambda state, base: {**dict(base or {}), **self._V4})
-        rows = coord.predictions.decision_rates_summary()
+        rows = coord.debug.decision_rates()
         return {r["key"]: (r["value"], r["source"]) for r in rows}
 
     def test_the_coarse_sensor_notice_names_the_engine_actually_in_control(self, monkeypatch):

@@ -46,7 +46,7 @@ from custom_components.climate_advisor.diagnostics import _config_for_diagnostic
 from custom_components.climate_advisor.entity_health import run_entity_health_sweep  # noqa: E402
 from custom_components.climate_advisor.invariant_watchdog import PromiseConfig  # noqa: E402
 from custom_components.climate_advisor.operation_timeline import build_timeline  # noqa: E402
-from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: E402
+from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
 from tests.helpers.part_files import zone_files  # noqa: E402
@@ -185,7 +185,7 @@ def test_the_plan_names_no_period_while_asleep_or_away():
 def test_the_chart_band_steps_at_the_periods_hours():
     live = _live(MORNING, on={"schedule.morning": False}, weeks={"schedule.morning": _week("14:00:00", "16:00:00")})
     hours = [NOON + timedelta(hours=h) for h in range(1, 6)]
-    with_it = _compute_target_band_schedule(hours, _config(live), "home", None)
+    with_it = compute_target_band_schedule(hours, _config(live), "home", None)
     assert [e["lower"] for e in with_it] == [68.0, 71.0, 71.0, 68.0, 68.0]
     assert [e["upper"] for e in with_it] == [75.0, 77.0, 77.0, 75.0, 75.0]
 

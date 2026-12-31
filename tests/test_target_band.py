@@ -1,4 +1,4 @@
-"""Tests for _compute_target_band_schedule (Issue #119 — dynamic Target Band).
+"""Tests for compute_target_band_schedule (Issue #119 — dynamic Target Band).
 
 The function is a pure module-level function in coordinator.py, so it can be
 imported and tested directly without a running HA instance.
@@ -20,7 +20,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
-from custom_components.climate_advisor.target_band import _compute_target_band_schedule  # noqa: E402
+from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -55,7 +55,7 @@ class TestHomeAwakeBand:
     def test_home_awake_band_is_comfort(self):
         """Timestamps during awake hours (wake+2h…sleep) should return comfort band."""
         ts_awake = _ts(12)  # noon — well inside the awake window
-        result = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 70.0
@@ -69,7 +69,7 @@ class TestHomeSleepBand:
     def test_home_sleep_band_is_sleep_setback(self):
         """Timestamps before wake_time (pre-wake / deep-sleep) return sleep band."""
         ts_sleep = _ts(2)  # 02:00 — before wake_time of 07:00
-        result = _compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 66.0
@@ -83,7 +83,7 @@ class TestAwayTodayBand:
     def test_away_today_band_is_setback(self):
         """Away occupancy + today's date → flat setback band, no schedule ramp."""
         ts_today = _ts(14)  # 14:00 today
-        result = _compute_target_band_schedule([ts_today], _BASE_CONFIG, "away", _NOW)
+        result = compute_target_band_schedule([ts_today], _BASE_CONFIG, "away", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 60.0
@@ -97,7 +97,7 @@ class TestVacationTodayBand:
     def test_vacation_today_band_is_deep_setback(self):
         """Vacation occupancy + today → setback ± VACATION_SETBACK_EXTRA (3°F)."""
         ts_today = _ts(14)  # 14:00 today
-        result = _compute_target_band_schedule([ts_today], _BASE_CONFIG, "vacation", _NOW)
+        result = compute_target_band_schedule([ts_today], _BASE_CONFIG, "vacation", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 57.0  # 60 - 3
@@ -111,7 +111,7 @@ class TestAwayTomorrowUsesSchedule:
     def test_away_tomorrow_uses_schedule(self):
         """Away occupancy + future day → home wake/sleep schedule applies (not setback)."""
         ts_tomorrow_sleep = _ts(2, day_offset=1)  # 02:00 tomorrow — sleep hours
-        result = _compute_target_band_schedule([ts_tomorrow_sleep], _BASE_CONFIG, "away", _NOW)
+        result = compute_target_band_schedule([ts_tomorrow_sleep], _BASE_CONFIG, "away", _NOW)
         assert len(result) == 1
         entry = result[0]
         # Tomorrow future → pre-wake sleep band
@@ -127,7 +127,7 @@ class TestWakeRampInterpolates:
         """At wake_h + 1h (midpoint of 2h ramp), values should be halfway between sleep and comfort."""
         # wake_time=07:00, ramp=2h → at 08:00 (wake_h + 1h) frac = 0.5
         ts_ramp = _ts(8)  # exactly 1h into the 2h wake ramp
-        result = _compute_target_band_schedule([ts_ramp], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_ramp], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         # lower = 66 + 0.5 * (70 - 66) = 68.0
@@ -143,7 +143,7 @@ class TestBandLengthMatchesTimestamps:
     def test_band_returns_one_entry_per_timestamp(self):
         """Result length must equal input timestamp list length."""
         timestamps = [_ts(h) for h in range(0, 8)]
-        result = _compute_target_band_schedule(timestamps, _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule(timestamps, _BASE_CONFIG, "home", _NOW)
         assert len(result) == 8
 
 
@@ -154,7 +154,7 @@ class TestGuestModeUsesHomeSchedule:
     def test_guest_mode_uses_home_schedule(self):
         """Guest occupancy should behave identically to home occupancy."""
         ts_awake = _ts(12)
-        result = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "guest", _NOW)
+        result = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "guest", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 70.0
@@ -169,7 +169,7 @@ class TestSleepRampInterpolates:
         """At sleep_h + 0.5h (midpoint of 1h ramp), values should be halfway between comfort and sleep."""
         # sleep_time=22:00, 1h ramp → at 22:30 frac = 0.5
         ts_sleep_ramp = _ts(22, minute=30)
-        result = _compute_target_band_schedule([ts_sleep_ramp], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_sleep_ramp], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         # lower = 70 + 0.5 * (66 - 70) = 68.0
@@ -186,7 +186,7 @@ class TestPostSleepBand:
         """Timestamps after sleep_h + 1h (post-ramp) should return the full sleep band."""
         # sleep_time=22:00; post-sleep starts at 23:00
         ts_post_sleep = _ts(23, minute=30)
-        result = _compute_target_band_schedule([ts_post_sleep], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_post_sleep], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 66.0
@@ -204,7 +204,7 @@ class TestVacationFutureDaysSetback:
         because there is no scheduled return time during a vacation.
         """
         ts_tomorrow_waking = _ts(14, day_offset=1)  # 14:00 tomorrow
-        result = _compute_target_band_schedule([ts_tomorrow_waking], _BASE_CONFIG, "vacation", _NOW)
+        result = compute_target_band_schedule([ts_tomorrow_waking], _BASE_CONFIG, "vacation", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 57.0, (  # setback_heat(60) - VACATION_EXTRA(3)
@@ -232,7 +232,7 @@ class TestMidnightWraparound:
             "wake_time": "09:00",
         }
         ts_noon = _ts(12)
-        result = _compute_target_band_schedule([ts_noon], night_owl_config, "home", _NOW)
+        result = compute_target_band_schedule([ts_noon], night_owl_config, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 70.0, f"Night-owl noon: expected awake lower=70.0, got {entry['lower']}"
@@ -247,18 +247,18 @@ class TestSetbackModifier:
     def test_signature_no_longer_accepts_setback_modifier(self):
         """The parameter was removed: nothing can shift the setback edges by the trend modifier."""
         with pytest.raises(TypeError):
-            _compute_target_band_schedule([_ts(14)], _BASE_CONFIG, "away", _NOW, setback_modifier=2.0)  # type: ignore[call-arg]
+            compute_target_band_schedule([_ts(14)], _BASE_CONFIG, "away", _NOW, setback_modifier=2.0)  # type: ignore[call-arg]
 
     def test_classification_modifier_does_not_shift_away_band(self):
         """Invariant guard: a classification trend modifier never shifts the away setback edges."""
         cls = SimpleNamespace(setback_modifier=2.0, hvac_mode="heat", day_type="cold")
-        result = _compute_target_band_schedule([_ts(14)], _BASE_CONFIG, "away", _NOW, classification=cls)
+        result = compute_target_band_schedule([_ts(14)], _BASE_CONFIG, "away", _NOW, classification=cls)
         assert (result[0]["lower"], result[0]["upper"]) == (60.0, 80.0)
 
     def test_restore_hold_uses_unshifted_setback(self):
         """Invariant guard: the restore-hold band uses the unshifted setback edges."""
         cls = SimpleNamespace(setback_modifier=-3.0, hvac_mode="cool", day_type="hot")
-        result = _compute_target_band_schedule(
+        result = compute_target_band_schedule(
             [_NOW - timedelta(hours=1)], _BASE_CONFIG, "home", _NOW, classification=cls, restore_hold=True
         )
         assert (result[0]["lower"], result[0]["upper"]) == (60.0, 80.0)
@@ -274,14 +274,14 @@ class TestSetbackModifier:
         engine_band = select_comfort_band(
             cls, _BASE_CONFIG, occupancy_mode=occupancy, in_sleep_window=False, aggressive_savings=False
         )
-        chart = _compute_target_band_schedule([_ts(14)], _BASE_CONFIG, occupancy, _NOW, classification=cls)
+        chart = compute_target_band_schedule([_ts(14)], _BASE_CONFIG, occupancy, _NOW, classification=cls)
         assert chart[0]["lower"] == engine_band.floor
         assert chart[0]["upper"] == engine_band.ceiling
 
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
     def test_build_target_band_for_trend_day_matches_select_comfort_band(self, occupancy):
         """Real coordinator entry point (_build_target_band_for) with classification.setback_modifier=3.0:
-        fails if a caller re-passes the modifier to _compute_target_band_schedule (signature removed)."""
+        fails if a caller re-passes the modifier to compute_target_band_schedule (signature removed)."""
         import types
 
         from custom_components.climate_advisor.automation import select_comfort_band
@@ -338,7 +338,7 @@ class TestSleepBandIsTheConfiguredTemperature:
             "cooling_rate_f_per_hour": -4.0,
         }
         classification = SimpleNamespace(hvac_mode="heat", setback_modifier=2.0)
-        result = _compute_target_band_schedule(
+        result = compute_target_band_schedule(
             [ts_sleep],
             _BASE_CONFIG,
             "home",
@@ -370,7 +370,7 @@ class TestSleepBandIsTheConfiguredTemperature:
             "cooling_rate_f_per_hour": -4.0,
         }
         classification = SimpleNamespace(hvac_mode="cool", setback_modifier=-2.0)
-        result = _compute_target_band_schedule(
+        result = compute_target_band_schedule(
             [ts_sleep],
             _BASE_CONFIG,
             "home",
@@ -391,7 +391,7 @@ class TestSleepBandIsTheConfiguredTemperature:
     def test_config_fallback_when_no_model(self):
         """Without thermal_model, sleep lower bound = config sleep_heat ."""
         ts_sleep = _ts(2)  # 02:00 — deep sleep window
-        result = _compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW)
+        result = compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW)
         assert len(result) == 1
         entry = result[0]
         assert entry["lower"] == 66.0, (
@@ -410,7 +410,7 @@ class TestTouPreconditionWindow:
         """mode="cool" (banking toward the floor) overrides lower; upper is untouched."""
         ts_awake = _ts(12)  # noon — normally comfort band [70, 75]
         window = (_ts(11), _ts(13), 64.0, "cool")
-        result = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
+        result = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
         assert result[0]["lower"] == 64.0
         assert result[0]["upper"] == 75.0
 
@@ -418,7 +418,7 @@ class TestTouPreconditionWindow:
         """mode="heat" (banking toward the ceiling) overrides upper; lower is untouched."""
         ts_awake = _ts(12)
         window = (_ts(11), _ts(13), 79.0, "heat")
-        result = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
+        result = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
         assert result[0]["lower"] == 70.0
         assert result[0]["upper"] == 79.0
 
@@ -426,7 +426,7 @@ class TestTouPreconditionWindow:
         """A timestamp outside [window_start, window_end) is unaffected."""
         ts_outside = _ts(15)
         window = (_ts(11), _ts(13), 64.0, "cool")
-        result = _compute_target_band_schedule([ts_outside], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
+        result = compute_target_band_schedule([ts_outside], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
         assert result[0]["lower"] == 70.0
         assert result[0]["upper"] == 75.0
 
@@ -435,7 +435,7 @@ class TestTouPreconditionWindow:
         matching resolve_tou_phase()'s own [start, end) convention)."""
         window_end = _ts(13)
         window = (_ts(11), window_end, 64.0, "cool")
-        result = _compute_target_band_schedule([window_end], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
+        result = compute_target_band_schedule([window_end], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
         assert result[0]["lower"] == 70.0
 
     def test_overrides_sleep_band_too(self):
@@ -443,15 +443,15 @@ class TestTouPreconditionWindow:
         here overriding during a sleep-window timestamp, not just the awake comfort band."""
         ts_sleep = _ts(2)
         window = (_ts(1), _ts(3), 62.0, "cool")
-        result = _compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
+        result = compute_target_band_schedule([ts_sleep], _BASE_CONFIG, "home", _NOW, tou_precondition_window=window)
         assert result[0]["lower"] == 62.0
 
     def test_none_window_is_a_no_op(self):
         """Omitting tou_precondition_window (the default) must produce identical output to
         not passing it at all — no accidental behavior change for every existing caller."""
         ts_awake = _ts(12)
-        with_none = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=None)
-        without_param = _compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW)
+        with_none = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW, tou_precondition_window=None)
+        without_param = compute_target_band_schedule([ts_awake], _BASE_CONFIG, "home", _NOW)
         assert with_none == without_param
 
 
@@ -604,24 +604,24 @@ class TestAggressiveSavingsWidensAwakeBand:
     def test_awake_band_includes_margin(self):
         from custom_components.climate_advisor.const import CEILING_ESCALATION_SAVINGS_MARGIN_F as margin
 
-        entry = _compute_target_band_schedule([_ts(12)], self._SAVINGS, "home", _NOW)[0]
+        entry = compute_target_band_schedule([_ts(12)], self._SAVINGS, "home", _NOW)[0]
         assert entry["lower"] == 70.0 - margin
         assert entry["upper"] == 75.0 + margin
 
     def test_wake_ramp_interpolates_to_the_widened_edges(self):
         # 1h into the 2h ramp: lower = 66 + 0.5*(68-66) = 67.0, upper = 78 + 0.5*(77-78) = 77.5
-        entry = _compute_target_band_schedule([_ts(8)], self._SAVINGS, "home", _NOW)[0]
+        entry = compute_target_band_schedule([_ts(8)], self._SAVINGS, "home", _NOW)[0]
         assert (entry["lower"], entry["upper"]) == (67.0, 77.5)
 
     def test_sleep_ramp_interpolates_from_the_widened_edges(self):
         # 30min into the 1h sleep ramp (sleep 22:00): lower = 68 + 0.5*(66-68) = 67.0, upper = 77 + 0.5*(78-77) = 77.5
-        entry = _compute_target_band_schedule([_ts(22, 30)], self._SAVINGS, "home", _NOW)[0]
+        entry = compute_target_band_schedule([_ts(22, 30)], self._SAVINGS, "home", _NOW)[0]
         assert (entry["lower"], entry["upper"]) == (67.0, 77.5)
 
     def test_setback_and_sleep_bands_are_not_widened(self):
-        away = _compute_target_band_schedule([_ts(12)], self._SAVINGS, "away", _NOW)[0]
+        away = compute_target_band_schedule([_ts(12)], self._SAVINGS, "away", _NOW)[0]
         assert (away["lower"], away["upper"]) == (60.0, 80.0)
-        sleep = _compute_target_band_schedule([_ts(3)], self._SAVINGS, "home", _NOW)[0]
+        sleep = compute_target_band_schedule([_ts(3)], self._SAVINGS, "home", _NOW)[0]
         assert (sleep["lower"], sleep["upper"]) == (66.0, 78.0)
 
     @pytest.mark.parametrize("hvac_mode", ["heat", "cool"])
@@ -634,5 +634,5 @@ class TestAggressiveSavingsWidensAwakeBand:
         band = select_comfort_band(
             classification, config, occupancy_mode="home", in_sleep_window=False, aggressive_savings=aggressive
         )
-        entry = _compute_target_band_schedule([_ts(12)], config, "home", _NOW)[0]
+        entry = compute_target_band_schedule([_ts(12)], config, "home", _NOW)[0]
         assert (entry["lower"], entry["upper"]) == (band.floor, band.ceiling)

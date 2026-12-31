@@ -21,7 +21,7 @@ from .const import ENGINE_EMITTER
 from .engine_inputs import decide, decide_sync
 from .indoor_prediction import _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
-from .target_band import _band_entry_at
+from .target_band import band_entry_at
 
 if TYPE_CHECKING:
     import asyncio
@@ -564,7 +564,7 @@ class ZoneHost:
 
     def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
         """The hour of a chart band that is in force at ``now``."""
-        return _band_entry_at(band, now)
+        return band_entry_at(band, now)
 
     def close_learning_windows(self, why: str) -> None:
         """Nothing learned before now is completed with what happens from now on."""

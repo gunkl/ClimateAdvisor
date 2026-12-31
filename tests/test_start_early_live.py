@@ -22,7 +22,7 @@ from custom_components.climate_advisor.dashboard_api import build_settings_extra
 from custom_components.climate_advisor.early_start import STATE_BLOCKED, STATE_PLANNED, STATE_RUNNING
 from custom_components.climate_advisor.early_start_live import EarlyStartLive
 from custom_components.climate_advisor.operation_timeline import StepKind
-from custom_components.climate_advisor.target_band import _compute_target_band_schedule
+from custom_components.climate_advisor.target_band import compute_target_band_schedule
 from custom_components.climate_advisor.timeline_surfaces import next_automation
 from tools.sim_harness.build_coordinator import build_headless_coordinator
 
@@ -221,7 +221,7 @@ def test_the_wake_up_the_chart_and_the_overnight_pre_cool():
     assert start.target.ready_at == wake and start.goal == 68.0
     hours = [night + timedelta(minutes=30 * n) for n in range(10)]
     with zone.clock.installed():
-        rows = _compute_target_band_schedule(hours, zone.c.config, "home", night)
+        rows = compute_target_band_schedule(hours, zone.c.config, "home", night)
     floors = {h.strftime("%H:%M"): row["lower"] for h, row in zip(hours, rows, strict=True)}
     assert floors["05:00"] == 64.0 and floors["05:30"] == floors["06:00"] == floors["07:00"] == 68.0
 

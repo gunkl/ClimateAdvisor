@@ -163,4 +163,4 @@ class TestBandEntryAt:
             {"ts": "2026-01-02T11:00:00", "lower": 4},
             {"ts": "2026-01-02T13:00:00", "lower": 5},
         ]
-        assert target_band._band_entry_at(schedule, now)["lower"] == 4
+        assert target_band.band_entry_at(schedule, now)["lower"] == 4

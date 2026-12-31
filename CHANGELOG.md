@@ -3,6 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.32] — 2026-12-31
+
+### Internal
+- **#2153: Steering and the radiator stop have files of their own.** Another room's reading, humid-day cooling and which thermostat steers are in `setpoint_steering.py`; the overshoot limit and the early stop for radiators and underfloor heating are in `radiator_stop.py`. `automation.py` is 2,320 lines shorter. Nothing changes in how your home is heated or cooled.
+
+## [1.1.31] — 2026-12-31
+
+### Internal
+- **#2153: The choice between heating and cooling has a file of its own.** It was part of `automation.py`, which is 1,218 lines shorter, and is now in `heat_or_cool.py`. Nothing changes in how your home is heated or cooled.
+
+## [1.1.30] — 2026-12-31
+
+### Internal
+- **#2153: The functions the engine shares with the rest have files of their own.** The comfort range, overnight pre-cooling, "what is held now" and small helpers were part of `automation.py`, which is 1,284 lines shorter. 123 new tests cover steering, heat or cool, the radiator stop and natural ventilation before they move too. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.29] — 2026-12-31
 
 ### Internal

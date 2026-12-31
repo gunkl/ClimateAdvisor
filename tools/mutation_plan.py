@@ -25,7 +25,8 @@ The plan is a pure function of the date and the git history, so no state is stor
 * **classifier.py**: every function, every week (job ``classifier``).
 * **the engine's rotation** (jobs ``automation-sNN``): a function belongs to slice ``sha256(qualified name) mod
   ROTATION_SLICES`` for good, whatever else changes around it and whichever of the engine's files it is in, so the
-  slices stay put as the engine grows and a function that moves to a file of its own keeps its slice. Week ``w``
+  slices stay put as the engine grows and a function that moves to a file of its own keeps its slice
+  (a method that goes to another class gets a new name, so a new slice, and counts as changed once). Week ``w``
   (whole weeks since ``EPOCH``) runs the ``SLICES_PER_RUN`` slices starting at ``w * SLICES_PER_RUN`` (modulo
   ``ROTATION_SLICES``): **every function is mutated within ``ROTATION_WEEKS`` weeks**.
 * **the engine's changed functions** (job ``automation-changed``): the functions whose code differs from the last

@@ -414,7 +414,8 @@ def test_the_reactivation_lockout_keeps_it_off() -> None:
 def test_the_signal_reads_without_writing_anything() -> None:
     engine = _engine()
     engine.fan_owner.off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
-    parts = (engine.fan_owner, engine.whf_safety, engine.window_cooling)  # built on first use; built is not written
+    # an engine part is built the first time it is asked: have them there before looking
+    parts = (engine.fan_owner, engine.heat_or_cool, engine.radiator, engine.whf_safety, engine.window_cooling)
     before = dict(vars(engine))
     parts_before = [dict(vars(p)) for p in parts]
     _signal(engine)

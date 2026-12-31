@@ -21,8 +21,7 @@ from typing import TYPE_CHECKING, Any, cast
 from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.util import dt as dt_util
 
-from . import emitter_limiter as el
-from . import i18n, room_steering, room_targets
+from . import i18n
 from .arrival_window import arrival_span
 from .classifier import DayClassification
 from .code_words import day_w, edge_w, family_w, mode_w, occupancy_w, trend_w
@@ -42,37 +41,18 @@ from .comfort_band import (
 from .comfort_periods import comfort_setting, saved_config
 from .const import (
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
-    COMFORT_DEADBAND_COLD_MAX_F,
-    COMFORT_DEADBAND_COLD_MIN_F,
-    COMFORT_DEADBAND_COOL_MAX_F,
-    COMFORT_DEADBAND_COOL_MIN_F,
-    COMFORT_DEADBAND_HOT_MAX_F,
-    COMFORT_DEADBAND_HOT_MIN_F,
-    COMFORT_DEADBAND_MILD_MAX_F,
-    COMFORT_DEADBAND_MILD_MIN_F,
-    COMFORT_DEADBAND_WARM_MAX_F,
-    COMFORT_DEADBAND_WARM_MIN_F,
-    COMFORT_HOLD_LOG_CAP,
     COMFORT_MODE_CHANGE_LOG_CAP,
     COMFORT_MODE_SWITCH_MIN_INTERVAL_S,
-    COMFORT_REACTIVE_RETRY_S,
     COMFORT_RECENT_COMMAND_WINDOW_S,
     CONF_AUTOMATION_GRACE_NOTIFY,
     CONF_AUTOMATION_GRACE_PERIOD,
-    CONF_COMFORT_DEADBAND_COLD_F,
-    CONF_COMFORT_DEADBAND_COOL_F,
-    CONF_COMFORT_DEADBAND_HOT_F,
-    CONF_COMFORT_DEADBAND_MILD_F,
-    CONF_COMFORT_DEADBAND_WARM_F,
     CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     CONF_COMFORT_MODE_SWITCH_MIN_INTERVAL_S,
     CONF_COOL_LOCKOUT_OUTDOOR_TEMP,
-    CONF_EMITTER_OVERSHOOT_CONTROL,
     CONF_FAN_MODE,
     CONF_FIREPLACE_HEAT_HOLD,
     CONF_HEAT_LOCKOUT_OUTDOOR_TEMP,
     CONF_HEAT_SOURCE,
-    CONF_HEATING_SYSTEM,
     CONF_HVAC_SEASON,
     CONF_MANUAL_GRACE_NOTIFY,
     CONF_MANUAL_GRACE_PERIOD,
@@ -87,23 +67,11 @@ from .const import (
     CONF_SLEEP_COOL,
     CONF_SLEEP_HEAT,
     CONF_WELCOME_HOME_DEBOUNCE,
-    DAY_TYPE_COLD,
-    DAY_TYPE_COOL,
-    DAY_TYPE_HOT,
-    DAY_TYPE_MILD,
-    DAY_TYPE_WARM,
     DEFAULT_AUTOMATION_GRACE_SECONDS,
     DEFAULT_COMFORT_COOL,
-    DEFAULT_COMFORT_DEADBAND_COLD_F,
-    DEFAULT_COMFORT_DEADBAND_COOL_F,
-    DEFAULT_COMFORT_DEADBAND_HOT_F,
-    DEFAULT_COMFORT_DEADBAND_MILD_F,
-    DEFAULT_COMFORT_DEADBAND_WARM_F,
     DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN,
     DEFAULT_COMFORT_HEAT,
-    DEFAULT_EMITTER_OVERSHOOT_CONTROL,
     DEFAULT_FIREPLACE_HEAT_HOLD,
-    DEFAULT_HEATING_SYSTEM,
     DEFAULT_HVAC_SEASON,
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_NAT_VENT_SOFT_START_ENABLED,
@@ -115,7 +83,6 @@ from .const import (
     DEFAULT_SLEEP_COOL,
     DEFAULT_SLEEP_HEAT,
     DEFAULT_WELCOME_HOME_DEBOUNCE_SECONDS,
-    EMITTER_HEATING_SYSTEMS,
     FAN_MIN_TOGGLE_INTERVAL_S,
     FAN_MODE_BOTH,
     FAN_MODE_DISABLED,
@@ -138,25 +105,12 @@ from .const import (
     OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
-    OUTDOOR_SENSOR_STALE_HOURS,
-    OVERCOOL_IN_FLIGHT_RETRY_S,
-    OVERCOOL_STEP_F,
-    OVERCOOL_TRIGGER_DP_F,
     OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F,
     OWN_WRITE_ECHO_WINDOW_S,
     PEAK_DECLINE_MARGIN_F,
-    REMOTE_CONTEXT_MAIN,
-    REMOTE_CONTEXT_ROOMS,
-    REMOTE_CONTEXT_SLEEP,
-    REMOTE_OFFSET_EXIT_GRACE_S,
-    REMOTE_OFFSET_LATENCY_EWMA_ALPHA,
-    REMOTE_SENSOR_STEP_SAMPLES,
     REVISIT_DELAY_SECONDS,
     SETPOINT_HOLD_TOLERANCE_F,
     SETPOINT_RETRY_DELAY_S,
-    THERMAL_SWING_DEFAULT_F,
-    THERMOSTAT_SOURCE_MAIN,
-    THERMOSTAT_SOURCE_SECOND,
     TIMER_BOUNDARY_SETTLE_SECONDS,
     WAKE_STEP_GRACE_S,
 )
@@ -198,7 +152,6 @@ from .own_write_echo import (
     prune_own_writes,
     resolve_step,
     unanswered_after_change,
-    values_match,
 )
 from .pre_cool import compute_pre_cool_target, pre_cool_sleep_window_config, resolve_pre_cool_modifier
 from .record_text import _R, _nest
@@ -222,14 +175,9 @@ from .classification_fsm import (
     ClassificationFsmInputs,
 )
 from .classification_fsm import transition as _classification_fsm_transition
-from .comfort_family_decision import COMFORT_MIN_ARMING_MARGIN_F, _native_family
 from .comfort_family_fsm import (
-    ComfortFamilyDwellState,
     ComfortFamilyEvent,
     ComfortFamilyEventKind,
-    ComfortFamilyFsmInputs,
-    ComfortFamilyState,
-    ComfortFamilyTransition,
 )
 from .comfort_family_fsm import transition as _comfort_family_fsm_transition
 from .confirmed_transition import is_confirmed as _is_transition_confirmed
@@ -266,40 +214,19 @@ from .fan_thermostat_decision import (
     _resolve_vent_floor,
     decide_fan_thermostat_check,
 )
-from .humid_overcool import (
-    ACTION_ENGAGE,
-    ACTION_NONE,
-    ACTION_WOULD_ENGAGE,
-    ACTION_ZERO,
-    PHASE_ACTIVE,
-    PHASE_COASTING,
-    OvercoolInputs,
-    OvercoolState,
-    decide_overcool,
-    next_deadline_s,
-    overcool_headroom_f,
-)
+from .heat_or_cool import HeatOrCool
 from .humidity_facts import (
     HUMID_AIR_REASON_CEILING,
     HumidAirVerdict,
     fmt_dp_log,
     humid_air_ceiling_from_config,
     humid_air_verdict_from_facts,
-    humid_overcool_enabled,
-    overcool_humid_from_facts,
 )
 from .hvac_action import is_hvac_compressor_active
 from .incident_payload import build_incident_payload, is_climate_validation_error
 from .indoor_temp import (
     CompanionSensors,
-    IndoorTempReading,
-    SteeringSensor,
-    main_sensor_remote,
-    plausible_indoor_f,
-    remote_reading_fresh,
     resolve_indoor_temp_f,
-    resolve_indoor_temp_with_provenance,
-    steering_sensor,
 )
 from .lifecycle_dispatcher import LifecycleDispatcher
 from .lifecycle_events import LifecycleEvent, LifecycleEventType
@@ -350,29 +277,8 @@ from .override_grace_lifecycle import (
     OverrideConfirmState,
     OverrideGraceLifecycleState,
 )
+from .radiator_stop import RadiatorStop
 from .record_text import MsgText, msg_of, msg_text
-from .remote_offset import (
-    STEERING_LOOP_STATES,
-    ClampLimit,
-    RemoteContext,
-    RemoteLoopComfortView,
-    RemoteLoopState,
-    RemoteOffsetAction,
-    RemoteOffsetGate,
-    RemoteOffsetState,
-    binding_limit,
-    cap_f,
-    classify_loop_state,
-    combine_adjustments,
-    decide_remote_offset,
-    decide_remote_offset_gate,
-    max_magnitude_f,
-    sensor_step_from_values,
-    startup_wait_s,
-    step_f,
-)
-from .room_tracker import read_room_temp_f
-from .rooms import BEDROOM_SENSOR_STEER_ID, bedroom_room_id, stored_rooms
 from .safety_hold import (
     FAMILY_MODES,
     HOLD_AWAY_OFF,
@@ -394,7 +300,8 @@ from .safety_hold import (
 )
 from .safety_hold import full_off_families as families_lost_to_full_off
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event, schedule_time, sleep_plan
-from .setpoint_combinations import MIN_HEAT_COOL_GAP_F, clamp_to_safety, safety_limits
+from .setpoint_combinations import clamp_to_safety, safety_limits
+from .setpoint_steering import _STEER_LEAD_ONLY, SetpointSteering
 from .setpoint_verify_decision import (
     ModeAlignmentOutcome,
     SetpointVerifyOutcome,
@@ -414,7 +321,6 @@ from .source_router import (
     second_source_of,
     views_of,
 )
-from .swing import measured_swing_f
 from .temperature import (
     first_thermostat_room_f,
     format_temp,
@@ -422,10 +328,8 @@ from .temperature import (
     from_fahrenheit,
     next_fallback_episode,
     read_state_temp_f,
-    state_last_seen,
     to_fahrenheit,
 )
-from .thermal_lead_time import emitter_room_at_drop, emitter_stop_early_minutes
 from .thermostat_profile import FanProfile, live_fan_profile
 from .thermostat_recal import ThermostatRecal
 from .time_utils import instant_after, seconds_since
@@ -491,50 +395,6 @@ def _sanitize_mode_change(item: Any) -> dict[str, Any] | None:
         else:
             clean[key] = float(val)
     return clean
-
-
-def _sanitize_comfort_hold(item: Any) -> dict[str, Any] | None:
-    """Return a type-validated copy of one persisted hold episode, or None if unusable (Issue #1073)."""
-    if not isinstance(item, dict):
-        return None
-
-    def _iso(val: Any) -> str | None:
-        if not isinstance(val, str):
-            return None
-        try:
-            datetime.fromisoformat(val)
-        except ValueError:
-            return None
-        return val
-
-    start = _iso(item.get("start_ts"))
-    if start is None:
-        return None
-    end_raw = item.get("end_ts")
-    end = _iso(end_raw)
-    if end_raw is not None and end is None:
-        return None
-    family = item.get("candidate_family")
-    if family not in ("heating", "cooling"):
-        return None
-    end_reason = item.get("end_reason") if item.get("end_reason") in ("recovered", "switched", "lapsed") else None
-    conf = item.get("model_confidence") if item.get("model_confidence") in ("none", "low", "medium", "high") else None
-    # Issue #1077: absent (rows persisted before zone was recorded) or unrecognised -> None ("unknown").
-    zone = item.get("zone") if item.get("zone") in ("breach", "margin") else None
-
-    def _num(val: Any) -> float | None:
-        return None if isinstance(val, bool) or not isinstance(val, int | float) else float(val)
-
-    return {
-        "start_ts": start,
-        "end_ts": end,
-        "end_reason": end_reason if end is not None else None,
-        "candidate_family": family,
-        "zone": zone,
-        "max_depth_f": _num(item.get("max_depth_f")),
-        "tolerance_f": _num(item.get("tolerance_f")),
-        "model_confidence": conf,
-    }
 
 
 # Issue #1132: the FanCommandResult values meaning "the fan-ON command did NOT take effect, so the
@@ -628,29 +488,6 @@ NAT_VENT_START_PREDICTION = NatVentStartProfile(
 NAT_VENT_START_SIGNAL = NatVentStartProfile(
     "signal", grace_active=False, paused_by_door=True, apply_reactivation_floor=True, fan_ownership=False
 )
-
-
-# Issue #1546 (with #1838): the remote-sensor loop state that belongs to ONE thermostat, with its fresh values. With
-# Both selected each running source has its own copy (``AutomationEngine._steering_slot``); the comfort target, the
-# sensor's learnt reading step and the re-entrancy guard stay shared. The held value of a fresh copy is unknown.
-_REMOTE_SLOT_FIELDS: dict[str, Any] = {
-    "_remote_offset_f": 0.0,
-    "_remote_offset_applied_f": None,
-    "_remote_offset_commanded": None,
-    "_remote_context_key": None,
-    "_remote_target_context": None,
-    "_remote_entered_at": None,
-    "_remote_exit_at": None,
-    "_remote_raise_at": None,
-    "_remote_raise_pending_feedback": False,
-    "_remote_startup_latency_s": None,
-    "_remote_last_reason": None,
-    "_remote_closed_resync_done": False,
-    "_remote_write_failed_at": None,
-    # What a source other than the lead was last sent beyond the plain target (internal F; every command adjustment:
-    # its remote offset, the humid-overcool lowering): the release on automation-off reads it.
-    "_source_adjusted_f": 0.0,
-}
 
 
 # Issue #1659: the outcomes the pre-cool status line names, each a word in every language
@@ -828,10 +665,9 @@ _DECISION_FACTS: contextvars.ContextVar[tuple[Any, EngineFacts] | None] = contex
     "ca_decision_facts", default=None
 )
 
-# Issue #1546: the engine whose setpoint write in THIS task goes to the lead alone (a steering step, the nudge), and the
-# setpoint write the single path is sending now as (engine, (service_temp, target_f, mode, skip)), so each Both copy
-# gets its own adjustments. Context variables, so a concurrent coroutine writing while this one awaits never sees them.
-_STEER_LEAD_ONLY: contextvars.ContextVar[Any] = contextvars.ContextVar("ca_steer_lead_only", default=None)
+# Issue #1546: the setpoint write the single path is sending now as (engine, (service_temp, target_f, mode, skip)), so
+# each Both copy gets its own adjustments. A context variable, so a concurrent coroutine writing while this one awaits
+# never sees it. (Its twin ``_STEER_LEAD_ONLY`` is in ``setpoint_steering``.)
 _STEER_WRITE: contextvars.ContextVar[tuple[Any, tuple[float, float, str, bool]] | None] = contextvars.ContextVar(
     "ca_steer_write", default=None
 )
@@ -844,11 +680,6 @@ class OccupancyBankWrite:
     target_f: float
     mode: str
     result: Any = None  # HvacCommandResult of the write
-
-
-# Issue #1872: how long heating runs are kept (the start guard reads 3 h) and how many at most.
-HEATING_RUNS_KEEP_H = 6.0
-HEATING_RUNS_MAX = 64
 
 
 # Issue #1050 (#1048 #18): the arrival-home restore-hold reason codes the welcome-home notice names. The wording is the
@@ -941,24 +772,6 @@ def _parse_forecast_dt(dt_str: str | None) -> datetime | None:
         return None
 
 
-# Issue #1371: "pre_cool" is deliberate too -- the spec (comfort-edge-selection-spec section 2) has always said a
-# pre-cool counts as "cool ran" (R3), but its writes were labelled "selector" and the guard never saw them.
-_DELIBERATE_MODE_REASONS: frozenset[str] = frozenset({"user", "tou", "ode_guard", "pre_cool"})
-# Issues #1416/#1417: the side(s) a deliberate command of each reason stands for, for the "ran" record a deliberate
-# write leaves even when it does not change the mode (``_note_deliberate_command``). Pre-cool and the ceiling guard
-# are cool commands: a heat write the selector makes inside a pre-cool pass is not the pre-cool. A TOU bank stands
-# for whichever side it banked. ``user`` is absent on purpose: an occupant's MODE change is in the ring buffer
-# already, and a setpoint-only change says nothing about a side having run (raising the cool setpoint asks for LESS
-# cooling), so it counts only when the equipment is seen running
-# (test_setpoint_only_override_without_equipment_run_does_not_hold).
-_DELIBERATE_COMMAND_SIDES: dict[str, frozenset[str]] = {
-    "tou": frozenset({"heat", "cool"}),
-    "pre_cool": frozenset({"cool"}),
-    "ode_guard": frozenset({"cool"}),
-}
-# Issue #1073: a settling-guard hold that re-enters within this many seconds of the previous episode's end
-# (same candidate) reopens that episode rather than starting a new one.
-_COMFORT_HOLD_MERGE_S = 600.0
 # Issue #1073: thermostat states that are NOT a real HVAC mode (availability / empty placeholders).
 _NON_MODE_STATES = frozenset({"", "unavailable", "unknown"})
 
@@ -1016,8 +829,11 @@ class AutomationEngineCallbacks:
 class AutomationEngine:
     """Manages HVAC automations based on daily classification."""
 
-    # The subjects with a file of their own (engine_part.py, docs/zone-parts-spec.md)
+    # Its parts: each owns one subject, with its state and timers (engine_part.py, docs/zone-parts-spec.md).
     fan_owner = PartSlot(FanOwner)
+    heat_or_cool = PartSlot(HeatOrCool)  # Issues #1066 / #1073: which side of the comfort range is guarded
+    radiator = PartSlot(RadiatorStop)  # Issues #1775 / #1872 / #1956: stopping radiators / underfloor heating in time
+    steering = PartSlot(SetpointSteering)  # Issues #1194 / #1353 / #1694: what is added to the comfort target
     whf_safety = PartSlot(WhfSafetyEnforcer)
     window_cooling = PartSlot(WindowCooling)
 
@@ -1039,21 +855,6 @@ class AutomationEngine:
     # copy was never assigned in production, so every bedtime setback (applied or skipped) was written to nothing
     # since #151. A bare engine (tests, tools: inputs without ``today_record``) keeps its own.
     _today_record_own: Any | None = None
-
-    # Issue #1694 (#1507 H3): humid overcool. Class-level defaults so an engine built via object.__new__ (tests) reaches
-    # the one setpoint path with no overcool. In memory only: a restart writes the normal setpoint.
-    _overcool: OvercoolState = OvercoolState()
-    _overcool_applied_f: float = 0.0  # the lowering the thermostat was last told (after the clamp), positive F
-    _overcool_timer_cancel: Any | None = None
-    _overcool_check_running: bool = False
-    _overcool_echo: tuple[float, datetime] | None = None  # (commanded F, sent at) of an adjustment-only write
-    _overcool_write_sig: tuple[float, str, float] | None = None  # (target, mode, remote offset) of the last write
-    _overcool_closed_commanded_f: float | None = None  # commanded value when an occupant change closed the gate
-    # Issue #1838 review: (mode, commanded F) of CA's last executed write carrying a remote-sensor offset, else None.
-    _remote_offset_commanded: tuple[str, float] | None = None
-    _overcool_last_dp_f: float | None = None
-    _overcool_preview_f: float | None = None  # observe-only: the lowering a dry-run write previews (log only)
-    _force_plain_write: bool = False  # the one release write when automation is switched off (no adjustment at all)
 
     @property
     def _today_record(self) -> Any | None:
@@ -1308,7 +1109,11 @@ class AutomationEngine:
                 continue
             if router.in_grace(entity, now):
                 continue  # the user changed this source by hand: left alone until its grace ends (then revisited)
-            if service == "set_temperature" and _STEER_LEAD_ONLY.get() is self and views[entity].mode == plan.mode:
+            if (
+                service == "set_temperature"
+                and _STEER_LEAD_ONLY.get() is self.steering
+                and views[entity].mode == plan.mode
+            ):
                 continue  # a steering step for the lead: each other source is steered on its own offset
             if service == "set_fan_mode":
                 state = self.hass.states.get(entity)
@@ -1330,8 +1135,8 @@ class AutomationEngine:
         if service != "set_temperature" or steer is None or data.get("temperature") != steer[0]:
             return data
         _sent, target_f, mode, skip = steer
-        with self._steering_slot(entity):
-            data["temperature"] = self._steer_source_value(entity, target_f, mode, skip)
+        with self.steering.steering_slot(entity):
+            data["temperature"] = self.steering.steer_source_value(entity, target_f, mode, skip)
         return data
 
     async def _send_source_extra(self, service: str, data: dict[str, Any], *, blocking: bool) -> bool:
@@ -1893,7 +1698,7 @@ class AutomationEngine:
                 occupancy_mode=occ,
                 now=when,
                 tou_expansion_f=self._active_tou_av_window().expansion_f if away else 0.0,
-                stopped_early=self.stop_early_active(when) is True,
+                stopped_early=self.radiator.stop_early_active(when) is True,
                 safety_hold=None,  # the band this hold is measured against: no hold of its own
             )
             return tou_peak_off_hold(base.floor, base.ceiling, peak, day_mode=c.hvac_mode, config=self.config)
@@ -2078,7 +1883,7 @@ class AutomationEngine:
         self._last_comfort_band_signature: tuple[str, str, float] | None = None
         self._last_comfort_band_event_at: datetime | None = None
         # Issue #858: the most recently applied band's floor/ceiling, cached so
-        # comfort_family_temperature_check() can cheaply tell whether a live
+        # heat_or_cool.comfort_family_temperature_check() can cheaply tell whether a live
         # temperature tick is a plausible breach worth re-evaluating, without
         # re-deriving the band itself (which stays this call's job, via a full
         # apply_classification() re-entry — see that method's own docstring).
@@ -2111,37 +1916,11 @@ class AutomationEngine:
         self._floor_skip_logged_for: str | None = None
         self._grace_churn_starts: dict[str, list[datetime]] = {}
         self._grace_churn_last_emit: dict[str, datetime] = {}
-        # Issue #835: last time the live hvac_action read was heating/cooling — used by
-        # the hvac_fan_restrict_mode guard to avoid running the HVAC fan shortly after a
-        # cooling cycle (humid climates) or, symmetrically, after a heating cycle.
-        # Persisted across restart (see get_serializable_state()/restore_state()) since
-        # forgetting a recent cycle on restart would defeat the guard's purpose.
-        self._last_hvac_heating_active: str | None = None  # ISO timestamp
-        self._last_hvac_cooling_active: str | None = None  # ISO timestamp
-        # Issue #1872: the heating runs (hvac_action "heating") of the last hours as [start ISO, end ISO or None while
-        # running], so the nat-vent start guard can ask "how many minutes did the house heat in the last 3 h?".
-        # Persisted (a restart must not forget the morning's heating); pruned to HEATING_RUNS_KEEP_H.
-        self._heating_runs: list[list[str | None]] = []
         # Issue #1872: the last heat-side start refusal reported (reason, when), so one reason is one Activity row.
         self._heat_veto_reported: tuple[str, datetime] | None = None
         # Issue #1872: an occupant's confirmed heat/cool change persisted across a restart, re-armed at startup
         # coalescing when a window is open (mode, source, override time ISO, grace end ISO).
         self._pending_manual_override_rearm: tuple[str, str | None, str | None, str] | None = None
-        # Issues #1416/#1417: the newest DELIBERATE command per side ("heat"/"cool" -> {"ts": ISO, "reason": ...}):
-        # a TOU bank write, an overnight pre-cool write or a ceiling-guard cool write, each one the thermostat
-        # accepted. It counts as "that side ran" for the settling guard
-        # (_minutes_since_family_ran) even when the mode did not change. Persisted like the stamps above.
-        self._deliberate_commands: dict[str, dict[str, str]] = {}
-        # Issue #843: same continuously-refreshed-while-active / frozen-once-inactive
-        # pattern as the two fields above (Issue #835), extended to fan/nat-vent
-        # activity — used by the comfort-family FSM's recency-gated deadband
-        # (_minutes_since_heating_ended(), used by the ODE ceiling guard) to tell
-        # "opposite family ran recently" from "nothing to protect against". WHF and
-        # HVAC-fan-only both set fan_owner.active, so a single field covers both per
-        # Issue #843's design (only actual HVAC heating counts toward the heating
-        # side — no fan equivalent, asymmetric by design).
-        self._last_fan_active: str | None = None  # ISO timestamp
-        self._last_natvent_active: str | None = None  # ISO timestamp
         # Issue #1128 (Step 3): household-promise command journal hook. Set by the coordinator to a
         # sync callable(domain, service, data, kind); called ONLY for commands that really go out
         # (below the shut-down latch and the observe-only gate). Never allowed to affect a command.
@@ -2167,30 +1946,10 @@ class AutomationEngine:
         # unanswered from these two.
         self._pending_setpoint_sent: float | None = None
         self._pending_setpoint_before_f: float | None = None
-        # Issue #1194 (a): remote-sensor outer loop state (see ``remote_offset_check``). In-memory only: a restart
-        # is a clean slate (offset 0, applied unknown) exactly like the manual-override state.
+        # Issue #1194 (a): what the remote-sensor loop (``setpoint_steering``) steers toward. In-memory only.
         self._remote_target_f: float | None = None  # comfort target of the last setpoint write (internal F)
         self._remote_target_mode: str | None = None  # "heat" | "cool" of that write
         self._comfort_target_in_flight_f: float | None = None  # target of an adjusted write being sent (Issue #2000)
-        self._remote_offset_f: float = 0.0  # offset magnitude beyond the target in the gap direction (>= 0)
-        self._remote_offset_applied_f: float | None = None  # magnitude last commanded to the thermostat; None=unknown
-        self._remote_context_key: str | None = None  # "<context>:<entity>" the offset belongs to; None = no context
-        # Issue #1194 (c): context entry/exit bookkeeping (see ``_enter_remote_context`` / ``_exit_remote_context``).
-        self._remote_target_context: str | None = None  # context key in force when ``_remote_target_f`` was written
-        self._remote_entered_at: datetime | None = None  # when the current context began (entry hold clock)
-        self._remote_exit_at: datetime | None = None  # when the last context ENDED (exit grace clock); None = n/a
-        self._remote_raise_at: datetime | None = None  # when the last raise was commanded (startup-wait clock)
-        self._remote_raise_pending_feedback: bool = False  # raise sent, thermostat start not yet seen
-        self._remote_startup_latency_s: float | None = None  # measured raise->equipment-start latency (EWMA)
-        self._remote_offset_check_running: bool = False  # re-entrancy guard (sensor event + 1-minute floor)
-        # Issue #1194 (d): the loop's last decision reason (``RemoteOffsetDecision.reason``, or "stale"), STORED so
-        # Status, the chart, the AI context and the diagnostics describe the decision made, not a re-derived one.
-        self._remote_last_reason: str | None = None
-        # #1194 (b) gap: the CLOSED (window open, no owner) plain-target re-sync already ran this CLOSED episode.
-        self._remote_closed_resync_done: bool = False
-        self._remote_write_failed_at: datetime | None = None  # the loop's own last write was not executed (back-off)
-        # Issue #1678: distinct recent remote readings (degF), to learn the remote sensor.s reading step.
-        self._remote_seen_values: list[float] = []
         # Issue #411: consecutive setpoint_rejected count for the current commanded value.
         # Reset to 0 whenever a setpoint is confirmed/accepted; incremented on each rejection.
         # On the 2nd+ consecutive rejection, the retry nudges the setpoint by ±1°F first to
@@ -2277,63 +2036,11 @@ class AutomationEngine:
         self._indoor_blind_stopped: bool = False
         self._indoor_blind_stop_deferred_logged: bool = False
 
-        # Issue #821 (comfort-floor defense): which HVAC "family" is currently active —
-        # "heating" or "cooling" (AC actively cooling OR WHF/nat-vent active are both
-        # members of the cooling family; only heat is the heating family). Armed
-        # whenever CA commands heat, commands active cool, or nat-vent/WHF
-        # activates/deactivates — see _arm_comfort_family(). Not persisted across
-        # restarts — a fresh process has no flapping history to guard against, same as
-        # _nat_vent_outdoor_exit_time.
         self._last_mode_write = ComfortModeWrite()  # Issue #1245: outcome of the last _set_temperature_for_mode()
         # Issues #1267 / #1596: outcome of the last _apply_comfort_band() (a sibling record: _last_mode_write is
         # overwritten as "occupancy_redirect" when a comfort restore redirects into the away band).
         self._last_band_write = ComfortModeWrite()
-        self._comfort_mode_family: str | None = None
-        self._comfort_mode_family_entry_time: datetime | None = None
-        # Same-tick guard (folded in from Issue #699's own finding): so a family
-        # switch that already committed earlier cannot be immediately reversed by a
-        # second evaluation shortly after, even though elapsed wall-clock time alone
-        # might read as ~0s in that case.
-        #
-        # Reset scope, precisely (do not assume "this tick" means literally one
-        # coordinator cycle): only reset at the top of apply_classification() — the
-        # resolver's own primary call graph — NOT at the top of every method that can
-        # call _arm_comfort_family() (nat-vent activate/deactivate, _exit_nat_vent(),
-        # the away-ceiling exit branches, etc., several of which run outside
-        # apply_classification() entirely, e.g. from check_natural_vent_conditions()
-        # or handle_door_window_open()). A family change committed from one of those
-        # other paths therefore latches this flag until the NEXT apply_classification()
-        # call — up to ~30 minutes on the normal coordinator cadence — not "this tick"
-        # in the narrow sense the name suggests. This errs safe (over-blocks a
-        # same-cycle re-switch attempt rather than under-blocking one), so it was left
-        # as-is rather than threaded through every _arm_comfort_family() call site
-        # during Issue #821's Verification pass — but treat "changed_this_tick" as
-        # "changed since the last classification cycle" when reasoning about it, not
-        # literally "this tick".
-        self._comfort_mode_family_changed_this_tick: bool = False
-        # Issue #827: the comfort-family FSM's own cross-call dwell/sustain-confirm
-        # bookkeeping (comfort_family_fsm.ComfortFamilyDwellState) — a pure leaf/FSM
-        # owns no mutable state itself, so the shell carries it across calls, same
-        # convention as _nat_vent_exit_candidate_since above. Replaces the retired
-        # _resolve_comfort_family_mode()'s heat-only _comfort_floor_fallback_since
-        # field with the FSM's own richer (dwell_since + 3 sustain-confirm
-        # candidates) bookkeeping shape. None on cold start — transition() defaults
-        # to a fresh ComfortFamilyDwellState() in that case (not persisted across
-        # restarts, matching every other FSM's documented convention).
-        self._comfort_family_dwell_state: ComfortFamilyDwellState | None = None
-        # Issue #1066: last margin the selector applied (ring-buffer field), last genuine
-        # selector switch (Debug tab), and the commanded-mode change ring buffer (capped,
-        # persisted in the existing state file; read by the control-quality report).
-        self._last_selector_margin: float | None = None
-        self._last_comfort_switch: dict[str, Any] | None = None
-        # Issue #1073: the settling guard's current hold (None when not holding) and the signature
-        # (candidate, current) it was last logged under, so INFO fires once per hold, not per reading.
-        self._last_comfort_hold: dict[str, Any] | None = None
-        self._comfort_hold_signature: tuple[str, str] | None = None
-        # Issue #1073 (S7): capped, persisted log of settling-guard hold episodes (control_quality).
-        # ``_comfort_hold_episode`` is the OPEN episode (also the last element of the list).
-        self._comfort_holds: list[dict[str, Any]] = []
-        self._comfort_hold_episode: dict[str, Any] | None = None
+        # Issue #1066: the mode-change ring buffer (capped, persisted; read by the control-quality report).
         self._comfort_mode_changes: deque[dict[str, Any]] = deque(maxlen=COMFORT_MODE_CHANGE_LOG_CAP)
         self._mode_change_reason: str = "other"
         self._mode_change_band: ComfortBand | None = None  # Issue #1120: band armed for the write in flight
@@ -2360,10 +2067,6 @@ class AutomationEngine:
         self._zone_policy_reported: dict[str, str | None] = {zc.FAMILY_HEAT: None, zc.FAMILY_COOL: None}
         self._zone_safety_released: dict[str, bool] = {zc.FAMILY_HEAT: False, zc.FAMILY_COOL: False}
         self._last_gated_restore_mode: str | None = None  # what the last _restore_hvac_mode_gated() wrote
-        # Issue #1066 (F2): last selector write attempt (wanted family, when) and last RESOLVED
-        # family, for the reactive-retry rate limit and the once-per-realised-switch event.
-        self._last_selector_write_attempt: tuple[str, datetime] | None = None
-        self._last_resolved_family: str | None = None
         # Issue #1409: the coordinator's occupancy-change bank writer (returns the write it made, or None). Asked only
         # inside ``occupancy_change()`` (this task's OCCUPANCY CHANGE); every other caller of the occupancy handlers
         # (cycle, timers, redirects) is unaffected.
@@ -2615,22 +2318,9 @@ class AutomationEngine:
         # Issue #1517: likewise the primary engine's house model (an engine-neutral ``HouseStepper``) for the ceiling
         # guard's lead time; None on a bare engine or while the primary is still learning.
         self._control_stepper_provider: Callable[[], Any] | None = None
-        # Issue #1775 (phase 4b): set while the heating setpoint has been lowered ahead of bedtime because the radiators
-        # keep the room warm (``maybe_stop_heating_early``); the bedtime it stops early for. None = not stopped early.
-        self._stop_early_until: datetime | None = None
-        # Issue #1956 (Radiant overshoot control, alpha): the overshoot limiter's state, its recent readings, what the
-        # thermostat holds from it and the coordinator's emitter hooks (``el.EmitterAlphaHooks``; None: a bare engine).
-        self._limiter: el.LimiterState = el.LimiterState()
-        self._limiter_samples: list[tuple[datetime, float]] = []
-        self._limiter_applied_f: float = 0.0
-        self._limiter_check_running: bool = False
-        self._emitter_alpha_hooks: el.EmitterAlphaHooks | None = None
         # Issue #1556/#1566: the coordinator's learned thermostat fan profile (``live_fan_profile`` over its profile
         # store); None on a bare engine (headless tools) = a name-only profile of the live fan_modes list.
         self._fan_profile_provider: Callable[[], FanProfile] | None = None
-        # Issue #1956: Climate Advisor's own latest heating stop on a radiator / underfloor zone (``record_ca_stop``),
-        # so the run observer tells it from the thermostat's own stop. None = none recorded.
-        self._ca_stop_mark: dict[str, Any] | None = None
 
         # Issue #899: away/vacation TOU pre-conditioning — the coordinator's live window
         # (``time_of_use_live``, each cycle), passed in with each decision's facts
@@ -2698,57 +2388,6 @@ class AutomationEngine:
     # correction); the engine performs the write, so no module outside automation.py assigns an engine private.
     # ------------------------------------------------------------------
 
-    def note_equipment_ran(self, direction: str, stamp: datetime) -> None:
-        """The thermostat reported heating/cooling at ``stamp`` (event grain, #1073 S4): the persisted last-ran."""
-        iso = stamp.isoformat()
-        if direction == "heat":
-            self._last_hvac_heating_active = iso
-        else:
-            self._last_hvac_cooling_active = iso
-
-    def note_heating_state(self, heating: bool, stamp: datetime) -> None:
-        """The thermostat reports heating (``hvac_action``) or not at ``stamp`` (Issue #1872): open or close a run.
-
-        Fed by the coordinator's one equipment hook (``day_record.note_equipment_activity``: every thermostat
-        event, both sources of a two-source zone, and the cycle's read). Only ``hvac_action`` counts, never the mode."""
-        runs = self.__dict__.setdefault("_heating_runs", [])
-        running = bool(runs) and runs[-1][1] is None
-        iso = stamp.isoformat()
-        if heating and not running:
-            runs.append([iso, None])
-        elif not heating and running:
-            runs[-1][1] = iso
-        self._prune_heating_runs(stamp)
-
-    def _prune_heating_runs(self, now: datetime) -> None:
-        """Drop runs that ended more than ``HEATING_RUNS_KEEP_H`` ago and cap the list (Issue #1872)."""
-        now = now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC)
-        keep_after = now - timedelta(hours=HEATING_RUNS_KEEP_H)
-        kept: list[list[str | None]] = []
-        for start, end in self._heating_runs:
-            end_dt = _parse_iso_utc(end) if end is not None else None
-            if end is not None and (end_dt is None or end_dt < keep_after):
-                continue
-            kept.append([start, end])
-        self._heating_runs = kept[-HEATING_RUNS_MAX:]
-
-    def heating_minutes_in_window(self, now: datetime, hours: float = NAT_VENT_RECENT_HEAT_WINDOW_H) -> float:
-        """Minutes of hvac_action heating within ``(now - hours, now]`` (Issue #1872). A run still open counts to
-        ``now``. 0.0 with no record (a fresh install, or an upgrade before the first heating run is seen)."""
-        # UTC (review A5): a zoneinfo ``now`` minus 3 h is wall-clock arithmetic, 2 or 4 real hours across DST.
-        now = now.astimezone(UTC) if now.tzinfo is not None else now.replace(tzinfo=UTC)
-        window_start = now - timedelta(hours=hours)
-        total = 0.0
-        for start, end in getattr(self, "_heating_runs", ()):
-            start_dt = _parse_iso_utc(start)
-            end_dt = _parse_iso_utc(end) if end is not None else now
-            if start_dt is None or end_dt is None:
-                continue
-            lo, hi = max(start_dt, window_start), min(end_dt, now)
-            if hi > lo:
-                total += (hi - lo).total_seconds() / 60.0
-        return total
-
     def _occupant_heat_recent(self, now: datetime) -> bool:
         """The occupant's own heat change is in force, or was made within the recent-heating window (Issue #1872).
 
@@ -2756,21 +2395,8 @@ class AutomationEngine:
         (which survive a restart)."""
         if self._manual_override_active and str(self._manual_override_mode or "").lower() == "heat":
             return True
-        minutes = self.minutes_since_mode_set("heat", now, reasons=frozenset({"user"}))
+        minutes = self.heat_or_cool.minutes_since_mode_set("heat", now, reasons=frozenset({"user"}))
         return minutes is not None and minutes <= NAT_VENT_RECENT_HEAT_WINDOW_H * 60.0
-
-    def note_cycle_activity(self, hvac_action: Any, now: datetime) -> None:
-        """The 30-min cycle's hvac_action read (#835) plus this engine's own fan/nat-vent flags (#843) at ``now``."""
-        iso = now.isoformat()
-        _hvac_action_lower = str(hvac_action).lower()
-        if _hvac_action_lower == "heating":
-            self._last_hvac_heating_active = iso
-        elif _hvac_action_lower == "cooling":
-            self._last_hvac_cooling_active = iso
-        if self.fan_owner.active:
-            self._last_fan_active = iso
-        if self._natural_vent_active:
-            self._last_natvent_active = iso
 
     def mark_ha_stopping(self) -> None:
         """EVENT_HOMEASSISTANT_STOP (#1183): every refusal site of the #1102 latch skips from now on."""
@@ -3955,35 +3581,9 @@ class AutomationEngine:
             current_f = to_fahrenheit(float(raw_setpoint), unit)
         except TypeError, ValueError:
             return True
-        current_f = self._overcool_adopt_setpoint(current_f, target_f, decision_mode)
-        current_f = self._remote_adopt_setpoint(current_f, target_f, decision_mode)
+        current_f = self.steering.overcool_adopt_setpoint(current_f, target_f, decision_mode)
+        current_f = self.steering.remote_adopt_setpoint(current_f, target_f, decision_mode)
         return abs(current_f - target_f) <= OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F
-
-    def _remote_adopt_setpoint(self, current_f: float, target_f: float | None, mode: str | None) -> float:
-        """The live setpoint as override adoption should read it while a remote-sensor offset was last commanded.
-
-        Issue #1838 review (the remote-loop twin of ``_overcool_adopt_setpoint``): an occupant's Off -> Heat/Cool
-        toggle while the loop held an offset brings the thermostat back at CA's own value (target + 4 F heating), more
-        than the adoption tolerance from the band edge, so the toggle would be held by a grace as an override. That
-        value is CA's command: read it as the target. Any other value is returned unchanged. Inert unless CA's last
-        executed write carried an offset in this mode (``_remote_offset_commanded``)."""
-        held = self._remote_offset_commanded
-        if held is None or target_f is None or mode != held[0] or not self._own_value_matches(held[1], current_f):
-            return current_f
-        return float(target_f)
-
-    def _overcool_adopt_setpoint(self, current_f: float, target_f: float | None, mode: str | None) -> float:
-        """The live setpoint as override adoption should read it (Issue #1694, CHECK-D #7).
-
-        An occupant's Off -> Cool toggle during humid overcool brings the thermostat back at CA's own LOWERED value
-        (target - 2 F), which is more than the adoption tolerance from the band edge, so the toggle would be held there
-        by a grace for its whole length. That value is CA's command, not the occupant's choice: read it as the target.
-        Any other value (a setpoint the occupant chose) is returned unchanged. Inert unless an occupant change closed
-        an overcool (``_overcool_closed_commanded_f``)."""
-        closed = self._overcool_closed_commanded_f
-        if closed is None or target_f is None or mode != "cool" or not self._own_value_matches(closed, current_f):
-            return current_f
-        return float(target_f)
 
     def _override_decision_mode_and_target(self, classification: DayClassification) -> tuple[str | None, float | None]:
         """What automation would arm right now, for override adoption (Issue #1073, S6).
@@ -4009,36 +3609,10 @@ class AutomationEngine:
             any_sensor_settled_open=self._any_monitored_sensor_settled_open(),
         ):
             return None, None
-        mode, band = self._preview_comfort_family(classification)
+        mode, band = self.heat_or_cool.preview_comfort_family(classification)
         if mode is None or band is None:
             return None, None
         return mode, (band.floor if mode == "heat" else band.ceiling)
-
-    def _preview_comfort_family(self, classification: DayClassification) -> tuple[str | None, ComfortBand | None]:
-        """The comfort family ("heat" / "cool") the selector would arm now, and the band, WITHOUT mutating anything.
-
-        The ONE pure preview used by override adoption (``_override_decision_mode_and_target()``).
-        The day's default family comes from the band's active edge, so a warm/mild day (classification mode "off")
-        still resolves. Reads through ``_comfort_family_would_switch()``, never ``_resolve_comfort_family_via_fsm()``
-        (which commits dwell state, emits ``comfort_family_switch`` and arms the family). ``(None, None)`` when the
-        selector does not apply or the preview fails.
-        """
-        band = self._resolved_comfort_band(classification)
-        day_mode = {"ceiling": "cool", "floor": "heat"}.get(band.active, "cool")
-        now = dt_util.now()
-        try:
-            _, result = self._comfort_family_would_switch(
-                day_mode, floor=band.floor, ceiling=band.ceiling, now=now, day_type=classification.day_type
-            )
-        except Exception:  # noqa: BLE001 - adoption must degrade to "not adopted", never raise
-            _LOGGER.debug("Comfort family preview failed", exc_info=True)
-            return None, None
-        family = result.to_state
-        if result.locked_out or family is None:
-            family = result.from_state if result.from_state is not None else family
-        if family is None:
-            return None, None
-        return ("heat" if family is ComfortFamilyState.HEATING else "cool"), band
 
     def _override_match_inputs(self, classification: DayClassification | None) -> tuple[str | None, float | None]:
         """``(decision_mode, target_f)`` exactly as ``_override_matches_current_decision()`` compares them.
@@ -4276,12 +3850,12 @@ class AutomationEngine:
             self._announce_zone_policy()
             self._nat_vent_cutoff = nat_vent_cutoff
             self._nat_vent_cutoff_already_reached = bool(nat_vent_cutoff_already_reached)
-            # Reset here only — see self._comfort_mode_family_changed_this_tick's own
+            # Reset here only — see heat_or_cool._comfort_mode_family_changed_this_tick's own
             # __init__ comment for the precise (coarser-than-the-name-suggests) scope
             # this actually has: a family change from a call site outside
             # apply_classification() latches this flag until the NEXT call here, not
             # "this tick" literally.
-            self._comfort_mode_family_changed_this_tick = False
+            self.heat_or_cool.new_classification_pass()
 
             if self._manual_override_active:
                 if self._override_matches_current_decision(classification):
@@ -4316,7 +3890,7 @@ class AutomationEngine:
                         self._manual_override_mode,
                         self._manual_override_time,
                     )
-                    self._release_comfort_hold(dt_util.now())
+                    self.heat_or_cool.release_comfort_hold(dt_util.now())
                     return
 
             if self._override_confirm_pending:
@@ -4326,7 +3900,7 @@ class AutomationEngine:
                     self._override_confirm_mode,
                     self._override_confirm_time,
                 )
-                self._release_comfort_hold(dt_util.now())
+                self.heat_or_cool.release_comfort_hold(dt_util.now())
                 return
 
             if self.resume_restore_pending:
@@ -4382,7 +3956,7 @@ class AutomationEngine:
 
             # Issue #337: while paused by open door/window, suppress the band and hold HVAC off.
             if _gate == ScheduledBandGate.DEFER_PAUSED:
-                self._release_comfort_hold(dt_util.now())
+                self.heat_or_cool.release_comfort_hold(dt_util.now())
                 _LOGGER.info(
                     "apply_classification: door/window open (_paused_by_door=True) — "
                     "suppressing band, ensuring HVAC off; day_type=%s",
@@ -4436,7 +4010,7 @@ class AutomationEngine:
             # compute select_comfort_band()/run the ODE ceiling guard just to have the result
             # dropped (Issue #392 Fix 1b's own rationale).
             if _gate == ScheduledBandGate.DEFER_NAT_VENT:
-                self._release_comfort_hold(dt_util.now())
+                self.heat_or_cool.release_comfort_hold(dt_util.now())
                 _aggressive = bool(self.config.get("aggressive_savings", False))
                 # Issue #618: DEFER_NAT_VENT is natural_vent_active OR whf_owns_hvac() (see the
                 # comment above this block) — printing both disjuncts separately makes it
@@ -4522,7 +4096,8 @@ class AutomationEngine:
                 classification,
                 self.config,
                 occupancy_mode=self._occupancy_mode,
-                in_sleep_window=self.stop_early_active(dt_util.now()) or _in_sleep_window(dt_util.now(), self.config),
+                in_sleep_window=self.radiator.stop_early_active(dt_util.now())
+                or _in_sleep_window(dt_util.now(), self.config),
                 aggressive_savings=bool(self.config.get("aggressive_savings", False)),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a "Lower" (or "Off") high-cost period in force
                 safety_hold=self._linked_hold,  # Issue #1986: left to a linked zone
@@ -4658,7 +4233,7 @@ class AutomationEngine:
         deliberate. An outer ``_mode_change_context`` cannot do this -- the inner label here always wins.
 
         Issue #858: caches ``band`` on entry (before any early return below) so
-        ``comfort_family_temperature_check()`` always has the most recently
+        ``heat_or_cool.comfort_family_temperature_check()`` always has the most recently
         *intended* floor/ceiling to compare a live temperature tick against,
         even on a cycle where the band ultimately isn't armed (e.g. a
         door/window pause) — the reactive check only needs "is this tick a
@@ -4772,12 +4347,12 @@ class AutomationEngine:
         # Issue #827: the comfort-family FSM may override the day's active edge —
         # e.g. a cool-classified day whose comfort floor now needs active defense
         # (or the reverse, a heat-classified day whose ceiling needs it). See
-        # _resolve_comfort_family_via_fsm()'s own docstring for the full contract.
+        # resolve_comfort_family_via_fsm()'s own docstring for the full contract.
         # floor/ceiling are the already-resolved, aggressive-savings-adjusted band
         # edges — the FSM's against-grain deadband is measured from these, not raw
         # comfort_heat/comfort_cool (Design §1).
         _day_mode = self._band_day_mode(band)
-        _resolved_mode = self._resolve_comfort_family_via_fsm(
+        _resolved_mode = self.heat_or_cool.resolve_comfort_family_via_fsm(
             _day_mode, floor=band.floor, ceiling=band.ceiling, now=dt_util.now()
         )
         _effective_active = {"cool": "ceiling", "heat": "floor"}.get(_resolved_mode, band.active)
@@ -4787,10 +4362,10 @@ class AutomationEngine:
                 _write_result = await self._set_temperature(band.ceiling, reason=reason, mode="cool")
             _cmd_shape = "cool"
             _target = band.ceiling
-            # Issue #827: _resolve_comfort_family_via_fsm() above already armed
-            # self._comfort_mode_family for this cycle (via _arm_comfort_family()) —
+            # Issue #827: resolve_comfort_family_via_fsm() above already armed
+            # the comfort family for this cycle (via arm_comfort_family()) —
             # no separate call needed here. (Pre-#827, this branch called
-            # _arm_comfort_family() directly; that responsibility now lives entirely
+            # arm_comfort_family() directly; that responsibility now lives entirely
             # in the FSM wiring, since this call site has no target_override bypass
             # to preserve, unlike _set_temperature_for_mode()'s two equivalent
             # branches below.)
@@ -4818,7 +4393,7 @@ class AutomationEngine:
         self._last_band_write = self._mode_write_record(_write_result, _cmd_shape, _target)
         # Issue #1417: a deliberate band write (the overnight pre-cool and its 30-minute re-assert) is a "ran" record
         # for its side even in the mode already armed; selector writes are not deliberate and record nothing.
-        self._note_deliberate_command(_cmd_shape, mode_reason, result=_write_result)
+        self.heat_or_cool.note_deliberate_command(_cmd_shape, mode_reason, result=_write_result)
         if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) and hvac_outcome_label(_write_result) == "sent":
             self._away_setback_sent = True  # Issue #1425: the thermostat now holds an away/vacation band
 
@@ -5087,12 +4662,12 @@ class AutomationEngine:
             return
         if getattr(self, "_mode_change_reason", "other") != "selector":
             # Issue #1066 (review fix 3): the mode changed WITHOUT the comfort-edge selector (TOU
-            # bank, door-close restore, economizer, WHF restore, pause). ``_last_resolved_family``
+            # bank, door-close restore, economizer, WHF restore, pause). ``last_resolved_family``
             # is the selector's remembered wish for the "unchanged wish" dedupe; if it were kept,
             # a genuine later selector switch back to that old family would look like an unrealised
-            # repeat and emit no INFO/event/_last_comfort_switch. Clear it on any non-selector
+            # repeat and emit no INFO/event/last_comfort_switch. Clear it on any non-selector
             # mode CHANGE (simpler than an age-based rule; same-mode re-assertions don't clear).
-            self._last_resolved_family = None
+            self.heat_or_cool.forget_resolved_family()
         # The "from" side is CA's last command when it differs; when CA is reversing an occupant's change
         # (prev == mode) the thermostat was really in the live mode.
         _from = _live if (prev == mode and _live is not None) else prev
@@ -5187,7 +4762,7 @@ class AutomationEngine:
             "indoor_f": indoor,
             "floor_f": band.floor if band is not None else None,
             "ceiling_f": band.ceiling if band is not None else None,
-            "margin_f": getattr(self, "_last_selector_margin", None),
+            "margin_f": self.heat_or_cool.last_selector_margin,
             "reason": reason if reason in _MODE_CHANGE_REASONS else "other",
         }
         changes.append(entry)
@@ -5933,48 +5508,6 @@ class AutomationEngine:
         self._update_write_record(result=result)
         return result
 
-    def _command_adjustments(
-        self,
-        target_f: float,
-        mode: str,
-        *,
-        skip_setpoint_sanity_check: bool = False,
-        thermostat: str | None = None,
-    ) -> tuple[tuple[str, float], ...]:
-        """The signed command adjustments for THIS write, through ONE clamp (Issue #1694 generalises #1194 a).
-
-        ``("remote", offset)`` (the remote-sensor outer loop, unchanged: its own cap and band-edge rule) then
-        ``("overcool", -lowering)`` (humid overcool, cool only). ``remote_offset.combine_adjustments`` clamps the sum
-        once: overcool never brings the commanded cool setpoint within ``MIN_HEAT_COOL_GAP_F`` of the floor of the band
-        being written, after the remote offset. With no overcool in force the result is the remote offset alone,
-        exactly as before.
-
-        ``thermostat`` is the device this write goes to (default: the zone's thermostat). The remote offset belongs to
-        the steering thermostat only (Issue #1838 groundwork for #1546): a write to any other device carries none.
-        """
-        if self._force_plain_write:
-            return (("remote", 0.0),)  # the release write before observe-only: the plain target, nothing added
-        target_device = self.climate_entity if thermostat is None else thermostat
-        remote = self._remote_offset_for_write(target_f, mode) if target_device == self._steering_thermostat() else 0.0
-        overcool = self._overcool_for_write(mode, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
-        # Issue #1956: the overshoot limiter's own term (heat only, its own floor clamp; never through the shared one)
-        limiter = (
-            self._limiter_for_write(target_f, mode, remote, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
-            if target_device == self._steering_thermostat()
-            else 0.0
-        )
-        if not overcool:
-            return (("remote", remote), ("limiter", limiter)) if limiter else (("remote", remote),)
-        floor, ceiling = self._remote_band_edges()
-        return combine_adjustments(
-            mode,
-            target_f,
-            (("remote", remote), ("overcool", overcool)),
-            floor=floor,
-            ceiling=ceiling,
-            gap_f=MIN_HEAT_COOL_GAP_F,
-        )
-
     def _fit_to_thermostat_limits(
         self, service_temp: float, temperature_f: float, *, mode: str | None = None
     ) -> tuple[float, float]:
@@ -6091,31 +5624,21 @@ class AutomationEngine:
         # (the band already holds it; a carried or rejoin target is held here too, and each Both copy follows it).
         _target_f = temperature = self._fireplace_capped_heat_f(temperature, mode)
         # Issue #1546: the source(s) this write lands on, lead first; the lead's offset rides this write and a Both
-        # copy gets its own (``_fanout_setpoint``). A moved lead starts from no offset (``_sync_steering_handover``).
-        _steer_targets = self._steering_thermostats(mode) if mode in ("heat", "cool") else (self.climate_entity,)
+        # copy gets its own (``_fanout_setpoint``). A moved lead starts from no offset (``sync_steering_handover``).
+        _steer_targets = (
+            self.steering.steering_thermostats(mode) if mode in ("heat", "cool") else (self.climate_entity,)
+        )
         if mode in ("heat", "cool"):
-            self._sync_steering_handover(_steer_targets)
+            self.steering.sync_steering_handover(_steer_targets)
             # Captured BEFORE it is overwritten (Issue #1838 review); read with a default like the stub-safe reads on
             # this path (an engine built without ``__init__`` has no loop state yet).
             _previous_mode = getattr(self, "_remote_target_mode", None)
             self._remote_target_f = _target_f
             self._remote_target_mode = mode
             if _previous_mode in ("heat", "cool") and _previous_mode != mode:
-                # A heating offset is a raise; carried into a cool write its sign would flip into a LOWERED cool
-                # setpoint (and the reverse). The offset and its step clocks belong to the mode they were earned in:
-                # a write in the other mode starts the loop again from the plain target.
-                _held_f = getattr(self, "_remote_offset_f", 0.0)
-                if _held_f or getattr(self, "_remote_raise_at", None) is not None:
-                    _LOGGER.info(
-                        "Remote-sensor offset reset: the write changes mode %s -> %s (offset %s dropped)",
-                        _previous_mode,
-                        mode,
-                        self._td(_held_f),
-                    )
-                self._reset_remote_offset()
-                self.__dict__.get("_steer_slots", {}).clear()  # Both: every source's offset belongs to the old mode
+                self.steering.start_over_in_mode(_previous_mode, mode)
         # Issue #1694: the signed adjustments (remote offset, humid overcool) summed through one clamp.
-        _adjustments = self._command_adjustments(
+        _adjustments = self.steering.command_adjustments(
             _target_f,
             mode,
             skip_setpoint_sanity_check=skip_setpoint_sanity_check,
@@ -6171,7 +5694,7 @@ class AutomationEngine:
         # Issue #2000: the thermostat's state echo arrives while the call below is awaited, before the ``*_applied_f``
         # values are recorded, so the target behind an adjusted setpoint is readable from here on.
         self._comfort_target_in_flight_f = _target_f if abs(temperature - _target_f) > 1e-6 else None
-        self._note_overcool_before_write(
+        self.steering.note_overcool_before_write(
             _target_f, mode, _offset_f, abs(_overcool_term_f), temperature, _now, limiter_f=abs(_limiter_term_f)
         )
         self._write_seq += 1
@@ -6375,7 +5898,7 @@ class AutomationEngine:
                         self._restamp_climate_command_times()
                         # Issue #1546: the nudge is for the lead's dedupe only; the real target repeats the rejected
                         # write to the same sources (a band write: every source in use; a lead steering step: the lead).
-                        _lead_token = _STEER_LEAD_ONLY.set(self)
+                        _lead_token = _STEER_LEAD_ONLY.set(self.steering)
                         try:
                             _nudge_call = await self._call_climate(
                                 "set_temperature",
@@ -6471,544 +5994,16 @@ class AutomationEngine:
             (f" overcool=-{self._td(abs(_overcool_term_f))}" if _overcool_term_f else "")
             + (f" limiter=-{self._td(abs(_limiter_term_f))}" if _limiter_term_f else ""),
         )
-        self._remote_offset_applied_f = abs(_offset_f)  # the thermostat now holds target + this (the loop diffs on it)
-        # What the thermostat was told with the offset in it: an Off -> Heat/Cool toggle brings it back at this value,
-        # which is CA's command, not the occupant's choice (``_remote_adopt_setpoint``). A plain write forgets it.
-        self._remote_offset_commanded = (mode, float(temperature)) if abs(_offset_f) > 1e-6 else None
-        self._overcool_applied_f = abs(_overcool_term_f)  # the thermostat now holds target - this (Issue #1694)
-        self._limiter_applied_f = abs(_limiter_term_f)  # Issue #1956: and the overshoot limiter's lowering
-        self._remote_exit_at = None  # any writer's setpoint ends the exit's wait for "the next band" (Issue #1194 c)
-        if _call.ok:
-            self._remote_write_failed_at = None  # a write went through: the outer loop's failed-write back-off is over
+        self.steering.note_sent(
+            mode,
+            temperature,
+            offset_f=_offset_f,
+            overcool_f=_overcool_term_f,
+            limiter_f=_limiter_term_f,
+            confirmed=_call.ok,
+        )
         self._record_action(_R("action_set_temp", temp=i18n.Temp(temperature, unit), mode=mode_w(str(mode))), reason)
         return HvacCommandResult.EXECUTED if _call.ok else HvacCommandResult.UNCONFIRMED
-
-    # ------------------------------------------------------------------
-    # Issue #1194 (a): remote-sensor outer loop -- the offset core
-    # ------------------------------------------------------------------
-    # While the comfort-facing indoor reading comes from a REMOTE sensor (``IndoorTempReading.remote_context``;
-    # today the bedroom sensor in the sleep window) the thermostat, which only sees its own sensor, may never
-    # start. CA therefore adds a stepped OFFSET to the setpoint it writes. The offset is applied in exactly one
-    # place (``_set_temperature_impl`` -> ``_remote_offset_for_write``); ``remote_offset_check`` only moves the
-    # offset (one step per check) and re-sends the same target through that path. Gating is the ONE predicate
-    # ``_remote_offset_gate`` (Issue #1194 b): CLOSED for an owner (override/pending, the door/window pause, nat-vent /
-    # WHF ownership, away/vacation, a window open past its debounce), FREEZE while a door/window is open inside its
-    # debounce (hold the offset as is). Context entry and exit (Issue #1194 c) is ONE function,
-    # ``_sync_remote_context``:
-    # entry starts from offset 0 and waits for the context's own band; exit clears the offset before any next band and
-    # lets that band's writer land before the loop writes the plain target itself. Status "clamped" and the chart split
-    # are later increments (#1194 d, e).
-
-    def _remote_sensor_configured(self) -> bool:
-        """Whether any remote-sensor context is configured at all: the sleep-window bedroom sensor, or a main indoor
-        sensor that is not the thermostat's own (Issue #1838, the per-thermostat main-sensor location).
-
-        The offset machinery is inert, and costs nothing per write, on installs without one. A future remote-sensor
-        context adds its own configured-entity test here.
-        """
-        return (
-            bool(self.config.get("sleep_indoor_temp_entity"))
-            or main_sensor_remote(self.config, self._steering_source_key(self._steering_thermostat()))
-            or bool(self._steering_room_list())  # Issue #1353 step 4: rooms that steer
-        )
-
-    def _remote_offset_gate(self) -> RemoteOffsetGate:
-        """The ONE gate predicate of the outer loop (Issue #1194 b); the write path and the check both ask it.
-
-        It composes existing predicates and owns no gate logic of its own (the rule is the pure
-        ``remote_offset.decide_remote_offset_gate``):
-
-        * owner: ``_manual_change_protected()`` (the occupant's confirmed override OR a change still inside its
-          confirmation window, Issue #1133) or ``decide_scheduled_band_gate`` (away/vacation, manual override,
-          door/window pause, nat-vent or WHF ownership -- the gate every scheduled band writer defers on; it covers
-          both fan modes) -> CLOSED;
-        * ``_any_monitored_sensor_holding_open()`` (open now, or dark after reading open, #1181) while
-          ``_sensor_debounce_pending`` -> FREEZE (owner decision D1): the offset already on the thermostat is held, the
-          loop neither steps nor writes, and every other writer re-applies the held value. A blip therefore changes
-          nothing (no setpoint flapping on a busy door); an open that outlasts the debounce becomes the door/window
-          pause, an owner (rule 3);
-        * open past the debounce with no pause -> CLOSED.
-
-        A bare grace (automation, fan-off, blower press, a protecting grace whose override already cleared) is NOT a
-        gate: it is a timer for an owner, not an owner (no band writer defers on it), and holding the loop for it would
-        leave the bedroom cold after every window close (CA's own 5-minute resume grace) for nothing.
-        """
-        return self._remote_offset_gate_and_reason()[0]
-
-    def _remote_offset_gate_and_reason(self) -> tuple[RemoteOffsetGate, str | None]:
-        """``_remote_offset_gate`` plus WHY (a ``GATE_REASON_TEXT`` key); the one place the gate is composed."""
-        reason: str | None = None
-        if self._manual_change_protected():
-            reason = "occupant_change"
-        elif self.fireplace_hold_active():
-            # Issue #1545 x #1838: the fire hold is an occupant-driven stand-down. The fire is why the main sensor reads
-            # as it does, and the hold (the Away temperature) is a ceiling no offset may lift.
-            reason = "fireplace"
-        else:
-            scheduled = decide_scheduled_band_gate(
-                occupancy_mode=self._occupancy_mode,
-                manual_override_active=self._manual_override_active,
-                paused_by_door=self._paused_by_door,
-                natural_vent_active=self._natural_vent_active,
-                whf_owns_hvac=self.fan_owner.owns_hvac(),
-            )
-            if scheduled is not ScheduledBandGate.PROCEED:
-                reason = {
-                    ScheduledBandGate.DEFER_OCCUPANCY: "away",
-                    ScheduledBandGate.DEFER_OVERRIDE: "override",
-                    ScheduledBandGate.DEFER_PAUSED: "door_window_pause",
-                    ScheduledBandGate.DEFER_NAT_VENT: "fan",
-                }[scheduled]
-        owner_holds = reason is not None
-        sensor_open = not owner_holds and self._any_monitored_sensor_holding_open()
-        gate = decide_remote_offset_gate(
-            owner_holds=owner_holds,
-            sensor_open=sensor_open,
-            debounce_pending=sensor_open and self._sensor_debounce_pending,
-        )
-        if gate is RemoteOffsetGate.FREEZE:
-            reason = "debounce"
-        elif gate is RemoteOffsetGate.CLOSED and reason is None:
-            reason = "window_open"
-        return gate, reason
-
-    def _remote_context(self) -> RemoteContext | None:
-        """The sensor that STEERS the thermostat right now, or None when the thermostat's own sensor is the room's.
-
-        Issue #1838 (#1353 step 1): the steering sensor (``indoor_temp.steering_sensor``) is kept separate from the
-        reading comfort is judged by (``IndoorTempReading.value``). The sleep-window bedroom sensor steers while it
-        supplies the reading (as before); otherwise a remote main sensor steers, all day (``REMOTE_CONTEXT_MAIN``).
-        """
-        main_remote = main_sensor_remote(self.config, self._steering_source_key(self._steering_thermostat()))
-        steer = steering_sensor(self._get_indoor_reading(), main_remote=main_remote)
-        if steer is None or steer.context != REMOTE_CONTEXT_SLEEP:
-            # Issue #1353 step 4: the rooms' group for the loop's mode steers (combined with a remote main sensor);
-            # in the sleep window a bedroom sensor that reads keeps steering exactly as before.
-            rooms_ctx = self._room_steering_context(steer)
-            if rooms_ctx is not None:
-                return rooms_ctx
-        if steer is None:
-            return None
-        state = self.hass.states.get(steer.entity_id)
-        reported = state_last_seen(state)
-        return RemoteContext(
-            key=f"{steer.context}:{steer.entity_id}",
-            value_f=steer.value_f,
-            fresh=remote_reading_fresh(state, steer.entity_id, dt_util.utcnow()),
-            reported_at=reported,
-        )
-
-    # ------------------------------------------------------------------
-    # Issue #1353 step 4: room steering (``room_steering``) -- the rooms' group as a steering context
-    # ------------------------------------------------------------------
-    # The rooms never make a comfort decision: the main sensor arms heat or cool and picks the band as before. The rooms
-    # only supply the value the step-1 loop steers on, through ``_remote_context``, so the loop's steps, caps, gate
-    # (every stand-down, the fire hold included), the source router (#1546) and the Status line stay the step-1 ones.
-
-    def _steering_room_list(self) -> list[Mapping[str, Any]]:
-        """The zone's steering rooms (every room with a ``drives``, the bedroom room excepted)."""
-        return room_steering.steering_rooms(stored_rooms(self.config))
-
-    def _room_read_f(self, room: Mapping[str, Any], now_utc: datetime) -> float | None:
-        """A steering room's reading in F, or None when it is unreadable, implausible or not fresh (the loop's own
-        freshness rule, ``remote_reading_fresh``)."""
-        sensor = str(room.get("sensor") or "")
-        if not sensor:
-            return None
-        state = self.hass.states.get(sensor)
-        value_f, _reason = read_room_temp_f(state, self._temp_unit)
-        if value_f is None or not plausible_indoor_f(value_f):
-            return None
-        return value_f if remote_reading_fresh(state, sensor, now_utc) else None
-
-    def _room_in_use_state(self, room: Mapping[str, Any]) -> str | None:
-        """The state of the room's one in-use entity, or None (it has none, or the entity does not exist)."""
-        # Issue #1587: a room saved before 1.0.40 holds it as ``occupancy_entity``; room_in_use_entity reads both.
-        entity_id = room_targets.room_in_use_entity(room)
-        if not entity_id:
-            return None
-        live = self.hass.states.get(entity_id)
-        return getattr(live, "state", None) if live is not None else None
-
-    def _room_is_active(self, room: Mapping[str, Any], now_local: datetime) -> bool:
-        """Whether the room's ``when`` lets it steer now (its schedule, the sleep window or its in-use entity)."""
-        return room_steering.room_when_active(
-            room,
-            now=now_local.time(),
-            in_sleep_window=_in_sleep_window(now_local, self.config),
-            occupancy_state=self._room_in_use_state(room),
-        )
-
-    def room_group_reading(self, mode: str) -> room_steering.GroupReading:
-        """The ``mode`` steering group now: its active rooms and the average of those that count.
-
-        Issue #1587 (steps 2 and 3): each room steers with its reading less its own target offset; a room not in use
-        counts only once it drifted past the zone's Empty Room Margin on the side the mode defends; of the rooms that
-        count, the highest priority present wins and equal ones are averaged.
-        """
-        now_local, now_utc = dt_util.now(), dt_util.utcnow()
-        target = getattr(self, "_remote_target_f", None)
-        target_f = (
-            float(target)
-            if getattr(self, "_remote_target_mode", None) == mode and isinstance(target, (int, float))
-            else None
-        )
-        margin = room_targets.room_idle_margin_f(self.config)
-        return room_steering.group_reading(
-            self._steering_room_list(),
-            mode,
-            is_active=lambda room: self._room_is_active(room, now_local),
-            read_f=lambda room: self._room_read_f(room, now_utc),
-            value_of=room_targets.steering_value_f,
-            counts=lambda room, value: room_targets.steering_counts(
-                in_use=room_targets.room_in_use(room, self._room_in_use_state(room)),
-                value_f=value,
-                mode=mode,
-                target_f=target_f,
-                idle_margin_f=margin,
-            ),
-            pick=room_targets.pick_by_priority,
-            excluded=self._room_left_out_for_fire,
-        )
-
-    def _room_left_out_for_fire(self, room: Mapping[str, Any]) -> bool:
-        """Issue #1920: the fireplace room, while the coordinator says it is left out (the fire burns, or its heat is
-        still fading); it then never steers, and the other rooms do."""
-        fire_room = self.__dict__.get("_fire_room_excluded")
-        return isinstance(fire_room, str) and str(room.get("id")) == fire_room
-
-    def _room_steering_context(self, main: SteeringSensor | None) -> RemoteContext | None:
-        """The rooms' steering context for the loop's mode, or None (no steering room active and reading now).
-
-        The group of the loop's current heat/cool mode steers; with a remote main sensor (``main``, step 1) the coldest
-        of the two steers heating and the warmest cooling. Fresh by construction (only fresh rooms are averaged).
-        """
-        mode = getattr(self, "_remote_target_mode", None)
-        if mode not in ("heat", "cool") or not self._steering_room_list():
-            return None
-        group = self.room_group_reading(mode)
-        if group.average_f is None:
-            return None
-        now_utc = dt_util.utcnow()
-        main_f: float | None = None
-        if main is not None and remote_reading_fresh(self.hass.states.get(main.entity_id), main.entity_id, now_utc):
-            main_f = main.value_f
-        reported: datetime | None = None
-        for room in self._steering_room_list():
-            if str(room.get("id")) in group.used_ids:
-                seen = state_last_seen(self.hass.states.get(str(room.get("sensor") or "")))
-                if isinstance(seen, datetime) and (reported is None or seen > reported):
-                    reported = seen
-        return RemoteContext(
-            key=f"{REMOTE_CONTEXT_ROOMS}:{mode}",
-            value_f=room_steering.combine_with_main(mode, group.average_f, main_f),
-            fresh=True,
-            reported_at=reported,
-        )
-
-    def room_steering_view(self) -> room_steering.RoomSteeringView:
-        """Room steering now, for the zone's steering entities: a pure read of the loop's stored state."""
-        heating = self.room_group_reading("heat")
-        cooling = self.room_group_reading("cool")
-        st = self.remote_offset_state()
-        in_rooms = st is not None and st.context == REMOTE_CONTEXT_ROOMS
-        # The thermostat the loop commands must be heating or cooling now (off or fan only is not steering).
-        live = self.hass.states.get(self._steering_thermostat())
-        live_mode = getattr(live, "state", None) if live is not None else None
-        active = (
-            st is not None
-            and in_rooms
-            and self.dry_run is not True
-            and live_mode in ("heat", "cool")
-            and st.state in STEERING_LOOP_STATES
-        )
-        mode = getattr(self, "_remote_target_mode", None)
-        mode = mode if mode in ("heat", "cool") else None
-        target = getattr(self, "_remote_target_f", None)
-        offset = float(st.offset_f or 0.0) if active and st is not None else 0.0
-        return room_steering.RoomSteeringView(
-            heating=heating,
-            cooling=cooling,
-            priority=room_steering.GROUP_OF_MODE[mode] if active and mode is not None else room_steering.GROUP_NONE,
-            active=bool(active),
-            mode=mode,
-            loop_state=str(st.state) if in_rooms and st is not None else None,
-            gate_reason=st.gate_reason if in_rooms and st is not None else None,
-            comfort_target_f=float(target) if mode is not None and isinstance(target, (int, float)) else None,
-            offset_f=offset,
-            context=st.context if st is not None else None,
-        )
-
-    def steering_who_now(self) -> tuple[str, tuple[str, ...], float] | None:
-        """Who steers the thermostat right now (Issue #1930): ``(who, ids, push_f)``, or None (the thermostat's own
-        sensor, or nobody: a stand-down, observe only, a thermostat that is not heating or cooling).
-
-        ``who`` is ``rooms`` while the rooms are the loop's context and steering (the same test as
-        ``room_steering_view``'s ``active``; ``ids``: the rooms that count in the group for the loop's mode),
-        ``bedroom`` while the sleep window's bedroom sensor steers (``ids``: the room holding that sensor,
-        ``bedroom_sensor`` when no room holds it) and ``remote`` while a remote main sensor steers (no ids).
-        ``push_f``: the offset the loop holds (heat +, cool -; 0.0 while it holds none). A pure read.
-        """
-        if self.dry_run is True:
-            return None
-        st = self.remote_offset_state()
-        if st is None or st.state not in STEERING_LOOP_STATES:
-            return None
-        live = self.hass.states.get(self._steering_thermostat())
-        if getattr(live, "state", None) not in ("heat", "cool"):
-            return None
-        push = round(float(st.offset_f or 0.0), 2)
-        if st.context == REMOTE_CONTEXT_ROOMS:
-            mode = getattr(self, "_remote_target_mode", None)
-            if mode not in ("heat", "cool"):
-                return None
-            ids = tuple(str(room_id) for room_id in self.room_group_reading(mode).used_ids)
-            return ("rooms", ids, push) if ids else None
-        if st.context == REMOTE_CONTEXT_SLEEP:
-            return "bedroom", (bedroom_room_id(self.config) or BEDROOM_SENSOR_STEER_ID,), push
-        if st.context == REMOTE_CONTEXT_MAIN:
-            return "remote", (), push
-        return None
-
-    def steer_by_now(self) -> dict[str, Any] | None:
-        """Who steered at this moment for the chart log's ``steer_by`` (Issue #1930): ``{"ids": [...], "push_f": F}``
-        for the rooms or the bedroom sensor (``steering_who_now``), None for anyone else (no room steered)."""
-        who = self.steering_who_now()
-        if who is None or not who[1]:
-            return None
-        return {"ids": list(who[1]), "push_f": who[2]}
-
-    def room_steering_offset_in_force_f(self) -> float | None:
-        """The rooms' steering offset on the thermostat now (F, signed: heat +, cool -), for the chart log's
-        ``steer_f`` (Issue #1903 follow-up); 0.0 when the rooms hold none, None for a zone with no steering room.
-
-        Only the offset the loop holds while the rooms' context is the one in force (so also while it is held for a
-        window or door, or eased off after the rooms' context ended); never the bedroom sensor's, a remote main
-        sensor's or the humid-day lowering. Observe only commands nothing, so 0.0. A pure read.
-        """
-        if not self._steering_room_list():
-            return None
-        if self.dry_run is True:
-            return 0.0
-        st = self.remote_offset_state()
-        if st is None or st.context != REMOTE_CONTEXT_ROOMS or st.offset_f is None:
-            return 0.0
-        return round(float(st.offset_f), 2)
-
-    def _steering_thermostat(self) -> str:
-        """The thermostat the steering loop commands right now (Issue #1838; #1546 makes it follow the source router).
-
-        One thermostat: the zone's. With a second thermostat: the source in use for the job (the selected one, or the
-        capable fallback), whose offset state is the one loaded; while the loop or a Both copy works on another source
-        in use (``_steering_slot``), that source. Every steering read (the mode guard, ``_remote_live_matches``,
-        ``_live_hvac_action``, ``commanded_setpoint_for``) and ``_send_steering_setpoint`` follow it.
-        """
-        d = self.__dict__
-        owner = d.get("_steer_slot_owner")
-        if isinstance(owner, str):
-            return owner
-        return self._steering_home()
-
-    def _steering_home(self) -> str:
-        """The source whose offset state the loop attributes hold outside a slot: the steering lead."""
-        if self.__dict__.get("_source_router") is not None:
-            seen = self.__dict__.get("_steer_lead_seen")
-            if isinstance(seen, str):
-                return seen
-        return self.climate_entity
-
-    def _steering_source_key(self, entity: str) -> str:
-        """``THERMOSTAT_SOURCE_*`` of ``entity``: the per-thermostat main-sensor setting it reads (Issue #1546).
-        A one-thermostat zone reads the main thermostat's setting, always."""
-        router = self.source_router
-        if router is None:
-            return THERMOSTAT_SOURCE_MAIN
-        return THERMOSTAT_SOURCE_SECOND if entity == router.second else THERMOSTAT_SOURCE_MAIN
-
-    def _steering_thermostats(self, mode: str | None = None) -> tuple[str, ...]:
-        """The thermostats the steering loop commands for ``mode`` (default: the current job), lead first.
-
-        One thermostat: the zone's. With a second thermostat (Issue #1546): every source in use for the job, so with
-        Both selected each running source is steered on its own offset. Before the router has decided (a thermostat
-        has not reported yet) the zone's thermostat alone."""
-        router = self.source_router
-        if router is None:
-            return (self.climate_entity,)
-        if mode is None:
-            if router.lead is None:
-                return (self.climate_entity,)
-            mode = router.job or MODE_OFF
-        return self._planned_sources(mode)
-
-    def _steering_targets_now(self) -> tuple[str, ...]:
-        """``_steering_thermostats()`` for the current job, after settling a handover (``_sync_steering_handover``)."""
-        targets = self._steering_thermostats()
-        self._sync_steering_handover(targets)
-        return targets
-
-    def _remote_slot_snapshot(self) -> dict[str, Any]:
-        return {name: getattr(self, name, default) for name, default in _REMOTE_SLOT_FIELDS.items()}
-
-    def _remote_slot_load(self, values: Mapping[str, Any]) -> None:
-        for name, value in values.items():
-            setattr(self, name, value)
-
-    @contextlib.contextmanager
-    def _steering_slot(self, entity: str) -> Iterator[None]:
-        """Load ``entity``'s remote-offset state into the loop attributes for the block, then put it back.
-
-        Issue #1546: with Both selected each running source has its own offset and step clocks. The loop code reads
-        and writes the plain attributes; this swaps them per source (no-op when ``entity``'s state is already loaded,
-        always for a one-thermostat zone). A block never awaits while another source's state is loaded, except the loop
-        check, whose only await (``_send_steering_setpoint``) swaps the lead's state back in for the write."""
-        d = self.__dict__
-        current = self._steering_thermostat()
-        if entity == current:
-            yield
-            return
-        owner = d.get("_steer_slot_owner")
-        slots: dict[str, dict[str, Any]] = d.setdefault("_steer_slots", {})
-        slots[current] = self._remote_slot_snapshot()
-        self._remote_slot_load(slots.pop(entity, {}) or dict(_REMOTE_SLOT_FIELDS))
-        d["_steer_slot_owner"] = None if entity == self._steering_home() else entity
-        try:
-            yield
-        finally:
-            slots[entity] = self._remote_slot_snapshot()
-            self._remote_slot_load(slots.pop(current, {}) or dict(_REMOTE_SLOT_FIELDS))
-            d["_steer_slot_owner"] = owner
-
-    def _sync_steering_handover(self, targets: tuple[str, ...]) -> None:
-        """The steering lead moved to another source (Issue #1546): no offset is carried across.
-
-        ``targets`` are the sources in use, lead first. A new lead starts from its own state (Both: the offset it was
-        already steered on) or from nothing: offset 0, no step pending, the held value unknown (read live before the
-        first step), just as a heat/cool change starts the loop again. A source that is no longer in use keeps no
-        offset. No-op for a one-thermostat zone, and inside a slot."""
-        d = self.__dict__
-        if d.get("_source_router") is None or isinstance(d.get("_steer_slot_owner"), str) or not targets:
-            return
-        lead = targets[0]
-        seen = d.get("_steer_lead_seen")
-        d["_steer_lead_seen"] = lead
-        slots: dict[str, dict[str, Any]] = d.setdefault("_steer_slots", {})
-        if isinstance(seen, str) and seen != lead:
-            held = float(getattr(self, "_remote_offset_f", 0.0) or 0.0)
-            if seen in targets:
-                slots[seen] = self._remote_slot_snapshot()  # Both: the old lead still runs, on its own offset
-            elif held or getattr(self, "_remote_raise_at", None) is not None:
-                _LOGGER.info(
-                    "Remote-sensor offset reset: steering moved %s -> %s (offset %s dropped)",
-                    seen,
-                    lead,
-                    self._td(held),
-                )
-            self._remote_slot_load(slots.pop(lead, {}) or dict(_REMOTE_SLOT_FIELDS))
-        for entity in [e for e in slots if e not in targets]:
-            del slots[entity]
-
-    def _steer_source_value(self, entity: str, target_f: float, mode: str, skip: bool) -> float:
-        """The setpoint (thermostat unit) for ``entity`` with its own command adjustments; records what it holds.
-
-        Called with ``entity``'s state loaded (``_steering_slot``). The fire hold caps every copy here (Issue #1545), as
-        the single setpoint path caps the lead's write, so no caller has to remember it."""
-        target_f = self._fireplace_capped_heat_f(target_f, mode)
-        adjustments = self._command_adjustments(target_f, mode, skip_setpoint_sanity_check=skip, thermostat=entity)
-        offset_f = adjustments[0][1]
-        value_f = target_f + offset_f + sum(v for _k, v in adjustments[1:])
-        service_temp, value_f = self._fit_to_thermostat_limits(
-            from_fahrenheit(value_f, self._temp_unit), value_f, mode=mode
-        )
-        self._remote_offset_applied_f = abs(offset_f)
-        self._remote_offset_commanded = (mode, float(value_f)) if abs(offset_f) > 1e-6 else None
-        self._source_adjusted_f = float(value_f) - float(target_f)
-        return float(service_temp)
-
-    async def _send_steering_setpoint(
-        self,
-        target: float,
-        *,
-        thermostat: str,
-        mode: str,
-        reason: str | i18n.Msg,
-        skip_setpoint_sanity_check: bool = False,
-    ) -> HvacCommandResult:
-        """The ONE function every steering setpoint change goes through (Issue #1838 groundwork for #1546).
-
-        ``thermostat`` names the target thermostat explicitly (``_steering_thermostat()``); the write itself is the
-        single setpoint path (``_set_temperature`` -> ``_set_temperature_impl``, which applies the offset), re-sending
-        the SAME comfort target with the loop's new offset, so it keeps a held pre-cool band. A thermostat this zone
-        does not command is refused (nothing is sent) rather than written to the wrong device.
-
-        Its callers: the loop's step writes and the release write when automation is switched off. Band writers (wake,
-        bedtime, TOU, restores) still use the single setpoint path directly; the offset they carry is applied there
-        only for a write to ``_steering_thermostat()`` (``_command_adjustments``).
-
-        Issue #1546: the lead source takes the single setpoint path; another source in use (Both) gets the same target
-        with its own adjustments, as a routed write to that source alone.
-        """
-        targets = self._steering_thermostats(mode)
-        if thermostat not in targets:
-            _LOGGER.warning(
-                "Steering setpoint refused: thermostat=%s is not this zone's thermostat (role=%s)",
-                thermostat,
-                self.role,
-            )
-            return HvacCommandResult.FAILED
-        if thermostat != targets[0]:
-            return await self._send_source_steering_setpoint(
-                target, thermostat=thermostat, mode=mode, reason=reason, skip=skip_setpoint_sanity_check
-            )
-        _lead_token = _STEER_LEAD_ONLY.set(self if len(targets) > 1 else None)
-        try:
-            return await self._set_temperature(
-                target,
-                reason=reason,
-                mode=mode,
-                keep_pre_cool_hold=True,
-                skip_setpoint_sanity_check=skip_setpoint_sanity_check,
-            )
-        finally:
-            _STEER_LEAD_ONLY.reset(_lead_token)
-
-    async def _send_source_steering_setpoint(
-        self, target: float, *, thermostat: str, mode: str, reason: str | i18n.Msg, skip: bool
-    ) -> HvacCommandResult:
-        """A steering write to a source in use that is not the lead (Both, Issue #1546): ``target`` plus that
-        source's own adjustments, sent to it alone. The lead's state is loaded while the write is awaited."""
-        if _refuse_if_shut_down(self, f"steering setpoint {thermostat}"):
-            return HvacCommandResult.FAILED
-        if self.dry_run:
-            return HvacCommandResult.DRY_RUN
-        with self._steering_slot(thermostat):
-            service_temp = self._steer_source_value(thermostat, target, mode, skip)
-        with self._steering_slot(self._steering_home()):
-            sent = await self._send_source_extra(
-                "set_temperature", {"entity_id": thermostat, "temperature": service_temp}, blocking=True
-            )
-        _LOGGER.info(
-            "Steering setpoint %s: %s target=%s (mode=%s) %s role=%s",
-            "sent" if sent else "failed",
-            thermostat,
-            self._t(target),
-            mode,
-            reason,
-            self.role,
-        )
-        if not sent:
-            return HvacCommandResult.FAILED
-        with self._steering_slot(thermostat):
-            self._remote_write_failed_at = None
-            self._remote_exit_at = None
-        return HvacCommandResult.EXECUTED
-
-    def _remote_swing_f(self, mode: str) -> float:
-        """The hysteresis at the remote sensor: the MEASURED swing for the mode, else the default (read-only).
-
-        Owner decision (Issue #1477, PR #1482): the bedroom loop acts on comfort, so it uses the unrounded measured
-        swing (Zone 1: 1.44 F), not the half-degree-up value the detectors use (1.5 F). ``swing.measured_swing_f``.
-        """
-        return measured_swing_f(self.inputs.thermal_model(), mode)
 
     def _remote_band_edges(self) -> tuple[float, float]:
         """The comfort band's (floor, ceiling) in force now: the edges the offset may not cross."""
@@ -7020,929 +6015,6 @@ class AutomationEngine:
             float(comfort_setting(self.config, "comfort_heat", DEFAULT_COMFORT_HEAT)),
             float(comfort_setting(self.config, "comfort_cool", DEFAULT_COMFORT_COOL)),
         )
-
-    def _remote_offset_cap_for(self, target_f: float, mode: str) -> float:
-        """Largest offset allowed for ``target_f``: the tighter of the +cap and the OPPOSITE comfort-band edge."""
-        floor, ceiling = self._remote_band_edges()
-        return max_magnitude_f(mode, target_f, floor=floor, ceiling=ceiling, cap_f=cap_f(self._temp_unit))
-
-    def remote_offset_state(self) -> RemoteOffsetState | None:
-        """The outer loop now, for Status, chart, AI and diagnostics (Issue #1194 d); None = no remote sensor.
-
-        A pure READ: the gate is asked (a predicate, as the write path asks it), freshness comes from the context, and
-        the decision is the reason the loop STORED when it decided (``_remote_last_reason``) -- nothing is re-decided.
-        """
-        if not self._remote_offset_in_play():
-            return None
-        now = dt_util.now()
-        ctx = self._remote_context()
-        fresh = ctx is not None and ctx.fresh
-        gate, gate_reason = self._remote_offset_gate_and_reason()
-        mode, target = self._remote_target_mode, self._remote_target_f
-        applied = self._remote_offset_applied_f
-        offset: float | None = None
-        if applied is not None:
-            offset = applied if mode == "heat" else -applied
-        commanded = self._pending_setpoint_single if applied is not None else None
-        last_reason = self._remote_last_reason
-        # Issue #1194 (c) edges, read from the same predicates the check acts on (nothing re-decided here):
-        awaiting = (
-            fresh
-            and ctx is not None
-            and gate is RemoteOffsetGate.PROCEED
-            and self._remote_awaiting_context_band(ctx, now)
-        )
-        state = classify_loop_state(
-            in_context=ctx is not None,
-            fresh=fresh,
-            gate=gate,
-            last_reason=last_reason,
-            offset_f=offset or 0.0,
-            awaiting_band=awaiting,
-            outstanding=ctx is None and bool(applied),
-        )
-        note: str | None = None
-        if state is RemoteLoopState.WAITING:
-            note = "context_band"
-        elif state is RemoteLoopState.CLEARING:
-            in_grace = self._remote_exit_at is not None and (
-                seconds_since(self._remote_exit_at, now=now) < REMOTE_OFFSET_EXIT_GRACE_S
-            )
-            note = "exit_grace" if in_grace or not self._remote_offset_backing_off_now(now) else "backing_off"
-        clamp: ClampLimit | None = None
-        if state is RemoteLoopState.CLAMPED and mode in ("heat", "cool") and target is not None:
-            floor, ceiling = self._remote_band_edges()
-            clamp = binding_limit(mode, target, floor=floor, ceiling=ceiling, cap_f=cap_f(self._temp_unit))
-        age: float | None = None
-        if ctx is not None and isinstance(ctx.reported_at, datetime):
-            try:
-                age = max(0.0, (dt_util.utcnow() - ctx.reported_at).total_seconds())
-            except TypeError:  # naive/aware clock mix (stubs)
-                age = None
-        gated = state in (RemoteLoopState.GATED, RemoteLoopState.FROZEN)
-        # While clearing, the context that wrote the offset still names it (the last write's stamp).
-        key = (
-            ctx.key if ctx is not None else (self._remote_target_context if state is RemoteLoopState.CLEARING else None)
-        )
-        return RemoteOffsetState(
-            state=state,
-            context=key.split(":", 1)[0] if key else None,
-            mode=mode,
-            comfort_target_f=target,
-            commanded_f=commanded,
-            offset_f=offset,
-            gate_reason=gate_reason if gated else None,
-            clamp_limit=clamp,
-            last_reason=last_reason,
-            remote_value_f=ctx.value_f if ctx is not None else None,
-            remote_age_s=age,
-            cap_limit_f=cap_f(self._temp_unit),
-            note=note,
-        )
-
-    def _note_remote_reading(self, value_f: Any) -> None:
-        """Remember a distinct remote reading (degF) so the sensor's reading step is known (Issue #1678)."""
-        if not isinstance(value_f, (int, float)) or isinstance(value_f, bool) or not math.isfinite(value_f):
-            return
-        value = round(float(value_f), 2)
-        seen = self._remote_seen_values
-        if value in seen:
-            seen.remove(value)
-        seen.append(value)
-        del seen[:-REMOTE_SENSOR_STEP_SAMPLES]
-
-    def commanded_setpoint_for(self, target_f: float, mode: str) -> float:
-        """What CA has the thermostat hold for comfort target ``target_f`` in ``mode`` (Issue #1838 review). Pure read.
-
-        ``target_f`` itself, unless it is the target of CA's last heat/cool write in that mode and an adjustment is in
-        force on the thermostat: then target + the remote offset applied (heat; minus for cool) minus the humid
-        overcool lowering (cool). A reader that asks "does the thermostat hold this target?" (the time-of-use bank
-        check) compares the live setpoint with this, so a held offset is not read as a lost target and rewritten every
-        few minutes.
-        """
-        last = getattr(self, "_remote_target_f", None)
-        if (
-            mode not in ("heat", "cool")
-            or getattr(self, "_remote_target_mode", None) != mode
-            or not isinstance(last, (int, float))
-            or isinstance(last, bool)
-            or abs(float(last) - float(target_f)) > 0.05
-        ):
-            return float(target_f)
-        offset = float(getattr(self, "_remote_offset_applied_f", None) or 0.0)
-        lowering = float(getattr(self, "_overcool_applied_f", 0.0) or 0.0) if mode == "cool" else 0.0
-        limited = float(getattr(self, "_limiter_applied_f", 0.0) or 0.0) if mode == "heat" else 0.0  # Issue #1956
-        return float(target_f) + (offset if mode == "heat" else -offset) - lowering - limited
-
-    def remote_comfort_target_f(self) -> float | None:
-        """The comfort TARGET behind the thermostat's setpoint while the loop holds an offset, else None (#1678).
-
-        While the outer loop holds a non-zero offset the thermostat is set to ``target + offset`` (heat) /
-        ``target - offset`` (cool), so a reader that judges "the thermostat is set at the band edge" (the P7 deadband
-        excuse, the incident row's "target vs commanded") must use the target, not the raised setpoint. A pure read.
-        While such a write is on its way the thermostat can already show the new setpoint (Issue #2000), so the target
-        of the write in flight counts too.
-        """
-        in_flight = getattr(self, "_comfort_target_in_flight_f", None)
-        if isinstance(in_flight, (int, float)) and not isinstance(in_flight, bool):
-            return float(in_flight)
-        applied = self._remote_offset_applied_f
-        target = self._remote_target_f
-        if self._overcool_applied_f > 1e-6:  # Issue #1694: humid overcool lowers the setpoint the same way
-            applied = (applied or 0.0) + self._overcool_applied_f
-        if getattr(self, "_limiter_applied_f", 0.0) > 1e-6:  # Issue #1956: so does the overshoot limiter (heat)
-            applied = (applied or 0.0) + self._limiter_applied_f
-        if not applied or applied <= 1e-6 or not isinstance(target, (int, float)) or isinstance(target, bool):
-            return None
-        return float(target)
-
-    # ------------------------------------------------------------------
-    # Issue #1694 (#1507 H3): humid overcool -- a second signed command adjustment on the one setpoint path
-    # ------------------------------------------------------------------
-    # The decision is the pure ``humid_overcool.decide_overcool``; the gate is the remote offset's own gate
-    # (``_remote_offset_gate_and_reason``) plus the overcool vetoes (``_overcool_gate_and_reason``); the lowering is
-    # applied only inside ``_set_temperature_impl`` (``_command_adjustments``), so every writer (the 30-minute cycle,
-    # the fan-off re-assert, retries, the remote loop) keeps it and none can undo it. ``temperature`` stays the comfort
-    # TARGET everywhere; the thermostat is told target - lowering. In memory only.
-
-    def command_adjustments_applied(self) -> bool:
-        """The thermostat holds a command adjustment CA put there (a humid-overcool lowering, a remote offset)."""
-        return (
-            self._overcool_applied_f > 1e-6
-            or bool(self._remote_offset_applied_f)
-            or getattr(self, "_limiter_applied_f", 0.0) > 1e-6
-        )
-
-    async def release_command_adjustments(self) -> None:
-        """Automation is about to be switched off: the plain comfort target back on every steered source.
-
-        The lead (and a one-thermostat zone) through ``_release_lead_adjustments``; with Both, each other running
-        source that holds an offset of its own gets its plain target too (Issue #1546)."""
-        if self.dry_run is True:
-            return
-        targets = self._steering_targets_now()
-        await self._release_lead_adjustments()
-        for entity in targets[1:]:
-            await self._release_source_offset(entity)
-
-    async def _release_source_offset(self, entity: str) -> None:
-        """Release one non-lead source's own remote offset (Both, Issue #1546); see ``_release_lead_adjustments``."""
-        target, mode = self._remote_target_f, self._remote_target_mode
-        router = self.source_router
-        with self._steering_slot(entity):
-            offset = self._remote_offset_applied_f
-            adjusted = float(getattr(self, "_source_adjusted_f", 0.0) or 0.0)
-            if not offset and abs(adjusted) <= 1e-6:
-                return  # this source holds the plain target: nothing to release
-            live = self.hass.states.get(entity)
-            writable = (
-                target is not None
-                and mode in ("heat", "cool")
-                and getattr(live, "state", None) == mode
-                and not (router is not None and router.in_grace(entity, dt_util.now()))
-            )
-            self._reset_remote_offset(applied_unknown=not writable)
-        if not writable or target is None or mode is None:
-            return
-        _LOGGER.info(
-            "Automation turned off: plain setpoint restored on %s target=%s (mode=%s) adjustment=%s role=%s",
-            entity,
-            self._t(target),
-            mode,
-            self._td(adjusted or offset or 0.0),
-            self.role,
-        )
-        self._force_plain_write = True
-        try:
-            await self._send_steering_setpoint(
-                float(target),
-                thermostat=entity,
-                mode=mode,
-                reason=_R("reason_adjustments_released"),
-                skip_setpoint_sanity_check=self._tou_precondition_active(dt_util.now()),
-            )
-        finally:
-            self._force_plain_write = False
-
-    async def _release_lead_adjustments(self) -> None:
-        """Automation is about to be switched off (review W3A-A A1 and its mirror): put the plain comfort target back.
-
-        Observe-only sends nothing, so a humid-overcool lowering (or the bedroom loop's offset) still on the thermostat
-        would otherwise stay there for as long as automation is off: 1-2 F colder (or warmer at night) for hours or
-        days. One write of the comfort target with no adjustment at all, in the thermostat's current mode, made while
-        automation is still on (so observe-only stays silent); then both adjustments start from nothing. Skipped when
-        the occupant's change is protected (their value is theirs) or the thermostat is not in the target's mode.
-        """
-        if self.dry_run is True or not self.command_adjustments_applied():
-            return
-        target, mode = self._remote_target_f, self._remote_target_mode
-        live = self.hass.states.get(self._steering_thermostat())
-        writable = (
-            target is not None
-            and mode in ("heat", "cool")
-            and getattr(live, "state", None) == mode
-            and not self._manual_change_protected()
-        )
-        lowering, offset = self._overcool_applied_f, self._remote_offset_applied_f
-        if lowering > 1e-6 and self._emit_event_callback:
-            self._emit_event_callback(
-                "overcool_ended",
-                {"reason": "gate:automation_off", "lowering_f": lowering, "minutes": None, "target": target},
-            )
-        self._reset_overcool()
-        self._end_limiter(el.END_AUTOMATION_OFF)  # Issue #1956: the plain target below carries no limiter term
-        # Not writable: an owner holds it, so the thermostat's value is not CA's to clear (its held value is unknown).
-        self._reset_remote_offset(applied_unknown=not writable)
-        if not writable or target is None or mode is None:
-            return
-        _LOGGER.info(
-            "Automation turned off: plain setpoint restored target=%s (mode=%s) overcool=-%s remote_offset=%s role=%s",
-            self._t(target),
-            mode,
-            self._td(lowering),
-            self._td(offset or 0.0),
-            self.role,
-        )
-        self._force_plain_write = True
-        try:
-            # Review FINAL-B F3: while a TOU bank owns the setpoint the plain target IS the bank target (the bedroom
-            # offset also rides bank writes), so this write takes the bank write's own sanity-check skip: a cool bank
-            # below comfort_heat - 1 is by design, not a SETPOINT INCONSISTENCY.
-            await self._send_steering_setpoint(
-                float(target),
-                thermostat=self._steering_thermostat(),
-                mode=mode,
-                reason=_R("reason_adjustments_released"),
-                skip_setpoint_sanity_check=self._tou_precondition_active(dt_util.now()),
-            )
-        finally:
-            self._force_plain_write = False
-
-    def _reset_overcool(self) -> None:
-        """No overcool: state, applied lowering, echo memory and deadline timer (a restart's clean slate)."""
-        self._overcool = OvercoolState()
-        self._overcool_applied_f = 0.0
-        self._overcool_echo = None
-        self._overcool_write_sig = None
-        self._overcool_closed_commanded_f = None
-        if self._overcool_timer_cancel:
-            self._overcool_timer_cancel()
-            self._overcool_timer_cancel = None
-
-    def _overcool_enabled(self) -> bool:
-        return humid_overcool_enabled(self.config)
-
-    def _overcool_for_write(self, mode: str, *, skip_setpoint_sanity_check: bool = False) -> float:
-        """Signed overcool term (internal F, <= 0) for THIS write; 0 unless a cool write while overcool is lowering.
-
-        A TOU bank write (``skip_setpoint_sanity_check``) never carries it. A gate that closed since the last check
-        zeroes it here, before the write (the closing owner's own write then lands plain).
-        """
-        if self._force_plain_write:
-            return 0.0
-        if self._overcool_preview_f is not None and self.dry_run is True and mode == "cool":
-            return -float(self._overcool_preview_f)  # observe-only preview: only the dry-run log line sees it
-        st = self._overcool
-        if st.phase not in (PHASE_ACTIVE, PHASE_COASTING) or st.magnitude_f <= 1e-6:
-            return 0.0
-        if mode != "cool" or skip_setpoint_sanity_check:
-            return 0.0
-        gate, reason = self._overcool_gate_and_reason(dt_util.now())
-        if gate == "closed":
-            self._apply_overcool_decision_sync(gate, reason)
-            return 0.0
-        return -float(st.magnitude_f)
-
-    def _overcool_gate_and_reason(self, now: datetime) -> tuple[str, str | None]:
-        """``"open" | "frozen" | "closed"`` and why, for humid overcool: the shared write-adjustment gate in cool."""
-        return self._write_adjustment_gate(now, "cool")
-
-    def _write_adjustment_gate(self, now: datetime, mode: str) -> tuple[str, str | None]:
-        """``"open" | "frozen" | "closed"`` and why: the remote offset's ONE gate plus the vetoes every setpoint
-        adjustment that is not the occupant's needs (humid overcool in cool, the overshoot limiter in heat).
-
-        Reuses ``_remote_offset_gate_and_reason`` (occupant change, fireplace, away/vacation, override, door/window
-        pause, nat vent / WHF, a window open past its debounce; FREEZE inside the debounce) and adds: a manual override
-        or any grace (so it can never reverse an occupant change: P4), a write and a thermostat in ``mode``, no TOU
-        bank, no pre-cool hold (cool), no dashboard Resume restore in flight (heat, Issue #1956), not the sleep window
-        (D5).
-        """
-        gate, reason = self._remote_offset_gate_and_reason()
-        if gate is RemoteOffsetGate.CLOSED:
-            return "closed", reason
-        veto: str | None = None
-        live = self.hass.states.get(self.climate_entity) if getattr(self, "hass", None) is not None else None
-        if self._manual_override_active or self._grace_active:
-            veto = "grace"
-        elif self._remote_target_mode != mode or getattr(live, "state", None) != mode:
-            veto = "mode"
-        elif self._tou_precondition_active(now):
-            veto = "tou_bank"
-        elif mode == "cool" and self._pre_cool_band_in_force_now() is not None:
-            veto = "pre_cool"
-        elif mode == "heat" and self.resume_restore_pending:
-            veto = "resume_restore"
-        elif _in_sleep_window(now, self.config):
-            veto = "sleep_window"
-        if veto is not None:
-            return "closed", veto
-        if gate is RemoteOffsetGate.FREEZE:
-            return "frozen", reason
-        return "open", None
-
-    def _overcool_headroom(self) -> float:
-        """How far the gap rule lets overcool lower the current cool target (after the remote offset)."""
-        target = self._remote_target_f
-        if not isinstance(target, (int, float)) or isinstance(target, bool):
-            return 0.0
-        floor, _ceiling = self._remote_band_edges()
-        return overcool_headroom_f(float(target), floor, MIN_HEAT_COOL_GAP_F, self._remote_offset_applied_f or 0.0)
-
-    def _overcool_inputs(self, now: datetime, gate: str, reason: str | None) -> OvercoolInputs:
-        humid, at_trigger, dp = overcool_humid_from_facts(self._facts(now))
-        self._overcool_last_dp_f = dp
-        return OvercoolInputs(
-            now=now,
-            enabled=self._overcool_enabled(),
-            observe_only=self.dry_run is True,
-            gate=gate,
-            gate_reason=reason,
-            cooling=self._live_hvac_action() == "cooling",
-            humid=humid,
-            at_trigger=at_trigger,
-            headroom_f=self._overcool_headroom(),
-            dew_point_f=dp,
-        )
-
-    def _apply_overcool_decision_sync(self, gate: str, reason: str | None) -> Any:
-        """Take one decision step and record it (state, log, Activity event); returns the decision. No write."""
-        now = dt_util.now()
-        before = self._overcool
-        decision = decide_overcool(before, self._overcool_inputs(now, gate, reason))
-        self._overcool = decision.state
-        if decision.action == ACTION_NONE:
-            return decision
-        if decision.action == ACTION_ZERO:
-            # An owner holds the thermostat now: what it shows is the owner's (the lowered value is no longer CA's).
-            if reason == "occupant_change" and self._overcool_applied_f > 1e-6:
-                # The occupant's Off -> Cool toggle brings back CA's lowered value: adoption reads it as CA's (#1694).
-                self._overcool_closed_commanded_f = self._pending_setpoint_single
-            self._overcool_applied_f = 0.0
-        dp = self._overcool_last_dp_f
-        target = self._remote_target_f
-        if decision.action == ACTION_WOULD_ENGAGE:
-            return decision  # observe-only: overcool_check sends it through the write path's own dry-run line
-        _LOGGER.info(
-            "Humid overcool %s: reason=%s lowering=%s target=%s indoor_dew_point_f=%s gate=%s role=%s",
-            decision.action,
-            decision.reason,
-            self._td(decision.state.magnitude_f),
-            self._t(target) if target is not None else None,
-            fmt_dp_log(dp),
-            reason,
-            self.role,
-        )
-        if decision.event and self._emit_event_callback:
-            if decision.action == ACTION_ENGAGE:
-                payload: dict[str, Any] = {
-                    "lowering_f": decision.state.magnitude_f,
-                    "target": target,
-                    "indoor_dew_point": dp,
-                    "trigger": OVERCOOL_TRIGGER_DP_F,
-                }
-            else:
-                engaged = before.engaged_at
-                minutes = round(seconds_since(engaged, now=now) / 60.0, 1) if engaged is not None else None
-                payload = {
-                    "reason": decision.reason,
-                    "lowering_f": before.magnitude_f,
-                    "minutes": minutes,
-                    "indoor_dew_point": dp,
-                    "target": target,
-                }
-            if decision.event == "overcool_started":
-                self._emit_event_callback("overcool_started", payload)
-            else:
-                self._emit_event_callback("overcool_ended", payload)
-        return decision
-
-    async def overcool_check(self) -> None:
-        """One humid-overcool decision (Issue #1694): from the 5-minute dew-point tick, every hvac_action change and
-        the overcool's own deadline timer (step, cap, run end, coast end). Writes only the comfort target again
-        (the one setpoint path applies the new term), only to a thermostat already in cool."""
-        if self._overcool_check_running or _refuse_if_shut_down(self, "humid overcool check"):
-            return
-        if not self._overcool_enabled() and self._overcool.phase not in (PHASE_ACTIVE, PHASE_COASTING):
-            return
-        if self._temp_command_pending:
-            # Another writer's setpoint is in flight: decide on what it landed, shortly (review W3A-A A5: a step, cap
-            # or coast deadline that fired now must not wait for the next 5-minute tick).
-            self._arm_overcool_timer(retry_s=OVERCOOL_IN_FLIGHT_RETRY_S)
-            return
-        self._overcool_check_running = True
-        try:
-            stranded: float | None = None
-            if not self._manual_change_protected():
-                # The occupant's change is over: nothing left to adopt. If it ended with the thermostat still at CA's
-                # lowered value (an Off -> Cool toggle that self-resolved), nobody else writes it back: one plain write.
-                stranded = self._overcool_closed_commanded_f
-                self._overcool_closed_commanded_f = None
-            gate, reason = self._overcool_gate_and_reason(dt_util.now())
-            decision = self._apply_overcool_decision_sync(gate, reason)
-            target = self._remote_target_f
-            live = self.hass.states.get(self.climate_entity)
-            live_sp = read_state_temp_f(live, "temperature", self._temp_unit)
-            restore_stranded = (
-                stranded is not None
-                and self._overcool_applied_f <= 1e-6
-                and live_sp is not None
-                and self._own_value_matches(stranded, live_sp)
-                and target is not None
-                and not self._own_value_matches(float(target), live_sp)
-            )
-            if decision.action == ACTION_WOULD_ENGAGE and target is not None and self.dry_run is True:
-                # Observe-only (review W3A-B B6): the write path logs "[DRY RUN] Would set temperature to <target -
-                # 1> ... overcool=-1" exactly as it logs every other would-be write; nothing is sent or recorded.
-                self._overcool_preview_f = OVERCOOL_STEP_F
-                try:
-                    await self._set_temperature(
-                        float(target),
-                        reason=_R("reason_humid_overcool_start", lowering=self._tdp(OVERCOOL_STEP_F)),
-                        mode="cool",
-                        keep_pre_cool_hold=True,
-                    )
-                finally:
-                    self._overcool_preview_f = None
-            if (
-                (decision.write or restore_stranded)
-                and target is not None
-                and self._remote_target_mode == "cool"
-                and getattr(live, "state", None) == "cool"
-                and not self._manual_change_protected()
-                and self.dry_run is not True
-            ):
-                await self._set_temperature(
-                    float(target),
-                    reason=_R(
-                        {ACTION_ENGAGE: "reason_humid_overcool_start", "step": "reason_humid_overcool_step"}.get(
-                            decision.action, "reason_humid_overcool_end"
-                        ),
-                        lowering=self._tdp(decision.state.magnitude_f),
-                    ),
-                    mode="cool",
-                    keep_pre_cool_hold=True,
-                )
-        finally:
-            self._overcool_check_running = False
-        self._arm_overcool_timer()
-
-    # ------------------------------------------------------------------
-    # Issue #1956: Radiant overshoot control (alpha) -- the overshoot limiter, a heat-side command adjustment
-    # ------------------------------------------------------------------
-    # The decision is the pure ``emitter_limiter.decide_limiter``; the gate is the shared write-adjustment gate in
-    # heat (``_write_adjustment_gate``); the lowering is applied only inside ``_set_temperature_impl``
-    # (``_command_adjustments`` -> ``_limiter_for_write``, its own floor clamp), so every writer keeps it while it is in
-    # force. ``temperature`` stays the comfort TARGET everywhere. Observe-only takes the same decisions (Heat
-    # Threshold, Target Temperature and the heating group demand show them) and writes nothing. In memory only.
-
-    def emitter_alpha_enabled(self) -> bool:
-        """The zone's ``emitter_overshoot_control`` setting is on and its heating is radiators or underfloor."""
-        cfg = getattr(self, "config", None) or {}
-        return bool(cfg.get(CONF_EMITTER_OVERSHOOT_CONTROL, DEFAULT_EMITTER_OVERSHOOT_CONTROL)) and (
-            cfg.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM) in EMITTER_HEATING_SYSTEMS
-        )
-
-    def set_emitter_alpha_hooks(self, hooks: el.EmitterAlphaHooks | None) -> None:
-        """The coordinator's radiator / underfloor model sources for Radiant overshoot control (Issue #1956)."""
-        self._emitter_alpha_hooks = hooks
-
-    def _alpha_hooks(self) -> el.EmitterAlphaHooks | None:
-        return getattr(self, "_emitter_alpha_hooks", None)  # getattr: tests build engines via __new__
-
-    def _record_ca_stop(
-        self,
-        now: datetime,
-        reason: str,
-        *,
-        drop_at: datetime | None = None,
-        predicted_at_drop_f: float | None = None,
-    ) -> None:
-        """CA stopped the heating itself (``"ca_limiter"`` / ``"ca_early_stop"``): ``record_ca_stop`` (the run
-        observer learns the overshoot correction and the early-stop share from it). Never raises."""
-        try:
-            self.record_ca_stop(now, reason, drop_at=drop_at, predicted_at_drop_f=predicted_at_drop_f)
-        except Exception:  # noqa: BLE001 - a run record never breaks a decision
-            _LOGGER.debug("record_ca_stop failed", exc_info=True)
-
-    def _limiter_for_write(
-        self, target_f: float, mode: str, remote_f: float, *, skip_setpoint_sanity_check: bool
-    ) -> float:
-        """Signed limiter term (internal F, <= 0) for THIS write; 0 unless a heat write on the target the limiter was
-        started on while it is in force. A TOU bank write never carries it."""
-        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
-        if not st.active or mode != "heat" or skip_setpoint_sanity_check or st.target_f is None:
-            return 0.0
-        if abs(float(target_f) - st.target_f) > 0.05:
-            return 0.0  # a new target (bedtime, a new band): its writer lands it plain, the next check releases
-        floor, _ceiling = self._remote_band_edges()
-        return el.limiter_term_f(
-            target_f=float(target_f), remote_f=float(remote_f), lowered_by_f=st.lowered_by_f, floor_f=floor
-        )
-
-    def _heating_run_minutes(self, now: datetime) -> float | None:
-        """Minutes of the heating run in progress (the engine's ``_heating_runs``), None when none is open."""
-        runs = getattr(self, "_heating_runs", None) or []
-        if not runs or runs[-1][1] is not None:
-            return None
-        start = _parse_iso_utc(runs[-1][0])
-        if start is None:
-            return None
-        return max(0.0, (now.astimezone(UTC) - start).total_seconds() / 60.0)
-
-    def _note_limiter_sample(self, now: datetime, reading: float | None) -> None:
-        samples = self.__dict__.setdefault("_limiter_samples", [])
-        if reading is not None:
-            samples.append((now, float(reading)))
-        keep_after = now - timedelta(seconds=el.LIMITER_SAMPLES_KEEP_S)
-        samples[:] = [(t, v) for t, v in samples if t > keep_after][-30:]
-
-    def _limiter_inputs(self, now: datetime, gate: str, reason: str | None) -> el.LimiterInputs:
-        indoor = self._get_indoor_temp_f()
-        self._note_limiter_sample(now, indoor)
-        samples = self._limiter_samples
-        mean5 = el.mean_since(samples, now, el.LIMITER_MEAN_SHORT_S)
-        mean10 = el.mean_since(samples, now, el.LIMITER_MEAN_LONG_S)
-        live = self.hass.states.get(self.climate_entity) if getattr(self, "hass", None) is not None else None
-        heat_mode = self._remote_target_mode == "heat" and getattr(live, "state", None) == "heat"
-        target = self._remote_target_f if heat_mode else None
-        min_run, min_off = el.run_minimums(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM))
-        heating = self._live_hvac_action() == "heating"
-        hooks = self._alpha_hooks()
-        view: el.CoastView | None = None
-        k = el.DEFAULT_OVERSHOOT_K
-        if hooks is not None and heating and mean5 is not None and not self._limiter.active:
-            try:
-                view = hooks.coast(mean5, now)
-                k = el.clamp_k(hooks.k())
-            except Exception:  # noqa: BLE001 - no prediction: no limiter start
-                _LOGGER.debug("overshoot limiter: coast view failed", exc_info=True)
-                view = None
-        return el.LimiterInputs(
-            now=now,
-            enabled=self.emitter_alpha_enabled(),
-            gate_open=gate == "open",
-            gate_reason=reason,
-            heat_mode=heat_mode,
-            heating=heating,
-            target_f=float(target) if isinstance(target, (int, float)) else None,
-            mean5_f=mean5,
-            mean10_f=mean10,
-            run_minutes=self._heating_run_minutes(now) if heating else None,
-            min_run_min=min_run,
-            min_off_min=min_off,
-            predicted_peak_f=view.peak_f if view is not None else None,
-            coast_min=view.coast_min if view is not None else None,
-            k=k,
-            confidence=view.confidence if view is not None else None,
-        )
-
-    def _end_limiter(self, reason: str) -> None:
-        """Forget an active limiter without a write of its own (automation is being switched off: the release
-        write that follows carries no limiter term). Emits ``overshoot_limit_ended``."""
-        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
-        if not st.active:
-            return
-        self._limiter = el.LimiterState()
-        self._emit_limiter_ended(st, reason, dt_util.now())
-
-    def _emit_limiter_ended(self, before: el.LimiterState, reason: str, now: datetime) -> None:
-        minutes = round(seconds_since(before.started_at, now=now) / 60.0, 1) if before.started_at is not None else None
-        _LOGGER.info(
-            "Overshoot limit ended: reason=%s minutes=%s target=%s observe_only=%s role=%s",
-            reason,
-            minutes,
-            self._t(before.target_f) if before.target_f is not None else None,
-            self.dry_run is True,
-            self.role,
-        )
-        if self._emit_event_callback:
-            self._emit_event_callback(
-                "overshoot_limit_ended",  # el.EVENT_ENDED (a literal: the Activity renderer coverage guard reads it)
-                {
-                    "reason": reason,
-                    "lowered_by_f": before.lowered_by_f,
-                    "minutes": minutes,
-                    "target": before.target_f,
-                    "observe_only": self.dry_run is True,
-                },
-            )
-
-    async def overshoot_limit_check(self) -> None:
-        """One overshoot-limiter decision (Issue #1956), from the coordinator's 5-minute check. Lowers the heat
-        setpoint ``LIMITER_LOWER_F`` while the stored heat will carry the room past the target, and puts it back when
-        the room has peaked, fallen to the comfort guard or after 4 h. Writes only the comfort target again (the one
-        setpoint path applies the term). Observe-only decides the same and writes nothing (dry-run log only)."""
-        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
-        if getattr(self, "_limiter_check_running", False) or _refuse_if_shut_down(self, "overshoot limit check"):
-            return
-        if not self.emitter_alpha_enabled() and not st.active:
-            return
-        if self._temp_command_pending:
-            return  # another writer's setpoint is in flight: the next check decides on what it landed
-        self._limiter_check_running = True
-        try:
-            now = dt_util.now()
-            gate, reason = self._write_adjustment_gate(now, "heat")
-            if gate == "frozen":
-                self._note_limiter_sample(now, self._get_indoor_temp_f())
-                return  # a door/window inside its debounce: hold everything as it is
-            inputs = self._limiter_inputs(now, gate, reason)
-            decision = el.decide_limiter(st, inputs)
-            self._limiter = decision.state
-            if decision.action == el.ACTION_START:
-                await self._limiter_started(decision.state, inputs)
-            elif decision.action == el.ACTION_RELEASE:
-                await self._limiter_released(st, str(decision.reason), inputs)
-        finally:
-            self._limiter_check_running = False
-
-    async def _limiter_started(self, st: el.LimiterState, inputs: el.LimiterInputs) -> None:
-        target = st.target_f
-        _LOGGER.info(
-            "Overshoot limit started: indoor=%s predicted_peak=%s target=%s lowered_by=%s k=%.2f run_min=%.0f "
-            "confidence=%s observe_only=%s role=%s",
-            self._t(inputs.mean5_f) if inputs.mean5_f is not None else None,
-            self._t(st.predicted_peak_f) if st.predicted_peak_f is not None else None,
-            self._t(target) if target is not None else None,
-            self._td(st.lowered_by_f),
-            inputs.k,
-            inputs.run_minutes or 0.0,
-            st.confidence,
-            self.dry_run is True,
-            self.role,
-        )
-        if self._emit_event_callback:
-            self._emit_event_callback(
-                "overshoot_limit_started",  # el.EVENT_STARTED (a literal, as above)
-                {
-                    "lowered_by_f": st.lowered_by_f,
-                    "target": target,
-                    "indoor": inputs.mean5_f,
-                    "predicted_peak": st.predicted_peak_f,
-                    "until": st.until.isoformat() if st.until is not None else None,
-                    "observe_only": self.dry_run is True,
-                },
-            )
-        if target is None:
-            return
-        if self.dry_run is not True:
-            self._record_ca_stop(inputs.now, "ca_limiter")
-        await self._set_temperature(
-            float(target),
-            reason=_R("reason_overshoot_limit_start", lowering=self._tdp(st.lowered_by_f)),
-            mode="heat",
-        )
-
-    async def _limiter_released(self, before: el.LimiterState, reason: str, inputs: el.LimiterInputs) -> None:
-        self._emit_limiter_ended(before, reason, inputs.now)
-        # An owner took the thermostat (the gate closed for it), or a new target's writer already landed it plain:
-        # that owner's value stands. A window open past its debounce has no owner, so it gets one plain write.
-        owner_writes = reason in (el.END_TARGET_CHANGED, el.END_NOT_HEATING_MODE) or (
-            reason.startswith(el.END_GATE) and reason != f"{el.END_GATE}:window_open"
-        )
-        if owner_writes or before.target_f is None:
-            return
-        await self._set_temperature(
-            float(before.target_f),
-            reason=_R("reason_overshoot_limit_end"),
-            mode="heat",
-        )
-
-    def coast_adjustment_view(self, now: datetime | None = None) -> dict[str, Any] | None:
-        """While the alpha is on and the heating is being let to coast: ``{"reason": "overshoot" | "bedtime",
-        "lowered_by_f", "until", "heat_f"}`` (internal F; ``heat_f`` is the heat target the house is held to now),
-        else None. The one answer behind the Heat Threshold, Target Temperature and heating group demand (Issue #1956
-        v4: hardware Climate Advisor does not drive follows these). A pure read; never with the alpha off."""
-        if not self.emitter_alpha_enabled():
-            return None
-        now = now or dt_util.now()
-        st: el.LimiterState = getattr(self, "_limiter", el.LimiterState())
-        if st.active and st.target_f is not None:
-            floor, _ceiling = self._remote_band_edges()
-            heat = max(st.target_f - st.lowered_by_f, floor - el.LIMITER_LOWER_F)
-            return {
-                "reason": el.REASON_OVERSHOOT,
-                "lowered_by_f": round(st.target_f - heat, 2),
-                "until": st.until.isoformat() if st.until is not None else None,
-                "heat_f": heat,
-            }
-        if self.stop_early_active(now):
-            c = self._current_classification
-            until = self._stop_early_until
-            if c is None or until is None or c.hvac_mode != "heat":
-                return None
-            aggressive = bool(self.config.get("aggressive_savings", False))
-            day = select_comfort_band(
-                c,
-                self.config,
-                occupancy_mode=self._occupancy_mode,
-                in_sleep_window=False,
-                aggressive_savings=aggressive,
-            )
-            sleep = select_comfort_band(
-                c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=True, aggressive_savings=aggressive
-            )
-            return {
-                "reason": el.REASON_BEDTIME,
-                "lowered_by_f": round(max(0.0, day.floor - sleep.floor), 2),
-                "until": until.isoformat(),
-                "heat_f": sleep.floor,
-            }
-        return None
-
-    def _arm_overcool_timer(self, *, retry_s: float | None = None) -> None:
-        """One timer at the overcool's next deadline (none due: the slot is cleared); ``retry_s`` re-checks sooner."""
-        due = next_deadline_s(self._overcool, dt_util.now())
-        if retry_s is not None:
-            due = retry_s if due is None else min(due, retry_s)
-        if due is None:
-            if self._overcool_timer_cancel:
-                self._overcool_timer_cancel()
-                self._overcool_timer_cancel = None
-            return
-
-        @callback
-        def _fire(_now: Any) -> None:
-            self._overcool_timer_cancel = None
-            self._spawn_whf_task(self.overcool_check())  # the engine's config-entry spawner (bare only without one)
-
-        self._rearm_timer("_overcool_timer_cancel", due, _fire)
-
-    def _note_overcool_before_write(
-        self,
-        target_f: float,
-        mode: str,
-        offset_f: float,
-        overcool_f: float,
-        commanded_f: float,
-        now: datetime,
-        *,
-        limiter_f: float = 0.0,
-    ) -> None:
-        """BEFORE the service call (next to ``_pending_setpoint_single``, review W3A-B B2): whether this write changes
-        ONLY a command adjustment, the humid-overcool term or the overshoot limiter's term (same comfort target, mode
-        and remote offset as the last write). A thermostat that reports while the call is still awaited then already
-        finds the echo memory (the cycle recorder keeps such a run whole, and the ``setpoint_change`` chart row is
-        written, Issue #1694). Issue #1956: the limiter's lowering and its release are such writes too; the comfort
-        target did not move, the heating stopped (or resumes) as it would at that target, so the #1512 cycle sample
-        keeps its run and its coast (the emitter run records tag the stop ``ca_limiter`` from the stop mark)."""
-        sig = (round(float(target_f), 3), str(mode), round(float(offset_f), 3))
-        limiter_moved = abs(limiter_f - float(getattr(self, "_limiter_applied_f", 0.0) or 0.0)) > 1e-6
-        if (abs(overcool_f - self._overcool_applied_f) > 1e-6 or limiter_moved) and self._overcool_write_sig == sig:
-            self._overcool_echo = (float(commanded_f), now)
-        self._overcool_write_sig = sig
-
-    def _own_value_matches(self, commanded_f: float, observed_f: float) -> bool:
-        """Is ``observed_f`` the thermostat's echo of ``commanded_f`` (both internal F)? The shared own-write rule
-        (``own_write_echo.values_match`` in the thermostat's unit and step, with the #1397 hold tolerance), so a
-        0.5 °C-step thermostat's rounding is never mistaken for a different value (review W3A-B B3)."""
-        unit = self._temp_unit
-        state = self.hass.states.get(self.climate_entity) if getattr(self, "hass", None) is not None else None
-        attrs = getattr(state, "attributes", None) or {}
-        step = resolve_step(attrs.get("target_temp_step") if isinstance(attrs, dict) else None, unit)
-        return values_match(
-            from_fahrenheit(float(commanded_f), unit),
-            from_fahrenheit(float(observed_f), unit),
-            step,
-            hold_tolerance=hold_tolerance(unit),
-        )
-
-    def overcool_adjustment_echo(self, setpoint_f: float | None, now: datetime | None = None) -> bool:
-        """True when ``setpoint_f`` is the thermostat echoing CA's own write that changed ONLY the overcool term or the
-        overshoot limiter's term (Issue #1956; comfort target and remote offset unchanged), inside the own-write echo
-        window (``OWN_WRITE_ECHO_WINDOW_S``).
-        The cycle recorder then does not treat it as a setpoint change (each engage, step and restore would otherwise
-        cut a #1512 cycle sample), and the coordinator writes its ``setpoint_change`` chart row. Never with the option
-        off: the memory is only set by an overcool or limiter write (the limiter acts only with the alpha on)."""
-        echo = self._overcool_echo
-        if echo is None or setpoint_f is None:
-            return False
-        commanded, at = echo
-        try:
-            fresh = seconds_since(at, now=now or dt_util.now()) <= OWN_WRITE_ECHO_WINDOW_S
-        except TypeError:
-            return False
-        return fresh and self._own_value_matches(commanded, float(setpoint_f))
-
-    def record_ca_stop(
-        self,
-        t: datetime | float,
-        reason: str,
-        *,
-        drop_at: datetime | float | None = None,
-        predicted_at_drop_f: float | None = None,
-    ) -> None:
-        """A writer of Climate Advisor's own heating stop on a radiator / underfloor zone says so (Issue #1956).
-
-        ``reason`` is ``"ca_early_stop"`` (the bedtime early stop) or ``"ca_limiter"`` (the overshoot limiter); call it
-        when the lowered setpoint is written. The run observer (``emitter_runs``) labels the next off edge within 15
-        minutes with it. For an early stop, ``drop_at`` (the scheduled drop, e.g. bedtime) and ``predicted_at_drop_f``
-        (the room the model expected there when stopping) let it measure the drop residual that steers the early-stop
-        fraction. Record only: nothing here changes what the engine does. An unknown reason is ignored."""
-        from .emitter_runs import CA_STOP_REASONS  # noqa: PLC0415 - keep the engine's import list unchanged
-
-        if reason not in CA_STOP_REASONS:
-            _LOGGER.debug("record_ca_stop: unknown reason %r ignored", reason)
-            return
-
-        def _ts(v: datetime | float | None) -> float | None:
-            if isinstance(v, datetime):
-                return v.timestamp()
-            return float(v) if isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v) else None
-
-        at = _ts(t)
-        if at is None:
-            return
-        pred = predicted_at_drop_f
-        self._ca_stop_mark = {
-            "t": at,
-            "reason": reason,
-            "drop_at": _ts(drop_at),
-            "pred_f": float(pred) if isinstance(pred, int | float) and math.isfinite(pred) else None,
-        }
-
-    def ca_stop_mark(self) -> dict[str, Any] | None:
-        """Climate Advisor's latest own heating stop (``record_ca_stop``), or None. A copy."""
-        mark = getattr(self, "_ca_stop_mark", None)  # getattr: tests build engines via __new__
-        return dict(mark) if isinstance(mark, dict) else None
-
-    def overcool_view(self) -> dict[str, Any] | None:
-        """The overcool for Status, chart, AI and diagnostics (Issue #1694); None when it lowers nothing and the
-        option is off. A pure read."""
-        st = self._overcool
-        lowering = self._overcool_applied_f
-        if lowering <= 1e-6 and not self._overcool_enabled():
-            return None
-        target = self._remote_target_f
-        return {
-            "enabled": self._overcool_enabled(),
-            "phase": st.phase,
-            "lowering_f": round(lowering, 2),
-            "active": lowering > 1e-6,
-            "comfort_target_f": target if lowering > 1e-6 else None,
-            "commanded_f": self._pending_setpoint_single if lowering > 1e-6 else None,
-            "engaged_at": st.engaged_at.isoformat() if st.engaged_at is not None else None,
-            "indoor_dew_point_f": self._overcool_last_dp_f,
-        }
-
-    def overcool_commanded_window(self, now: datetime | None = None) -> tuple[datetime, float] | None:
-        """``(until, commanded_f)`` while overcool lowers the setpoint: the latest moment it can still be in force
-        (the 60-minute cap, or the coast window after the run) and the commanded cool setpoint, for the chart's
-        predicted indoor curve (Chart Coverage rule). None otherwise."""
-        from .const import CYCLE_POST_OFF_WINDOW_S, OVERCOOL_RUN_CAP_S  # noqa: PLC0415
-
-        st = self._overcool
-        commanded = self._pending_setpoint_single
-        if self._overcool_applied_f <= 1e-6 or commanded is None:
-            return None
-        if st.phase == PHASE_ACTIVE and st.engaged_at is not None:
-            return st.engaged_at + timedelta(seconds=OVERCOOL_RUN_CAP_S + CYCLE_POST_OFF_WINDOW_S), float(commanded)
-        if st.phase == PHASE_COASTING and st.stopped_at is not None:
-            return st.stopped_at + timedelta(seconds=CYCLE_POST_OFF_WINDOW_S), float(commanded)
-        return None
-
-    def remote_loop_comfort_view(self) -> RemoteLoopComfortView | None:
-        """The loop for the comfort detectors (Issue #1678), or None when it is not acting on the room now.
-
-        None unless a FRESH remote reading supplies the indoor value, the gate is ``PROCEED`` (an owner, a pause, a
-        fan or an open window gates the loop: then the plain thermostat-swing rule judges the room) and the loop has
-        a heat/cool target. A pure read: nothing is decided or written here.
-        """
-        try:
-            if not self._remote_offset_in_play():
-                return None
-            ctx = self._remote_context()
-            mode, target = self._remote_target_mode, self._remote_target_f
-            if ctx is None or not ctx.fresh or mode not in ("heat", "cool") or target is None:
-                return None
-            if self._remote_offset_gate() is not RemoteOffsetGate.PROCEED:
-                return None
-            now = dt_util.now()
-            return RemoteLoopComfortView(
-                mode=mode,
-                remote_value_f=float(ctx.value_f),
-                swing_f=self._remote_swing_f(mode),
-                sensor_step_f=sensor_step_from_values(self._remote_seen_values),
-                offset_f=float(self._remote_offset_applied_f or 0.0),
-                cap_f=self._remote_offset_cap_for(target, mode),
-                seconds_since_raise=seconds_since(self._remote_raise_at, now=now) if self._remote_raise_at else None,
-                wait_s=startup_wait_s(self._remote_startup_latency_s),
-                equipment_active=self._live_hvac_action(self._steering_thermostat())
-                == ("heating" if mode == "heat" else "cooling"),
-            )
-        except Exception:  # noqa: BLE001 - a read for the comfort detectors must never break the update cycle
-            _LOGGER.debug("Remote loop comfort view unavailable", exc_info=True)
-            return None
 
     def wake_band_step(self, now: datetime | None = None) -> tuple[ComfortBand, ComfortBand, float] | None:
         """``(before, after, seconds_since_wake)`` within ``WAKE_STEP_GRACE_S`` after today's wake time (#1678).
@@ -7980,364 +6052,6 @@ class AutomationEngine:
             _LOGGER.debug("Pre-wake band unavailable", exc_info=True)
             return None
         return before, self._resolved_comfort_band(c), since
-
-    def _remote_offset_in_play(self) -> bool:
-        """A remote sensor is configured, or a context / an offset is still outstanding (an exit left to clear).
-
-        The one test both the check prelude and the Status read use, so Status never goes blank while the check is
-        still clearing an offset after the sensor was removed from the configuration (Issue #1194 c+d).
-        """
-        return (
-            self._remote_sensor_configured()
-            or self._remote_context_key is not None
-            or bool(self._remote_offset_applied_f)
-        )
-
-    def _remote_offset_backing_off_now(self, now: datetime) -> bool:
-        """The back-off interval alone (read-only): ``SETPOINT_RETRY_DELAY_S`` since the loop's own failed write."""
-        failed = self._remote_write_failed_at
-        if failed is None:
-            return False
-        try:
-            return seconds_since(failed, now=now) < SETPOINT_RETRY_DELAY_S
-        except TypeError:
-            return False
-
-    def _reset_remote_offset(self, *, applied_unknown: bool = False) -> None:
-        """Back to no offset, no pending step; ``applied_unknown`` if the thermostat's held value is no longer known."""
-        self._remote_offset_f = 0.0
-        self._remote_raise_at = None
-        self._remote_raise_pending_feedback = False
-        self._remote_last_reason = None
-        if applied_unknown:
-            self._remote_offset_applied_f = None
-
-    def _sync_remote_context(self, ctx: RemoteContext | None) -> None:
-        """The ONE place a remote context begins or ends (Issue #1194 c); every reader of the context calls it first.
-
-        The context is keyed on ``IndoorTempReading.remote_context`` (``RemoteContext.key``) and nothing else, so any
-        future remote-sensor context gets the same entry and exit handling. ``ctx`` is what the shared resolver says
-        supplies the indoor reading right now (None = the primary sensor does). The offset belongs to a FRESH context:
-        a stale remote reading is a suspension (the offset is dropped, the plain target written, #1194 a), not an end.
-
-        * None -> K: ``_enter_remote_context``.   * K -> None (``ctx`` None, or stale): ``_exit_remote_context``.
-        * K1 -> K2 (one context handing straight to another): exit K1, then enter K2.
-        """
-        key = ctx.key if ctx is not None and ctx.fresh else None
-        previous = self._remote_context_key
-        if key == previous:
-            return
-        now = dt_util.now()
-        self._remote_context_key = key
-        if previous is not None:
-            self._exit_remote_context(previous, ended=ctx is None, now=now)
-        if key is not None:
-            self._enter_remote_context(key, now)
-
-    def _enter_remote_context(self, key: str, now: datetime) -> None:
-        """A remote context begins (Issue #1194 c): the loop starts from a known state and decides on its own band.
-
-        * offset 0, no pending step, no startup-wait clock and no actuation feedback carried over from an earlier
-          context (a stale raise clock would skip or lengthen the wait; the measured thermostat latency is a property
-          of the thermostat, not of the context, and is kept);
-        * the thermostat's applied value is whatever CA last wrote (0 for a plain write) or unknown (None after a
-          restart or a gate) -- the unknown case is resolved by reading the LIVE setpoint on the first decision
-          (``_remote_live_matches``, the same helper that clears a stranded offset);
-        * no loop decision until the context's own band has been written (``_remote_awaiting_context_band``).
-        """
-        _LOGGER.info("Remote-sensor context entered: %s -- offset 0, first decision after its own band", key)
-        self._reset_remote_offset()
-        self._remote_entered_at = now
-        self._remote_exit_at = None
-
-    def _exit_remote_context(self, previous: str, *, ended: bool, now: datetime) -> None:
-        """A remote context ends or is suspended (Issue #1194 c): the offset is cleared BEFORE any next band is applied.
-
-        The clear happens here, at the first reader of the new situation, so the next band's writer (it asks
-        ``_remote_offset_for_write``, which syncs first) always computes target + 0. ``ended`` (the resolver no longer
-        names a remote context at all: the window closed, the sensor was unconfigured or went unavailable) also starts
-        the exit grace: the loop's own plain-target write (needed only when nothing else writes) waits
-        ``REMOTE_OFFSET_EXIT_GRACE_S`` so a same-minute wake routine lands first and the two never compete.
-        """
-        _LOGGER.info(
-            "Remote-sensor context %s -- %s: offset cleared",
-            "ended" if ended else "suspended (stale reading)",
-            previous,
-        )
-        self._reset_remote_offset()
-        self._remote_entered_at = None
-        self._remote_exit_at = now if ended else None
-
-    def _forget_remote_offset(self) -> None:
-        """The context ended while another owner holds the thermostat: nothing of the offset is left to act on.
-
-        The owner (the occupant, the door/window pause, the fan, an away setback) commands the thermostat and writes its
-        own band when it lets go; the loop must neither remember an offset nor re-send a stale target later. Within a
-        context the thermostat's value is merely UNKNOWN after a gate (``_reset_remote_offset(applied_unknown=True)``);
-        here it is forgotten.
-        """
-        self._reset_remote_offset()
-        self._remote_offset_applied_f = 0.0
-        self._remote_exit_at = None
-
-    def _remote_awaiting_context_band(self, ctx: RemoteContext, now: datetime) -> bool:
-        """True while the loop must not decide yet: the target it would act on predates this context.
-
-        The bedtime routine writes the sleep band at the moment the sleep window opens, and the loop's first check can
-        land a few seconds before it. Deciding on the EVENING target would put an offset on a number the sleep zone
-        never meant to command, and the sleep band would then stack its own write on top. So the loop waits for a
-        setpoint written INSIDE this context (``_remote_target_context``), or for the startup wait to pass (nothing
-        wrote: decide on the target in force rather than stay silent all night).
-        """
-        if self._remote_target_context == ctx.key:
-            return False
-        entered = self._remote_entered_at
-        if entered is None:
-            return False
-        return seconds_since(entered, now=now) < startup_wait_s(self._remote_startup_latency_s)
-
-    def _remote_offset_for_write(self, target_f: float, mode: str) -> float:
-        """Signed offset (internal F delta) to add to ``target_f`` for THIS write, via the single setpoint path.
-
-        0 unless the indoor reading is coming from a fresh remote sensor AND no gate is active. Heating raises
-        the setpoint (+), cooling lowers it (-); clamped to the caps for this target, so a writer with a
-        different target (pre-cool, TOU, a different band) can never push past the opposite band edge.
-
-        Every write first syncs the context (so a band written at a context's start or end sees offset 0) and stamps
-        which context the target belongs to (Issue #1194 c).
-        """
-        if mode not in ("heat", "cool") or not self._remote_sensor_configured():
-            return 0.0  # (a sensor removed from the configuration is an exit the 1-minute check handles)
-        ctx = self._remote_context()
-        self._sync_remote_context(ctx)
-        self._remote_target_context = ctx.key if ctx is not None else None
-        if ctx is None or not ctx.fresh:
-            return 0.0
-        if self._remote_offset_gate() is RemoteOffsetGate.CLOSED:
-            self._reset_remote_offset(applied_unknown=True)
-            return 0.0
-        # PROCEED, or FREEZE (a door/window open inside its debounce): the HELD offset, never dropped, never stepped.
-        magnitude = min(self._remote_offset_f, self._remote_offset_cap_for(target_f, mode))
-        return magnitude if mode == "heat" else -magnitude
-
-    async def remote_offset_check(self) -> None:
-        """One check of the outer loop at the remote sensor (Issue #1194 a).
-
-        Called on every remote-sensor update and by a 1-minute floor timer. Two-sided hysteresis at the REMOTE
-        sensor with the learned swing: raise one step when it is more than ``swing`` below the target (heat;
-        above for cool) -- after the startup wait / actuation feedback and never while the equipment runs --
-        step down one step when it is more than ``swing`` past the target on the other side, hold in between.
-        Writes only when the commanded value changes, and only to a thermostat that is in the target's mode.
-        """
-        if self._remote_offset_check_running or self.dry_run is True:
-            return
-        targets = self._steering_targets_now()
-        if len(targets) == 1:
-            await self._remote_offset_check_target()
-            return
-        # Issue #1546, Both: each running source is steered on its own offset; one the occupant changed by hand is
-        # left alone while its grace runs (the router's revisit takes it back).
-        router = self.source_router
-        now = dt_util.now()
-        for entity in targets:
-            if entity != targets[0] and router is not None and router.in_grace(entity, now):
-                continue
-            with self._steering_slot(entity):
-                await self._remote_offset_check_target()
-
-    async def _remote_offset_check_target(self) -> None:
-        """One check of the outer loop for the steering thermostat whose state is loaded."""
-        if self._remote_offset_check_running:
-            return
-        if not self._remote_offset_in_play():
-            return  # no remote sensor configured and no offset outstanding. (One still in force is an EXIT to clear.)
-        if _refuse_if_shut_down(self, "remote offset check"):
-            return
-        if self._temp_command_pending:
-            # Another writer's setpoint (the bedtime / wake band) is still in flight: its target is already stamped,
-            # but the thermostat has not got it yet. Deciding now would send a second, competing value in the same
-            # second; the next check decides on what that write landed (Issue #1194 c).
-            return
-        target, mode = self._remote_target_f, self._remote_target_mode
-        if target is None or mode not in ("heat", "cool"):
-            return
-        self._remote_offset_check_running = True
-        try:
-            await self._remote_offset_check_locked(target, mode)
-        finally:
-            self._remote_offset_check_running = False
-
-    async def _remote_offset_check_locked(self, target: float, mode: str) -> None:
-        now = dt_util.now()
-        ctx = self._remote_context()
-        fresh = ctx is not None and ctx.fresh
-        if fresh and ctx is not None:
-            self._note_remote_reading(ctx.value_f)
-        self._sync_remote_context(ctx)
-        gate, gate_reason = self._remote_offset_gate_and_reason()
-        closed_resync = False
-        if gate is not RemoteOffsetGate.CLOSED:
-            self._remote_closed_resync_done = False  # a new CLOSED episode may clear a held offset once again
-        elif gate_reason != "window_open" or self._remote_closed_resync_done:
-            # An owner (occupant, pause, fan, away) holds the thermostat, or this episode's one re-sync is done.
-            if ctx is None:
-                self._forget_remote_offset()  # the context is over too: the owner's band is the successor (#1194 c)
-            else:
-                self._reset_remote_offset(applied_unknown=True)  # inside the context: re-check the live setpoint later
-            return
-        else:
-            # A window open past its debounce with NO owner writing (no pause started: e.g. the sensor went dark after
-            # reading open). Nobody else will take the offset off, so the loop re-sends the PLAIN target once per
-            # CLOSED episode, through the single setpoint path (the gate makes it target + 0), only if the live
-            # setpoint differs (``_remote_live_matches``). It lowers the heat / raises the cool setpoint in the
-            # thermostat's current mode -- never a mode change, so rule 3 (no heat/cool into an open window) holds.
-            self._reset_remote_offset(applied_unknown=True)
-            closed_resync = True
-        if gate is RemoteOffsetGate.FREEZE:
-            # A door/window is open inside its debounce (owner decision D1): hold the offset exactly as it is -- no
-            # step, no reset, no write. If it closes in time nothing happened; if not, the pause (CLOSED) takes over.
-            return
-        live = self.hass.states.get(self._steering_thermostat())
-        if live is None or getattr(live, "state", None) != mode:
-            return  # never switch the thermostat's mode from the outer loop
-        if (
-            ctx is None
-            and self._remote_exit_at is not None
-            and seconds_since(self._remote_exit_at, now=now) < REMOTE_OFFSET_EXIT_GRACE_S
-        ):
-            return  # the context just ended: let the next band's own writer land first (Issue #1194 c)
-        if self._remote_offset_backing_off(now, ctx if fresh else None):
-            return  # the loop's last write failed: no retry storm (see ``_remote_offset_backing_off``)
-        if not closed_resync and fresh and ctx is not None and self._remote_awaiting_context_band(ctx, now):
-            return  # the context's own band has not been written yet: never decide on the previous context's target
-        raised = False
-        desired = 0.0
-        note = "window open, no owner: plain target" if closed_resync else "remote sensor not in use"
-        self._remote_last_reason = "stale" if ctx is not None and not closed_resync else None
-        if closed_resync:
-            self._remote_closed_resync_done = True  # at most one write per CLOSED episode, whatever it returns
-        if fresh and ctx is not None and not closed_resync:
-            swing = self._remote_swing_f(mode)
-            decision = decide_remote_offset(
-                mode=mode,
-                target_f=target,
-                remote_f=ctx.value_f,
-                swing_f=swing,
-                magnitude_f=self._remote_offset_f,
-                step_f=step_f(self._temp_unit),
-                max_magnitude_f=self._remote_offset_cap_for(target, mode),
-                seconds_since_raise=seconds_since(self._remote_raise_at, now=now) if self._remote_raise_at else None,
-                wait_s=startup_wait_s(self._remote_startup_latency_s),
-                equipment_active=self._live_hvac_action(self._steering_thermostat())
-                == ("heating" if mode == "heat" else "cooling"),
-            )
-            desired = decision.magnitude_f
-            self._remote_offset_f = desired  # read by the single setpoint path for the write below
-            self._remote_last_reason = decision.reason
-            raised = decision.action is RemoteOffsetAction.RAISE
-            note = (
-                f"{decision.reason}: remote {self._t(ctx.value_f)} vs target {self._t(target)}"
-                f" swing {self._td(swing, 2 if self._temp_unit == 'celsius' else 1)}"  # #1477: 1.5 F = 0.83 C
-            )
-        applied = self._remote_offset_applied_f
-        if applied is None:
-            # Unknown (a gate closed, or the context changed, while an offset was in force): the thermostat may still
-            # hold an offset CA no longer tracks. Compare the LIVE setpoint with what CA would command now and re-write
-            # once unless it already matches (within half a step), so a stranded offset never outlives the gate.
-            matches = self._remote_live_matches(live, target, mode, desired)
-            if matches is None:
-                if desired <= 1e-6:
-                    return
-            elif matches:
-                self._remote_offset_applied_f = desired
-                return
-        elif abs(desired - applied) <= 1e-6:
-            return  # nothing to change on the thermostat: write only when the step changes
-        result = await self._send_steering_setpoint(
-            target,
-            thermostat=self._steering_thermostat(),
-            mode=mode,
-            reason=_R("reason_remote_offset", delta=self._tdp(desired), note=str(note)),
-        )
-        if result is HvacCommandResult.CAPABILITY_BLOCKED:
-            return  # Issue #1699: the zone cannot use this family now; the selector re-arms the other side
-        if result is HvacCommandResult.EXECUTED:
-            if raised:
-                self._remote_raise_at = now  # the startup-wait clock starts only for a step that was really sent
-                self._remote_raise_pending_feedback = True
-            return
-        # Not executed (failed / rejected / blocked / superseded / unconfirmed): the thermostat holds what it held, so
-        # the offset goes back to the applied value (no silent climb to the cap) and the loop backs off instead of
-        # retrying every minute. The first write after recovery is therefore a single step from what the thermostat
-        # really has.
-        self._remote_offset_f = self._remote_offset_applied_f or 0.0
-        self._remote_write_failed_at = now
-        _LOGGER.warning(
-            "Remote-sensor offset write not executed (%s) -- holding at %s, retry after %ds and a new remote report",
-            result.value,
-            self._td(self._remote_offset_f),
-            SETPOINT_RETRY_DELAY_S,
-        )
-
-    def _remote_live_matches(self, live: Any, target: float, mode: str, desired: float) -> bool | None:
-        """Does the thermostat's LIVE setpoint already hold what the loop would command (within half a step)?
-
-        None when the setpoint is unreadable. The one helper that turns an unknown applied value (after a restart, a
-        gate or a context change) into a known one -- used to clear a stranded offset (#1194 a) and at a context's first
-        decision (#1194 c).
-        """
-        live_sp = read_state_temp_f(live, "temperature", self._temp_unit)
-        if live_sp is None:
-            return None
-        return abs(live_sp - (target + (desired if mode == "heat" else -desired))) < step_f(self._temp_unit) / 2
-
-    def _remote_offset_backing_off(self, now: datetime, ctx: RemoteContext | None) -> bool:
-        """True while the loop waits after one of its own writes was not executed (Issue #1194 a).
-
-        Back-off ends at the LATER of: ``SETPOINT_RETRY_DELAY_S`` (the existing 15-minute setpoint-retry interval) after
-        the failure, and the next remote-sensor report after it. When the remote sensor is no longer in use (stale /
-        context left) there is no report to wait for, so only the interval applies. Any executed setpoint write, from
-        any writer, clears it (``_set_temperature_impl``).
-        """
-        failed = self._remote_write_failed_at
-        if failed is None:
-            return False
-        if self._remote_offset_backing_off_now(now):
-            return True
-        try:
-            reported = ctx.reported_at if ctx is not None else None
-            if isinstance(reported, datetime) and reported <= failed:
-                return True
-        except TypeError:  # naive/aware clock mix (stubs): never block the loop on bookkeeping
-            pass
-        self._remote_write_failed_at = None
-        return False
-
-    def note_remote_offset_actuation(self, direction: str, when: datetime) -> None:
-        """The thermostat was seen heating/cooling (``direction`` "heat"/"cool") at ``when`` -- actuation feedback.
-
-        Feeds the startup wait only: if a raise is awaiting feedback and the equipment started within its wait
-        window, the raise-to-start latency refines the wait for the next raise. The hold itself is the live
-        ``hvac_action`` check in the loop (no raise while running); once the cycle ends a further raise is allowed.
-        """
-        if not self._remote_raise_pending_feedback or self._remote_raise_at is None:
-            return
-        if direction != self._remote_target_mode:
-            return
-        elapsed = seconds_since(self._remote_raise_at, now=when)
-        if elapsed < 0:
-            return
-        self._remote_raise_pending_feedback = False
-        if elapsed > startup_wait_s(self._remote_startup_latency_s):
-            return  # a start this long after the step is not a response to it
-        previous = self._remote_startup_latency_s
-        alpha = REMOTE_OFFSET_LATENCY_EWMA_ALPHA
-        self._remote_startup_latency_s = elapsed if previous is None else (1 - alpha) * previous + alpha * elapsed
-        _LOGGER.info(
-            "Remote-sensor offset: thermostat started %.0fs after the step (latency estimate %.0fs)",
-            elapsed,
-            self._remote_startup_latency_s,
-        )
 
     def _hold_pre_cool_band(self, band: ComfortBand) -> ComfortBand:
         """Issue #1371: the held overnight pre-cool band when it should stay armed, else ``band`` unchanged.
@@ -8382,7 +6096,7 @@ class AutomationEngine:
                 # Issue #1080: handle_occupancy_away/vacation arm the TOU-expanded band, so the
                 # read-only readers (status, incidents, override matching) must resolve it too.
                 tou_expansion_f=self._active_tou_av_window().expansion_f,
-                stopped_early=self.stop_early_active(dt_util.now()) is True,
+                stopped_early=self.radiator.stop_early_active(dt_util.now()) is True,
                 # Issue #1985: the edges held at the safety limits
                 safety_hold=self.safety_hold_now(include_linked=False) if own else _engine_safety_hold(self),
                 tou_peak=self._active_tou_peak(),  # Issue #1984: a restore goes to the period's band
@@ -8559,7 +6273,7 @@ class AutomationEngine:
         _resolved_mode = (
             c.hvac_mode
             if _band is None  # exactly when target_override is not None (``_band`` is set above otherwise)
-            else self._resolve_comfort_family_via_fsm(
+            else self.heat_or_cool.resolve_comfort_family_via_fsm(
                 self._band_day_mode(_band),
                 floor=_resolved_floor,
                 ceiling=_resolved_ceiling,
@@ -8581,12 +6295,12 @@ class AutomationEngine:
             )
             # Issue #827: kept here (unlike the now-redundant equivalent in
             # _apply_comfort_band()) because the target_override bypass above skips
-            # _resolve_comfort_family_via_fsm() entirely — this is the ONLY place
-            # that arms self._comfort_mode_family for that bypass path (e.g. TOU
+            # resolve_comfort_family_via_fsm() entirely — this is the ONLY place
+            # that arms the comfort family for that bypass path (e.g. TOU
             # pre-conditioning). only_if_changed=True so a shared choke point called
             # every cycle doesn't continuously push the (informational-only, post-
             # #827) dwell-clock timestamp forward on mere reassertion.
-            self._arm_comfort_family("heating", dt_util.now(), only_if_changed=True)
+            self.heat_or_cool.arm_comfort_family("heating", dt_util.now(), only_if_changed=True)
             self._last_mode_write = self._mode_write_record(_write_result, "heat", floor_target)
             return _write_result
         elif _resolved_mode == "cool":
@@ -8598,7 +6312,7 @@ class AutomationEngine:
             _write_result = await self._set_temperature(
                 ceiling_target, reason=reason, mode="cool", skip_setpoint_sanity_check=skip_setpoint_sanity_check
             )
-            self._arm_comfort_family("cooling", dt_util.now(), only_if_changed=True)
+            self.heat_or_cool.arm_comfort_family("cooling", dt_util.now(), only_if_changed=True)
             self._last_mode_write = self._mode_write_record(_write_result, "cool", ceiling_target)
             return _write_result
         else:
@@ -8700,7 +6414,7 @@ class AutomationEngine:
                 skip_setpoint_sanity_check=True,
             )
         # None = redirected to the Away/Vacation setback (no bank was written), which records nothing.
-        self._note_deliberate_command(classification.hvac_mode, "tou", result=_tou_result)
+        self.heat_or_cool.note_deliberate_command(classification.hvac_mode, "tou", result=_tou_result)
         # Issue #1395: the bank write schedules a 5-minute follow-up, which re-runs the whole cycle and so re-writes the
         # same bank target (and schedules the next follow-up): a write every 5 minutes for the whole bank. The 30-minute
         # cycle re-asserts and the 5-minute bank check re-banks from the thermostat's state, so cancel it (same rule as
@@ -8811,7 +6525,7 @@ class AutomationEngine:
                 mode=mode,
                 skip_setpoint_sanity_check=True,
             )
-        self._note_deliberate_command(mode, "tou", result=_tou_av_result)
+        self.heat_or_cool.note_deliberate_command(mode, "tou", result=_tou_av_result)
         self._cancel_classification_revisit()  # Issue #1395: see apply_tou_precondition()
 
         _tou_av_outcome = hvac_outcome_label(_tou_av_result)
@@ -10093,7 +7807,7 @@ class AutomationEngine:
                     # nat-vent never actually stopped, flip-flopping right at the ceiling
                     # it was supposed to protect.
                     self._nat_vent_outdoor_exit_time = dt_util.now()
-                    self._arm_comfort_family("cooling", dt_util.now())  # Issue #821 Design §4
+                    self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())  # Issue #821 Design §4
                     _away_ceiling_result = await self.fan_owner.deactivate(reason=_R("reason_nv_away_ceiling"))
                     # Issue #931: flags clear only once the result above is known — see
                     # _end_nat_vent_session().
@@ -10501,7 +8215,7 @@ class AutomationEngine:
                     # arms the same reactivation lockout every other exit reason already
                     # arms, since this branch bypasses _exit_nat_vent()'s choke point too.
                     self._nat_vent_outdoor_exit_time = dt_util.now()
-                    self._arm_comfort_family("cooling", dt_util.now())  # Issue #821 Design §4
+                    self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())  # Issue #821 Design §4
                     _away_result = await self.fan_owner.deactivate(reason=_R("reason_nv_away_ceiling_temp_check"))
                     # Issue #931: flags clear only once the result above is known — see
                     # _end_nat_vent_session() (this site already captured the result for
@@ -11066,137 +8780,6 @@ class AutomationEngine:
             set_outdoor_exit_time=True,
             event_type=_event_type,
             event_payload=_event_payload,
-        )
-
-    async def comfort_family_temperature_check(
-        self, current_temp: float, *, predicted_indoor: list[dict] | None
-    ) -> None:
-        """Reactive comfort-edge re-evaluation on every thermostat temperature tick
-        (Issue #858; gate redesigned by Issue #1066, Design D nearest-edge arming).
-
-        Before #1066 this only woke up when indoor was OUTSIDE the band, and the
-        decision then waited out breach + deadband + recency + sustain clocks while the
-        thermostat sat in the wrong mode. Now the gate asks the selector itself: build
-        the same preview ``_resolve_comfort_family_via_fsm()`` would use (cached band,
-        this tick's reading as indoor, the thermostat's real current family) and
-        re-evaluate only when it WOULD switch the family. A reading that crosses a
-        margin edge (e.g. 72 while heat is armed on a 68-74 band, margin 2) therefore
-        triggers immediately, while a reading the selector agrees with, or one still
-        inside the dwell lock-out, does nothing.
-
-        Deliberately reuses ``apply_classification()`` in full -- the single authority --
-        so the safety-critical guards are inherited with no duplication: the door/window
-        pause choke-point in ``_apply_comfort_band()`` (Issue #629) and the occupancy-aware
-        away/vacation redirect (Issue #85).
-
-        Issue #867: applicability is decided by ``self._last_comfort_band`` (has a band been
-        armed this cycle?), never by ``classification.hvac_mode``, which is the classifier's
-        native recommendation label ("off" for warm and mild days that still arm a real band).
-
-        Args:
-            current_temp: Current indoor temperature in F.
-            predicted_indoor: Caller-sourced (the zone's ``predictions.last_predicted_indoor``),
-                passed straight through to ``apply_classification()``.
-        """
-        classification = self._current_classification
-        if classification is None:
-            return
-        if self._manual_change_protected():
-            self._release_comfort_hold(dt_util.now())
-            return
-        if self._natural_vent_active or self.fan_owner.owns_hvac():
-            # Nat-vent/WHF owns HVAC -- the selector itself also defers (NOT_APPLICABLE).
-            self._release_comfort_hold(dt_util.now())
-            return
-        if self._tou_precondition_active(dt_util.now()):
-            self._release_comfort_hold(dt_util.now())
-            # Issue #1066 (F1): a TOU precondition owns the thermostat -- the selector defers
-            # (NOT_APPLICABLE) and a full re-classification here would undo the bank.
-            _LOGGER.debug("Comfort family reactive tick: skipped -- TOU precondition owns HVAC")
-            return
-        band = self._last_comfort_band
-        if band is None:
-            return
-
-        _day_mode = {"ceiling": "cool", "floor": "heat"}.get(band.active, band.active)
-        would_switch, preview = self._comfort_family_would_switch(
-            _day_mode,
-            floor=band.floor,
-            ceiling=band.ceiling,
-            now=dt_util.now(),
-            day_type=classification.day_type,
-            indoor=current_temp,
-        )
-        _held = preview.decision.held
-        if _held or (
-            not would_switch
-            and (
-                getattr(self, "_last_comfort_hold", None) is not None
-                or getattr(self, "_comfort_hold_episode", None) is not None
-            )
-        ):
-            # Issue #1073 (reviewer M-B): a hold that BEGINS or ENDS on a reactive tick must be recorded now (INFO
-            # line, event, Debug row, episode), not at the next 30-minute pass. ``_note_comfort_hold`` dedups by
-            # (candidate, current) signature, so repeated readings add no log spam; it writes no service call.
-            _now_note = dt_util.now()
-            _fsm_inputs, _ = self._comfort_family_inputs(
-                _day_mode,
-                floor=band.floor,
-                ceiling=band.ceiling,
-                now=_now_note,
-                day_type=classification.day_type,
-                indoor=current_temp,
-            )
-            self._note_comfort_hold(preview, _fsm_inputs, band.floor, band.ceiling, _now_note)
-        if not would_switch:
-            return
-        if self._paused_by_door and not preview.decision.breach:
-            # Door/window pause owns the thermostat (HVAC held off): a margin-zone preference has
-            # no edge to arm, and apply_classification() would only re-force "off" and re-emit the
-            # paused event. A genuine breach still goes through (the pre-#1066 behavior).
-            _LOGGER.debug(
-                "Comfort family reactive tick: skipped -- paused by door/window, no breach (wants=%s indoor=%.1f)",
-                preview.decision.target_family,
-                current_temp,
-            )
-            return
-        _now_rt = dt_util.now()
-        _attempt = getattr(self, "_last_selector_write_attempt", None)
-        _wanted = preview.decision.target_family
-        if _attempt is not None and _attempt[0] == _wanted:
-            try:
-                _since_attempt = seconds_since(_attempt[1], now=_now_rt)
-            except TypeError:
-                _since_attempt = COMFORT_REACTIVE_RETRY_S  # naive vs aware: do not suppress
-            if 0 <= _since_attempt < COMFORT_REACTIVE_RETRY_S:
-                # Issue #1066 (F2a): the thermostat has not followed the last write for this same
-                # family (ignored command, observe-only, slow cloud API). Re-running a full
-                # classification on every reading only spams service calls; the regular cycle and
-                # a different wanted family (e.g. a breach on the opposite side) are not limited.
-                _LOGGER.debug(
-                    "Comfort family reactive tick: rate-limited -- wants=%s already attempted %.0fs ago (limit %.0fs)",
-                    _wanted,
-                    _since_attempt,
-                    COMFORT_REACTIVE_RETRY_S,
-                )
-                return
-
-        _LOGGER.debug(
-            "Comfort family reactive tick: zone=%s indoor=%.1f floor=%.1f ceiling=%.1f armed=%s wants=%s --"
-            " selector disagrees with armed family -- re-evaluating now",
-            self.climate_entity,
-            current_temp,
-            band.floor,
-            band.ceiling,
-            preview.from_state.value if preview.from_state is not None else None,
-            preview.decision.target_family,
-        )
-        await self.apply_classification(
-            classification,
-            predicted_indoor=predicted_indoor,
-            indoor_temp=current_temp,
-            nat_vent_cutoff=self._nat_vent_cutoff,
-            nat_vent_cutoff_already_reached=self._nat_vent_cutoff_already_reached,
         )
 
     def _nat_vent_lockout_status(self, now: datetime) -> tuple[float, float] | None:
@@ -12157,7 +9740,7 @@ class AutomationEngine:
                 # Issue #821: same fresh-session reset as the other activation site.
                 self._nat_vent_exit_candidate_reason = None
                 self._nat_vent_exit_candidate_since = None
-                self._arm_comfort_family("cooling", dt_util.now())
+                self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())
 
                 from .door_window_fsm import DoorWindowFsmEventKind
 
@@ -12371,119 +9954,6 @@ class AutomationEngine:
             if end_nat_vent_session:
                 self._end_nat_vent_session(result)
 
-    def stop_early_active(self, now: datetime) -> bool:
-        """True from the moment the heating setpoint was lowered ahead of bedtime until that bedtime (Issue #1775,
-        phase 4b). While true, the sleep band is the band in force (``apply_classification`` and every reader)."""
-        until = getattr(self, "_stop_early_until", None)  # getattr: tests build engines via __new__
-        return until is not None and now < until
-
-    def reconcile_stop_early(self, now: datetime, *, source_changed: bool = False) -> str | None:
-        """After the bedtime or the heat source changed: None (no early turn-down), "restarted" or "kept" (#890, #1546).
-
-        An early turn-down is armed until the bedtime it was started for. When the next bedtime is now LATER than that
-        (compared as moments, so 23:30 -> 00:30 counts, #1376), the sleep band would end before the real bedtime and the
-        heat would run: the turn-down is forgotten and the next 5-minute check decides again. A bedtime that moved
-        earlier leaves it in place (the sleep window starts at the new bedtime anyway).
-
-        ``source_changed`` (Issue #1546, part 2: the Heat source selector changed): the turn-down was started on the old
-        source's after-heat. It stays only while the source now planned from still carries the room to that bedtime
-        (``_stop_early_still_carries``); a forced-air source, or one whose after-heat is shorter than the time left,
-        ends it, so the day band holds the room until bedtime again.
-        """
-        if not self.stop_early_active(now):
-            return None
-        new_bed = self._next_bedtime(now)
-        until = self._stop_early_until
-        if new_bed is not None and until is not None and new_bed > until:
-            self._stop_early_until = None
-            return "restarted"
-        if source_changed and not self._stop_early_still_carries(now):
-            self._stop_early_until = None
-            return "restarted"
-        return "kept"
-
-    def _stop_early_still_carries(self, now: datetime) -> bool:
-        """True when the house model planned from now (``_control_stepper``) says the heat still stored carries the
-        room to the bedtime the early turn-down was started for, judged as ``maybe_stop_heating_early`` judges a start
-        (``emitter_stop_early_minutes`` against the day band's floor, from the room now). Never raises."""
-        try:
-            until = self._stop_early_until
-            stepper = self._early_stop_stepper()
-            c = self._current_classification
-            indoor = self._get_indoor_temp_f()
-            if until is None or c is None or indoor is None or stepper is None:
-                return False
-            day_band = select_comfort_band(
-                c,
-                self.config,
-                occupancy_mode=self._occupancy_mode,
-                in_sleep_window=False,
-                aggressive_savings=bool(self.config.get("aggressive_savings", False)),
-            )
-            minutes_left = (until - now).total_seconds() / 60.0
-            early = self._early_stop_minutes(
-                stepper,
-                indoor=indoor,
-                comfort_floor=day_band.floor,
-                outdoor_at=lambda _t: self._last_outdoor_temp,
-                now=now,
-                minutes_to_drop=minutes_left,
-            )
-            return early > 0.0 and minutes_left <= early
-        except Exception:  # noqa: BLE001 - unknown: the day band holds the room (never colder than planned)
-            return False
-
-    def _early_stop_stepper(self) -> Any:
-        """The house model the bedtime early stop reads, or None (no early stop): the primary engine's stepper when it
-        carries the emitter fields (the radiator / underfloor model as primary, Issue #1775 phase 4b), else, with
-        Radiant overshoot control on (Issue #1956, any engine), the radiator / underfloor model's own stepper."""
-        stepper = self._control_stepper()
-        if stepper is not None and getattr(stepper, "step_heat", None) is not None:
-            return stepper
-        hooks = self._alpha_hooks()
-        if hooks is None or not self.emitter_alpha_enabled():
-            return None
-        try:
-            alt = hooks.stepper()
-        except Exception:  # noqa: BLE001 - no model: no early stop
-            return None
-        return alt if alt is not None and getattr(alt, "step_heat", None) is not None else None
-
-    def _early_stop_fraction(self) -> float:
-        """The share of the expected coast the bedtime early stop uses (0.75; the coordinator's learned value)."""
-        hooks = self._alpha_hooks()
-        if hooks is None:
-            return el.DEFAULT_EARLY_STOP_FRACTION
-        try:
-            return el.clamp_fraction(hooks.fraction())
-        except Exception:  # noqa: BLE001 - the default share
-            return el.DEFAULT_EARLY_STOP_FRACTION
-
-    def _early_stop_minutes(
-        self,
-        stepper: Any,
-        *,
-        indoor: float,
-        comfort_floor: float,
-        outdoor_at: Callable[[datetime], float | None],
-        now: datetime,
-        minutes_to_drop: float,
-    ) -> float:
-        """``emitter_stop_early_minutes`` with the zone's numbers (Issue #1956): 0.75 of the coast, at most 90 min
-        (radiators) / 60 min (underfloor), the room never more than min(learned swing, 1 F) under the floor."""
-        swing = self._control_model().get("swing_heat_f")
-        return emitter_stop_early_minutes(
-            stepper,
-            indoor=indoor,
-            comfort_floor=comfort_floor,
-            tolerance_f=el.early_stop_tolerance_f(swing, THERMAL_SWING_DEFAULT_F),
-            outdoor_at=outdoor_at,
-            now=now,
-            minutes_to_drop=minutes_to_drop,
-            max_early=el.early_stop_cap_minutes(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)),
-            fraction=self._early_stop_fraction(),
-        )
-
     def _next_bedtime(self, now: datetime) -> datetime | None:
         """The next ``sleep_time`` after ``now`` (local), or None when it is unset or malformed."""
         if sleep_plan(self.config) is not None:  # Issue #2008
@@ -12497,108 +9967,6 @@ class AutomationEngine:
         except ValueError, IndexError, TypeError:
             return None
         return bed if bed > now else bed + timedelta(days=1)
-
-    async def maybe_stop_heating_early(
-        self, now: datetime, outdoor_at: Callable[[datetime], float | None] | None = None
-    ) -> bool:
-        """Lower the heating setpoint a little before bedtime when the radiators / floor will carry the room (Issue
-        #1775, phase 4b). Returns True when the sleep band was armed early.
-
-        Occupant view: on a radiator or underfloor home using the Radiator / underfloor model, the boiler stopping at
-        bedtime leaves the room warming for half an hour or more. So the setback starts that many minutes before the
-        scheduled bedtime and the room is as warm at bedtime as it would have been, with less heat spent. Called from
-        the coordinator's existing 5-minute check, and the bedtime handler itself is untouched: this only brings the
-        same sleep band forward.
-
-        Only on a heating day, awake, with the day band holding its floor and the sleep band lower (a real setback),
-        no gate deferring (occupancy, override, door pause, nat-vent / fan, a time-of-use bank), and the primary
-        engine's stepper carrying the emitter fields; ``thermal_lead_time.emitter_stop_early_minutes`` bounds the lead
-        (at most 90 minutes) and refuses it when the room would fall under the comfort floor before bedtime. Forced
-        air, v4 and v3 have no emitter fields, so the answer is always "no" there."""
-        c = self._current_classification
-        if c is None or c.hvac_mode != "heat" or self.stop_early_active(now) or _in_sleep_window(now, self.config):
-            return False
-        bed = self._next_bedtime(now)
-        if bed is None:
-            return False
-        minutes_to_drop = (bed - now).total_seconds() / 60.0
-        if minutes_to_drop > el.early_stop_cap_minutes(self.config.get(CONF_HEATING_SYSTEM, DEFAULT_HEATING_SYSTEM)):
-            return False
-        stepper = self._early_stop_stepper()
-        if stepper is None:
-            return False
-        if self._tou_precondition_active(now):
-            return False
-        # An occupant's change that is not confirmed yet is theirs to keep (#1119, as bedtime / wake-up / pre-cool and
-        # apply_classification): writing the sleep setpoint now would be read by the confirm timer as the automation
-        # value and drop the change. A dashboard Resume restore in flight is the one writer too (#1312).
-        if self._scheduled_routine_waits_for_pending_override("bedtime setback (early)"):
-            return False
-        if self.resume_restore_pending:
-            return False
-        await self._sync_paused_by_door_with_live_sensors()  # #620, as the other scheduled routines
-        gate = decide_scheduled_band_gate(
-            occupancy_mode=self._occupancy_mode,
-            manual_override_active=self._manual_override_active,
-            paused_by_door=self._paused_by_door,
-            natural_vent_active=self._natural_vent_active,
-            whf_owns_hvac=self.fan_owner.owns_hvac(),
-        )
-        if gate != ScheduledBandGate.PROCEED:
-            return False
-        aggressive = bool(self.config.get("aggressive_savings", False))
-        day_band = select_comfort_band(
-            c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=False, aggressive_savings=aggressive
-        )
-        sleep_band = select_comfort_band(
-            c, self.config, occupancy_mode=self._occupancy_mode, in_sleep_window=True, aggressive_savings=aggressive
-        )
-        if day_band.active != "floor" or not sleep_band.floor < day_band.floor:
-            return False
-        indoor = self._get_indoor_temp_f()
-        if indoor is None:
-            return False
-        early = self._early_stop_minutes(
-            stepper,
-            indoor=indoor,
-            comfort_floor=day_band.floor,
-            outdoor_at=outdoor_at if outdoor_at is not None else (lambda _t: self._last_outdoor_temp),
-            now=now,
-            minutes_to_drop=minutes_to_drop,
-        )
-        if early <= 0.0 or minutes_to_drop > early:
-            return False
-        _LOGGER.info(
-            "Bedtime setback starting early: radiator / underfloor model, the room keeps warming about %.0f min after "
-            "the heating stops; bedtime in %.0f min, indoor %.1f F, sleep floor %.1f F",
-            early,
-            minutes_to_drop,
-            indoor,
-            sleep_band.floor,
-        )
-        self._stop_early_until = bed
-        if self.dry_run is not True:  # Issue #1956: the run records keep this coast as CA's stop, with its prediction
-            self._record_ca_stop(
-                now,
-                "ca_early_stop",
-                drop_at=bed,
-                predicted_at_drop_f=emitter_room_at_drop(
-                    stepper,
-                    indoor=indoor,
-                    outdoor_at=outdoor_at if outdoor_at is not None else (lambda _t: self._last_outdoor_temp),
-                    now=now,
-                    minutes_to_drop=minutes_to_drop,
-                ),
-            )
-        await self._apply_comfort_band(
-            sleep_band,
-            reason=_R(
-                "reason_bedtime_sleep_band",
-                floor=self._band_num(sleep_band.floor),
-                ceiling=self._band_num(sleep_band.ceiling),
-            ),
-        )
-        return True
 
     async def handle_bedtime(self) -> None:
         """Apply bedtime setback."""
@@ -12711,7 +10079,7 @@ class AutomationEngine:
         # override() runs. clear_manual_override() unconditionally calls
         # fan_owner.clear_fan_override(), which resets fan_owner.override_active to False as a side
         # effect — reading fan_owner.override_active AFTER that call always sees it
-        # already cleared, silently defeating the "not self._fan_override_active" guard
+        # already cleared, silently defeating the "not fan_owner.override_active" guard
         # below (this was true of handle_bedtime()'s guard even before this fix; it was
         # never actually exercised because it read a flag clear_manual_override() had
         # just zeroed). Same capture-before-clear pattern already used at :3648 for
@@ -13397,7 +10765,7 @@ class AutomationEngine:
         # new one) and arm the family-switch lockout's dwell clock.
         self._nat_vent_exit_candidate_reason = None
         self._nat_vent_exit_candidate_since = None
-        self._arm_comfort_family("cooling", dt_util.now())
+        self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())
 
     def forget_nat_vent_session(self) -> None:
         """The fan is off, whoever stopped it: no natural ventilation session either."""
@@ -13603,7 +10971,7 @@ class AutomationEngine:
         # family-switch lockout's dwell clock for every call site that routes through
         # here (11 of the raw sites; the 3 bypass branches that call
         # fan_owner.deactivate()/_natural_vent_active=False directly arm it themselves).
-        self._arm_comfort_family("cooling", dt_util.now())
+        self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())
         if set_outdoor_exit_time:
             self._nat_vent_outdoor_exit_time = dt_util.now()
         sensor_open = self._any_monitored_sensor_settled_open()
@@ -14760,7 +12128,7 @@ class AutomationEngine:
             forecast_high_24h=facts.forecast_high_24h,
             forecast_24h_full=facts.forecast_24h_full,
             day_high_max=facts.day_high_max,
-            heating_minutes_recent=self.heating_minutes_in_window(now),
+            heating_minutes_recent=self.radiator.heating_minutes_in_window(now),
             occupant_heat_recent=self._occupant_heat_recent(now),
             vent_rate_per_h=rate.per_h,
             vent_rate_source=rate.source,
@@ -15366,7 +12734,7 @@ class AutomationEngine:
         ``_resolve_whf_hvac_suppression()``'s before/after diff) is deliberately NOT
         read here for the same reason: tests across `test_fan_control.py`,
         `test_whole_house_fan_hvac_suppression.py`, etc. set
-        ``engine._pre_fan_hvac_mode`` directly, bypassing the dispatcher — routing
+        ``fan_owner.pre_fan_hvac_mode`` directly, bypassing the dispatcher — routing
         this input through the mirror would reproduce the exact regression #717's
         own FSM-builder wiring hit and reverted. The dispatcher's value here is the
         emit/audit-trail wiring at every genuine transition, proven by
@@ -15659,8 +13027,8 @@ class AutomationEngine:
                 raw_setpoint = state.attributes.get("temperature") if state else None
                 if raw_setpoint is not None:
                     unit = self._temp_unit
-                    current_setpoint_f = self._remote_adopt_setpoint(
-                        self._overcool_adopt_setpoint(
+                    current_setpoint_f = self.steering.remote_adopt_setpoint(
+                        self.steering.overcool_adopt_setpoint(
                             to_fahrenheit(float(raw_setpoint), unit), decision_target_f, decision_mode
                         ),
                         decision_target_f,
@@ -16121,164 +13489,10 @@ class AutomationEngine:
             return self._confirm_nat_vent_exit_candidate(reason, now, exempt=True)
         return self._confirm_nat_vent_exit_candidate(reason, now)
 
-    def _arm_comfort_family(self, family: str, now: datetime, *, only_if_changed: bool = False) -> None:
-        """Issue #821 (Design §4), narrowed by Issue #827: record that ``family``
-        ("heating" or "cooling") is the currently-active HVAC family.
-
-        As of Issue #827, the min-dwell anti-flap lockout that used to read
-        ``_comfort_mode_family_entry_time``/``_comfort_mode_family_changed_this_tick``
-        (``_family_switch_locked_out()``) has moved INTO the comfort-family FSM's own
-        ``transition()`` — see ``_resolve_comfort_family_via_fsm()``. Nothing reads
-        those two bookkeeping fields for a lockout decision anymore. This method is
-        now purely a **compatibility writer**: it keeps ``self._comfort_mode_family``
-        (and the two legacy timing fields, for any code/tests that still read them)
-        in sync for two kinds of caller:
-          1. The FSM wiring itself (``_resolve_comfort_family_via_fsm()``), on every
-             non-locked-out transition — so ``tools/sim_harness/outcomes.py``'s
-             ``"comfort_family"`` assertion type keeps reading a live, correct value
-             with zero changes to that harness (Design §2 preserved contract).
-          2. The 7 out-of-scope callers (nat-vent/WHF activation, ``_exit_nat_vent()``
-             and its bypass branches, the away-ceiling exit branches) — independently
-             migrated, working parts of the completed strangler-fig epic; untouched
-             by this issue.
-
-        ``only_if_changed=True``: skip the ``_comfort_mode_family_entry_time`` reset
-        when ``family`` already matches the recorded family and an entry time is
-        already set — avoids continuously bumping the (now informational-only) entry
-        timestamp on every reassertion cycle. Kept for behavioral continuity with the
-        pre-#827 call sites that used it (``_apply_comfort_band()``,
-        ``_set_temperature_for_mode()``, both now reached via the FSM wiring).
-
-        Sets the same-tick guard only when the family label genuinely changes (a real
-        switch) — see the ``_comfort_mode_family_changed_this_tick`` field's own
-        ``__init__`` comment for the full scope note on what "same-tick" means here.
-        """
-        # getattr-defensive: some unit tests build a partial AutomationEngine via
-        # object.__new__() (bypassing __init__) to exercise a single method in
-        # isolation — a long-established pattern in this codebase (see CLAUDE.md's
-        # "Coordinator methods" testing note). This mirrors coordinator.py's own
-        # tolerant getattr reads, for the same reason.
-        _prior_family = getattr(self, "_comfort_mode_family", None)
-        _prior_entry = getattr(self, "_comfort_mode_family_entry_time", None)
-        if only_if_changed and _prior_family == family and _prior_entry is not None:
-            return
-        if _prior_family is not None and _prior_family != family:
-            self._comfort_mode_family_changed_this_tick = True
-        self._comfort_mode_family = family
-        self._comfort_mode_family_entry_time = now
-
-    # Issue #827: day_type -> (CONF_* key, default, clamp-min, clamp-max) for the
-    # comfort-family FSM's against-grain deadband. "Mild" also covers an
-    # "off"-classified day (day_type is never literally "off" — see const.py's
-    # comment on DAY_TYPE_* — an off day still carries a mild/other day_type), per
-    # Design §1's table: "An off-classified day now gets real defense (was zero
-    # before) at a conservative tier rather than none."
-    _COMFORT_DEADBAND_CONF_BY_DAY_TYPE: dict[str, tuple[str, float, float, float]] = {
-        DAY_TYPE_HOT: (
-            CONF_COMFORT_DEADBAND_HOT_F,
-            DEFAULT_COMFORT_DEADBAND_HOT_F,
-            COMFORT_DEADBAND_HOT_MIN_F,
-            COMFORT_DEADBAND_HOT_MAX_F,
-        ),
-        DAY_TYPE_WARM: (
-            CONF_COMFORT_DEADBAND_WARM_F,
-            DEFAULT_COMFORT_DEADBAND_WARM_F,
-            COMFORT_DEADBAND_WARM_MIN_F,
-            COMFORT_DEADBAND_WARM_MAX_F,
-        ),
-        DAY_TYPE_MILD: (
-            CONF_COMFORT_DEADBAND_MILD_F,
-            DEFAULT_COMFORT_DEADBAND_MILD_F,
-            COMFORT_DEADBAND_MILD_MIN_F,
-            COMFORT_DEADBAND_MILD_MAX_F,
-        ),
-        DAY_TYPE_COOL: (
-            CONF_COMFORT_DEADBAND_COOL_F,
-            DEFAULT_COMFORT_DEADBAND_COOL_F,
-            COMFORT_DEADBAND_COOL_MIN_F,
-            COMFORT_DEADBAND_COOL_MAX_F,
-        ),
-        DAY_TYPE_COLD: (
-            CONF_COMFORT_DEADBAND_COLD_F,
-            DEFAULT_COMFORT_DEADBAND_COLD_F,
-            COMFORT_DEADBAND_COLD_MIN_F,
-            COMFORT_DEADBAND_COLD_MAX_F,
-        ),
-    }
-
-    def _comfort_deadband_for_day_type(self, day_type: str | None) -> float:
-        """Resolve the configured (and clamped) settling tolerance for ``day_type``
-        (Issue #1073; the ``comfort_deadband_{hot,warm,mild,cool,cold}_f`` settings).
-
-        Meaning: how far past a comfort edge the house may go, right after the opposite
-        mode ran, before the opposite mode is switched on; the day's natural side is never
-        delayed (the guard, not this helper, applies that exemption). Defaults to the
-        mild/off tier when ``day_type`` is unknown (no classification yet). Also read by
-        the comfort-stall detector (``comfort_stall_decision.stall_margins``) as the extra
-        distance past the edge before an against-grain stall is declared.
-        It is NOT the arming margin: that is the fixed ``COMFORT_MIN_ARMING_MARGIN_F``."""
-        # No day type (no classification yet) falls back to the mild tier, as does an unknown one.
-        conf_key, default, lo, hi = self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE.get(
-            day_type if day_type is not None else DAY_TYPE_MILD, self._COMFORT_DEADBAND_CONF_BY_DAY_TYPE[DAY_TYPE_MILD]
-        )
-        raw = float(self.config.get(conf_key, default))
-        return max(lo, min(hi, raw))
-
-    @staticmethod
-    def _minutes_since_iso(ts_iso: str | None, *, now: datetime) -> float | None:
-        """Issue #843: minutes elapsed since an ISO-formatted timestamp, or
-        ``None`` if never recorded / unparseable. Shared conversion for the
-        comfort-family FSM's recency-gated deadband — mirrors the tz-normalization
-        already used by ``fan_owner.hvac_fan_restriction_block_reason()``'s local
-        ``_recent()`` closure (Issue #835)."""
-        if not ts_iso:
-            return None
-        try:
-            ts = datetime.fromisoformat(ts_iso)
-        except ValueError, TypeError:
-            return None
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=UTC)
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
-        return (now - ts).total_seconds() / 60.0
-
-    def _minutes_since_heating_ended(self, *, now: datetime) -> float | None:
-        """Issue #843: minutes since HVAC-heat activity was last seen active.
-        No fan/nat-vent equivalent counts toward heating — asymmetric by
-        design (see comfort_family_decision.py's field docs). Issue #1073 (S4): thin
-        delegate to the one "last ran" reader, ``minutes_since_equipment_ran()``."""
-        return self.minutes_since_equipment_ran("heat", now)
-
-    @staticmethod
-    def _direction_key(direction: str) -> str | None:
-        """Normalise "heat"/"heating" -> "heat" and "cool"/"cooling" -> "cool"; else None."""
-        return {"heat": "heat", "heating": "heat", "cool": "cool", "cooling": "cool"}.get(str(direction).lower())
-
-    def minutes_since_equipment_ran(self, direction: str, now: datetime) -> float | None:
-        """Issue #1073 (S4): the ONE "last ran" reader -- minutes since the heating/cooling
-        equipment was last seen active (``hvac_action``), or None if never / unknown.
-
-        Source: the engine's persisted ``_last_hvac_heating_active`` / ``_last_hvac_cooling_active``
-        ISO stamps, fed at event grain by the coordinator's thermostat listener
-        (``day_record.note_equipment_activity``) and at cycle grain by ``_async_update_data``; they survive
-        a restart through ``get_serializable_state()``/``restore_state()``. Used by the ODE
-        ceiling guard's recency gate and available to the settling guard.
-        """
-        key = self._direction_key(direction)
-        if key is None:
-            return None
-        # A side that is running RIGHT NOW has "just run": the stamp alone only moves on hvac_action
-        # events/cycles, so read the live action too (0.0 min ago).
-        if self._live_hvac_action() == ("heating" if key == "heat" else "cooling"):
-            return 0.0
-        attr = "_last_hvac_heating_active" if key == "heat" else "_last_hvac_cooling_active"
-        return self._minutes_since_iso(getattr(self, attr, None), now=now)
-
     def _live_hvac_action(self, entity_id: str | None = None) -> str | None:
         """A thermostat's reported ``hvac_action`` ("heating"/"cooling"/...) or None if unreadable.
 
-        ``entity_id`` names one thermostat (the steering loop passes ``_steering_thermostat()``). Without it: the
+        ``entity_id`` names one thermostat (the steering loop passes ``steering_thermostat()``). Without it: the
         zone's thermostat, or with a second thermostat what any source does (``zone_hvac_action``, Issue #1546).
         """
         if entity_id is None and self.source_router is not None:
@@ -16290,79 +13504,6 @@ class AutomationEngine:
         except Exception:  # noqa: BLE001 - a read helper must never break the selector
             return None
         return action.lower() if isinstance(action, str) else None
-
-    def _last_mode_change_time(
-        self, direction: str | None = None, reasons: frozenset[str] | None = None
-    ) -> datetime | None:
-        """Timestamp of the newest mode-change ring-buffer entry (optionally only those TO a
-        family), or None. The one mode-change clock (Issue #1073, S3); survives restart."""
-        key = self._direction_key(direction) if direction is not None else None
-        if direction is not None and key is None:
-            return None
-        newest: datetime | None = None
-        for entry in getattr(self, "_comfort_mode_changes", ()):
-            if key is not None and entry.get("to_mode") != key:
-                continue
-            if reasons is not None and entry.get("reason") not in reasons:
-                continue
-            try:
-                ts = datetime.fromisoformat(entry["ts"])
-            except KeyError, ValueError, TypeError:
-                continue
-            if ts.tzinfo is None:
-                ts = ts.replace(tzinfo=UTC)
-            if newest is None or ts > newest:
-                newest = ts
-        return newest
-
-    def minutes_since_mode_set(
-        self, direction: str, now: datetime, reasons: frozenset[str] | None = None
-    ) -> float | None:
-        """Issue #1073 (S4): minutes since the thermostat was last changed TO ``direction``
-        ("heat"/"cool"; "heating"/"cooling" accepted) by ANY writer incl. the user, read from the
-        mode-change ring buffer. None if never. Lets the settling guard treat "commanded or
-        user-set recently" as "ran"."""
-        ts = self._last_mode_change_time(direction, reasons)
-        if ts is None:
-            return None
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
-        return (now - ts).total_seconds() / 60.0
-
-    def _current_thermostat_family(self, now: datetime) -> ComfortFamilyState | None:
-        """Issue #1066: the comfort family the thermostat is actually in right now.
-
-        A mode CA commanded less than ``COMFORT_RECENT_COMMAND_WINDOW_S`` ago wins over the live
-        state (the thermostat entity lags the command); otherwise the live ``climate`` state is the memory.
-        ``heat``/``cool`` map to a family; ``off``/``heat_cool``/``auto``/unavailable/None
-        are "unknown" (None) and the selector falls back to the day's default family.
-        """
-        mode: str | None = None
-        if getattr(self, "dry_run", False):
-            # Observe-only: nothing is ever written, so neither the commanded mode nor the live
-            # state moves. The last RESOLVED family stands in for "what the thermostat would be
-            # in", otherwise the selector re-"switches" on every reading (Issue #1066 F2c).
-            _resolved = getattr(self, "_last_resolved_family", None)
-            if _resolved == "heating":
-                return ComfortFamilyState.HEATING
-            if _resolved == "cooling":
-                return ComfortFamilyState.COOLING
-        cmd_mode = getattr(self, "_last_commanded_hvac_mode", None)
-        cmd_time = getattr(self, "_last_commanded_hvac_time", None)
-        if cmd_mode is not None and cmd_time is not None:
-            try:
-                if abs(seconds_since(cmd_time, now=now)) < COMFORT_RECENT_COMMAND_WINDOW_S:
-                    mode = cmd_mode
-            except TypeError:  # naive vs aware datetime mix: treat the command as stale
-                mode = None
-        if mode is None:
-            state = self.hass.states.get(self.climate_entity)
-            mode = getattr(state, "state", None) if state is not None else None
-        if mode == "heat":
-            return ComfortFamilyState.HEATING
-        if mode == "cool":
-            return ComfortFamilyState.COOLING
-        return None
 
     def set_tou_precondition_window(self, until: datetime | None, mode: str | None = None) -> None:
         """Issue #1066 (F1): coordinator pushes the resolved TOU banking window each cycle.
@@ -16389,629 +13530,6 @@ class AutomationEngine:
         except TypeError:  # naive vs aware mix: treat the window as lapsed
             return False
         return active and self._zone_bank_allowed(getattr(self, "_tou_precondition_mode", None))
-
-    def _note_deliberate_command(self, mode: str | None, reason: str, *, result: HvacCommandResult | None) -> None:
-        """Issues #1416/#1417: record a DELIBERATE command for ``mode``'s side ("that side ran").
-
-        Occupant view: on a thermostat that reports no ``hvac_action``, a deliberate write in the mode the thermostat
-        was already in left no record that its side ran -- a cool TOU bank ended with heat 68 F on a hot afternoon
-        (#1416), and a hot morning after an overnight pre-cool got heat at wake-up (#1417). Mode CHANGES are
-        recorded by the mode-change ring buffer; this is the record for the same-mode case, read by
-        ``_minutes_since_family_ran`` next to it.
-
-        ``reason`` is a key of ``_DELIBERATE_COMMAND_SIDES`` and the side must be one it stands for (a pre-cool
-        or ceiling-guard pass records only cool). A CA write records only when it reached the thermostat
-        (``result`` EXECUTED, or UNCONFIRMED: sent, answer unknown -- the ``tou.async_apply_bank`` test); a failed,
-        blocked, dry-run or superseded write, or no write (``None``), records nothing.
-        """
-        side = self._direction_key(mode) if isinstance(mode, str) else None
-        if side is None or side not in _DELIBERATE_COMMAND_SIDES.get(reason, frozenset()):
-            return
-        if result not in (HvacCommandResult.EXECUTED, HvacCommandResult.UNCONFIRMED):
-            return
-        records = getattr(self, "_deliberate_commands", None)
-        if not isinstance(records, dict):
-            records = {}
-        records[side] = {"ts": dt_util.now().isoformat(), "reason": reason}
-        self._deliberate_commands = records
-
-    def minutes_since_deliberate_command(self, direction: str, now: datetime) -> float | None:
-        """Issues #1416/#1417: minutes since the newest deliberate command for ``direction`` ("heat"/"cool";
-        "heating"/"cooling" accepted), or None if never / unknown."""
-        key = self._direction_key(direction)
-        records = getattr(self, "_deliberate_commands", None)
-        if key is None or not isinstance(records, dict):
-            return None
-        entry = records.get(key)
-        return self._minutes_since_iso(entry.get("ts") if isinstance(entry, dict) else None, now=now)
-
-    @staticmethod
-    def _sanitize_deliberate_commands(raw: Any) -> dict[str, dict[str, str]]:
-        """Validate a persisted ``_deliberate_commands`` (Issues #1416/#1417): heat/cool keys only, each with an ISO
-        ``ts`` and a known deliberate ``reason`` that stands for that side; anything else is dropped."""
-        out: dict[str, dict[str, str]] = {}
-        if isinstance(raw, dict):
-            for side in ("heat", "cool"):
-                entry = raw.get(side)
-                if not isinstance(entry, dict):
-                    continue
-                ts = entry.get("ts")
-                reason: Any = entry.get("reason")  # restored JSON: any value; the lookup below is as it always was
-                if not isinstance(ts, str) or side not in _DELIBERATE_COMMAND_SIDES.get(reason, frozenset()):
-                    continue
-                try:
-                    datetime.fromisoformat(ts)
-                except ValueError:
-                    continue
-                out[side] = {"ts": ts, "reason": reason}
-        return out
-
-    def _minutes_since_family_ran(self, family: str, now: datetime) -> float | None:
-        """Issue #1073/#1149: minutes since ``family`` ("heating"/"cooling") ran or was DELIBERATELY commanded.
-
-        min() of the equipment clock, the mode-change clock and (Issues #1416/#1417) the deliberate-command
-        clock; None = unknown, so the result is None when none is known. Only DELIBERATE commands count (user,
-        TOU bank, ODE guard, pre-cool); a selector/restore/default write says nothing about the equipment having
-        run (the #1066 09:17 symptom). A deliberate command counts even when it did not change the mode: without
-        ``hvac_action`` it is the only record that its side ran.
-        The ONE place this fact is computed, for the known-family and the unknown-family settling guard alike.
-        """
-        _cands = [
-            v
-            for v in (
-                self.minutes_since_equipment_ran(family, now),
-                self.minutes_since_mode_set(family, now, _DELIBERATE_MODE_REASONS),
-                self.minutes_since_deliberate_command(family, now),
-            )
-            # A negative value is a future timestamp (clock jump / restore): unknown, not "just ran".
-            if v is not None and v >= 0.0
-        ]
-        return min(_cands) if _cands else None
-
-    def _comfort_family_inputs(
-        self,
-        day_mode: str,
-        *,
-        floor: float | None,
-        ceiling: float | None,
-        now: datetime,
-        day_type: str | None = None,
-        indoor: float | None = None,
-    ) -> tuple[ComfortFamilyFsmInputs, ComfortFamilyState | None]:
-        """Issue #1066: the ONE place the comfort-edge selector's inputs are assembled.
-
-        Shared by ``_resolve_comfort_family_via_fsm()`` (the write path), the reactive
-        ``comfort_family_temperature_check()`` and the ODE ceiling write gate, so they can
-        never disagree about the margin, capabilities or the thermostat's current family.
-        ``indoor`` overrides the live read (the reactive check passes the tick's reading).
-        """
-        if day_type is None:
-            day_type = self._current_classification.day_type if self._current_classification else None
-        _indoor = indoor if indoor is not None else self._get_indoor_temp_f()
-        # Issue #1699: the EFFECTIVE capabilities -- a side the zone cannot use right now (equipment, an outdoor
-        # lockout, the season setting; a policy lock steps aside past the tolerance) is masked, so the selector
-        # and its unknown-family / hysteresis-gap fallback behave exactly as on a heat-only or cool-only thermostat.
-        caps = self._effective_capabilities(
-            floor=floor, ceiling=ceiling, indoor=_indoor, day_type=day_type, decide=True
-        )
-        current_state = self._current_thermostat_family(now)
-        # Issue #1073 settling guard: minutes since the family being LEFT ran or was commanded. The thermal
-        # model is deliberately not consulted (R7). Issue #1149: when the live family is unknown (Off /
-        # heat_cool / auto / unavailable) the family that ran most recently stands in as "the family being
-        # left" (the guard needs the side that ran, not the live mode), so a thermostat the occupant switched
-        # Off right after the AC ran is not flipped to heat for a shallow dip.
-        settling_from: str | None = None
-        if current_state is not None:
-            opposite_ran = self._minutes_since_family_ran(current_state.value, now)
-        else:
-            opposite_ran = None
-            for _fam in (ComfortFamilyState.HEATING.value, ComfortFamilyState.COOLING.value):
-                _ago = self._minutes_since_family_ran(_fam, now)
-                if _ago is not None and (opposite_ran is None or _ago < opposite_ran):
-                    settling_from, opposite_ran = _fam, _ago  # newest wins
-        _outdoor = self._fresh_outdoor_for_selector(now)
-        inputs = ComfortFamilyFsmInputs(
-            default_family=self._default_family(day_mode, day_type, (floor, ceiling), indoor=_indoor, outdoor=_outdoor),
-            indoor=_indoor,
-            floor=floor,
-            ceiling=ceiling,
-            margin_f=COMFORT_MIN_ARMING_MARGIN_F,
-            natural_vent_active=self._natural_vent_active,
-            whf_owns_hvac=self.fan_owner.owns_hvac(),
-            now=now,
-            min_dwell_seconds=float(
-                self.config.get(CONF_COMFORT_MODE_SWITCH_MIN_INTERVAL_S, COMFORT_MODE_SWITCH_MIN_INTERVAL_S)
-            ),
-            supports_heat=caps.supports_heat,
-            supports_cool=caps.supports_cool,
-            tou_precondition_active=self._tou_precondition_active(now),
-            last_mode_change_at=self._last_mode_change_time(),
-            tolerance_f=self._comfort_deadband_for_day_type(day_type),
-            native_family=_native_family(day_type),
-            opposite_ran_min_ago=opposite_ran,
-            recency_window_min=float(
-                self.config.get(CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN)
-            ),
-            settling_from_family=settling_from,
-            # Issue #1541: the CURRENT outdoor reading (not the forecast) for the mild-day passive-drift rule.
-            outdoor=_outdoor,
-        )
-        return inputs, current_state
-
-    def _default_family(
-        self,
-        day_mode: str,
-        day_type: str | None,
-        edges: tuple[float | None, float | None],
-        *,
-        indoor: float | None,
-        outdoor: float | None,
-    ) -> str:
-        """The side to arm between the margins when the thermostat's own mode is unknown (Off, unavailable).
-
-        The band's edge decides. Issue #2081: a mild day has no side of its own, so with nobody home (Away / Vacation)
-        a room nearer its lower limit with colder air outside means heating. A warmer room keeps cooling (it may just
-        have been ventilated), and at home the edge stands, so a ventilation session ends as before (#1541).
-        """
-        floor, ceiling = edges
-        if day_mode == "heat":
-            return ComfortFamilyState.HEATING.value
-        if (
-            self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
-            and _native_family(day_type) is None
-            and indoor is not None
-            and outdoor is not None
-            and floor is not None
-            and ceiling is not None
-            and outdoor < indoor < (floor + ceiling) / 2.0
-        ):
-            return ComfortFamilyState.HEATING.value
-        return ComfortFamilyState.COOLING.value
-
-    def _fresh_outdoor_for_selector(self, now: datetime) -> float | None:
-        """Issue #1541: the cached outdoor reading for the mild-day drift rule, or None when it is stale.
-
-        ``_last_outdoor_temp`` is never cleared (the coordinator ignores a missing reading), so the reading's age is
-        checked here against ``OUTDOOR_SENSOR_STALE_HOURS`` (the dedicated-outdoor-sensor staleness rule). A stale or
-        unknown value gives None, which keeps the plain margin rule. A value with no recorded arrival time (set
-        directly) is taken as current. The #1699 lockouts keep reading ``_last_outdoor_temp`` unchanged.
-        """
-        value: float | None = getattr(self, "_last_outdoor_temp", None)
-        if value is None:
-            return None
-        at = getattr(self, "_last_outdoor_temp_at", None)
-        if at is None:
-            return value
-        try:
-            age_h = seconds_since(at, now=now) / 3600.0
-        except TypeError:  # naive vs aware mix: unusable timestamp, treat as unknown
-            return None
-        return value if age_h <= OUTDOOR_SENSOR_STALE_HOURS else None
-
-    def _comfort_family_would_switch(
-        self,
-        day_mode: str,
-        *,
-        floor: float | None,
-        ceiling: float | None,
-        now: datetime,
-        day_type: str | None = None,
-        indoor: float | None = None,
-    ) -> tuple[bool, ComfortFamilyTransition]:
-        """Issue #1066: pure-read preview of the selector. Never mutates engine state.
-
-        Returns ``(would_switch, transition)``. ``would_switch`` is True only when the
-        selector wants a different family AND is not dwell-locked-out; an unknown current
-        family (thermostat off/paused) counts only on a breach, so an idle thermostat does
-        not re-trigger a full evaluation on every reading.
-        """
-        inputs, current_state = self._comfort_family_inputs(
-            day_mode, floor=floor, ceiling=ceiling, now=now, day_type=day_type, indoor=indoor
-        )
-        result = _comfort_family_fsm_transition(
-            current_state,
-            ComfortFamilyEvent(kind=ComfortFamilyEventKind.TICK, inputs=inputs),
-            dwell_state=getattr(self, "_comfort_family_dwell_state", None),
-        )
-        would = result.changed and not result.locked_out and (result.from_state is not None or result.decision.breach)
-        return would, result
-
-    def _note_comfort_hold(
-        self,
-        result: ComfortFamilyTransition,
-        fsm_inputs: ComfortFamilyFsmInputs,
-        floor: float | None,
-        ceiling: float | None,
-        now: datetime,
-    ) -> None:
-        """Issue #1073: log/record the settling guard's hold. INFO + ``comfort_switch_held`` event once
-        when a hold begins or its (candidate, current) signature changes; DEBUG on repeats (the
-        reactive tick can run on every reading). ``_last_comfort_hold`` feeds the Debug-tab row and is
-        set to None as soon as an evaluation no longer holds. Every hold is also tracked as an episode
-        in the persisted ``comfort_holds`` log (S7)."""
-        decision = result.decision
-        if not decision.held:
-            # getattr-defensive: partial AutomationEngine stubs built via object.__new__() skip __init__.
-            if getattr(self, "_last_comfort_hold", None) is not None:
-                _LOGGER.debug("Comfort edge hold released: zone=%s", self.climate_entity)
-            self._last_comfort_hold = None
-            self._comfort_hold_signature = None
-            self._end_comfort_hold_episode(result, fsm_inputs, floor, ceiling, now)
-            return
-        # The family being held: the live one when known, else (Issue #1149) the family that ran, which the
-        # hold's target_family names in both cases.
-        current = decision.target_family
-        signature = (str(decision.hold_candidate_family), str(current))
-        is_new = signature != getattr(self, "_comfort_hold_signature", None)
-        self._comfort_hold_signature = signature
-        _ran = decision.opposite_ran_min_ago
-        _win = decision.hold_window_min
-        _until_ts: str | None = None
-        if isinstance(_ran, int | float) and isinstance(_win, int | float):
-            # Absolute expiry = (when the family last ran) + window = now + (window - minutes since).
-            _until_ts = instant_after(max(0.0, float(_win) - float(_ran)) * 60.0, now=now).isoformat()
-        self._last_comfort_hold = {
-            "ts": now.isoformat(),
-            "candidate_family": decision.hold_candidate_family,
-            "current_family": current,
-            "zone": decision.hold_zone,
-            "depth_f": decision.hold_depth_f,
-            "tolerance_f": decision.hold_tolerance_f,
-            "opposite_ran_min_ago": decision.opposite_ran_min_ago,
-            "window_min": decision.hold_window_min,
-            "until_ts": _until_ts,
-            "indoor_f": fsm_inputs.indoor,
-            "floor_f": floor,
-            "ceiling_f": ceiling,
-            "new": is_new,
-        }
-        merged = self._track_comfort_hold_episode(decision, now)
-        # One INFO line / event per (merged) episode: a reading that flickers across the edge re-enters
-        # the hold within minutes and must not inflate the log (the episode itself was reopened).
-        _announce = is_new and not merged
-        _log = _LOGGER.info if _announce else _LOGGER.debug
-        _log(
-            "Comfort edge switch held: zone=%s wants=%s current=%s hold_zone=%s indoor=%s floor=%s ceiling=%s"
-            " depth=%.1f tolerance=%.1f opposite_ran_min_ago=%.0f window_min=%.0f native=%s",
-            self.climate_entity,
-            decision.hold_candidate_family,
-            current,
-            decision.hold_zone,
-            fsm_inputs.indoor,
-            floor,
-            ceiling,
-            decision.hold_depth_f if decision.hold_depth_f is not None else 0.0,
-            decision.hold_tolerance_f if decision.hold_tolerance_f is not None else 0.0,
-            decision.opposite_ran_min_ago if decision.opposite_ran_min_ago is not None else -1.0,
-            decision.hold_window_min if decision.hold_window_min is not None else 0.0,
-            fsm_inputs.native_family,
-        )
-        if (
-            _announce
-            and getattr(self, "_emit_event_callback", None)
-            and self._emit_event_callback is not None  # narrows the type; implied by the line above
-            and not self._recent_duplicate(
-                "comfort_switch_held", (str(decision.hold_candidate_family), str(current)), window_seconds=600
-            )
-        ):
-            try:
-                self._emit_event_callback(
-                    "comfort_switch_held",
-                    {
-                        "candidate_family": decision.hold_candidate_family,
-                        "zone": decision.hold_zone,
-                        "depth_f": decision.hold_depth_f,
-                        "tolerance_f": decision.hold_tolerance_f,
-                        "opposite_ran_min_ago": decision.opposite_ran_min_ago,
-                        "window_min": decision.hold_window_min,
-                        "indoor_f": fsm_inputs.indoor,
-                        "floor_f": floor,
-                        "ceiling_f": ceiling,
-                    },
-                )
-            except Exception:  # noqa: BLE001 - observability must never break the control path
-                _LOGGER.debug("comfort_switch_held emission failed", exc_info=True)
-
-    def _release_comfort_hold(self, now: datetime, reason: str = "lapsed") -> None:
-        """Issue #1073: the selector was SKIPPED this pass (TOU precondition, door/window pause, manual
-        override, nat-vent/WHF ownership), so a previously recorded hold is stale: clear the Debug row
-        and close the open episode. A no-op when nothing is held."""
-        if getattr(self, "_last_comfort_hold", None) is not None:
-            _LOGGER.debug("Comfort edge hold released: selector skipped (%s) zone=%s", reason, self.climate_entity)
-        self._last_comfort_hold = None
-        self._comfort_hold_signature = None
-        self._close_comfort_hold_episode(now, reason)
-
-    def _model_confidence_for_log(self) -> str | None:
-        """Thermal-model confidence label for the hold LOG only (S7). The guard itself never reads it (R7)."""
-        try:
-            conf = self.inputs.thermal_model().get("confidence")
-        except Exception:  # noqa: BLE001 - logging aid only
-            return None
-        return conf if conf in ("none", "low", "medium", "high") else None
-
-    def _track_comfort_hold_episode(self, decision: Any, now: datetime) -> bool:
-        """Open a hold episode, or extend the open one (max depth). A different candidate closes the
-        previous episode first (the hold it described is over). A re-entry of the SAME candidate within
-        ``_COMFORT_HOLD_MERGE_S`` of the previous episode's end reopens that episode instead of adding a
-        new one (a flickering reading must not inflate the hold log). Returns True when merged/extended."""
-        episode = getattr(self, "_comfort_hold_episode", None)
-        candidate = decision.hold_candidate_family
-        if episode is not None and episode.get("candidate_family") != candidate:
-            self._close_comfort_hold_episode(now, "lapsed")
-            episode = None
-        depth = decision.hold_depth_f
-        zone = decision.hold_zone  # Issue #1077: passed through from the decision, never recomputed
-        merged = episode is not None
-        holds = getattr(self, "_comfort_holds", None)
-        if holds is None:
-            holds = []
-            self._comfort_holds = holds
-        if episode is None:
-            prev = holds[-1] if holds else None
-            if prev is not None and prev.get("candidate_family") == candidate and prev.get("end_ts"):
-                try:
-                    gap = (now - datetime.fromisoformat(prev["end_ts"])).total_seconds()
-                except TypeError, ValueError:
-                    gap = None
-                if gap is not None and 0 <= gap <= _COMFORT_HOLD_MERGE_S:
-                    prev["end_ts"] = None
-                    prev["end_reason"] = None
-                    self._comfort_hold_episode = prev
-                    episode = prev
-                    merged = True
-        if episode is None:
-            episode = {
-                "start_ts": now.isoformat(),
-                "end_ts": None,
-                "end_reason": None,
-                "candidate_family": candidate,
-                "zone": zone if zone in ("breach", "margin") else None,
-                "max_depth_f": float(depth) if isinstance(depth, int | float) else None,
-                "tolerance_f": decision.hold_tolerance_f,
-                "model_confidence": self._model_confidence_for_log(),
-            }
-            holds.append(episode)
-            del holds[: max(0, len(holds) - COMFORT_HOLD_LOG_CAP)]
-            self._comfort_hold_episode = episode
-            return False
-        prior_depth = episode.get("max_depth_f")
-        if episode.get("zone") not in ("breach", "margin") and isinstance(prior_depth, int | float) and prior_depth > 0:
-            # Restored from before zones existed: a margin hold always has depth 0.0, so depth > 0 means breach.
-            episode["zone"] = "breach"
-        if isinstance(depth, int | float):
-            prev_depth = episode.get("max_depth_f")
-            episode["max_depth_f"] = (
-                float(depth) if not isinstance(prev_depth, int | float) else max(prev_depth, float(depth))
-            )
-        # Issue #1077: escalate margin/unknown -> breach if any reading in the episode is a breach; a
-        # later margin reading never downgrades a breach.
-        if zone == "breach" or (episode.get("zone") not in ("breach", "margin") and zone == "margin"):
-            episode["zone"] = zone
-        return merged
-
-    def _close_comfort_hold_episode(self, now: datetime, reason: str) -> None:
-        episode = getattr(self, "_comfort_hold_episode", None)
-        if episode is None:
-            return
-        episode["end_ts"] = now.isoformat()
-        episode["end_reason"] = reason
-        self._comfort_hold_episode = None
-
-    def _end_comfort_hold_episode(
-        self,
-        result: ComfortFamilyTransition,
-        fsm_inputs: ComfortFamilyFsmInputs,
-        floor: float | None,
-        ceiling: float | None,
-        now: datetime,
-    ) -> None:
-        """The selector stopped holding: ``switched`` when the family moved to the held candidate,
-        ``recovered`` when indoor is back inside the band without a switch, ``lapsed`` otherwise."""
-        episode = getattr(self, "_comfort_hold_episode", None)
-        if episode is None:
-            return
-        indoor = fsm_inputs.indoor
-        if (
-            result.changed
-            and not result.locked_out
-            and result.to_state is not None
-            and result.to_state.value == episode.get("candidate_family")
-        ):
-            reason = "switched"
-        elif (
-            isinstance(indoor, int | float)
-            and isinstance(floor, int | float)
-            and isinstance(ceiling, int | float)
-            and floor <= indoor <= ceiling
-        ):
-            reason = "recovered"
-        else:
-            reason = "lapsed"
-        self._close_comfort_hold_episode(now, reason)
-        _LOGGER.info(
-            "Comfort edge hold ended: zone=%s hold_zone=%s candidate=%s end_reason=%s max_depth=%s indoor=%s",
-            self.climate_entity,
-            episode.get("zone"),
-            episode.get("candidate_family"),
-            reason,
-            episode.get("max_depth_f"),
-            indoor,
-        )
-
-    @property
-    def comfort_holds(self) -> list[dict[str, Any]]:
-        """Read-only copy of the settling-guard hold-episode log (Issue #1073, S7), oldest first."""
-        return [dict(e) for e in getattr(self, "_comfort_holds", ())]
-
-    def _restore_comfort_holds(self, raw: Any) -> None:
-        """Validate and load a persisted hold log; garbage is dropped, never raised. A trailing OPEN
-        episode is re-adopted so a hold that straddles a restart ends as one episode."""
-        clean_list: list[dict[str, Any]] = []
-        if isinstance(raw, list):
-            for item in raw[-COMFORT_HOLD_LOG_CAP:]:
-                clean = _sanitize_comfort_hold(item)
-                if clean is not None:
-                    clean_list.append(clean)
-        self._comfort_holds = clean_list
-        last = clean_list[-1] if clean_list else None
-        self._comfort_hold_episode = last if last is not None and last["end_ts"] is None else None
-
-    def _resolve_comfort_family_via_fsm(
-        self,
-        day_mode: str,
-        *,
-        floor: float | None,
-        ceiling: float | None,
-        now: datetime,
-        day_type: str | None = None,
-    ) -> str:
-        """Issue #1066 (Design D, nearest-edge arming): which comfort edge the
-        thermostat guards right now, "heat" or "cool".
-
-        Consumed by BOTH ``_apply_comfort_band()`` (``floor``/``ceiling`` = the
-        aggressive-savings-adjusted band edges) AND ``_set_temperature_for_mode()``
-        (Issue #1073: the RESOLVED band edges for a restore -- sleep / away / savings -- not the flat
-        ``comfort_heat``/``comfort_cool``, unless a ``target_override`` is passed). Only decides the family, never the
-        temperature. The rule lives in ``comfort_family_decision.py``: indoor below the
-        floor arms heat, above the ceiling arms cool (both ignore the dwell lock);
-        within the arming margin of an edge arms that edge; in between keeps the family
-        the THERMOSTAT is actually in (read live, so a restart or a door-close restore
-        cannot silently flip it), falling back to the day's default family when unknown.
-
-        A caller passing ``target_override`` (TOU pre-conditioning) is not routed here
-        at all. ``day_mode`` "off" has no family concept and is returned unchanged.
-        """
-        if day_mode not in ("heat", "cool"):
-            return day_mode
-
-        if self._tou_precondition_active(now):
-            # Issue #1066 (F1): a TOU precondition owns the thermostat -- the selector defers (the
-            # leaf would say NOT_APPLICABLE too). Pin the plain band write to the direction being
-            # banked so it cannot flip the mode that apply_tou_precondition() writes right after.
-            _bank_mode = getattr(self, "_tou_precondition_mode", None)
-            self._release_comfort_hold(now)
-            _LOGGER.debug(
-                "Comfort edge deferred: TOU precondition owns HVAC (zone=%s bank_mode=%s)",
-                self.climate_entity,
-                _bank_mode,
-            )
-            return _bank_mode if _bank_mode in ("heat", "cool") else day_mode
-
-        fsm_inputs, current_state = self._comfort_family_inputs(
-            day_mode, floor=floor, ceiling=ceiling, now=now, day_type=day_type
-        )
-        event = ComfortFamilyEvent(kind=ComfortFamilyEventKind.TICK, inputs=fsm_inputs)
-        result = _comfort_family_fsm_transition(
-            current_state, event, dwell_state=getattr(self, "_comfort_family_dwell_state", None)
-        )
-        self._comfort_family_dwell_state = result.dwell_state
-        self._last_selector_margin = result.decision.margin_applied_f
-
-        # Per-tick DEBUG trace, unconditional (HOLD / NOT_APPLICABLE ticks are otherwise invisible).
-        _LOGGER.debug(
-            "Comfort edge tick: zone=%s outcome=%s target=%s current=%s indoor=%s floor=%s ceiling=%s"
-            " margin=%s breach=%s reason=%s locked_out=%s nat_vent=%s whf=%s",
-            self.climate_entity,
-            result.decision.outcome.value,
-            result.decision.target_family,
-            current_state.value if current_state is not None else None,
-            fsm_inputs.indoor,
-            floor,
-            ceiling,
-            result.decision.margin_applied_f,
-            result.decision.breach,
-            result.decision.reason,
-            result.locked_out,
-            fsm_inputs.natural_vent_active,
-            fsm_inputs.whf_owns_hvac,
-        )
-
-        self._note_comfort_hold(result, fsm_inputs, floor, ceiling, now)
-
-        if result.locked_out:
-            candidate_family = result.decision.target_family or ("heating" if day_mode == "heat" else "cooling")
-            reason = result.decision.reason or _R("reason_cf_lockout")
-            _LOGGER.warning(
-                "Comfort edge switch locked out: wants=%s reason=%s current=%s indoor=%s min_dwell_s=%s",
-                candidate_family,
-                reason,
-                result.from_state.value if result.from_state is not None else None,
-                fsm_inputs.indoor,
-                fsm_inputs.min_dwell_seconds,
-            )
-            if self._emit_event_callback:
-                self._emit_event_callback(
-                    "comfort_family_switch_locked_out",
-                    {"candidate_family": candidate_family, "reason": reason},
-                )
-            if result.from_state is None:
-                return day_mode
-            return "heat" if result.from_state is ComfortFamilyState.HEATING else "cool"
-
-        if result.to_state is None:
-            return day_mode
-        resolved_family = result.to_state.value  # "heating" | "cooling"
-        _previous_resolved = getattr(self, "_last_resolved_family", None)
-        self._last_resolved_family = resolved_family
-        if result.changed:
-            # Issue #1066 (F2): remember the wish so the reactive check does not re-run a full
-            # classification for the same unrealised family on every reading. Also covers an
-            # unknown live family (thermostat Off, ``from_state is None``: breach adoption) so an
-            # Off thermostat that ignores commands is limited too (review fix 2).
-            self._last_selector_write_attempt = (resolved_family, now)
-        # Issue #1073 (S8c): the prior family may be UNKNOWN (thermostat Off / heat_cool / unavailable,
-        # e.g. after a restart or a door-close pause). That is still a genuine arming decision, so it is
-        # logged and emitted too (``from_family`` = "unknown"); the unrealised-wish suppression below
-        # applies equally, so an Off thermostat that ignores commands is announced once, not per cycle.
-        _from_family = result.from_state.value if result.from_state is not None else "unknown"
-        if result.changed and resolved_family == _previous_resolved:
-            # Same unrealised wish as last cycle (the thermostat has not followed yet): not a new
-            # switch -- no second INFO line, event or Debug-tab record (Issue #1066 F2b).
-            _LOGGER.debug(
-                "Comfort edge wish unchanged: zone=%s wants=%s thermostat_still=%s indoor=%s",
-                self.climate_entity,
-                resolved_family,
-                _from_family,
-                fsm_inputs.indoor,
-            )
-        elif result.changed:
-            _LOGGER.info(
-                "Comfort edge switched: zone=%s from=%s to=%s indoor=%s floor=%s ceiling=%s margin=%s breach=%s"
-                " reason=%s",
-                self.climate_entity,
-                _from_family,
-                resolved_family,
-                fsm_inputs.indoor,
-                floor,
-                ceiling,
-                result.decision.margin_applied_f,
-                result.decision.breach,
-                result.decision.reason,
-            )
-            self._last_comfort_switch = {
-                "ts": now.isoformat(),
-                "from": _from_family,
-                "to": resolved_family,
-                "reason": result.decision.reason,
-            }
-            if self._emit_event_callback:
-                self._emit_event_callback(
-                    "comfort_family_switch",
-                    {
-                        "resolved_family": resolved_family,
-                        "from_family": _from_family,
-                        "reason": result.decision.reason,
-                        "margin_applied_f": result.decision.margin_applied_f,
-                        "indoor_f": fsm_inputs.indoor,
-                        "floor_f": floor,
-                        "ceiling_f": ceiling,
-                        "breach": result.decision.breach,
-                    },
-                )
-        # Compatibility attribute tools/sim_harness/outcomes.py's "comfort_family" assertion reads.
-        self._arm_comfort_family(resolved_family, now, only_if_changed=True)
-        return "heat" if resolved_family == "heating" else "cool"
 
     def _ceiling_threshold(self, comfort_cool: float | None, *, house_sealed: bool = False) -> float | None:
         """Ceiling above which the compressor should take over from fan-assisted cooling.
@@ -17239,11 +13757,11 @@ class AutomationEngine:
         # Issue #843: this guard is a predictive escalation to cool that does not go
         # through the comfort-edge selector. A predicted breach minutes after heating
         # just ran is the flip-flop pattern, so this guard keeps its own recency gate
-        # (CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, based on _last_hvac_heating_active):
+        # (CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, based on last_hvac_heating_active):
         # inside the window it defers to the live reactive checks instead of switching
         # preemptively. (The selector itself has no recency rule since Issue #1066; the
         # selector-preview skip below is the separate #1066 gate.)
-        _minutes_since_heat = self.minutes_since_equipment_ran("heat", dt_util.now())
+        _minutes_since_heat = self.heat_or_cool.minutes_since_equipment_ran("heat", dt_util.now())
         _recency_window = float(
             self.config.get(CONF_COMFORT_FAMILY_RECENCY_WINDOW_MIN, DEFAULT_COMFORT_FAMILY_RECENCY_WINDOW_MIN)
         )
@@ -17269,7 +13787,7 @@ class AutomationEngine:
         _band_cg = self._last_comfort_band
         if _band_cg is not None:
             _day_mode_cg = {"ceiling": "cool", "floor": "heat"}.get(_band_cg.active, _band_cg.active)
-            _inputs_cg, _current_cg = self._comfort_family_inputs(
+            _inputs_cg, _current_cg = self.heat_or_cool.comfort_family_inputs(
                 _day_mode_cg,
                 floor=_band_cg.floor,
                 ceiling=_band_cg.ceiling,
@@ -17408,7 +13926,7 @@ class AutomationEngine:
                 _old_setpoint_f_cg,
                 _ceiling_cg,
             )
-            self._arm_comfort_family("cooling", dt_util.now())
+            self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())
             return
         with self._mode_change_context("ode_guard"):
             if self._mode_switch_marker_recent("cool"):
@@ -17426,13 +13944,13 @@ class AutomationEngine:
                 mode="cool",
             )
         # Issue #1417: the guard's cool write is a deliberate "cool ran" record even when cool was already armed.
-        self._note_deliberate_command("cool", "ode_guard", result=_temp_result_cg)
+        self.heat_or_cool.note_deliberate_command("cool", "ode_guard", result=_temp_result_cg)
         # Issue #843: this guard writes mode directly rather than going through
-        # _resolve_comfort_family_via_fsm(), so it must arm the family state
+        # resolve_comfort_family_via_fsm(), so it must arm the family state
         # itself — otherwise the FSM's own dwell/recency bookkeeping goes stale
         # relative to what the thermostat is actually doing (the same gap the ODE
         # floor guard's equivalent call sites already avoid).
-        self._arm_comfort_family("cooling", dt_util.now())
+        self.heat_or_cool.arm_comfort_family("cooling", dt_util.now())
         # Issue #1301: observe-only records only what was sent. With automation off the mode and
         # setpoint writes come back DRY_RUN (nothing reached the thermostat), so no Activity row may
         # claim "mode: off->cool"; the decision is logged at INFO with the [DRY RUN] prefix instead.
@@ -18865,7 +15383,7 @@ class AutomationEngine:
     def _indoor_resolver_kwargs(self) -> dict[str, Any]:
         """The one set of arguments the indoor-temperature resolver is called with (Issue #1194).
 
-        Shared by ``_get_indoor_temp_f()`` (value only) and ``_get_indoor_reading()`` (value + provenance) so
+        Shared by ``_get_indoor_temp_f()`` (value only) and ``steering._get_indoor_reading()`` (value + provenance) so
         the remote-sensor outer loop can never be reading a different sensor than the decisions are.
         """
         return indoor_resolver_kwargs(
@@ -18878,18 +15396,6 @@ class AutomationEngine:
             companion=self.indoor_companion,
             recal=self.indoor_recal,
         )
-
-    def _get_indoor_reading(self) -> IndoorTempReading:
-        """The remote-sensor loop's reading WITH provenance (remote value vs ``primary_value``), Issue #1194.
-
-        Only ``_remote_context`` reads it. Issue #1826: it decides on the sleep window by the clock alone, as before.
-        The loop's gate already owns the away/vacation answer (``DEFER_OCCUPANCY``: closed, the offset kept as unknown
-        so a stranded one is cleared on return), so its context must not flicker with the occupancy: on an away night
-        the bedroom sensor stops being the room's READING (``_indoor_resolver_kwargs``), not the loop's remote sensor.
-        """
-        kwargs = self._indoor_resolver_kwargs()
-        kwargs["in_sleep_window"] = _in_sleep_window(dt_util.now(), self.config)
-        return resolve_indoor_temp_with_provenance(**kwargs)
 
     def _recent_duplicate(
         self,
@@ -19025,9 +15531,9 @@ class AutomationEngine:
 
         The safety release is a recorded state per family (``_zone_safety_released``), with hysteresis
         (``zone_capability.next_safety_release``). Only the comfort-edge selector moves it (``decide=True``, from
-        ``_comfort_family_inputs``, with the band the selector decides on -- never a TOU or pre-cool bank target):
+        ``comfort_family_inputs``, with the band the selector decides on -- never a TOU or pre-cool bank target):
         it measures the house's depth past the locked side's edge against the day's settling tolerance
-        (``_comfort_deadband_for_day_type()``) and announces a change. Every other reader (the write backstop, the
+        (``comfort_deadband_for_day_type()``) and announces a change. Every other reader (the write backstop, the
         band write, banks, diagnostics) uses the recorded decision, so a write the selector released is never
         refused against a different band. A zone with no policy lock resolves from its equipment alone.
         """
@@ -19058,7 +15564,9 @@ class AutomationEngine:
             if day_type is None and c is not None:
                 day_type = getattr(c, "day_type", None)
             try:
-                tolerance = self._comfort_deadband_for_day_type(day_type if isinstance(day_type, str) else None)
+                tolerance = self.heat_or_cool.comfort_deadband_for_day_type(
+                    day_type if isinstance(day_type, str) else None
+                )
             except Exception:  # noqa: BLE001 - unreadable tolerance: the policy lock stays locked
                 tolerance = None
             relock_allowed = self._zone_relock_allowed()
@@ -19087,7 +15595,7 @@ class AutomationEngine:
 
     def _zone_relock_allowed(self) -> bool:
         """A released policy lock may lock again only once the mode-switch dwell allows a routine switch."""
-        last = self._last_mode_change_time()
+        last = self.heat_or_cool.last_mode_change_time()
         if last is None:
             return True
         try:
@@ -19155,12 +15663,6 @@ class AutomationEngine:
         """The coordinator's fireplace session, mirrored here: the lockout and Climate Advisor's blower circulation."""
         self._fireplace_lock = bool(lock)
         self._fireplace_circulating = bool(circulating)
-
-    def set_fire_room_excluded(self, room_id: str | None) -> None:
-        """Issue #1920: the coordinator's fireplace room while it is left out of room steering (the fire burns, or the
-        room is not yet back within ``fireplace.TAIL_CONVERGED_F`` of the main sensor, at most ``TAIL_MAX_S``), else
-        None. Mirrored like the lockout; read by ``room_group_reading``."""
-        self._fire_room_excluded = room_id if isinstance(room_id, str) and room_id else None
 
     def fireplace_burning_with_someone_home(self) -> bool:
         """True while a fireplace burns and someone is home (Issue #1545): the band's ceiling widens to the Away
@@ -19579,7 +16081,7 @@ class AutomationEngine:
         `dashboard_resume`/`override_confirmed` are deliberately NOT covered (Issue #1046, not planned)
         — see `fan_owner._maybe_restore_fan_off_grace()` docstring.
         """
-        self._reset_overcool()  # Issue #1694: never persisted; a restart starts with no overcool
+        self.steering.reset_overcool()  # Issue #1694: never persisted; a restart starts with no overcool
         # _paused_by_door and _pre_pause_mode are intentionally NOT restored here.
         # __init__ already sets both to their clean defaults (False / None).
         # The door/window listener re-detects open sensors on startup.
@@ -19587,25 +16089,10 @@ class AutomationEngine:
         self._last_action_time = state.get("last_action_time")
         self._last_action_reason = state.get("last_action_reason")
         self.fan_owner.restore(state)
-        # Issue #835: unlike override/grace state, these ARE restored (not clean-slate)
-        # — forgetting a recent heat/cool cycle on restart would let the
-        # hvac_fan_restrict_mode guard immediately approve activation into a still-wet
-        # coil, recreating exactly the humidity issue the feature exists to prevent.
-        self._last_hvac_heating_active = state.get("last_hvac_heating_active")
-        self._last_hvac_cooling_active = state.get("last_hvac_cooling_active")
-        self._restore_heating_runs(state.get("heating_runs"))
-        # Issues #1416/#1417: same rationale -- a restart right after a bank or pre-cool must not forget that its
-        # side ran.
-        self._deliberate_commands = self._sanitize_deliberate_commands(state.get("deliberate_commands"))
-        # Issue #843: same restore rationale as the two fields above — forgetting
-        # recent fan/nat-vent activity on restart would let the comfort-family FSM's
-        # recency gate immediately treat a genuinely-recent cooling session as if it
-        # never happened.
-        self._last_fan_active = state.get("last_fan_active")
-        self._last_natvent_active = state.get("last_natvent_active")
+        self.heat_or_cool.restore(state)
+        self.radiator.restore_heating_runs(state.get("heating_runs"))
         # Issue #1066: commanded-mode change ring buffer (control-quality report) -- validated, capped.
         self._restore_comfort_mode_changes(state.get("comfort_mode_changes"))
-        self._restore_comfort_holds(state.get("comfort_holds"))
         last_notified = state.get("last_welcome_home_notified")
         if last_notified:
             try:
@@ -19667,26 +16154,6 @@ class AutomationEngine:
         self.fan_owner.rearm_after_restart(state)  # Issues #1006 / #1045: the fan-off hold and the occupant's fan run
         # Issue #1872: the occupant's heat/cool change -- stashed for startup coalescing, not applied here.
         self._stash_manual_override_rearm(state)
-
-    def _restore_heating_runs(self, raw: Any) -> None:
-        """Restore the persisted heating runs (Issue #1872), validated. A run still open at shutdown is closed at the
-        last time heating was seen (``_last_hvac_heating_active``): the outage is not counted as heating; the first
-        live read reopens it if the burner is still on."""
-        runs: list[list[str | None]] = []
-        for item in raw if isinstance(raw, list) else []:
-            if not isinstance(item, (list, tuple)) or len(item) != 2:
-                continue
-            start, end = item
-            if _parse_iso_utc(start) is None or (end is not None and _parse_iso_utc(end) is None):
-                continue
-            runs.append([start, end])
-        if runs and runs[-1][1] is None:
-            last_seen = self._last_hvac_heating_active
-            start_dt, seen_dt = _parse_iso_utc(runs[-1][0]), _parse_iso_utc(last_seen)
-            runs[-1][1] = (
-                last_seen if seen_dt is not None and start_dt is not None and seen_dt >= start_dt else runs[-1][0]
-            )
-        self._heating_runs = runs[-HEATING_RUNS_MAX:]
 
     def _stash_manual_override_rearm(self, state: dict[str, Any]) -> None:
         """Remember a still-running persisted heat/cool override for startup coalescing (Issue #1872).
@@ -19834,25 +16301,17 @@ class AutomationEngine:
             "grace_duration_seconds": self._grace_duration_seconds,
             "last_grace_trigger": self._last_grace_trigger,
             "last_resume_source": self._last_resume_source,
-            # Issue #835: NOT clean-slate — restored on restart (see restore_state()).
-            "last_hvac_heating_active": self._last_hvac_heating_active,
-            "last_hvac_cooling_active": self._last_hvac_cooling_active,
+            # The comfort side's stamps and holds: NOT clean-slate, restored on restart (see restore_state()).
+            **self.heat_or_cool.to_state(),
             # Issue #1872: NOT clean-slate -- the heating runs of the last hours (the nat-vent start guard reads them).
-            "heating_runs": [list(run) for run in self._heating_runs],
+            "heating_runs": self.radiator.saved_heating_runs(),
             # Issue #1872: the occupant's confirmed heat/cool change, read back only to re-arm it at startup
             # coalescing while a window is open (restore_state() keeps the clean slate otherwise).
             "manual_override_mode": self._manual_override_mode if self._manual_override_active else None,
             "manual_override_source": self._manual_override_source if self._manual_override_active else None,
             "manual_override_time": self._manual_override_time if self._manual_override_active else None,
-            # Issues #1416/#1417: NOT clean-slate -- restored on restart (see restore_state()).
-            "deliberate_commands": {k: dict(v) for k, v in (getattr(self, "_deliberate_commands", None) or {}).items()},
-            # Issue #843: NOT clean-slate — restored on restart (see restore_state()).
-            "last_fan_active": self._last_fan_active,
-            "last_natvent_active": self._last_natvent_active,
             # Issue #1066: capped ring buffer, restored (validated) on restart.
             "comfort_mode_changes": self.comfort_mode_changes,
-            # Issue #1073 (S7): capped settling-guard hold episodes, restored (validated) on restart.
-            "comfort_holds": self.comfort_holds,
             "last_welcome_home_notified": (
                 self._last_welcome_home_notified.isoformat() if self._last_welcome_home_notified else None
             ),
@@ -19892,9 +16351,7 @@ class AutomationEngine:
         if self._setpoint_retry_cancel:
             self._setpoint_retry_cancel()
             self._setpoint_retry_cancel = None
-        if self._overcool_timer_cancel:  # Issue #1694
-            self._overcool_timer_cancel()
-            self._overcool_timer_cancel = None
+        self.steering.stop()  # Issue #1694
         if self._mode_align_recheck_cancel:
             self._mode_align_recheck_cancel()
             self._mode_align_recheck_cancel = None

@@ -257,7 +257,7 @@ class HeatSourcesLive(ZonePart):
         try:
             engine = getattr(self.host, "engine", None)
             if engine is not None:
-                outcome = engine.reconcile_stop_early(dt_util.now(), source_changed=True)
+                outcome = engine.radiator.reconcile_stop_early(dt_util.now(), source_changed=True)
                 if outcome == "restarted":
                     decided.append("the early turn-down had started and ends: the new source cannot carry the room")
                 elif outcome == "kept":

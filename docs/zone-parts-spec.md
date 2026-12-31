@@ -122,6 +122,9 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | Slot on the engine | Module | Owns |
 |---|---|---|
 | `fan_owner` | `fan_owner.py` | The fan: every command to it, who runs it, the occupant's own changes, the minimum hourly run, holds after a stop, the blower's test minutes |
+| `heat_or_cool` | `heat_or_cool.py` | Heating or cooling: which side of the comfort range is guarded, when it changes, what ran last on each side |
+| `radiator` | `radiator_stop.py` | Radiators and underfloor heating: the heating runs of the last hours, the overshoot limiter, the early stop before bedtime |
+| `steering` | `setpoint_steering.py` | What is added to the comfort target on its way to the thermostat: another room's reading, humid overcool; which thermostat steers; the adjustments in force |
 | `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
 | `window_cooling` | `window_cooling.py` | Window cooling (the economizer): when it starts and ends, its phase, the fan it runs for it |
 
@@ -173,7 +176,10 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | What is recommended to the home's own automations: windows, outdoor-air ventilation, whole-house fan | `signals` |
 | The Debug tab and the diagnostics download | `debug` |
 | Changes at the thermostat: a person's or Climate Advisor's own, and the grace that has nothing left to protect | `manual_changes` |
+| Heat or cool: which side of the comfort range the thermostat guards, what ran last, and the log of held changes | `heat_or_cool` (engine part) |
 | Overnight pre-cool: whether and when tonight | `pre_cool` |
+| What is added to the comfort target on its way to the thermostat: another room's reading, humid overcool | `steering` (engine part) |
+| Radiators and underfloor heating: when their heating stops early, and the heating runs of the last hours | `radiator` (engine part) |
 | Doors and windows: what they read, the delay after opening, what happens then | `openings` |
 | Who is home: the switches, their one-minute confirmation, the delay after leaving | `occupancy` |
 | The last outdoor reading and its history, Activity, the occupancy mode itself | in the coordinator |

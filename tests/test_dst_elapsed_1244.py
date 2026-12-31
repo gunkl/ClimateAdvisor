@@ -453,13 +453,13 @@ def test_remote_offset_startup_feedback_counts_across_fall_back():
     """A remote-sensor raise at 01:58 PDT and the heat starting 01:00 PST (2 real minutes later) is the raise's
     feedback (before: -58 minutes read as 'before the raise' and the feedback was dropped)."""
     engine = _make_engine(indoor=72.0, mode="heat")
-    engine._remote_raise_pending_feedback = True
-    engine._remote_raise_at = _la(8, 58)
+    engine.steering._remote_raise_pending_feedback = True
+    engine.steering._remote_raise_at = _la(8, 58)
     engine._remote_target_mode = "heat"
-    engine._remote_startup_latency_s = None
-    engine.note_remote_offset_actuation("heat", _la(9, 0))
-    assert engine._remote_raise_pending_feedback is False
-    assert engine._remote_startup_latency_s == 120.0
+    engine.steering._remote_startup_latency_s = None
+    engine.steering.note_remote_offset_actuation("heat", _la(9, 0))
+    assert engine.steering._remote_raise_pending_feedback is False
+    assert engine.steering._remote_startup_latency_s == 120.0
 
 
 def test_comfort_stall_alert_recovers_when_heating_runs_in_the_repeated_hour():

@@ -4,7 +4,7 @@ Occupant framing: on a thermostat that does not report ``hvac_action``, a home p
 used to get heat 68 F at the bank's end (the furnace armed on a hot afternoon; the mirror: the AC armed after a
 winter pre-heat). The bank was written in the mode the thermostat was already in, so no mode change was recorded,
 and without ``hvac_action`` nothing said the cool side ran: the comfort-edge settling guard (#1073) had nothing to
-hold. Every accepted bank write now records its side (``AutomationEngine._note_deliberate_command``), and the guard
+hold. Every accepted bank write now records its side (``HeatOrCool.note_deliberate_command``), and the guard
 reads it through ``_minutes_since_family_ran``. See ``docs/comfort-edge-selection-spec.md`` (R3).
 
 Real ``AutomationEngine`` and the fake thermostat of ``test_comfort_settling_guard`` (it reports no
@@ -68,7 +68,7 @@ class TestHomeBankCountsAsRan:
         other = "heat" if side == "cool" else "cool"
         assert other not in _mode_writes(engine), f"the {other} side must not be armed right after a {side} bank"
         assert _mode(engine) == side
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None and hold["zone"] == "margin"
 
     @pytest.mark.parametrize(("side", "day", "target", "indoor"), _SIDES)
@@ -79,7 +79,7 @@ class TestHomeBankCountsAsRan:
         clock.advance(minutes=45)
         _apply(engine, clock, _END_DAY, indoor)
         assert _mode(engine) == ("heat" if side == "cool" else "cool")
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     @pytest.mark.parametrize(("side", "day", "target", "indoor"), _SIDES)
     def test_record_expires_with_the_recency_window(self, side, day, target, indoor):
@@ -90,7 +90,7 @@ class TestHomeBankCountsAsRan:
         clock.advance(minutes=window + 1)
         _apply(engine, clock, _END_DAY, indoor)
         assert _mode(engine) == ("heat" if side == "cool" else "cool"), "past the window the bank no longer holds"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_record_is_per_side_and_newest_bank_write_wins(self):
         engine = _make_engine(indoor=70.0, mode="cool")
@@ -99,9 +99,9 @@ class TestHomeBankCountsAsRan:
         clock.advance(minutes=30)
         _home_bank(engine, clock, "hot", 66.0)  # the 30-minute cycle re-asserts the bank
         later = clock.now + timedelta(minutes=10)
-        assert engine.minutes_since_deliberate_command("cool", later) == pytest.approx(10.0)
-        assert engine.minutes_since_deliberate_command("heating", later) is None
-        assert engine._minutes_since_family_ran("cooling", later) == pytest.approx(10.0)
+        assert engine.heat_or_cool.minutes_since_deliberate_command("cool", later) == pytest.approx(10.0)
+        assert engine.heat_or_cool.minutes_since_deliberate_command("heating", later) is None
+        assert engine.heat_or_cool._minutes_since_family_ran("cooling", later) == pytest.approx(10.0)
 
 
 class TestAwayVacationBankCountsAsRan:
@@ -115,8 +115,8 @@ class TestAwayVacationBankCountsAsRan:
         later = clock.now + timedelta(minutes=20)
         family = "cooling" if side == "cool" else "heating"
         other = "heating" if side == "cool" else "cooling"
-        assert engine._minutes_since_family_ran(family, later) == pytest.approx(20.0)
-        assert engine._minutes_since_family_ran(other, later) is None
+        assert engine.heat_or_cool._minutes_since_family_ran(family, later) == pytest.approx(20.0)
+        assert engine.heat_or_cool._minutes_since_family_ran(other, later) is None
 
 
 class TestWhatIsNotARecord:
@@ -133,22 +133,24 @@ class TestWhatIsNotARecord:
     def test_unsent_bank_write_records_nothing(self, result):
         engine = _make_engine(indoor=70.0, mode="cool")
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_T0):
-            engine._note_deliberate_command("cool", "tou", result=result)
-        assert engine.minutes_since_deliberate_command("cool", _T0 + timedelta(minutes=5)) is None
+            engine.heat_or_cool.note_deliberate_command("cool", "tou", result=result)
+        assert engine.heat_or_cool.minutes_since_deliberate_command("cool", _T0 + timedelta(minutes=5)) is None
 
     @pytest.mark.parametrize("result", [HvacCommandResult.EXECUTED, HvacCommandResult.UNCONFIRMED])
     def test_sent_bank_write_records(self, result):
         engine = _make_engine(indoor=70.0, mode="cool")
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_T0):
-            engine._note_deliberate_command("heat", "tou", result=result)
-        assert engine.minutes_since_deliberate_command("heat", _T0 + timedelta(minutes=5)) == pytest.approx(5.0)
+            engine.heat_or_cool.note_deliberate_command("heat", "tou", result=result)
+        assert engine.heat_or_cool.minutes_since_deliberate_command(
+            "heat", _T0 + timedelta(minutes=5)
+        ) == pytest.approx(5.0)
 
     @pytest.mark.parametrize("mode", ["off", "heat_cool", "fan_only", None])
     def test_non_heat_cool_mode_records_nothing(self, mode):
         engine = _make_engine(indoor=70.0, mode="cool")
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_T0):
-            engine._note_deliberate_command(mode, "tou", result=HvacCommandResult.EXECUTED)
-        assert engine._deliberate_commands == {}
+            engine.heat_or_cool.note_deliberate_command(mode, "tou", result=HvacCommandResult.EXECUTED)
+        assert engine.heat_or_cool._deliberate_commands == {}
 
     def test_occupancy_redirect_writes_no_bank_and_records_nothing(self):
         """Home bank called while Away: ``_set_temperature_for_mode`` redirects to the setback (returns None)."""
@@ -156,7 +158,7 @@ class TestWhatIsNotARecord:
         engine._occupancy_mode = OCCUPANCY_AWAY
         clock = _Clock()
         _home_bank(engine, clock, "hot", 66.0)
-        assert engine.minutes_since_deliberate_command("cool", clock.now) is None
+        assert engine.heat_or_cool.minutes_since_deliberate_command("cool", clock.now) is None
 
 
 class TestPersistence:
@@ -170,7 +172,7 @@ class TestPersistence:
         fresh = _make_engine(indoor=70.0, mode="cool")
         fresh.restore_state(saved)
         later = clock.now + timedelta(minutes=15)
-        assert fresh.minutes_since_deliberate_command("cool", later) == pytest.approx(15.0)
+        assert fresh.heat_or_cool.minutes_since_deliberate_command("cool", later) == pytest.approx(15.0)
 
     @pytest.mark.parametrize(
         "raw",
@@ -189,4 +191,4 @@ class TestPersistence:
     def test_garbage_is_dropped(self, raw):
         engine = _make_engine(indoor=70.0, mode="cool")
         engine.restore_state({"deliberate_commands": raw})
-        assert engine._deliberate_commands == {}
+        assert engine.heat_or_cool._deliberate_commands == {}

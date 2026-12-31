@@ -45,6 +45,7 @@ def _run(*, mode: str, setpoint: float | None, curve_temps: list[float] = _BREAC
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = _NOW.replace(hour=10 + (i // 2), minute=30 * (i % 2))
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
@@ -67,7 +68,7 @@ def test_a_thermostat_cooling_at_or_below_the_ceiling_is_left_alone(setpoint: fl
     assert fired == [], "no 'ceiling_guard_fired' Activity row for a write that was not needed"
     assert _guard_calls(engine) == []
     assert not any(kind == "set_hvac_mode" for kind, _v in _guard_calls(engine)), "no second mode write"
-    assert engine._comfort_mode_family == "cooling"
+    assert engine.heat_or_cool._comfort_mode_family == "cooling"
 
 
 def test_the_sleep_band_72_is_never_raised_to_the_awake_ceiling_74() -> None:
@@ -115,6 +116,7 @@ def test_the_guard_reads_whichever_curve_the_decisions_are_handed(curve, outcome
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+        patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
         decision = engine._resolve_classification_fsm_state(
@@ -140,6 +142,7 @@ def _arm_twice(engine, *, gap_s: float = 1.0, between=None):
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
             patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = _NOW.replace(second=0) + (timedelta(seconds=gap_s) * i)
             asyncio.run(engine._apply_comfort_band(band, reason="bedtime" if i == 0 else "daily classification"))
@@ -207,6 +210,7 @@ def _run_without_in_flight(*, setpoint: float, held: dict | None):
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
         patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+        patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW.replace(hour=10, minute=30)
         asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))

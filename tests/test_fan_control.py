@@ -371,7 +371,7 @@ class TestHvacFanRestriction:
         )
         engine.hass.states.get = MagicMock(return_value=_thermostat_state("off"))
         _now = datetime(2026, 3, 19, 14, 30, 0)
-        engine._last_hvac_cooling_active = (_now - timedelta(minutes=30)).isoformat()
+        engine.heat_or_cool._last_hvac_cooling_active = (_now - timedelta(minutes=30)).isoformat()
 
         with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=_now):
             result = asyncio.run(engine.fan_owner.activate(reason="test"))
@@ -386,7 +386,7 @@ class TestHvacFanRestriction:
         )
         engine.hass.states.get = MagicMock(return_value=_thermostat_state("off"))
         _now = datetime(2026, 3, 19, 14, 30, 0)
-        engine._last_hvac_cooling_active = (_now - timedelta(hours=3)).isoformat()
+        engine.heat_or_cool._last_hvac_cooling_active = (_now - timedelta(hours=3)).isoformat()
 
         with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=_now):
             result = asyncio.run(engine.fan_owner.activate(reason="test"))
@@ -400,7 +400,7 @@ class TestHvacFanRestriction:
             {CONF_FAN_MODE: FAN_MODE_HVAC, CONF_HVAC_FAN_RESTRICT_MODE: HVAC_FAN_RESTRICT_HEAT}
         )
         engine.hass.states.get = MagicMock(return_value=_thermostat_state("off"))
-        assert engine._last_hvac_cooling_active is None
+        assert engine.heat_or_cool._last_hvac_cooling_active is None
 
         result = asyncio.run(engine.fan_owner.activate(reason="test"))
 
@@ -435,7 +435,7 @@ class TestHvacFanRestriction:
         )
         engine.hass.states.get = MagicMock(return_value=_thermostat_state("off"))
         _now = datetime(2026, 3, 19, 14, 30, 0)
-        engine._last_hvac_heating_active = (_now - timedelta(minutes=30)).isoformat()
+        engine.heat_or_cool._last_hvac_heating_active = (_now - timedelta(minutes=30)).isoformat()
 
         with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=_now):
             result = asyncio.run(engine.fan_owner.activate(reason="test"))
@@ -478,8 +478,8 @@ class TestHvacFanRestriction:
     def test_serializable_state_round_trip(self):
         """last_hvac_heating_active/last_hvac_cooling_active persist across restart."""
         engine = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
-        engine._last_hvac_heating_active = "2026-03-19T10:00:00"
-        engine._last_hvac_cooling_active = "2026-03-19T12:00:00"
+        engine.heat_or_cool._last_hvac_heating_active = "2026-03-19T10:00:00"
+        engine.heat_or_cool._last_hvac_cooling_active = "2026-03-19T12:00:00"
 
         state = engine.get_serializable_state()
         assert state["last_hvac_heating_active"] == "2026-03-19T10:00:00"
@@ -487,8 +487,8 @@ class TestHvacFanRestriction:
 
         restored = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
         restored.restore_state(state)
-        assert restored._last_hvac_heating_active == "2026-03-19T10:00:00"
-        assert restored._last_hvac_cooling_active == "2026-03-19T12:00:00"
+        assert restored.heat_or_cool._last_hvac_heating_active == "2026-03-19T10:00:00"
+        assert restored.heat_or_cool._last_hvac_cooling_active == "2026-03-19T12:00:00"
 
 
 # ---------------------------------------------------------------------------

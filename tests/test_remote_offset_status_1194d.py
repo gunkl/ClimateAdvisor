@@ -6,7 +6,7 @@ Climate Advisor disagree (or something is broken), and the chart drew the comman
 moved. Now Status says "Bedroom 66F target - thermostat set 70F (4° above the target, clamped at the 4° cap)" and
 the chart draws the room's target and the thermostat's command as two lines.
 
-Everything is read from ONE description of the loop (``AutomationEngine.remote_offset_state``): the engine stores the
+Everything is read from ONE description of the loop (``SetpointSteering.remote_offset_state``): the engine stores the
 loop's last decision reason, and Status, the chart log, the AI context and the diagnostic snapshot only describe it.
 The real engine runs through the headless harness (the same one the (a) tests use).
 """
@@ -41,7 +41,7 @@ class Env(_BaseEnv):
 
     def state(self):
         with self.sched.installed():
-            return self.engine.remote_offset_state()
+            return self.engine.steering.remote_offset_state()
 
 
 def _st(**kw) -> RemoteOffsetState:
@@ -262,12 +262,20 @@ class TestViewUnits:
     def test_view_for_tolerates_stubs(self):
         assert remote_offset_view_for(None, "fahrenheit") is None
         assert remote_offset_view_for(MagicMock(), "fahrenheit") is None
-        assert remote_offset_view_for(SimpleNamespace(remote_offset_state=lambda: None), "fahrenheit") is None
+        assert (
+            remote_offset_view_for(
+                SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: None)), "fahrenheit"
+            )
+            is None
+        )
 
         def boom():
             raise RuntimeError("x")
 
-        assert remote_offset_view_for(SimpleNamespace(remote_offset_state=boom), "fahrenheit") is None
+        assert (
+            remote_offset_view_for(SimpleNamespace(steering=SimpleNamespace(remote_offset_state=boom)), "fahrenheit")
+            is None
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -419,24 +427,28 @@ class TestEngineState:
         env.write(66.0)
         env.check()
         writes = len(env.sp_f())
-        before = (env.engine._remote_offset_f, env.engine._remote_offset_applied_f, env.engine._remote_last_reason)
+        before = (
+            env.engine.steering._remote_offset_f,
+            env.engine.steering._remote_offset_applied_f,
+            env.engine.steering._remote_last_reason,
+        )
         for _ in range(3):
             env.state()
         assert len(env.sp_f()) == writes
         assert (
-            env.engine._remote_offset_f,
-            env.engine._remote_offset_applied_f,
-            env.engine._remote_last_reason,
+            env.engine.steering._remote_offset_f,
+            env.engine.steering._remote_offset_applied_f,
+            env.engine.steering._remote_last_reason,
         ) == before
 
     def test_last_reason_is_stored_by_the_loop_and_cleared_with_the_offset(self):
         env = Env(bedroom_f=58.0)
         env.write(66.0)
-        assert env.engine._remote_last_reason is None
+        assert env.engine.steering._remote_last_reason is None
         env.check()
-        assert env.engine._remote_last_reason == "raised"
-        env.engine._reset_remote_offset()
-        assert env.engine._remote_last_reason is None
+        assert env.engine.steering._remote_last_reason == "raised"
+        env.engine.steering._reset_remote_offset()
+        assert env.engine.steering._remote_last_reason is None
 
 
 # ---------------------------------------------------------------------------
@@ -649,7 +661,7 @@ class TestChart:
         assert read(shim) is None  # offset 0
         env.check()  # +2
         assert read(shim) == 66.0
-        env.engine._reset_remote_offset(applied_unknown=True)
+        env.engine.steering._reset_remote_offset(applied_unknown=True)
         assert read(shim) is None  # a gate cleared it
         assert read(SimpleNamespace(automation_engine=MagicMock())) is None  # stub engine
 

@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.29"
+VERSION = "1.1.32"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -760,7 +760,7 @@ COMFORT_REACTIVE_RETRY_S = 120.0
 COMFORT_MODE_CHANGE_LOG_CAP = 200
 
 # Issue #1073 (R9): a HVAC mode CA commanded less than this many seconds ago beats the live
-# ``climate`` entity state in ``AutomationEngine._current_thermostat_family()`` (the entity lags
+# ``climate`` entity state in ``HeatOrCool.current_thermostat_family()`` (the entity lags
 # the command, so the live state would still show the OLD mode and the selector would see a
 # phantom switch). Also the window in which a repeated command is treated as part of the same
 # change rather than a new one (``_record_commanded_mode``).
@@ -788,7 +788,7 @@ SETPOINT_ECHO_DEFAULT_STEP_F = 1.0
 SETPOINT_HOLD_TOLERANCE_F = 0.5
 
 # Issue #1073 (S7): cap on the persisted settling-guard hold-episode log
-# (AutomationEngine.comfort_holds), read by the control-quality report.
+# (HeatOrCool.comfort_holds), read by the control-quality report.
 COMFORT_HOLD_LOG_CAP = 100
 
 # ---------------------------------------------------------------------------

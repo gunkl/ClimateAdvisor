@@ -691,9 +691,9 @@ class DayRecordLive(ZonePart):
             # engine's minutes_since_equipment_ran() reads those fields (restored after restart).
             ae = getattr(self.host, "engine", None)
             if ae is not None:
-                ae.note_equipment_ran(direction, stamp)
+                ae.heat_or_cool.note_equipment_ran(direction, stamp)
                 # Issue #1194 (a): the thermostat starting after an offset raise is the loop's actuation feedback.
-                ae.note_remote_offset_actuation(direction, stamp)
+                ae.steering.note_remote_offset_actuation(direction, stamp)
         # Issue #1872 (review B#5): the heating-run record (recent-heating start guard) is fed from this hook, for the
         # whole zone: with two sources what any of them does (zone_hvac_action), else the reported action (the first
         # argument is the new one). Only hvac_action counts.
@@ -701,7 +701,7 @@ class DayRecordLive(ZonePart):
         if ae is not None and actions:
             zone = ae.zone_hvac_action() if self.host.sources.router is not None else actions[0]
             if isinstance(zone, str) and zone:
-                ae.note_heating_state(zone.lower() == "heating", now or dt_util.now())
+                ae.radiator.note_heating_state(zone.lower() == "heating", now or dt_util.now())
 
     def note_equipment_running(self, hvac_mode: str, hvac_action: str) -> None:
         """Mention a heat_cool thermostat, and stamp when heating, cooling and the fan were last seen running."""
@@ -727,12 +727,12 @@ class DayRecordLive(ZonePart):
         # for the comfort-family FSM's recency-gated deadband. Issue #1443: the engine owns and
         # persists these stamps; this cycle only reports what it read.
         if self.host.engine:
-            self.host.engine.note_cycle_activity(hvac_action, dt_util.now())
+            self.host.engine.heat_or_cool.note_cycle_activity(hvac_action, dt_util.now())
             if self.host.sources.router is not None:  # Issue #1546: each source's heating / cooling is stamped
                 for _src in self.host.sources.states():
                     _act = str(_src.attributes.get("hvac_action", "") or "")
                     if _act and _act.lower() != str(hvac_action).lower():
-                        self.host.engine.note_cycle_activity(_act, dt_util.now())
+                        self.host.engine.heat_or_cool.note_cycle_activity(_act, dt_util.now())
 
     def _note_thermostat_action(self, old_action: str, new_action: str, *, entity: str | None = None) -> None:
         """Note a heating/cooling report (for the no-report notice), and stamp each start and stop (Issue #1512).

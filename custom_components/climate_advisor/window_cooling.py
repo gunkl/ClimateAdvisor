@@ -63,9 +63,6 @@ class WindowCoolingHost(EngineHost):
     def current_classification(self) -> DayClassification | None:
         return self._engine._current_classification
 
-    def decision_facts(self, facts: EngineFacts) -> contextlib.AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
-
     @property
     def fan(self) -> FanOwner:
         return self._engine.fan_owner
@@ -78,10 +75,6 @@ class WindowCoolingHost(EngineHost):
 
     def mode_change_context(self, reason: str) -> contextlib.AbstractContextManager[None]:
         return self._engine._mode_change_context(reason)
-
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
 
     def note_deferred_to_protected_change(self) -> None:
         self._engine._note_deferred_to_protected_change()

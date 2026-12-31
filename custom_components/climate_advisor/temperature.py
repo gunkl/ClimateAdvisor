@@ -178,7 +178,7 @@ def state_last_seen(state: Any) -> datetime | None:
     older HA), else ``last_updated``. None when neither is a real ``datetime`` (stub environments, no state).
 
     The one place this rule lives: ``is_sensor_stale``, the per-room demand rule (``room_tracker``) and
-    ``automation._remote_context`` all use it.
+    ``setpoint_steering._remote_context`` all use it.
     """
     seen = getattr(state, "last_reported", None) or getattr(state, "last_updated", None)
     return seen if isinstance(seen, datetime) else None

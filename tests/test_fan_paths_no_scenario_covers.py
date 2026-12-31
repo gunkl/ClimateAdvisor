@@ -152,7 +152,7 @@ def test_a_fan_worth_running_is_adopted(monkeypatch):
     e = home.engine
     assert (e.fan_owner.active, e._natural_vent_active, e._close_windows_advised) == (True, True, False)
     assert (e._nat_vent_exit_candidate_reason, e._nat_vent_exit_candidate_since) == (None, None)
-    assert e._comfort_mode_family == "cooling"
+    assert e.heat_or_cool._comfort_mode_family == "cooling"
 
 
 def test_a_deferred_stop_reruns_the_reconcile_once(monkeypatch):
@@ -313,10 +313,10 @@ def test_the_result_words(monkeypatch):
 )
 def test_the_blower_starts_when_the_last_run_cannot_be_read(monkeypatch, restrict, mode):
     home = Home(monkeypatch, fan_mode="hvac_fan", hvac_fan_restrict_mode=restrict)
-    setattr(home.engine, mode, "2026-07-15T19:30:00")
+    setattr(home.engine.heat_or_cool, mode, "2026-07-15T19:30:00")
     assert home.run(home.engine.fan_owner.activate(reason="test")) is FanCommandResult.SUPPRESSED
     assert home.sent == []
-    setattr(home.engine, mode, "garbage")
+    setattr(home.engine.heat_or_cool, mode, "garbage")
     assert home.run(home.engine.fan_owner.activate(reason="test")) is FanCommandResult.EXECUTED
     assert home.sent == [BLOWER] and home.data[-1]["fan_mode"] == "on"
 

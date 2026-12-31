@@ -525,7 +525,7 @@ class FireplaceLive(ZonePart):
         engine = getattr(self.host, "engine", None)
         if engine is not None:
             engine.set_fireplace_state(lock=self._session.active, circulating=self._session.blower_on)
-            setter = getattr(engine, "set_fire_room_excluded", None)
+            setter = getattr(getattr(engine, "steering", None), "set_fire_room_excluded", None)
             if callable(setter):
                 setter(self.excluded_room_id())
 

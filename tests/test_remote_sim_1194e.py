@@ -297,7 +297,7 @@ def _night(swing: float):
 def test_closed_loop_night_the_loop_gets_the_bedroom_heat_it_would_otherwise_never_get(
     swing: float, monkeypatch
 ) -> None:
-    from custom_components.climate_advisor.automation import AutomationEngine
+    from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 
     with_loop = _night(swing)
     assert with_loop.callback_errors == 0
@@ -307,8 +307,8 @@ def test_closed_loop_night_the_loop_gets_the_bedroom_heat_it_would_otherwise_nev
     async def _no_check(self):
         return None
 
-    monkeypatch.setattr(AutomationEngine, "remote_offset_check", _no_check)
-    monkeypatch.setattr(AutomationEngine, "_remote_offset_for_write", lambda self, target_f, mode: 0.0)
+    monkeypatch.setattr(SetpointSteering, "remote_offset_check", _no_check)
+    monkeypatch.setattr(SetpointSteering, "_remote_offset_for_write", lambda self, target_f, mode: 0.0)
     without = _night(swing)
     night_runs = [a for a, _ in without.runs if a.hour < 6 or (a.hour == 20 and a.minute >= 30) or a.hour > 20]
     assert not night_runs, "with the compensation deleted the hallway thermostat is satisfied all night"

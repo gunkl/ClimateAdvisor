@@ -258,7 +258,7 @@ class RoomSteeringPublisher:
     def _build(self, now: datetime) -> SteeringSnapshot:
         coordinator = self._coordinator
         # The view reads the loop's gate, which reaches coordinator-owned facts: pass them in (#1443).
-        view: RoomSteeringView = decide_sync(coordinator, coordinator.automation_engine.room_steering_view)
+        view: RoomSteeringView = decide_sync(coordinator, coordinator.automation_engine.steering.room_steering_view)
         band = self._band()
         heat_on, self._latch[MODE_HEAT] = demand_from(view.heating, band, self._latch[MODE_HEAT], now)
         cool_on, self._latch[MODE_COOL] = demand_from(view.cooling, band, self._latch[MODE_COOL], now)
@@ -268,7 +268,7 @@ class RoomSteeringPublisher:
         if isinstance(lost, frozenset):
             heat_on, cool_on = heat_on and MODE_HEAT not in lost, cool_on and MODE_COOL not in lost
         # The thermostat the loop steers: with a second thermostat, the source in use (Issue #1546), not the zone's own.
-        climate = coordinator.automation_engine._steering_thermostat()
+        climate = coordinator.automation_engine.steering.steering_thermostat()
         live = self._hass.states.get(climate) if isinstance(climate, str) and climate else None
         thermostat_mode = getattr(live, "state", None) if live is not None else None
         heat_edge = band.get("heat") if band else None
@@ -321,7 +321,7 @@ def publisher_for(
 
 # How far back the card's line of the thermostat push reaches.
 STEERING_HISTORY_HOURS = 24
-# The step-1 loop's stand-down reasons (``AutomationEngine._remote_offset_gate_and_reason``) the card names one by one;
+# The step-1 loop's stand-down reasons (``SetpointSteering._remote_offset_gate_and_reason``) the card names one by one;
 # any other gate reason reads as ``stand_down``.
 _GATE_REASONS = frozenset(
     {"occupant_change", "override", "away", "door_window_pause", "fan", "window_open", "debounce", "fireplace"}

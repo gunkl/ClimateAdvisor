@@ -197,7 +197,7 @@ class TestWindowRule:
 class TestDebugState:
     def _state(self, **attrs):
         coord = _make_nat_vent_coord_stub(config={})
-        coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
+        coord.automation_engine.heat_or_cool.current_thermostat_family = MagicMock(return_value=None)
         for k, v in attrs.items():
             setattr(coord, k, v)
         return coord, coord.debug.state

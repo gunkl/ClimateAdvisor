@@ -372,7 +372,7 @@ def _rollout_with_sleep_loop(
     ``targets`` (Issue #1838: a remote main sensor steers all day) names, per step, the node the loop steers on (None:
     the loop is not in play that step); it replaces ``target_j`` / ``in_window``. A step where the steered node changes
     (the bedtime / wake handover between the main and the sleep sensor) starts the loop again from offset 0, as the
-    live context exit and entry do (``AutomationEngine._sync_remote_context``).
+    live context exit and entry do (``SetpointSteering._sync_remote_context``).
     """
     h, m, b = h0, m0, list(b0)
     previous_j: int | None = None

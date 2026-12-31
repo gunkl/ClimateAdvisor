@@ -392,7 +392,7 @@ class TestHonestWriteOutcomes:
 
     def test_reason_names_the_effective_edge_when_the_family_switch_overrides_the_band(self):
         engine = _engine("cool")
-        engine._resolve_comfort_family_via_fsm = lambda day_mode, **kw: "heat"
+        engine.heat_or_cool.resolve_comfort_family_via_fsm = lambda day_mode, **kw: "heat"
         self._band(engine, active="ceiling")
         payload = self._applied(engine)[0]
         assert payload["active"] == "floor"

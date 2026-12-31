@@ -64,9 +64,6 @@ class WhfSafetyEnforcerHost(EngineHost):
     def any_monitored_sensor_open(self) -> bool:
         return self._engine._any_monitored_sensor_open()
 
-    def decision_facts(self, facts: EngineFacts) -> contextlib.AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
-
     def decision_pass(self, method_name: str) -> contextlib.AbstractAsyncContextManager[None]:
         return self._engine._decision_pass(method_name)
 
@@ -98,10 +95,6 @@ class WhfSafetyEnforcerHost(EngineHost):
     @property
     def last_commanded_hvac_time(self) -> datetime | None:
         return self._engine._last_commanded_hvac_time
-
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
 
     async def notify(
         self, message: str | i18n.Msg, title: str | i18n.Msg, kind: str, *, observe_only_ok: bool = False

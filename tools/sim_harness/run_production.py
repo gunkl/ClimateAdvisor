@@ -21,7 +21,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                             + inject indoor temp via climate entity attribute
                             + IF indoor changed: run_coro(engine.nat_vent_temperature_check())
                               (if nat-vent active) + run_coro(engine.fan_thermostat_check())
-                              (if any CA fan active) + run_coro(engine.comfort_family_temperature_check())
+                              (if any CA fan active) + run_coro(engine.heat_or_cool.comfort_family_temperature_check())
                               (Issue #858, unconditional — the method's own internal gating
                               matches production) — mirrors _async_thermostat_changed's
                               state-listener dispatch (coordinator.py:2837-2862)
@@ -652,7 +652,7 @@ class FakeHassSession:
         state = self.fake_hass.states.get(self.climate_entity)
         action = state.attributes.get("hvac_action") if state is not None else None
         if isinstance(action, str) and action:
-            self.engine.note_heating_state(action.lower() == "heating", self.scheduler.now())
+            self.engine.radiator.note_heating_state(action.lower() == "heating", self.scheduler.now())
 
     def feed(self, event: dict) -> None:
         """Dispatch one event to its production entry point (step 2), then settle (step 3)."""
@@ -1514,7 +1514,11 @@ def _handle_temp_update(
         # by the same flags production reads" fidelity as the two above —
         # coordinator._async_thermostat_changed's real dispatch to
         # comfort_family_temperature_check() on every current_temperature change.
-        run_coro(engine.comfort_family_temperature_check(new_indoor, predicted_indoor=event.get("predicted_indoor")))
+        run_coro(
+            engine.heat_or_cool.comfort_family_temperature_check(
+                new_indoor, predicted_indoor=event.get("predicted_indoor")
+            )
+        )
 
     # Production: coordinator calls check_natural_vent_conditions() on each update.
     # This is the correct re-evaluation entry point for temperature changes.

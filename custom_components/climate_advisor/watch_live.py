@@ -648,7 +648,7 @@ class WatchLive(ZonePart):
                     ctx["indoor_source_name"] = name
         except Exception:  # noqa: BLE001 - payload context must never block the incident
             pass
-        getter = getattr(getattr(self.host, "engine", None), "remote_comfort_target_f", None)
+        getter = getattr(getattr(getattr(self.host, "engine", None), "steering", None), "remote_comfort_target_f", None)
         target = getter() if callable(getter) else None
         if isinstance(target, (int, float)) and not isinstance(target, bool):
             ctx["comfort_target_f"] = float(target)

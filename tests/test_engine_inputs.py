@@ -301,6 +301,14 @@ def test_a_coordinator_decision_reads_only_the_facts_it_passed_in():
     )  # a whole async entry point, no lookup either
 
 
+def test_the_humid_air_question_reads_only_the_facts_it_passed_in():
+    """The limits on the fan are a part of their own: the coordinator's facts must reach the engine through it."""
+    coord = _coordinator()
+    ae = coord.automation_engine
+    ae._inputs = _RaisingSource()
+    assert decide_sync(coord, ae.fan_limits.humid_air_verdict).blocks is False
+
+
 def test_recorded_outdoor_reading_reaches_the_soft_start_peak():
     """#540: a recorded outdoor reading is in the next snapshot the coordinator passes in; no mirror write."""
     coord = _coordinator()

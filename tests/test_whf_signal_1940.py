@@ -414,9 +414,11 @@ def test_the_reactivation_lockout_keeps_it_off() -> None:
 def test_the_signal_reads_without_writing_anything() -> None:
     engine = _engine()
     engine._fan_off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
+    choice = dict(vars(engine.heat_or_cool))  # the part is built the first time it is asked
     before = dict(vars(engine))
     _signal(engine)
     assert vars(engine).keys() == before.keys()
+    assert vars(engine.heat_or_cool) == choice
     assert engine._fan_off_hold_until == _DAY - timedelta(minutes=1)
     engine.hass.services.async_call.assert_not_called()
 

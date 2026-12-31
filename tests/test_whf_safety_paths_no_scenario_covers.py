@@ -98,8 +98,9 @@ def test_unloading_cancels_every_safety_timer(monkeypatch):
     home.fan_on = False
     home.run(home.engine.enforce_whf_safety("tick"))
     assert {VERIFY_S, 6.5} <= {d for d, _ in home.timers}  # the verify and the quiet window
-    home.engine.cleanup()
-    assert {VERIFY_S, 6.5} <= set(home.cancelled)
+    for _ in range(2):
+        home.engine.cleanup()
+    assert (home.cancelled.count(VERIFY_S), home.cancelled.count(6.5)) == (1, 1)  # once each
 
 
 def test_a_check_that_waited_behind_the_shutdown_sends_nothing(monkeypatch):

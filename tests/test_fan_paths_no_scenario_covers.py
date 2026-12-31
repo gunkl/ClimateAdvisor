@@ -397,7 +397,8 @@ def _deferred_start(home: Home) -> None:
     assert home.run(home.engine._activate_fan(reason="again")) is FanCommandResult.RATE_LIMITED_NEW
 
 
-def test_a_pause_that_ends_drops_only_the_start_it_was_waiting_for(monkeypatch):
+def test_a_pause_that_ends_drops_only_the_start_it_was_waiting_for(monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     home = Home(monkeypatch)
     engine = home.engine
     _deferred_start(home)
@@ -414,6 +415,8 @@ def test_a_pause_that_ends_drops_only_the_start_it_was_waiting_for(monkeypatch):
     engine._raise_fan_manual_origin_pending("test", "rate_limited")
     engine._discard_fan_manual_origin_pending("door_pause_ended")
     assert engine._fan_rate_limited_until is None and engine._fan_rate_limited_direction is None
+    dropped = [r.getMessage() for r in caplog.records if "pending discarded: reason=door_pause_ended" in r.getMessage()]
+    assert [line.split("deferral_record_cleared=")[1].split()[0] for line in dropped] == ["False", "True"]
     engine._raise_fan_manual_origin_pending("test", "rate_limited")
     assert engine._fan_manual_origin_pending is None  # nothing waits, so there is nothing to remember
 

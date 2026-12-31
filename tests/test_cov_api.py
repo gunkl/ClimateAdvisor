@@ -296,7 +296,7 @@ class TestEnginesView:
         coord = _coordinator(config={"temp_unit": "celsius"})
         coord.learning.get_engine_status.return_value = {"engines": []}
         del coord.v4
-        del coord.predictions.decision_rates_summary
+        del coord.predictions
         del coord.emitter
         del coord.sun
 

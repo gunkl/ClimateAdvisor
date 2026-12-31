@@ -237,7 +237,7 @@ _BARE_TASK_RATCHET = {
     ("fan_live.py", "async_entity_changed"): 1,
     ("coordinator.py", "_async_indoor_temp_changed"): 1,
     ("coordinator.py", "_async_outdoor_temp_changed"): 1,
-    ("coordinator.py", "_async_judge_setpoint_change"): 1,
+    ("manual_changes_live.py", "async_judge_setpoint_change"): 1,
     ("coordinator.py", "_build_production_automation_callbacks"): 1,
     ("fan_remote_live.py", "_burst_window_elapsed"): 1,
     ("coordinator.py", "_debounce_expired"): 1,

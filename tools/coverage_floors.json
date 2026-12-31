@@ -118,6 +118,7 @@
     "linked_zones_live.py": 94.0,
     "llm.py": 96.8,
     "log_capture.py": 100.0,
+    "manual_changes_live.py": 95.0,
     "nat_vent_cycling.py": 100.0,
     "nat_vent_exit.py": 100.0,
     "nat_vent_fsm.py": 100.0,

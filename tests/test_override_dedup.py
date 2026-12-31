@@ -8,7 +8,7 @@ classification_mode, and pass those kwargs through handle_manual_override().
 Root Cause B: When CA calls _set_hvac_mode(), Ecobee cloud side-effects (fan_mode,
 temperature) arrive 10–30 s later but _hvac_command_pending has already been cleared.
 The temp and fan guards in _async_thermostat_changed() must also check
-_hvac_command_pending and _is_recent_hvac_command(threshold_seconds=30.0).
+_hvac_command_pending and is_recent_hvac_command(threshold_seconds=30.0).
 """
 
 from __future__ import annotations
@@ -137,8 +137,8 @@ def _make_thermostat_coordinator_stub(
     """Build a minimal coordinator-like object for testing _async_thermostat_changed.
 
     hvac_command_age_seconds: how many seconds ago the HVAC command was issued.
-      None → _is_recent_hvac_command always returns False (no recent command).
-      <30  → _is_recent_hvac_command(threshold_seconds=30) returns True (within window).
+      None → is_recent_hvac_command always returns False (no recent command).
+      <30  → is_recent_hvac_command(threshold_seconds=30) returns True (within window).
       >=30 → returns False (past window, genuine override).
     """
     from custom_components.climate_advisor.learning import DailyRecord
@@ -182,22 +182,22 @@ def _make_thermostat_coordinator_stub(
     coord.day_record.record = DailyRecord(date="2026-04-10", day_type="mild", trend_direction="stable")
     coord._async_save_state = AsyncMock()
 
-    # _is_recent_temp_command: no recent temp command in these dedup tests
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    # is_recent_temp_command: no recent temp command in these dedup tests
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
 
     # fan.is_recent_command: no recent fan command in these dedup tests
     coord.fan.is_recent_command = MagicMock(return_value=False)
 
-    # Mock _is_recent_hvac_command based on hvac_command_age_seconds:
+    # Mock is_recent_hvac_command based on hvac_command_age_seconds:
     # Returns True (within threshold) if age < threshold, else False.
     if hvac_command_age_seconds is None:
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     else:
 
         def _is_recent(threshold_seconds: float = 3.0) -> bool:
             return hvac_command_age_seconds < threshold_seconds
 
-        coord._is_recent_hvac_command = _is_recent
+        coord.manual_changes.is_recent_hvac_command = _is_recent
 
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
@@ -511,7 +511,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
     After the fix, both the temp guard and fan guard in _async_thermostat_changed()
     must also check:
       - not automation_engine._hvac_command_pending
-      - not self._is_recent_hvac_command(threshold_seconds=30.0)
+      - not self.is_recent_hvac_command(threshold_seconds=30.0)
     """
 
     def test_temp_change_after_hvac_command_within_30s_not_counted(self):
@@ -533,7 +533,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         assert coord.day_record.record.manual_overrides == initial_overrides, (
             f"Expected manual_overrides to stay at {initial_overrides}, "
             f"got {coord.day_record.record.manual_overrides}. "
-            "The temp guard must check _is_recent_hvac_command(threshold_seconds=30.0) "
+            "The temp guard must check is_recent_hvac_command(threshold_seconds=30.0) "
             "to suppress Ecobee cloud side-effect temp changes."
         )
 
@@ -576,7 +576,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         assert coord.automation_engine.handle_fan_manual_override.call_count == 0, (
             "handle_fan_manual_override() must NOT be called when the fan_mode change "
             "arrives within 30s of an HVAC command (Ecobee cloud side-effect). "
-            "The fan guard must check _is_recent_hvac_command(threshold_seconds=30.0)."
+            "The fan guard must check is_recent_hvac_command(threshold_seconds=30.0)."
         )
 
     def test_fan_mode_change_after_hvac_command_after_30s_is_override(self):

@@ -87,7 +87,7 @@ class TestOverrideSurvivesRestartWithWindowOpen:
         coordinator, _fh, scheduler, _log = _build(mode=mode)
         _restart(coordinator, scheduler, _persisted(scheduler, mode=mode, remaining_s=3600))
         with scheduler.installed():
-            coordinator._check_orphaned_grace()
+            coordinator.manual_changes.check_orphaned_grace()
         assert coordinator.automation_engine._manual_override_active is True
         assert coordinator.automation_engine._grace_active is True
 

@@ -154,7 +154,7 @@ def _make_thermostat_coord_stub(
 
     coord._current_classification = classification or _make_classification()
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord._cancel_all_debounce_timers = MagicMock()
     coord.day_record._hvac_on_since = None
@@ -375,7 +375,7 @@ def _make_expected_state_stub(
     """Build a coordinator stub with explicit _last_commanded_hvac_* fields.
 
     All three command-pending flags are False so the pending-guard is not active.
-    _is_recent_hvac_command returns False so the race guard is not active.
+    is_recent_hvac_command returns False so the race guard is not active.
     The _is_expected_confirmation logic is exercised purely through the
     _last_commanded_hvac_mode / _last_commanded_hvac_time values.
     """

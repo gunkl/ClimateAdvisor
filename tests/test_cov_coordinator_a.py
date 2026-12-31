@@ -32,6 +32,7 @@ from custom_components.climate_advisor import (  # noqa: E402
 )
 from custom_components.climate_advisor import coordinator as coord_mod  # noqa: E402
 from custom_components.climate_advisor.briefing_live import BriefingLive
+from custom_components.climate_advisor.const import DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
@@ -315,7 +316,7 @@ class TestStuckGraceAndTimers:
         ae._manual_override_mode = "cool"
         ae._manual_override_time = "2026-07-11T12:00:00+00:00"
         with caplog.at_level(logging.ERROR), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._check_stuck_grace()
+            coord.manual_changes.check_stuck_grace()
         ae.clear_manual_override.assert_called_once_with(reason="stuck_grace_recovery")
         assert coord._emit_event.call_args.args[0] == "stuck_grace_recovered"
         assert coord._emit_event.call_args.args[1]["stale_mode"] == "cool"
@@ -327,7 +328,7 @@ class TestStuckGraceAndTimers:
         ae._manual_override_active = True
         ae._grace_end_time = (_NOW + timedelta(minutes=5)).isoformat()
         with patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._check_stuck_grace()
+            coord.manual_changes.check_stuck_grace()
         ae.clear_manual_override.assert_not_called()
 
     def test_cancel_all_debounce_timers(self):
@@ -740,29 +741,29 @@ class TestDroppedChangeRecheck:
         return SimpleNamespace(state=state, attributes=attrs)
 
     def test_too_many_attempts_gives_up(self, caplog):
-        coord = _coord(_dropped_change=None)
-        event = SimpleNamespace(recheck_attempt=coord_mod.DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS, context=None)
+        coord = _coord()
+        event = SimpleNamespace(recheck_attempt=DROPPED_CHANGE_RECHECK_MAX_ATTEMPTS, context=None)
         with caplog.at_level(logging.WARNING):
-            coord._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
-        assert coord._dropped_change is None
+            coord.manual_changes._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
+        assert coord.manual_changes._dropped_change is None
         assert "not re-checked" in caplog.text
 
     def test_scheduling_failure_leaves_no_timer(self):
-        coord = _coord(_dropped_change=None, _dropped_change_recheck_cancel=None)
+        coord = _coord()
         event = SimpleNamespace(recheck_attempt=0, context=None)
         with patch(f"{_MOD}._call_later", side_effect=_BOOM):
-            coord._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
-        assert coord._dropped_change_recheck_cancel is None
-        assert coord._dropped_change["after"] == {"state": "cool"}
+            coord.manual_changes._note_dropped_change(event, self._state("heat"), self._state("cool"), ["state"])
+        assert coord.manual_changes._recheck_cancel is None
+        assert coord.manual_changes._dropped_change["after"] == {"state": "cool"}
 
     def test_recheck_without_drop_or_live_state_is_noop(self):
-        coord = _coord(_dropped_change=None, _shut_down=False)
-        asyncio.run(coord._async_recheck_dropped_change())
+        coord = _coord(_shut_down=False)
+        asyncio.run(coord.manual_changes._async_recheck_dropped_change())
         coord.hass.states.get.assert_not_called()
-        coord._dropped_change = {"before": {"state": "heat"}, "after": {"state": "cool"}}
+        coord.manual_changes._dropped_change = {"before": {"state": "heat"}, "after": {"state": "cool"}}
         coord.hass.states.get = MagicMock(return_value=None)
-        asyncio.run(coord._async_recheck_dropped_change())
-        assert coord._dropped_change is None
+        asyncio.run(coord.manual_changes._async_recheck_dropped_change())
+        assert coord.manual_changes._dropped_change is None
         coord.hass.states.get.assert_called_once()
 
 

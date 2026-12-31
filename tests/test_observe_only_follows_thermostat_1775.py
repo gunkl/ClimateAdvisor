@@ -19,10 +19,10 @@ from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
 from custom_components.climate_advisor.v4_live import V4Live
+from tests.helpers.multi_patch import patch_zone_clock
 from tests.test_heat_cool_override import (
     _NOW_BASE,
     _PATCH_CALLBACK,
-    _PATCH_DT_UTIL,
     _get_coordinator_class,
     _make_coordinator_stub,
     _make_event,
@@ -181,7 +181,7 @@ def _setpoint_change(*, enabled: bool):
     event = _make_event(old_hvac_mode="heat", new_hvac_mode="heat", old_temp=68.0, new_temp=71.0)
     mock_dt = MagicMock()
     mock_dt.now.return_value = _NOW_BASE
-    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
         asyncio.run(coord._async_thermostat_changed(event))
     return coord
 
@@ -257,7 +257,7 @@ class TestObserveOnlyEventRules:
         event = _make_event(old_hvac_mode="heat", new_hvac_mode="cool", old_temp=68.0, new_temp=74.0)
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
         assert not [c for c in coord._emit_event.call_args_list if c.args[0] == "thermostat_setpoint_changed"]
 

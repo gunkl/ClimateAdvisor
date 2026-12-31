@@ -108,7 +108,7 @@ class TestManualOverrideSurvivesRestart:
         coordinator, _fake_hass, scheduler, _event_log = _build()
         _restart(coordinator, scheduler, _persisted(scheduler, remaining_s=3600))
         with scheduler.installed():
-            coordinator._check_orphaned_grace()
+            coordinator.manual_changes.check_orphaned_grace()
         ae = coordinator.automation_engine
         assert ae._grace_active is True
         assert ae._fan_override_active is True

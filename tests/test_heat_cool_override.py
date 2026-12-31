@@ -38,13 +38,13 @@ def _frozen_now_value():
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 # ── Constants ────────────────────────────────────────────────────────────────
 
 _THERMOSTAT_ID = "climate.thermostat"
 _PATCH_CALLBACK = "custom_components.climate_advisor.coordinator.callback"
-_PATCH_DT_UTIL = "custom_components.climate_advisor.coordinator.dt_util"
 
 
 # ── Shared helpers ────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ def _make_coordinator_stub(
     last_commanded_hvac_time: datetime | None = None,
     # Classification
     classification: DayClassification | None = None,
-    # _is_recent_hvac_command behaviour
+    # is_recent_hvac_command behaviour
     hvac_command_age_seconds: float | None = None,
 ):
     """Build a minimal coordinator-like object for testing _async_thermostat_changed."""
@@ -148,17 +148,17 @@ def _make_coordinator_stub(
     coord.day_record.record = DailyRecord(date="2026-06-11", day_type="hot", trend_direction="stable")
     coord._async_save_state = AsyncMock()
 
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
 
     if hvac_command_age_seconds is None:
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     else:
 
         def _is_recent(threshold_seconds: float = 3.0) -> bool:
             return hvac_command_age_seconds < threshold_seconds
 
-        coord._is_recent_hvac_command = _is_recent
+        coord.manual_changes.is_recent_hvac_command = _is_recent
 
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
@@ -244,7 +244,7 @@ class TestBugAFanOverrideSuppression:
     not user overrides. Changes arriving after 120s are genuine user overrides.
 
     Without the fix, a cloud thermostat's fan_mode side-effect arriving at 35–90s
-    (after the 30s _is_recent_hvac_command window) incorrectly fires handle_fan_manual_override.
+    (after the 30s is_recent_hvac_command window) incorrectly fires handle_fan_manual_override.
     The fix adds `and not _is_expected_confirmation` to the fan_mode guard.
     """
 
@@ -259,7 +259,7 @@ class TestBugAFanOverrideSuppression:
         coord = _make_coordinator_stub(
             last_commanded_hvac_mode="heat_cool",
             last_commanded_hvac_time=cmd_time,
-            hvac_command_age_seconds=60.0,  # past 30s _is_recent_hvac_command window
+            hvac_command_age_seconds=60.0,  # past 30s is_recent_hvac_command window
         )
 
         event = _make_event(
@@ -271,7 +271,7 @@ class TestBugAFanOverrideSuppression:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.automation_engine.handle_fan_manual_override.call_count == 0, (
@@ -289,7 +289,7 @@ class TestBugAFanOverrideSuppression:
         coord = _make_coordinator_stub(
             last_commanded_hvac_mode="heat_cool",
             last_commanded_hvac_time=cmd_time,
-            hvac_command_age_seconds=130.0,  # also past _is_recent_hvac_command 30s window
+            hvac_command_age_seconds=130.0,  # also past is_recent_hvac_command 30s window
         )
 
         event = _make_event(
@@ -301,7 +301,7 @@ class TestBugAFanOverrideSuppression:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.automation_engine.handle_fan_manual_override.call_count == 1, (
@@ -428,7 +428,7 @@ class TestBugCHeatCoolModeSwitchDetection:
         )
         # The mode change is old enough that _is_expected_confirmation is False
         # (new_state.state == "cool" != "heat_cool" == last_commanded_mode)
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -437,7 +437,7 @@ class TestBugCHeatCoolModeSwitchDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.automation_engine.handle_manual_override.call_count == 1, (
@@ -458,7 +458,7 @@ class TestBugCHeatCoolModeSwitchDetection:
             last_commanded_hvac_time=None,
             classification=_make_classification(hvac_mode="cool"),
         )
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -484,7 +484,7 @@ class TestBugCHeatCoolModeSwitchDetection:
             last_commanded_hvac_time=cmd_time,
             classification=_make_classification(hvac_mode="cool"),
         )
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
 
         event = _make_event(
             old_hvac_mode="cool",
@@ -493,7 +493,7 @@ class TestBugCHeatCoolModeSwitchDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.automation_engine.handle_manual_override.call_count == 1, (
@@ -536,7 +536,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.day_record.record.manual_overrides == initial + 1, (
@@ -565,7 +565,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.day_record.record.manual_overrides == initial + 1, (
@@ -596,7 +596,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         ae = coord.automation_engine
@@ -633,7 +633,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.day_record.record.manual_overrides == initial, (
@@ -659,7 +659,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.day_record.record.manual_overrides == initial + 1, (
@@ -688,7 +688,7 @@ class TestBugDHeatCoolSetpointDetection:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         assert coord.day_record.record.manual_overrides == initial, (
@@ -745,7 +745,7 @@ class TestFixBMutualExclusion:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
         ae = coord.automation_engine
@@ -819,7 +819,7 @@ class TestFixBMutualExclusion:
 
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event_setpoint))
             # Reset fan_override_active so second event can fire
             coord.automation_engine._fan_override_active = False
@@ -861,7 +861,7 @@ class TestFixHFanDetectionLogging:
 
         with (
             patch(_PATCH_CALLBACK, side_effect=lambda fn: fn),
-            patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log,
+            patch("custom_components.climate_advisor.manual_changes_live._LOGGER") as mock_log,
         ):
             asyncio.run(coord._async_thermostat_changed(event))
 
@@ -898,8 +898,8 @@ class TestFixHFanDetectionLogging:
         mock_dt.now.return_value = _NOW_BASE
         with (
             patch(_PATCH_CALLBACK, side_effect=lambda fn: fn),
-            patch(_PATCH_DT_UTIL, mock_dt),
-            patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log,
+            patch_zone_clock(mock_dt),
+            patch("custom_components.climate_advisor.manual_changes_live._LOGGER") as mock_log,
         ):
             asyncio.run(coord._async_thermostat_changed(event))
 
@@ -933,7 +933,7 @@ class TestFixHFanDetectionLogging:
 
         with (
             patch(_PATCH_CALLBACK, side_effect=lambda fn: fn),
-            patch("custom_components.climate_advisor.coordinator._LOGGER") as mock_log,
+            patch("custom_components.climate_advisor.manual_changes_live._LOGGER") as mock_log,
         ):
             asyncio.run(coord._async_thermostat_changed(event))
 
@@ -964,7 +964,7 @@ class TestHeatCoolOverrideMagnitude:
         event = _make_event(**event_kwargs)
         mock_dt = MagicMock()
         mock_dt.now.return_value = _NOW_BASE
-        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+        with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
         return coord
 

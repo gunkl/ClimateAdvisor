@@ -139,7 +139,7 @@ def _make_thermostat_coord(*, hvac_on_since=None):
 
     coord.day_record.record = DailyRecord(date="2026-04-08", day_type="warm", trend_direction="stable")
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = hvac_on_since

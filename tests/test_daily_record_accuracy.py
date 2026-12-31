@@ -38,6 +38,7 @@ def _frozen_now_value():
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
 from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord  # noqa: E402
+from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
 from tests.helpers.thermostat_steps import bind_thermostat_listener  # noqa: E402
 
 
@@ -192,8 +193,8 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     coord._async_save_state = AsyncMock()
 
     # Helpers used inside _async_thermostat_changed
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
     coord.fan.is_recent_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
@@ -541,7 +542,7 @@ class TestDailyRecordBriefingPreservation:
         with (
             patch("custom_components.climate_advisor.coordinator.classify_day", return_value=cls),
             patch("custom_components.climate_advisor.coordinator._build_predicted_indoor_future", return_value=[]),
-            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
+            patch_zone_clock(MagicMock()) as mock_dt_util,
         ):
             mock_dt_util.now.return_value = _fake_now
             asyncio.run(coord.briefing.send(_fake_now))
@@ -615,7 +616,7 @@ class TestDailyRecordBriefingPreservation:
         with (
             patch("custom_components.climate_advisor.coordinator.classify_day", return_value=cls),
             patch("custom_components.climate_advisor.coordinator._build_predicted_indoor_future", return_value=[]),
-            patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util,
+            patch_zone_clock(MagicMock()) as mock_dt_util,
         ):
             mock_dt_util.now.return_value = _fake_now
             asyncio.run(coord.briefing.send(_fake_now))
@@ -648,7 +649,7 @@ class TestEnsureTodayRecord:
     def test_creates_record_when_none(self):
         coord = self._make_coord(today_record=None)
         cls = _make_classification(day_type="hot", hvac_mode="cool")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
             coord.day_record.ensure(cls)
         assert coord.day_record.record is not None
@@ -669,7 +670,7 @@ class TestEnsureTodayRecord:
             )
         )
         cls = _make_classification(day_type="warm", hvac_mode="cool")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 10, 0, 0)
             coord.day_record.ensure(cls)
         # Same-day call must be a true no-op — same object, nothing rebuilt.
@@ -687,7 +688,7 @@ class TestEnsureTodayRecord:
             )
         )
         cls = _make_classification(day_type="mild", hvac_mode="off")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
             coord.day_record.ensure(cls)
         assert coord.day_record.record.date == "2026-04-05"
@@ -702,7 +703,7 @@ class TestEnsureTodayRecord:
         cadence instead of once-daily."""
         coord = self._make_coord(today_record=None)
         cls = _make_classification(day_type="hot", hvac_mode="cool")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
             coord.day_record.ensure(cls)
             coord.day_record.record.manual_overrides = 2
@@ -765,7 +766,7 @@ class TestIssue912ThermostatFanOnlyRuntimeField:
         coord.config = {"learning_enabled": False}
 
         cls = _make_classification(day_type="mild", hvac_mode="off")
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 0, 30, 0)
             coord.day_record.ensure(cls)
 
@@ -791,7 +792,7 @@ class TestEstimatedLowNotRecorded:
         coord.day_record.record = None
         coord.config = {"learning_enabled": True}
         cls = _make_classification(day_type="mild", hvac_mode="off", today_low=50.0, **cls_kwargs)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 8, 0, 0)
             coord.day_record.ensure(cls)
         return coord.day_record.record
@@ -818,7 +819,7 @@ class TestRecordWindowsFlagIsAnyTimeToday:
 
     def _call(self, coord, windows_recommended):
         cls = _make_classification(day_type="mild", hvac_mode="off", windows_recommended=windows_recommended)
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt_util:
+        with patch_zone_clock(MagicMock()) as mock_dt_util:
             mock_dt_util.now.return_value = datetime(2026, 4, 5, 13, 0, 0)
             coord.day_record.ensure(cls)
 

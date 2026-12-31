@@ -261,9 +261,9 @@ class ZoneHost:
     def away_off(self) -> AwayOffLive:
         return self._c.away_off
 
-    async def thermostat_changed(self, event: Event) -> None:
-        """The thermostat in use reported a change."""
-        await self._c._async_thermostat_changed(event)
+    async def thermostat_changed(self, event: Event, *, recheck: bool = False) -> None:
+        """The thermostat in use reported a change. ``recheck``: only judge again whether it was a person's."""
+        await self._c._async_thermostat_changed(event, recheck=recheck)
 
     def linked_thermostat_changed(self, event: Event) -> None:
         """A thermostat reported a change: the linked zones decide anew when it matters to them."""

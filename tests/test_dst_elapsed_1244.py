@@ -178,14 +178,18 @@ def _coordinator_with_commands(at: datetime):
     return coord
 
 
-@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "fan.is_recent_command"])
+@pytest.mark.parametrize(
+    "guard", ["manual_changes.is_recent_hvac_command", "manual_changes.is_recent_temp_command", "fan.is_recent_command"]
+)
 def test_race_guards_see_the_occupant_25_real_minutes_after_ca(monkeypatch, guard):
     _make_clock(monkeypatch, _OCCUPANT)
     coord = _coordinator_with_commands(_CA_CMD)
     assert attrgetter(guard)(coord)(threshold_seconds=120.0) is False
 
 
-@pytest.mark.parametrize("guard", ["_is_recent_hvac_command", "_is_recent_temp_command", "fan.is_recent_command"])
+@pytest.mark.parametrize(
+    "guard", ["manual_changes.is_recent_hvac_command", "manual_changes.is_recent_temp_command", "fan.is_recent_command"]
+)
 def test_race_guards_still_hold_seconds_after_spring_forward(monkeypatch, guard):
     """CA command 01:59:50 PST, now 03:00:00 PDT: 10 real seconds, still CA's own echo window."""
     _make_clock(monkeypatch, _la(10, 0, day=(2026, 3, 8)))

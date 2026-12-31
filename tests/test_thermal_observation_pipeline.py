@@ -431,7 +431,7 @@ class TestThermostatChangeDuringActiveHvacAddsSample:
         coord.fan.is_running = MagicMock(return_value=False)
         coord.chart.hvac_action = MagicMock(return_value=hvac_action)
         coord._async_save_state = AsyncMock()
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
         coord._emit_event = MagicMock()
         coord.day_record.flush_hvac_runtime = MagicMock()
 

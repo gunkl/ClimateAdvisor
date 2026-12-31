@@ -148,8 +148,8 @@ def _make_thermostat_coord_stub(**overrides):
     coord._current_classification = _make_classification()
     coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by

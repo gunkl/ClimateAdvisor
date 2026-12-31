@@ -2324,7 +2324,7 @@ class TestHvacObservationLogging:
         coord._any_sensor_open = MagicMock(return_value=False)
         coord._async_save_state = AsyncMock()
         coord.day_record.flush_hvac_runtime = MagicMock()
-        coord._is_recent_hvac_command = MagicMock(return_value=False)
+        coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
         coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
         def _get_current_sample(elapsed: float) -> dict:

@@ -171,7 +171,7 @@ class TestHvacCommandPendingGuard:
         now = datetime(2026, 3, 20, 10, 0, 0)
         engine._hvac_command_time = now - timedelta(seconds=1)
 
-        # Replicate _is_recent_hvac_command logic (threshold = 3.0 s)
+        # Replicate is_recent_hvac_command logic (threshold = 3.0 s)
         elapsed = (now - engine._hvac_command_time).total_seconds()
         is_recent = elapsed < 3.0
 

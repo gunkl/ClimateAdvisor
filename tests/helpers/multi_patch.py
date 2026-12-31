@@ -30,8 +30,9 @@ class MultiPatch:
 
 
 def patch_run_clock() -> MultiPatch:
-    """``dt_util`` replaced by one mock in the coordinator and in the part that times the runs."""
-    return MultiPatch(("coordinator", "day_record_live"), "dt_util", MagicMock())
+    """``dt_util`` replaced by one mock in the coordinator, in the part that times the runs and in the one that judges
+    changes at the thermostat."""
+    return MultiPatch(("coordinator", "day_record_live", "manual_changes_live"), "dt_util", MagicMock())
 
 
 def patch_zone_clock(new: Any) -> MultiPatch:
@@ -40,6 +41,7 @@ def patch_zone_clock(new: Any) -> MultiPatch:
         (
             "coordinator",
             "day_record_live",
+            "manual_changes_live",
             "history_fits",
             "history_fits_live",
             "observations_live",

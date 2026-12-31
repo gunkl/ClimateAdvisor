@@ -736,7 +736,7 @@ class TestFanTurnedOffClearsNatVent:
         _fan_override_active but does NOT clear _natural_vent_active.
         """
 
-        _PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+        _PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 
         hass = MagicMock()
         hass.services = MagicMock()
@@ -1302,7 +1302,7 @@ class TestNatVentExitEqualTemps:
 # Bug #313 1B — post-fan verify-and-repair callback
 # ---------------------------------------------------------------------------
 
-_ACL_PATH = "custom_components.climate_advisor.automation.async_call_later"
+_ACL_PATH = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 
 
 def _make_fan_engine(indoor_f: float = 72.0) -> AutomationEngine:

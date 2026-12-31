@@ -126,7 +126,7 @@ class TestClamp:
 
 
 def _band(config, occupancy, *, day="cold", hvac_mode=None, sleep=False, tou=0.0):
-    from custom_components.climate_advisor.automation import select_comfort_band
+    from custom_components.climate_advisor.comfort_band import select_comfort_band
 
     return select_comfort_band(
         _classification(day, hvac_mode),
@@ -142,7 +142,7 @@ class TestSelectComfortBand:
     @pytest.mark.parametrize("occupancy", [OCCUPANCY_HOME, OCCUPANCY_AWAY, OCCUPANCY_VACATION])
     @pytest.mark.parametrize("sleep", [False, True])
     def test_unset_is_byte_identical(self, occupancy, sleep):
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         band = _band(_OK, occupancy, sleep=sleep, tou=3.0, hvac_mode="heat")
         assert isinstance(band, ComfortBand)
@@ -179,7 +179,7 @@ class TestSelectComfortBand:
 
 class TestClampBandToSafety:
     def test_idempotent_and_keeps_its_flag(self):
-        from custom_components.climate_advisor.automation import ComfortBand, clamp_band_to_safety
+        from custom_components.climate_advisor.comfort_band import ComfortBand, clamp_band_to_safety
 
         config = {"safety_heat": 60.0}
         band = ComfortBand(floor=55.0, ceiling=80.0, active="floor", reason="r", context="away")
@@ -189,7 +189,7 @@ class TestClampBandToSafety:
         assert twice is once
 
     def test_unset_returns_the_same_band(self):
-        from custom_components.climate_advisor.automation import ComfortBand, clamp_band_to_safety
+        from custom_components.climate_advisor.comfort_band import ComfortBand, clamp_band_to_safety
 
         band = ComfortBand(floor=55.0, ceiling=80.0, active="floor", reason="r")
         assert clamp_band_to_safety(band, _OK) is band
@@ -248,7 +248,7 @@ class TestTheThermostatIsTold:
     def test_the_write_point_clamps_a_band_built_elsewhere(self):
         """``_apply_comfort_band`` keeps a band that never went through select_comfort_band() (a pre-cool or fireplace
         band) inside the limits, and remembers the clamped band for the reactive comfort check."""
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         engine, hass = _engine({**_OK, "safety_heat": 60.0})
         engine._current_classification = _classification("cold", "heat")
@@ -276,7 +276,7 @@ class TestSurfaces:
         assert rows[0]["lower"] == 50.0  # unset: unchanged
 
     def test_thresholds_name_the_clamped_edge(self):
-        from custom_components.climate_advisor.automation import active_thresholds_for
+        from custom_components.climate_advisor.current_hold import active_thresholds_for
 
         coord = MagicMock()
         coord.config = {**_OK, "safety_heat": 64.0}

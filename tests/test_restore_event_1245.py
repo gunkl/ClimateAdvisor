@@ -15,8 +15,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
-from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.const import FAN_MODE_HVAC, FAN_MODE_WHOLE_HOUSE
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_promise_checks import _cold_house, events, hits_for, make_input
 from tests.test_return_home_off_day_1208 import (
     _COMFORT,

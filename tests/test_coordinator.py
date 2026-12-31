@@ -22,9 +22,9 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-from custom_components.climate_advisor.automation import ComfortBand
 from custom_components.climate_advisor.briefing_live import BriefingLive
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import (
     CONF_BRIEFING_NOTIFICATIONS_ENABLED,
     CONF_FAN_MODE,

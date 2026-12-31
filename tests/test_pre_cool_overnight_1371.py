@@ -25,8 +25,8 @@ from types import SimpleNamespace
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor.automation import _in_sleep_window
 from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure
+from custom_components.climate_advisor.schedule_times import _in_sleep_window
 from tests.test_pre_cool import _make_classification, _make_engine
 
 pytestmark = pytest.mark.tz_sensitive

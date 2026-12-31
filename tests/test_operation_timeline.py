@@ -17,7 +17,6 @@ from datetime import datetime, time, timedelta
 import pytest
 
 from custom_components.climate_advisor import operation_timeline as ot
-from custom_components.climate_advisor.automation import _in_sleep_window
 from custom_components.climate_advisor.indoor_prediction import _simulate_indoor_physics_v3, _solar_factor
 from custom_components.climate_advisor.operation_timeline import (
     SENTENCES,
@@ -28,6 +27,7 @@ from custom_components.climate_advisor.operation_timeline import (
     material_changes,
     say,
 )
+from custom_components.climate_advisor.schedule_times import _in_sleep_window
 from custom_components.climate_advisor.temperature import outdoor_direction_ok, outdoor_direction_ok_for_thermostat
 from tests.timeline_fixtures import CONFIG, DAY_TYPES, MODEL, TZ, make_snapshot, sine_day
 

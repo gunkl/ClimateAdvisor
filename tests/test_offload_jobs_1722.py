@@ -137,7 +137,7 @@ def direct_fit(**kw) -> tuple[dict, float, str]:
 
 def _coordinator_sleep(dt: datetime, sw) -> bool:
     """The coordinator's own rule (``automation._in_sleep_window``), the production side of the equivalence."""
-    from custom_components.climate_advisor.automation import _in_sleep_window
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window
 
     return _in_sleep_window(dt, {"sleep_time": sw[0], "wake_time": sw[1]})
 

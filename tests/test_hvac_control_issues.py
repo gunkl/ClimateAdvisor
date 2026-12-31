@@ -186,7 +186,10 @@ class TestCommandFailingBannerHold:
         captured: list = []
         engine._setpoint_reject_streak = 1  # next rejection is the 2nd -> nudge
         with (
-            patch.object(_am, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                side_effect=lambda h, d, cb: captured.append((d, cb)),
+            ),
             patch.object(_am, "callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))

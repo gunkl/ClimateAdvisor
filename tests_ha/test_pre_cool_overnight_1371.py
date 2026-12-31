@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from custom_components.climate_advisor.automation import _in_sleep_window, pre_cool_sleep_window_config
+from custom_components.climate_advisor.pre_cool import pre_cool_sleep_window_config
+from custom_components.climate_advisor.schedule_times import _in_sleep_window
 
 
 async def _hot_tomorrow(house) -> None:

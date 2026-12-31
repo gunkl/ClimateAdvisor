@@ -178,7 +178,7 @@ class TestSealedHouseStop:
     def test_settle_a_fan_that_just_came_on_is_not_stopped_yet_then_is(self, clock):
         engine, world = _engine()
         world["fan_on_for_s"] = 3.0
-        with patch("custom_components.climate_advisor.automation.async_call_later") as later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
             later.return_value = MagicMock()
             assert _run(engine) is None
             assert not _fan_off(engine), "stopped inside the 10 s settle"
@@ -234,7 +234,7 @@ class TestAfterTheStop:
             timers.append((delay, fn))
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
             assert _run(engine) is FanCommandResult.EXECUTED
             verify = [t for t in timers if t[0] == WHF_STOP_VERIFY_S]
             assert verify, f"no verify-and-retry timer armed after the stop: {[t[0] for t in timers]}"
@@ -279,7 +279,7 @@ class TestAfterTheStop:
         engine, world = _engine()
         world["fan_on_for_s"] = 3.0
         cancel = MagicMock()
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=cancel):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=cancel):
             _run(engine)
         engine.cleanup()
         cancel.assert_called()
@@ -494,7 +494,7 @@ class TestEntryGate:
             timers.append(delay)
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
             asyncio.run(engine._fan_cycle_on())
         assert not _fan_on_calls(engine)
         assert engine._fan_min_runtime_active is False
@@ -509,7 +509,7 @@ class TestEntryGate:
         # static "on" modelled an entity that disagrees with an off fan, i.e. the #449 drift, which now correctly
         # starts with an off and finishes the turn_on 5 s later.)
         engine.hass.states.get("fan.whf").state = "off"
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
             asyncio.run(engine._fan_cycle_on())
         assert _fan_on_calls(engine)
         assert engine._fan_min_runtime_active is True
@@ -534,7 +534,7 @@ class TestObserveOnly:
             timers.append(delay)
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
             assert _run(engine) is None
         assert not _fan_off(engine)
         assert 12.0 not in timers, "observe-only must not arm a verify-and-retry timer"
@@ -674,7 +674,7 @@ class TestRule2StateBackstop:
     def test_below_the_overlap_threshold_nothing_is_sent_yet(self, clock):
         engine, world, events = self._overlap_engine(clock, mode_age_s=30.0)
         world["overlap_for_s"] = 3.0
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
             assert _run(engine) is None
         assert not _fan_off(engine) and not self._hvac_off(engine)
 

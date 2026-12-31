@@ -25,13 +25,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import i18n
-from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.hvac_action import (
     HVAC_ACTION_WORD_CODES,
     HVAC_MODE_WORD_CODES,
     hvac_action_word,
     hvac_mode_word,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.invariant_watchdog import check_ac_whf_mutex
 from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.whf_safety_decision import (

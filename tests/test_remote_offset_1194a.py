@@ -24,8 +24,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.climate_advisor.automation import ComfortBand
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.temperature import from_fahrenheit, to_fahrenheit
 from tools.sim_harness._loop import run_coro
 from tools.sim_harness.build_engine import build_headless_engine

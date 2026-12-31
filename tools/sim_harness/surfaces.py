@@ -383,7 +383,7 @@ def read_briefing(session: Any) -> Shown | None:
     engine is itself awake (not in the sleep window, and not stopped early ahead of bedtime by the Radiator /
     underfloor model: Issue #1775 phase 4b arms the sleep band then) and the day has a heat or cool family.
     """
-    from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
     from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: PLC0415
 
     coord = session.coordinator
@@ -438,7 +438,7 @@ def read_next_action_edges(session: Any, armed: Armed) -> tuple[Shown | None, li
 
 def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     """The ceiling the ODE guard hands off at, when the guard can apply (cooling-family day, occupied, awake)."""
-    from custom_components.climate_advisor.automation import awake_comfort_edges  # noqa: PLC0415
+    from custom_components.climate_advisor.comfort_band import awake_comfort_edges  # noqa: PLC0415
     from custom_components.climate_advisor.comfort_periods import comfort_setting  # noqa: PLC0415
 
     coord = session.coordinator
@@ -697,7 +697,7 @@ class SurfaceProbe(PromiseProbe):
 
     def _time_band(self, now: datetime) -> str:
         """ "sleep" while the engine is in its sleep window, else "awake" (the signature's time band)."""
-        from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
+        from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
 
         try:
             return "sleep" if _in_sleep_window(now, self._session.coordinator.config) else "awake"

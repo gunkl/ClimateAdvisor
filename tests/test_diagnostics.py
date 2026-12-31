@@ -295,7 +295,8 @@ class TestThermostatSnapshotInPayload:
         from datetime import datetime
         from types import SimpleNamespace
 
-        from custom_components.climate_advisor.automation import HvacCommandResult, HvacWriteRecord
+        from custom_components.climate_advisor.automation import HvacWriteRecord
+        from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
         coord = _make_coordinator(
             {

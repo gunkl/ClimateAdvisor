@@ -14,9 +14,9 @@ import pytest
 
 from custom_components.climate_advisor import ai_skills_context as asc
 from custom_components.climate_advisor import i18n
-from custom_components.climate_advisor.automation import select_comfort_band
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import select_comfort_band
 from custom_components.climate_advisor.comfort_periods import EARLY_KEY, LIVE_KEY, saved_config, stored_periods
 from custom_components.climate_advisor.dashboard_api import build_settings_extra
 from custom_components.climate_advisor.early_start import STATE_BLOCKED, STATE_PLANNED, STATE_RUNNING

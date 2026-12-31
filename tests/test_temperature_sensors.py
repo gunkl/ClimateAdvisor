@@ -180,7 +180,7 @@ def _make_update_data_coord(
     coord.automation_engine = ae
     # Issue #1054: the coordinator delegates band resolution to the engine; a MagicMock engine
     # would hand back MagicMock edges, so give it a concrete flat band from the coordinator config.
-    from custom_components.climate_advisor.automation import ComfortBand as _ComfortBand
+    from custom_components.climate_advisor.comfort_band import ComfortBand as _ComfortBand
 
     ae._resolved_comfort_band = lambda _c, _coord=coord: _ComfortBand(
         floor=_coord.config.get("comfort_heat", 70.0),
@@ -329,7 +329,7 @@ def _make_chart_data_coord(
     coord.automation_engine = ae
     # Issue #1054: the coordinator delegates band resolution to the engine; a MagicMock engine
     # would hand back MagicMock edges, so give it a concrete flat band from the coordinator config.
-    from custom_components.climate_advisor.automation import ComfortBand as _ComfortBand
+    from custom_components.climate_advisor.comfort_band import ComfortBand as _ComfortBand
 
     ae._resolved_comfort_band = lambda _c, _coord=coord: _ComfortBand(
         floor=_coord.config.get("comfort_heat", 70.0),

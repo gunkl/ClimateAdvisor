@@ -11,8 +11,8 @@ import math
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from custom_components.climate_advisor.automation import band_resolver_for
 from custom_components.climate_advisor.classifier import ForecastSnapshot, classify_day
+from custom_components.climate_advisor.comfort_band import band_resolver_for
 from custom_components.climate_advisor.operation_timeline import TimelineSnapshot
 
 try:

@@ -17,9 +17,10 @@ from custom_components.climate_advisor.ai_skills_context import (
     _render_occupancy_comfort_restored,
     _render_occupancy_setback,
 )
-from custom_components.climate_advisor.automation import HvacCommandResult, OccupancyBankWrite
+from custom_components.climate_advisor.automation import OccupancyBankWrite
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_GUEST, OCCUPANCY_HOME
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 NOW = datetime(2026, 7, 13, 15, 40, tzinfo=UTC)

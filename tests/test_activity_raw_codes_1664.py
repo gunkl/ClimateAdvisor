@@ -229,7 +229,7 @@ def test_english_is_byte_identical_to_the_code_text():
 
 
 def test_select_comfort_band_reason_words():
-    from custom_components.climate_advisor.automation import select_comfort_band
+    from custom_components.climate_advisor.comfort_band import select_comfort_band
     from tests.test_api import _make_classification
 
     c = _make_classification(day_type="hot", hvac_mode="cool")

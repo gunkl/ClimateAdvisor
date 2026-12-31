@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.climate_advisor.automation import BAND_CONTEXT_SAFETY_HOLD, BAND_CONTEXTS, select_comfort_band
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_SAFETY_HOLD, BAND_CONTEXTS, select_comfort_band
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.safety_hold import SafetyHold
 from tests.helpers.part_files import zone_files

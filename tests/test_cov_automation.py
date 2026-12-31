@@ -791,7 +791,7 @@ class TestReleaseOrphanedHvacFan:
 
     def test_no_off_command_available_sends_nothing(self):
         engine, _ = self._engine(fan_modes=["on"])
-        with patch.object(_automation_mod, "resolve_fan_mode_command", return_value=None):
+        with patch("custom_components.climate_advisor.fan_owner.resolve_fan_mode_command", return_value=None):
             asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
         engine._call_service_with_context.assert_not_awaited()
 

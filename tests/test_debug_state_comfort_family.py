@@ -12,8 +12,8 @@ from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 def _debug(family, flag, last_switch=None, raises=False):
     coord = _make_nat_vent_coord_stub(config={})
     ae = coord.automation_engine
-    ae.heat_or_cool._comfort_mode_family = flag
-    ae.heat_or_cool._last_comfort_switch = last_switch
+    ae.heat_or_cool.comfort_mode_family = flag
+    ae.heat_or_cool.last_comfort_switch = last_switch
     if raises:
         ae.heat_or_cool.current_thermostat_family = MagicMock(side_effect=RuntimeError("boom"))
     else:
@@ -69,9 +69,9 @@ class TestComfortFamilyHoldDebug:
     def _state(hold, family=None):
         coord = _make_nat_vent_coord_stub(config={})
         ae = coord.automation_engine
-        ae.heat_or_cool._comfort_mode_family = None
-        ae.heat_or_cool._last_comfort_switch = None
-        ae.heat_or_cool._last_comfort_hold = hold
+        ae.heat_or_cool.comfort_mode_family = None
+        ae.heat_or_cool.last_comfort_switch = None
+        ae.heat_or_cool.last_comfort_hold = hold
         ae.heat_or_cool.current_thermostat_family = MagicMock(return_value=family)
         return coord.debug.state()
 

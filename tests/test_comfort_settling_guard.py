@@ -43,6 +43,7 @@ from custom_components.climate_advisor.comfort_family_fsm import transition as f
 from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
+_HEAT_OR_COOL = "custom_components.climate_advisor.heat_or_cool"
 _CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
 _BOTH = ["off", "heat", "cool"]
@@ -747,7 +748,7 @@ class TestR8:
         engine = _make_engine(indoor=67.0, mode="cool")
         _stamp_ran(engine, "cool", 20.0)
         clock = _Clock()
-        caplog.set_level(logging.DEBUG, logger="custom_components.climate_advisor.automation")
+        caplog.set_level(logging.DEBUG, logger=_HEAT_OR_COOL)
         for i in range(5):  # five consecutive readings of the same hold
             _apply(engine, clock, "hot", 67.0 - 0.1 * i)
             clock.advance(seconds=30)
@@ -777,7 +778,7 @@ class TestR8:
         engine = _make_engine(indoor=62.0, mode="cool")
         events: list[str] = []
         engine._emit_event_callback = lambda n, d: events.append(n)
-        caplog.set_level(logging.INFO, logger="custom_components.climate_advisor.automation")
+        caplog.set_level(logging.INFO, logger=_HEAT_OR_COOL)
         _apply(engine, _Clock(), "hot", 62.0)
         assert "comfort_family_switch" in events
         assert any("Comfort edge switched" in r.message for r in caplog.records)

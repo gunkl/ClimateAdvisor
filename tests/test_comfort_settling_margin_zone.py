@@ -26,6 +26,7 @@ from custom_components.climate_advisor.comfort_family_decision import (
 from custom_components.climate_advisor.status_live import comfort_hold_label
 from tests.test_comfort_settling_guard import (
     _AUTOMATION,
+    _HEAT_OR_COOL,
     _T0,
     TestR2,
     _apply,
@@ -552,7 +553,7 @@ class TestReactiveTickRecordsHolds:
         engine, clock = _scene(day=day, mode=mode, indoor=71.0, ran=ran, ran_min=2.0)
         _capture_events(engine)
         calls_before = engine.hass.services.async_call.call_count
-        with caplog.at_level("INFO", logger=_AUTOMATION):
+        with caplog.at_level("INFO", logger=_HEAT_OR_COOL):
             for r in readings:
                 clock.advance(seconds=30)
                 _reactive(engine, clock, r)
@@ -586,7 +587,7 @@ class TestReactiveTickRecordsHolds:
 
     def test_no_hold_means_the_reactive_tick_stays_silent(self, caplog):
         engine, clock = _scene(day="hot", mode="cool", indoor=71.0, ran=None)
-        with caplog.at_level("DEBUG", logger=_AUTOMATION):
+        with caplog.at_level("DEBUG", logger=_HEAT_OR_COOL):
             for r in (70.0, 71.0, 72.0):
                 _reactive(engine, clock, r)
         assert not [x for x in caplog.records if "hold" in x.getMessage().lower()]

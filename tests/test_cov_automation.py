@@ -682,25 +682,25 @@ class TestComfortHoldEpisode:
 
     def test_other_candidate_closes_previous_episode(self):
         engine, _ = _make_engine()
-        engine._comfort_holds = None
+        engine.heat_or_cool._comfort_holds = None
         engine.heat_or_cool._comfort_hold_episode = None
         assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
-        assert engine._comfort_holds[0]["candidate_family"] == "cooling"
+        assert engine.heat_or_cool._comfort_holds[0]["candidate_family"] == "cooling"
         later = _NOW + timedelta(minutes=5)
         assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("heating"), later) is False
-        assert engine._comfort_holds[0]["end_reason"] == "lapsed"
-        assert engine._comfort_holds[-1]["candidate_family"] == "heating"
+        assert engine.heat_or_cool._comfort_holds[0]["end_reason"] == "lapsed"
+        assert engine.heat_or_cool._comfort_holds[-1]["candidate_family"] == "heating"
 
     def test_bad_end_timestamp_starts_a_new_episode(self):
         engine, _ = _make_engine()
         engine.heat_or_cool._comfort_hold_episode = None
-        engine._comfort_holds = [{"candidate_family": "cooling", "end_ts": "not-a-time"}]
+        engine.heat_or_cool._comfort_holds = [{"candidate_family": "cooling", "end_ts": "not-a-time"}]
         assert engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling"), _NOW) is False
-        assert len(engine._comfort_holds) == 2
+        assert len(engine.heat_or_cool._comfort_holds) == 2
 
     def test_extending_keeps_deepest_reading(self):
         engine, _ = _make_engine()
-        engine._comfort_holds = []
+        engine.heat_or_cool._comfort_holds = []
         engine.heat_or_cool._comfort_hold_episode = None
         engine.heat_or_cool._track_comfort_hold_episode(self._decision("cooling", depth=0.5), _NOW)
         assert (

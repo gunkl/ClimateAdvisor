@@ -360,13 +360,13 @@ class TestOverrideAdoptionOnResolvedBand:
         before = (
             engine.heat_or_cool._last_resolved_family,
             engine.heat_or_cool._comfort_hold_signature,
-            list(engine._comfort_holds),
+            list(engine.heat_or_cool._comfort_holds),
         )
         _matches(engine, c)
         assert (
             engine.heat_or_cool._last_resolved_family,
             engine.heat_or_cool._comfort_hold_signature,
-            list(engine._comfort_holds),
+            list(engine.heat_or_cool._comfort_holds),
         ) == before
 
 

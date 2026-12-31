@@ -207,7 +207,7 @@ jobs:
   # touching tests/test_sim_generator.py paid ~6 min for that one file.
   isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30  # one process per changed test file: a change that touches 100 files needs over 15
     permissions:
       contents: read
 
@@ -326,7 +326,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10
@@ -419,7 +419,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10
@@ -458,7 +458,7 @@ jobs:
           LIMITS: |
             lint=5
             unit (*/10)=10
-            isolated=15
+            isolated=30
             coverage=5
             typing=10
             ha-real (*/4)=10

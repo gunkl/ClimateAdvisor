@@ -80,16 +80,16 @@ def main(argv: list[str] | None = None) -> int:
             continue
         # only this job's module is mutated (generating automation.py's mutants takes minutes and gigabytes)
         original = mutation_plan.configure((job.module.removesuffix(".py"),))
-        # ... and only this job's functions: the rest of automation.py is switched off in the working copy
-        source_path = REPO / mutation_plan.MODULES[job.module.removesuffix(".py")]
-        source = mutation_plan.prepare(job.id, args.out_dir / "plan.json")
+        # ... and only this job's functions: the rest of the engine is switched off in the working copy
+        sources = mutation_plan.prepare(job.id, args.out_dir / "plan.json")
         try:
             proc = subprocess.run(
                 [*mutmut_cmd(), "run", "--max-children", str(args.max_children), *patterns], cwd=REPO, check=False
             )
         finally:
             (REPO / "setup.cfg").write_text(original, encoding="utf-8")
-            source_path.write_text(source, encoding="utf-8")
+            for path, source in sources.items():
+                path.write_text(source, encoding="utf-8")
         if proc.returncode != 0:
             print(f"mutmut run exited {proc.returncode} for {job.id}", file=sys.stderr)
             return proc.returncode

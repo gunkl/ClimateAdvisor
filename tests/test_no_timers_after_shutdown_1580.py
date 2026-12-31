@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import automation, coordinator
+from custom_components.climate_advisor import coordinator, shutdown_guard
 from tests.helpers.part_files import engine_files, zone_files
 from tools.sim_harness.build_engine import build_headless_engine
 
@@ -45,7 +45,7 @@ def test_a_write_resuming_after_shutdown_arms_no_setpoint_check(latch_mid_write)
         assert "_schedule_check" in armed, armed
 
 
-@pytest.mark.parametrize("module", [automation, coordinator])
+@pytest.mark.parametrize("module", [shutdown_guard, coordinator])
 def test_a_latched_instance_arms_nothing_and_gets_a_safe_handle(module, monkeypatch):
     armed = []
     monkeypatch.setattr(module, "async_call_later", lambda hass, d, fn: armed.append(fn) or (lambda: None))

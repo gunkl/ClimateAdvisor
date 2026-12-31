@@ -11,8 +11,9 @@ Report first, then ratchet (owner decision): while ``"enforce": false`` in the f
 drop below a floor is a note). Once one full rotation has a floor for every unit, ``enable`` switches enforcement on
 and a drop below a floor fails the job.
 
-Units a floor is recorded for: ``classifier.py`` (the whole file) and ``automation.py#NN`` (rotation slice NN, a
-fixed set of functions, see ``mutation_plan.py``). The changed-functions job has no rate floor: with
+Units a floor is recorded for: ``classifier.py`` (the whole file) and ``automation.py#NN`` (rotation slice NN of
+the engine, ``automation.py`` and the files that took code out of it: a fixed set of functions, see
+``mutation_plan.py``). The changed-functions job has no rate floor: with
 ``"enforce_changed": true`` a surviving mutant in a changed function that has no waiver fails it.
 
 Commands (``results`` are the ``mutation-result-<job>.json`` files ``collect`` writes, one per job)::
@@ -104,6 +105,13 @@ class Result:
     mutants: list[Mutant]
     slice: int | None = None
     deferred: list[str] = field(default_factory=list)
+    files: dict[str, list[str]] = field(default_factory=dict)  # file name -> its functions; {}: all are in ``module``
+
+    def functions_by_file(self) -> dict[str, list[str]]:
+        return self.files or {self.module: self.functions}
+
+    def hash_of(self, mutant_name: str) -> str | None:
+        return self.function_hashes.get(_hash_key(self.module, file_of(mutant_name), function_of(mutant_name)))
 
     def count(self, status: str) -> int:
         return sum(1 for m in self.mutants if m.status == status)
@@ -134,6 +142,7 @@ class Result:
             "functions": self.functions,
             "function_hashes": self.function_hashes,
             "deferred": self.deferred,
+            "files": self.files,
             "mutants": [[m.name, m.function, m.status, m.exit_code] for m in self.mutants],
         }
 
@@ -148,6 +157,7 @@ class Result:
             functions=list(data["functions"]),
             function_hashes=dict(data.get("function_hashes", {})),
             deferred=list(data.get("deferred", [])),
+            files={k: list(v) for k, v in data.get("files", {}).items()},
             mutants=[Mutant(n, f, s, c) for n, f, s, c in data["mutants"]],
         )
 
@@ -157,18 +167,35 @@ def function_of(mutant_name: str) -> str:
     return mutant_name.partition("__mutmut_")[0].rpartition(".")[2]
 
 
+def file_of(mutant_name: str) -> str:
+    """``custom_components.climate_advisor.automation.x_f__mutmut_3`` -> ``automation.py`` ("" without a module)."""
+    return mutant_name.split(".")[2] + ".py" if mutant_name.count(".") >= 3 else ""
+
+
+def _hash_key(module: str, file: str, function: str) -> str:
+    """A function's key in ``function_hashes``: two files of one module may each have a function of the same name."""
+    return function if file in (module, "") else f"{file}:{function}"
+
+
 def collect(plan: dict, job_id: str, mutants_dir: Path) -> Result:
-    """Build a job's result from the ``.meta`` file mutmut wrote for its module."""
+    """Build a job's result from the ``.meta`` files mutmut wrote for the files its functions are in."""
     job = next(j for j in plan["jobs"] if j["id"] == job_id)
-    meta_path = mutants_dir / PACKAGE_DIR / (job["module"] + ".meta")
-    meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    wanted = set(job["functions"])
-    mutants = [
-        Mutant(name, function_of(name), status_of(code), code)
-        for name, code in sorted(meta["exit_code_by_key"].items())
-        if function_of(name) in wanted
-    ]
-    hashes = {k: v for k, v in meta.get("hash_by_function_name", {}).items() if k in wanted}
+    files = job.get("files") or {job["module"]: job["functions"]}
+    mutants: list[Mutant] = []
+    hashes: dict[str, str] = {}
+    for file, functions in files.items():
+        meta = json.loads((mutants_dir / PACKAGE_DIR / (file + ".meta")).read_text(encoding="utf-8"))
+        wanted = set(functions)
+        mutants += [
+            Mutant(name, function_of(name), status_of(code), code)
+            for name, code in sorted(meta["exit_code_by_key"].items())
+            if function_of(name) in wanted
+        ]
+        hashes |= {
+            _hash_key(job["module"], file, k): v
+            for k, v in meta.get("hash_by_function_name", {}).items()
+            if k in wanted
+        }
     return Result(
         job=job["id"],
         unit=job["unit"],
@@ -179,6 +206,7 @@ def collect(plan: dict, job_id: str, mutants_dir: Path) -> Result:
         function_hashes=hashes,
         mutants=mutants,
         deferred=job.get("deferred", []),
+        files=job.get("files", {}),
     )
 
 
@@ -301,10 +329,10 @@ def evaluate(
     """
     v = Verdict()
     by_mutant = {m.name: (r, m) for r in results for m in r.mutants}
-    in_scope = {(r.module, fn) for r in results for fn in r.functions}
+    in_scope = {(file, fn) for r in results for file, fns in r.functions_by_file().items() for fn in fns}
 
     for w in waivers:
-        module = w.mutant.split(".")[2] + ".py" if w.mutant.count(".") >= 3 else ""
+        module = file_of(w.mutant)
         fn = function_of(w.mutant)
         if current_functions is not None and module in current_functions and fn not in current_functions[module]:
             v.errors.append(f"stale waiver {w.mutant}: its function no longer exists; remove the entry")
@@ -318,7 +346,7 @@ def evaluate(
                 )
             continue  # a function outside this run's slice: not judged this week
         result, mutant = found
-        current_hash = result.function_hashes.get(fn)
+        current_hash = result.hash_of(w.mutant)
         if mutant.status == CAUGHT:
             v.errors.append(f"stale waiver {w.mutant}: the tests now catch it; remove the entry")
         elif current_hash is not None and current_hash != w.function_hash:
@@ -439,7 +467,7 @@ def report_markdown(results: list[Result], floors: Floors, v: Verdict, max_funct
     for r in results:
         for m in r.mutants:
             if m.status in (SURVIVED, NO_TESTS) and m.name not in v.waived:
-                survivors.setdefault((r.module, m.function), []).append(m.name)
+                survivors.setdefault((file_of(m.name) or r.module, m.function), []).append(m.name)
     if survivors:
         lines += [
             "",
@@ -470,7 +498,8 @@ def _current_functions() -> dict[str, set[str]]:
 
     return {
         Path(path).name: {f.mangled for f in mutation_plan.enumerate_functions((REPO / path).read_text("utf-8"))}
-        for path in mutation_plan.MODULES.values()
+        for paths in mutation_plan.MODULES.values()
+        for path in paths
     }
 
 
@@ -544,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
         if any(w.mutant == args.mutant for w in waivers):
             print(f"{args.mutant} is already waived", file=sys.stderr)
             return 1
-        digest = result.function_hashes.get(mutant.function)
+        digest = result.hash_of(mutant.name)
         if not digest:
             print(f"no function hash for {mutant.function} in {args.result}", file=sys.stderr)
             return 1

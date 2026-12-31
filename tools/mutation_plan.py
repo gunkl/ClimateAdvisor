@@ -3,8 +3,10 @@
 
 ``mutmut`` changes one operator or constant at a time in a function and re-runs the tests that cover it; a mutant
 the tests do not notice is a place where a wrong decision would ship unseen (coverage only shows the line ran).
-``automation.py`` is too large to mutate in one job (about 26,500 lines), so it is mutated in a fixed number of small
-slices, ``SLICES_PER_RUN`` of them in parallel every week, and ``classifier.py`` (small) is mutated in full every week.
+The engine (``automation.py`` and every file that took code out of it: the "automation" module below, listed in
+``tools/mutation_tests.json``) is too large to mutate in one job (over 26,000 lines), so it is mutated in a fixed
+number of small slices, ``SLICES_PER_RUN`` of them in parallel every week, and ``classifier.py`` (small) is mutated in
+full every week.
 
 Sizing, from measurements (a job mutating this repository: about 11 s per mutant with one child process and about
 1.3 mutants per source line, so about 14 s of work per source line):
@@ -13,22 +15,24 @@ Sizing, from measurements (a job mutating this repository: about 11 s per mutant
   about 80 with the three the workflow uses, inside the 300-minute job limit either way (the first design, 12 slices of
   1,372-3,266 lines and a changed-function job of up to 3,500 lines, needed about 330-835 minutes with one child and
   110-280 with three before the stats run, too close to the limit or past it);
-* ``ROTATION_SLICES`` = 74 slices of hash-assigned functions measure 58-974 lines (average 330; the largest function
+* ``ROTATION_SLICES`` = 74 slices of hash-assigned functions measure 58-992 lines (average 355; the largest function
   is 845 lines, so the cap is the one a slice can still just meet), and ``SLICES_PER_RUN`` = 8 of them run each
-  week as a matrix, so a full rotation of automation.py is ceil(74 / 8) = **10 weeks**;
+  week as a matrix, so a full rotation of the engine is ceil(74 / 8) = **10 weeks**;
 * a weekly run is therefore at most 10 jobs (8 slices, the changed functions, classifier), each its own runner.
 
 The plan is a pure function of the date and the git history, so no state is stored between runs:
 
 * **classifier.py**: every function, every week (job ``classifier``).
-* **automation.py rotation** (jobs ``automation-sNN``): a function belongs to slice ``sha256(qualified name) mod
-  ROTATION_SLICES`` for good, whatever else changes around it, so the slices stay put as the file grows. Week ``w``
+* **the engine's rotation** (jobs ``automation-sNN``): a function belongs to slice ``sha256(qualified name) mod
+  ROTATION_SLICES`` for good, whatever else changes around it and whichever of the engine's files it is in, so the
+  slices stay put as the engine grows and a function that moves to a file of its own keeps its slice. Week ``w``
   (whole weeks since ``EPOCH``) runs the ``SLICES_PER_RUN`` slices starting at ``w * SLICES_PER_RUN`` (modulo
   ``ROTATION_SLICES``): **every function is mutated within ``ROTATION_WEEKS`` weeks**.
-* **automation.py changed** (job ``automation-changed``): the functions whose code differs from the last commit at
-  least ``--days`` (7) days old (compared as syntax trees, so a comment or a line shift elsewhere does not count; a
-  new function counts). They go first: they run in their own job every week, up to ``CHANGED_WEIGHT_CAP`` (the same
-  1,000 source lines as a slice); the rest are listed as deferred (the rotation still reaches them).
+* **the engine's changed functions** (job ``automation-changed``): the functions whose code differs from the last
+  commit at least ``--days`` (7) days old (compared as syntax trees, so a comment, a line shift elsewhere or a move to
+  another of the engine's files does not count; a new function counts). They go first: they run in their own job every
+  week, up to ``CHANGED_WEIGHT_CAP`` (the same 1,000 source lines as a slice); the rest are listed as deferred (the
+  rotation still reaches them).
 
 ``mutmut run`` takes mutant-name globs, ``<module>.<mangled function>__mutmut_*``. mutmut 3 mangles a module
 function ``f`` to ``x_f`` and a method ``m`` of class ``C`` to ``xǁCǁm`` (a nested class is ``Outer.Inner``);
@@ -65,20 +69,24 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PACKAGE_DIR = "custom_components/climate_advisor"
-MODULES = {
-    "classifier": f"{PACKAGE_DIR}/classifier.py",
-    "automation": f"{PACKAGE_DIR}/automation.py",
+# module -> its files, the main one first (tools/mutation_tests.json "modules", the one list)
+MODULES: dict[str, tuple[str, ...]] = {
+    name: tuple(f"{PACKAGE_DIR}/{f}" for f in files)
+    for name, files in json.loads((REPO / "tools" / "mutation_tests.json").read_text(encoding="utf-8"))[
+        "modules"
+    ].items()
 }
-# The rotation: automation.py is cut into this many fixed slices. Changing it moves every function to another slice
+# The rotation: the engine is cut into this many fixed slices. Changing it moves every function to another slice
 # and invalidates the per-slice floors (tools/mutation_floors.json records the value it was set for). 74 is the
-# smallest count in 30-120 for which every slice of today's automation.py is under ROTATION_JOB_CAP (largest: 974).
+# smallest count in 30-120 for which every slice of the automation.py it was chosen for was under ROTATION_JOB_CAP
+# (largest: 974).
 ROTATION_SLICES = 74
 # How many slices run in parallel each week (one job, one runner each).
 SLICES_PER_RUN = 8
 # Weeks for every slice to run once: ceil(ROTATION_SLICES / SLICES_PER_RUN).
 ROTATION_WEEKS = -(-ROTATION_SLICES // SLICES_PER_RUN)
 # The size a job should stay at or under, in source lines (see the sizing above). A slice can drift above it as the
-# file grows: `rotation` and the plan's description say so, and the test allows ROTATION_CAP_HEADROOM before it fails.
+# engine grows: `rotation` and the plan's description say so, and the test allows ROTATION_CAP_HEADROOM before it fails.
 ROTATION_JOB_CAP = 1000
 ROTATION_CAP_HEADROOM = 1.25
 # A Monday; the slices of a week are counted from the whole weeks since this day.
@@ -100,6 +108,7 @@ class Func:
     start: int  # first line, decorators included
     end: int
     digest: str  # hash of the syntax tree: unchanged code gives an unchanged digest
+    path: str = ""  # the file it is in, relative to the repository
 
     @property
     def weight(self) -> int:
@@ -112,8 +121,8 @@ def mangle(name: str, class_name: str | None) -> str:
     return f"x{CLASS_SEP}{class_name}{CLASS_SEP}{name}" if class_name else f"x_{name}"
 
 
-def enumerate_functions(source: str) -> list[Func]:
-    """Every function mutmut mutates in ``source``: module functions and methods, in source order."""
+def enumerate_functions(source: str, path: str = "") -> list[Func]:
+    """Every function mutmut mutates in ``source`` (the text of ``path``): module functions and methods, in order."""
     tree = ast.parse(source)
     out: list[Func] = []
 
@@ -126,13 +135,26 @@ def enumerate_functions(source: str) -> list[Func]:
                 digest = hashlib.sha256(ast.dump(node, annotate_fields=False).encode()).hexdigest()[:12]
                 qual = f"{class_name}.{node.name}" if class_name else node.name
                 out.append(
-                    Func(qual, mangle(node.name, class_name or None), start, node.end_lineno or node.lineno, digest)
+                    Func(
+                        qual, mangle(node.name, class_name or None), start, node.end_lineno or node.lineno, digest, path
+                    )
                 )
             elif isinstance(node, ast.ClassDef):
                 visit(node.body, f"{class_name}.{node.name}" if class_name else node.name)
 
     visit(tree.body)
     return out
+
+
+def module_functions(module: str, repo: Path = REPO) -> list[Func]:
+    """Every function of a module's files, file by file."""
+    return [
+        f for path in MODULES[module] if (repo / path).is_file() for f in enumerate_functions(_read(repo, path), path)
+    ]
+
+
+def _read(repo: Path, path: str) -> str:
+    return (repo / path).read_text(encoding="utf-8")
 
 
 def module_dotted(path: str) -> str:
@@ -172,15 +194,16 @@ def base_commit(today: date, days: int, repo: Path = REPO) -> str | None:
     return out.strip() or None if out is not None else None
 
 
-def changed_functions(module_path: str, current: list[Func], base_source: str | None) -> list[Func]:
-    """The functions of ``current`` that are new or whose syntax tree differs from ``base_source``'s."""
-    if base_source is None:
+def changed_functions(current: list[Func], base_sources: list[str]) -> list[Func]:
+    """The functions of ``current`` that are new or whose syntax tree is in none of ``base_sources`` (the module's files
+    as they were): a function that only moved to another of the files is not changed."""
+    if not base_sources:
         return []  # no history to compare with: report nothing changed rather than everything
     try:
-        before = {f.mangled: f.digest for f in enumerate_functions(base_source)}
+        before = {(f.mangled, f.digest) for source in base_sources for f in enumerate_functions(source)}
     except SyntaxError:
         return []
-    return [f for f in current if before.get(f.mangled) != f.digest]
+    return [f for f in current if (f.mangled, f.digest) not in before]
 
 
 def source_at(ref: str, module_path: str, repo: Path = REPO) -> str | None:
@@ -190,7 +213,7 @@ def source_at(ref: str, module_path: str, repo: Path = REPO) -> str | None:
 @dataclass
 class Job:
     id: str  # "classifier", "automation-s03", "automation-changed"
-    module: str  # "classifier.py" / "automation.py"
+    module: str  # the module's main file: "classifier.py" / "automation.py"
     kind: str  # "full" | "rotation" | "changed"
     slice: int | None
     functions: list[str] = field(default_factory=list)  # mangled names
@@ -198,6 +221,7 @@ class Job:
     patterns: list[str] = field(default_factory=list)
     weight: int = 0
     deferred: list[str] = field(default_factory=list)  # changed functions over the cap
+    files: dict[str, list[str]] = field(default_factory=dict)  # file name -> mangled names of its functions here
 
     @property
     def unit(self) -> str:
@@ -216,18 +240,23 @@ class Job:
             "weight": self.weight,
             "deferred": self.deferred,
             "patterns": self.patterns,
+            "files": self.files,
         }
 
 
-def _job(job_id: str, module_path: str, kind: str, slice_no: int | None, funcs: list[Func]) -> Job:
+def _job(job_id: str, module: str, kind: str, slice_no: int | None, funcs: list[Func]) -> Job:
+    files: dict[str, list[str]] = {}
+    for f in funcs:
+        files.setdefault(Path(f.path).name, []).append(f.mangled)
     return Job(
         id=job_id,
-        module=Path(module_path).name,
+        module=Path(MODULES[module][0]).name,
         kind=kind,
         slice=slice_no,
         functions=[f.mangled for f in funcs],
         qualnames=[f.qualname for f in funcs],
-        patterns=[pattern_for(module_path, f) for f in funcs],
+        patterns=[pattern_for(f.path, f) for f in funcs],
+        files=files,
         weight=sum(f.weight for f in funcs),
     )
 
@@ -246,11 +275,9 @@ def build_plan(
     """The jobs of the run: classifier in full, this week's automation slices (or all/one), then the changed ones."""
     jobs: list[Job] = []
     if "classifier" in modules:
-        path = MODULES["classifier"]
-        jobs.append(_job("classifier", path, "full", None, enumerate_functions((repo / path).read_text("utf-8"))))
+        jobs.append(_job("classifier", "classifier", "full", None, module_functions("classifier", repo)))
     if "automation" in modules:
-        path = MODULES["automation"]
-        funcs = enumerate_functions((repo / path).read_text("utf-8"))
+        funcs = module_functions("automation", repo)
         if slice_choice == "all":
             wanted = list(range(slices))
         elif slice_choice == "auto":
@@ -260,13 +287,12 @@ def build_plan(
             if not 0 <= wanted[0] < slices:
                 raise ValueError(f"slice must be 0-{slices - 1}, got {slice_choice}")
         for n in wanted:
-            jobs.append(
-                _job(f"automation-s{n:02d}", path, "rotation", n, [f for f in funcs if slice_of(f, slices) == n])
-            )
+            sel = [f for f in funcs if slice_of(f, slices) == n]
+            jobs.append(_job(f"automation-s{n:02d}", "automation", "rotation", n, sel))
         if slice_choice == "auto":  # the changed-function job belongs to the scheduled shape of the week
             ref = base_commit(today, days, repo)
-            base = source_at(ref, path, repo) if ref else None
-            changed = changed_functions(path, funcs, base)
+            sources = [source_at(ref, path, repo) for path in MODULES["automation"]] if ref else []
+            changed = changed_functions(funcs, [s for s in sources if s is not None])  # a file can be newer than ref
             kept: list[Func] = []
             deferred: list[Func] = []
             used = 0
@@ -277,7 +303,7 @@ def build_plan(
                 else:
                     deferred.append(f)
             if kept:
-                job = _job("automation-changed", path, "changed", None, kept)
+                job = _job("automation-changed", "automation", "changed", None, kept)
                 job.deferred = [f.qualname for f in deferred]
                 jobs.append(job)
     return jobs
@@ -321,7 +347,7 @@ def _header_ends(source: str) -> dict[int, tuple[int, int]]:
 
 
 def skip_all_but(source: str, keep: set[str]) -> str:
-    """``source`` with ``# pragma: no mutate block`` on every function outside ``keep`` (qualnames).
+    """``source`` with ``# pragma: no mutate block`` on every function outside ``keep`` (mangled names).
 
     mutmut makes every mutant of a file before it runs any, and writes them all into one generated module: for
     automation.py that is several GB and several minutes. A job only needs its own functions' mutants, so the rest are
@@ -331,7 +357,7 @@ def skip_all_but(source: str, keep: set[str]) -> str:
     lines = source.splitlines(keepends=True)
     marks: dict[int, int] = {}
     for func in enumerate_functions(source):
-        if func.qualname in keep:
+        if func.mangled in keep:
             continue
         node_line = _def_line(source, func)
         row_col = ends.get(node_line)
@@ -353,19 +379,21 @@ def _def_line(source: str, func: Func) -> int:
     return func.start
 
 
-def prepare(job_id: str, plan: Path, cfg_repo: Path = REPO) -> str:
-    """Switch off, in the working copy, every automation.py function the job does not own; returns the text replaced."""
+def prepare(job_id: str, plan: Path, cfg_repo: Path = REPO) -> dict[Path, str]:
+    """Switch off, in the working copy, every engine function the job does not own; returns each file's text before."""
     jobs = {j["id"]: j for j in json.loads(plan.read_text(encoding="utf-8"))["jobs"]}
     job = jobs[job_id]
-    path = cfg_repo / MODULES[job["module"].removesuffix(".py")]
-    original = path.read_text(encoding="utf-8")
-    if job["module"].removesuffix(".py") == "automation":
-        path.write_text(skip_all_but(original, set(job["qualnames"])), encoding="utf-8")
-    return original
+    module = job["module"].removesuffix(".py")
+    originals = {cfg_repo / path: _read(cfg_repo, path) for path in MODULES[module]}
+    if module == "automation":
+        for path, original in originals.items():
+            path.write_text(skip_all_but(original, set(job["files"].get(path.name, []))), encoding="utf-8")
+    return originals
 
 
 def configure(modules: tuple[str, ...], cfg_path: Path | None = None) -> str:
-    """Point ``setup.cfg`` at ``modules`` only (the files to mutate and the tests to run); returns the text it replaced.
+    """Point ``setup.cfg`` at the files of ``modules`` only (the files to mutate and the tests to run); returns the text
+    it replaced.
 
     mutmut makes the mutants of every file listed in ``only_mutate`` before it runs anything, which for automation.py
     takes minutes and gigabytes, and its stats run executes every test path it is given: each job lists only its own
@@ -379,7 +407,7 @@ def configure(modules: tuple[str, ...], cfg_path: Path | None = None) -> str:
     tests: list[str] = []
     for module in modules:
         tests += [t for t in mutation_tests.selection_args(module) if t not in tests]
-    text = _set_block(original, "only_mutate", [MODULES[m] for m in modules])
+    text = _set_block(original, "only_mutate", [path for m in modules for path in MODULES[m]])
     text = _set_block(text, "pytest_add_cli_args_test_selection", tests)
     cfg_path.write_text(text, encoding="utf-8")
     return original
@@ -402,8 +430,8 @@ def write_plan(jobs: list[Job], out_dir: Path, today: date) -> None:
 
 
 def rotation_table(repo: Path = REPO, slices: int = ROTATION_SLICES) -> list[tuple[int, int, int]]:
-    """``(slice, functions, source lines)`` for every slice of automation.py."""
-    funcs = enumerate_functions((repo / MODULES["automation"]).read_text("utf-8"))
+    """``(slice, functions, source lines)`` for every slice of the engine."""
+    funcs = module_functions("automation", repo)
     return [
         (n, len(sel := [f for f in funcs if slice_of(f, slices) == n]), sum(f.weight for f in sel))
         for n in range(slices)
@@ -439,9 +467,7 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--out-dir", type=Path, default=REPO / "mutation-plan")
             p.add_argument("--github-output", type=Path)
     sub.add_parser("rotation")
-    p = sub.add_parser(
-        "prepare", help="switch off, in the working copy, the automation.py functions a job does not own"
-    )
+    p = sub.add_parser("prepare", help="switch off, in the working copy, the engine functions a job does not own")
     p.add_argument("--plan", type=Path, required=True)
     p.add_argument("--job", required=True)
     p = sub.add_parser("configure", help="make setup.cfg mutate only one module (a job's own)")
@@ -451,7 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "rotation":
         rows = rotation_table()
         print(
-            f"automation.py: {ROTATION_SLICES} slices, {SLICES_PER_RUN} per week, every function mutated within "
+            f"the engine ({len(MODULES['automation'])} files): {ROTATION_SLICES} slices, {SLICES_PER_RUN} per week, "
+            f"every function mutated within "
             f"{ROTATION_WEEKS} weeks (job cap {ROTATION_JOB_CAP} lines)"
         )
         for n, count, lines in rows:
@@ -462,12 +489,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "prepare":
         prepare(args.job, args.plan)
-        print(f"{MODULES['automation']}: functions outside job {args.job} are switched off for this run")
+        print(f"{', '.join(MODULES['automation'])}: functions outside job {args.job} are switched off for this run")
         return 0
 
     if args.command == "configure":
         configure((args.module,))
-        print(f"setup.cfg: only_mutate = {MODULES[args.module]}")
+        print(f"setup.cfg: only_mutate = {' '.join(MODULES[args.module])}")
         return 0
 
     today = args.date or date.today()

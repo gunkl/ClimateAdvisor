@@ -72,7 +72,7 @@ def test_every_renderer_key_exists_with_matching_arguments():
     problems: list[str] = []
     for module in ("ai_skills_context.py", *engine_files(), *zone_files()):
         calls = list(_msg_calls(PKG / module))
-        assert calls or module in (*zone_files(), *engine_files()[1:])
+        assert calls or module in (*engine_files()[1:], *zone_files())
         problems += _check_calls(calls)
     assert not problems, problems
 

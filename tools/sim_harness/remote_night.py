@@ -5,7 +5,7 @@ sleeps in, measured by the sleep sensor) can sit below the sleep floor while the
 plays that night: a two-node house (``world.ToyHouse`` with a ``BedroomNode``) answers whatever the thermostat is
 set to, the bedroom sensor REPORTS on change (with ``last_reported``), the hallway thermostat cycles on its own
 asymmetric deadband (Issue #1234) on the HALLWAY reading, and Climate Advisor's remote-sensor outer loop (the real
-``AutomationEngine.remote_offset_check``, driven by the real coordinator listener and its 1-minute timer) nudges the
+``SetpointSteering.remote_offset_check``, driven by the real coordinator listener and its 1-minute timer) nudges the
 setpoint.  Nothing here is Climate Advisor logic: the plant knows nothing about the offset, the swing or the caps.
 
 Two uses: ``tools/simulate.py``-style reporting (writes, furnace starts, starts per hour, shortest off time -- the

@@ -289,7 +289,7 @@ The temperature delta is `comfort_heat − bedtime_setpoint`. The safety margin 
 
 **Radiator / underfloor primary (Issue #1775, phase 4a, 0.9.140).** For heating on a zone whose primary is the Radiator / underfloor model with a fitted time constant above 0.06 h, the `HouseStepper` also carries `step_heat` / `coast` / `e_start` and `stepper_lead_minutes` steps the emitter state instead (the heating time-of-use bank only; the ceiling guard and the nat-vent plan are cooling-only): the run starts from the warm emitter that holds the room (the warm-up lag), "reached" is the room's peak after the stop, and the lead is min(run + coast, time to reach the target with the heat left on) with the same 1.15 factor and clamp; it starts earlier than the instant-heat lead, and never later than the left-on reach. Cooling, v4, v3 and a no-lag emitter fit are unchanged. See [predictor-emitter-spec](predictor-emitter-spec.md#phase-4a-shipped-09140).
 
-**Radiator / underfloor primary, bedtime (Issue #1775, phase 4b, 0.9.142).** On the same zones `thermal_lead_time.emitter_stop_early_minutes` gives the minutes by which the bedtime setback may start before `sleep_time`: the coast (`stepper.coast`, whole 15-minute steps, first peak) from the emitter state at the end of one thermostat on-phase of the hold (from `swing_heat_f`, default 1.5 F, under the comfort floor back up to it, starting from the average emitter heat that holds the room), capped at `STOP_EARLY_MAX_MINUTES` (90), and 0 when the room is already more than the swing under the floor or would fall more than the swing under it before bedtime with the emitter at its average. `AutomationEngine.maybe_stop_heating_early` (5-minute check) arms the sleep band when `minutes to bedtime <= that`; the operation timeline steps the emitter likewise ([operation-timeline-spec](operation-timeline-spec.md)). Forced air / v4 / v3: no emitter fields, no early stop.
+**Radiator / underfloor primary, bedtime (Issue #1775, phase 4b, 0.9.142).** On the same zones `thermal_lead_time.emitter_stop_early_minutes` gives the minutes by which the bedtime setback may start before `sleep_time`: the coast (`stepper.coast`, whole 15-minute steps, first peak) from the emitter state at the end of one thermostat on-phase of the hold (from `swing_heat_f`, default 1.5 F, under the comfort floor back up to it, starting from the average emitter heat that holds the room), capped at `STOP_EARLY_MAX_MINUTES` (90), and 0 when the room is already more than the swing under the floor or would fall more than the swing under it before bedtime with the emitter at its average. `RadiatorStop.maybe_stop_heating_early` (5-minute check) arms the sleep band when `minutes to bedtime <= that`; the operation timeline steps the emitter likewise ([operation-timeline-spec](operation-timeline-spec.md)). Forced air / v4 / v3: no emitter fields, no early stop.
 
 ### 5b-i. Which prediction engine feeds each decision (Issue #1230 R6b)
 
@@ -4724,7 +4724,7 @@ cooler and about 1 °F dew point drier, still inside the comfort band. A dry day
 it would have acted on 12 of 677 runs on 8 days, about +6 h of AC (+6 %). Option `humid_overcool_enabled`, **Off by
 default** (owner decision D3); never in the sleep window (D5).
 
-**The rule** (pure: `humid_overcool.decide_overcool`; engine: `AutomationEngine.overcool_check`):
+**The rule** (pure: `humid_overcool.decide_overcool`; engine: `SetpointSteering.overcool_check`):
 
 | Phase | Condition | Action | Thermostat told | Activity |
 |---|---|---|---|---|
@@ -4751,7 +4751,7 @@ default** (owner decision D3); never in the sleep window (D5).
   `OVERCOOL_RUN_END_GRACE_S` 5 min. The Ecobee goes cooling -> fan at 91 % of run ends and restarts within 5 min at 8 %;
   both endings (cooling -> fan, cooling -> idle) are covered.
 - **One setpoint path, one clamp.** The lowering is a second signed command adjustment applied ONLY inside
-  `_set_temperature_impl` (`_command_adjustments`: `("remote", offset)` then `("overcool", -lowering)`), summed through
+  `_set_temperature_impl` (`command_adjustments`: `("remote", offset)` then `("overcool", -lowering)`), summed through
   ONE clamp, `remote_offset.combine_adjustments`: the remote-sensor offset keeps its own cap and band-edge rule
   unchanged, and overcool may only lower the commanded cool setpoint to `MIN_HEAT_COOL_GAP_F` (4 °F) above the floor of
   the comfort band in force, after the remote offset (a band of 4 °F or less never overcools; at this house's 74/68 band
@@ -4759,7 +4759,7 @@ default** (owner decision D3); never in the sleep window (D5).
   retries and nudges, the remote loop) keeps passing the comfort target, so none can undo or double it; a TOU bank write
   (`skip_setpoint_sanity_check`) and any heat write never carry it. `temperature` / `_pending_setpoint_target` stay the
   comfort target; `_pending_setpoint_single` is the commanded value, so the read-back verify, the echo memory and
-  override detection see CA's own write (never an occupant change). With no overcool in force `_command_adjustments`
+  override detection see CA's own write (never an occupant change). With no overcool in force `command_adjustments`
   returns the remote offset alone, so bedroom-offset installs are byte-identical.
 - **Gate** (`_overcool_gate_and_reason`): the remote offset's ONE gate, `_remote_offset_gate_and_reason` (occupant
   change pending or confirmed, away/vacation, override, door/window pause, nat-vent/WHF ownership, a window open past
@@ -4776,11 +4776,11 @@ default** (owner decision D3); never in the sleep window (D5).
 - **Not persisted:** `restore_state` resets it; the startup plan writes the plain target.
 - **Occupant change:** the gate closes and zeroes the term; nothing is restored over the occupant's value. An
   Off -> Cool toggle brings the thermostat back at CA's lowered value: override adoption reads that value as the target
-  (`_overcool_adopt_setpoint`, both in `_override_matches_current_decision` and the override/grace FSM inputs), and if
+  (`overcool_adopt_setpoint`, both in `_override_matches_current_decision` and the override/grace FSM inputs), and if
   the change self-resolves with the thermostat still at the lowered value, the next check writes the target once (it
   is never held there by a grace, and not left for the next 30-minute cycle).
 - **Cycle learning (#1512):** a setpoint change that is CA's own write changing ONLY the overcool term (same comfort
-  target, same remote offset; `AutomationEngine.overcool_adjustment_echo`, within 15 min and 0.3 °F) does not close or
+  target, same remote offset; `SetpointSteering.overcool_adjustment_echo`, within 15 min and 0.3 °F) does not close or
   split the cycle (`CycleRecordingLive.overcool_echo` in `CycleRecordingLive.thermostat_event`), so engaging, stepping and
   restoring never cut a run or its coast. Swing on-samples stay valid; the off-point of an overcooled run is dropped
   (setpoint moved mid-run, `swing.py`).
@@ -4923,7 +4923,7 @@ by CA), and the occupant gets the sleep temperature in the bedroom.
 **Scope and keying (generic).** Keyed on `indoor_temp` provenance, not on "sleep": `IndoorTempReading.remote_context`
 is set (today `"sleep"`, `REMOTE_CONTEXT_SLEEP`) exactly when the comfort-facing `value` came from a remote sensor
 instead of `primary_value`. A future remote-sensor context sets it in `indoor_temp.py` and adds its configured-entity
-test to `AutomationEngine._remote_sensor_configured()`; nothing else changes. No separate toggle: on whenever the
+test to `SetpointSteering._remote_sensor_configured()`; nothing else changes. No separate toggle: on whenever the
 sleep sensor is configured, for that sensor's context. Installs without one run none of this.
 
 **A remote main sensor: the loop all day (Issue #1838, #1353 step 1).** Climate Advisor used to assume the zone's main
@@ -4942,8 +4942,8 @@ thermostat's built-in source the main sensor IS the thermostat.
   (`REMOTE_CONTEXT_MAIN` = `main`, context key `main:<entity>`), for heating and cooling, all day. Nothing else is new:
   the same step, caps, swing, startup wait, freshness, gates (manual change / override, away / vacation, door / window,
   natural ventilation, whole-house fan, observe-only silent), Status line ("Room 68°F target - thermostat set 72°F ..."),
-  chart series, AI and diagnostic fields. `AutomationEngine._remote_context()` reads only the steering sensor.
-* **One steering thermostat.** `AutomationEngine._steering_thermostat()` names the thermostat the loop steers (the
+  chart series, AI and diagnostic fields. `SetpointSteering._remote_context()` reads only the steering sensor.
+* **One steering thermostat.** `SetpointSteering.steering_thermostat()` names the thermostat the loop steers (the
   zone's one thermostat; with a second thermostat, #1546, the source in use for the job: the selected one or the capable
   fallback, see "Steering with two thermostats" below). What is guaranteed:
   * every write the loop itself makes (a step, the exit's plain target, the window-open re-sync) and the release write
@@ -4951,19 +4951,19 @@ thermostat's built-in source the main sensor IS the thermostat.
     names that thermostat and then uses the single setpoint path; a thermostat the zone does not command is refused and
     nothing is sent;
   * band writers (wake, bedtime, time-of-use banks, restores, retries) do NOT go through it: they use the single setpoint
-    path directly, and the remote offset is added there only to a write that targets `_steering_thermostat()`
-    (`_command_adjustments(thermostat=)`); a write to any other device carries none;
+    path directly, and the remote offset is added there only to a write that targets `steering_thermostat()`
+    (`command_adjustments(thermostat=)`); a write to any other device carries none;
   * the loop reads the thermostat's live mode (the "never switch the mode" guard), setpoint (`_remote_live_matches`) and
-    `hvac_action` (the hold while running, `_live_hvac_action(entity)`) from `_steering_thermostat()`, and so does the
+    `hvac_action` (the hold while running, `_live_hvac_action(entity)`) from `steering_thermostat()`, and so does the
     release write. Humid overcool and the other readers still read the zone's thermostat.
-* **Steering with two thermostats (Issue #1546).** `_steering_thermostats(mode)` are the sources in use for the job,
+* **Steering with two thermostats (Issue #1546).** `steering_thermostats(mode)` are the sources in use for the job,
   lead first (`_planned_sources`); one thermostat: itself. Each source reads its own setting
   (`MAIN_SENSOR_LOCATION_KEYS`: `main_sensor_location`, `second_main_sensor_location`; `_steering_source_key`; the
   second's counts only while a second thermostat is saved), and the coordinator runs the loop on main-sensor reports
   when either is remote. The loop state that belongs to one thermostat (`_REMOTE_SLOT_FIELDS`: offset, applied value,
   context, step and exit clocks, startup latency, back-off) is kept per source: the plain attributes hold the lead's,
-  and `_steering_slot(entity)` swaps another source's in for a block (the comfort target and the sensor's learnt
-  reading step stay shared). A handover (`_sync_steering_handover`, run by every heat/cool write, the 1-minute check and
+  and `steering_slot(entity)` swaps another source's in for a block (the comfort target and the sensor's learnt
+  reading step stay shared). A handover (`sync_steering_handover`, run by every heat/cool write, the 1-minute check and
   the release) starts the new lead from its own state in Both or from nothing (offset 0, held value unknown) and logs
   the offset dropped; a source no longer in use keeps no state; a heat/cool change clears every source's. With Both,
   `remote_offset_check` checks each running source on its own state (skipping one in a manual-change grace); a lead step
@@ -4991,12 +4991,12 @@ thermostat's built-in source the main sensor IS the thermostat.
 * **Time-of-use banks are not rewritten for a held offset.** The 5-minute bank check (`tou._holds_bank`,
   #1395) asks whether the thermostat holds the bank; with an offset riding the bank it holds bank + offset (heat) or
   bank - offset (cool), so it compares the live setpoint with both the bank target and
-  `AutomationEngine.commanded_setpoint_for(target, mode)` (the bank target plus the offset actually applied, minus a humid
+  `SetpointSteering.commanded_setpoint_for(target, mode)` (the bank target plus the offset actually applied, minus a humid
   overcool lowering). A bank written while the day band is still armed but aimed at the sleep edge (inside that band)
   carries an offset; before, it was rewritten every five minutes.
 * **Off -> Heat/Cool adoption.** An occupant's Off -> Heat (or Cool) toggle brings the thermostat back at CA's last
-  command, target + offset, more than the adoption tolerance from the band edge. `_remote_adopt_setpoint` (the twin of
-  `_overcool_adopt_setpoint`) reads that value as the target when it matches CA's last executed write that carried an
+  command, target + offset, more than the adoption tolerance from the band edge. `remote_adopt_setpoint` (the twin of
+  `overcool_adopt_setpoint`) reads that value as the target when it matches CA's last executed write that carried an
   offset in that mode (`_remote_offset_commanded`), so the toggle is adopted rather than held as an override. Any other
   value, and a setpoint-only change, is the occupant's.
 * **Forecast and plan.** The plan simulates the main sensor's room (it is seeded from `IndoorTempReading.primary_value`,
@@ -5035,7 +5035,7 @@ thermostat's built-in source the main sensor IS the thermostat.
   in the sleep window or nothing, as before (the 181 golden scenarios are unchanged).
 
 **The single setpoint path.** `AutomationEngine._set_temperature_impl()` is the ONE place the offset is applied (since
-Issue #1694 as the first of the signed command adjustments, `_command_adjustments`, with humid overcool the second, all
+Issue #1694 as the first of the signed command adjustments, `command_adjustments`, with humid overcool the second, all
 through one clamp, `remote_offset.combine_adjustments`; the offset's own caps are unchanged).
 Every CA setpoint writer reaches it (`_apply_comfort_band`, `_set_temperature_for_mode`, wake-up, bedtime, pre-cool,
 TOU pre-conditioning, restores, the post-fan verify repair, the setpoint retry, and the outer loop itself), so no
@@ -5077,13 +5077,13 @@ constant in the integration to enforce.
 **Startup wait and actuation feedback.** After a raise CA waits for the thermostat to start before raising again:
 `startup_wait_s(latency)` = the thermostat's MEASURED raise-to-start latency plus 60 s, never below 120 s and never above
 the 300 s default used where nothing has been measured. The coordinator's equipment-activity hook
-(`day_record.note_equipment_activity` -> `AutomationEngine.note_remote_offset_actuation()`) records the first heating/cooling
+(`day_record.note_equipment_activity` -> `SetpointSteering.note_remote_offset_actuation()`) records the first heating/cooling
 `hvac_action` after a raise and feeds an EWMA of the latency (measured on the reference thermostat: 2-5 s); it only
 refines the wait. The hold comes from the live `hvac_action`: no raise while the equipment is running. Owner decision
 2026-11-02 ("fired -> hold", as built): once that cycle ends, a remote reading still below target - swing allows the next
 raise after the startup wait; the offset is not frozen at the step that fired. Restart: in-memory only, clean slate.
 
-**Comfort detectors (Issue #1678).** The loop's trigger reading is up to one sensor step past the measured swing and stays until the sensor's next report, so the comfort gate treats the loop's own band (measured swing + one learned sensor step) and its in-progress correction (offset raised below its cap, equipment starting inside the startup wait or running, at most 45 min) as tolerated: no incident, no violation minute, no stall clock. Read-only view: `AutomationEngine.remote_loop_comfort_view()` (fresh context, gate `PROCEED` only); rule `remote_offset.loop_tolerates_deviation`. See [Incident Classes](incident-classes.md#remote-loop-and-wake-step-tolerance-issue-1678).
+**Comfort detectors (Issue #1678).** The loop's trigger reading is up to one sensor step past the measured swing and stays until the sensor's next report, so the comfort gate treats the loop's own band (measured swing + one learned sensor step) and its in-progress correction (offset raised below its cap, equipment starting inside the startup wait or running, at most 45 min) as tolerated: no incident, no violation minute, no stall clock. Read-only view: `SetpointSteering.remote_loop_comfort_view()` (fresh context, gate `PROCEED` only); rule `remote_offset.loop_tolerates_deviation`. See [Incident Classes](incident-classes.md#remote-loop-and-wake-step-tolerance-issue-1678).
 
 **Freshness.** The remote reading is used only if `last_reported` (falling back to `last_updated`, via
 `temperature.is_sensor_stale`) is within `REMOTE_OFFSET_FRESHNESS_MINUTES` = 120 min (`indoor_temp.remote_reading_fresh()`);
@@ -5091,19 +5091,19 @@ raise after the startup wait; the offset is not frozen at the step that fired. R
 (today's behaviour). This is separate from, and much tighter than, the 12 h `INDOOR_SENSOR_STALE_HOURS` fallback above.
 The measured sensor reports on change in ~0.18 F steps and idled up to 105 min, which is why `last_reported` is used.
 
-**Checks.** `AutomationEngine.remote_offset_check()` runs on every remote-sensor update (the `#964`
+**Checks.** `SetpointSteering.remote_offset_check()` runs on every remote-sensor update (the `#964`
 `_on_sleep_indoor_temp_changed` listener, inside the sleep window, after the reactive checks) and from a 1-minute
 `async_track_time_interval` floor (`REMOTE_OFFSET_CHECK_INTERVAL_S`, registered next to that listener). Re-entrancy
 guarded; a no-op in dry-run, after shutdown, with no setpoint written yet, or when the thermostat is not in the
 target's mode (the loop never changes the mode). **Automation switched off (Issue #1694, the mirror of the humid-overcool fix):** since observe-only sends
 nothing, an offset on the thermostat used to stay there for as long as automation was off. Switching automation off now
-first writes the plain target once (`AutomationEngine.release_command_adjustments`, called through
+first writes the plain target once (`SetpointSteering.release_command_adjustments`, called through
 `coordinator._release_command_adjustments` from `async_set_automation_enabled(False)` while automation is still on, so P3
 observe-only silence holds, and from `async_shutdown` when the zone is removed, disabled or reloaded), unless
 the occupant's change is protected or the thermostat is not in the target's mode; the loop then starts from offset 0
 when automation is switched back on.
 
-**Gates (Issue #1194 b; both fan modes).** ONE predicate, `AutomationEngine._remote_offset_gate()`, asked by the write
+**Gates (Issue #1194 b; both fan modes).** ONE predicate, `SetpointSteering._remote_offset_gate()`, asked by the write
 path (`_remote_offset_for_write`) and by the check (`_remote_offset_check_locked`); neither carries a gate of its own.
 It returns `PROCEED`, `FREEZE` or `CLOSED` from the pure rule `remote_offset.decide_remote_offset_gate` over existing
 predicates: an owner -- `_manual_change_protected()` (confirmed override or a change still inside its confirmation window)
@@ -5192,7 +5192,7 @@ competing values in the same minute. If no wake write comes (the wake routine sk
 dark), the loop's fallback writes the plain SLEEP target once after the exit grace, and the day band follows at the next
 classification cycle.
 
-Everything goes through ONE function, `AutomationEngine._sync_remote_context(ctx)`. It is called first by the single
+Everything goes through ONE function, `SetpointSteering._sync_remote_context(ctx)`. It is called first by the single
 setpoint path (`_remote_offset_for_write`, so every band writer sees the new state before it composes a value) and by
 the check (`_remote_offset_check_locked`).
 
@@ -5227,7 +5227,7 @@ bedroom's sleep target. The person in the bedroom used to see `70F (CA: 66F)` on
 check comparing the thermostat with the band edge), which reads like a disagreement, and the chart drew the commanded
 70 F as if the sleep band had moved. There is now ONE description of the loop and every surface reads it.
 
-* **One source of truth.** `AutomationEngine.remote_offset_state()` returns a `remote_offset.RemoteOffsetState`
+* **One source of truth.** `SetpointSteering.remote_offset_state()` returns a `remote_offset.RemoteOffsetState`
   (internal F). It is a pure read: the gate is asked (`_remote_offset_gate_and_reason()`, the same composition
   `_remote_offset_gate()` returns the first element of), freshness comes from `_remote_context()`, and the decision
   is the reason the loop STORED when it decided (`_remote_last_reason`: a `RemoteOffsetDecision.reason`, or `stale`;
@@ -5261,7 +5261,7 @@ check comparing the thermostat with the band edge), which reads like a disagreem
   (CA no longer intends it, though the thermostat may still hold it until the next write goes through), it is `null`
   and the band-edge comparison applies, so a stranded offset shows as `(CA: <band edge>)`. The offset gets its own line (`text`).
 * **Chart.** `chart_log.append(comfort_target=...)` records the room's target on rows where an offset is in force
-  (`AutomationEngine.remote_offset_state()` via `chart.comfort_target()`; absent otherwise). The `Target`
+  (`SetpointSteering.remote_offset_state()` via `chart.comfort_target()`; absent otherwise). The `Target`
   line (`effective_target_history`) uses `comfort_target` when present, so it never moves; the commanded value is its
   own series, `commanded_setpoint_history`, drawn as the dashed `Thermostat set` line (only on offset rows; it follows
   the Target toggle). It has its own legend item, shown only while the series is in the range

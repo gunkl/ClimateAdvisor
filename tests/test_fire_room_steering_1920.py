@@ -170,7 +170,7 @@ def _living_room_house(**extra: Any) -> list[dict[str, Any]]:
 
 
 def _heat_ids(f: Fire) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    reading = f.engine.room_group_reading("heat")
+    reading = f.engine.steering.room_group_reading("heat")
     return reading.used_ids, reading.excluded_ids
 
 
@@ -187,7 +187,7 @@ def test_the_fire_room_is_left_out_while_it_burns_and_until_it_cools_back() -> N
         f.go(65)
         assert f.coord.fireplace.excluded_room_id() == LIVING
         assert _heat_ids(f) == ((OFFICE,), (LIVING,)), "the fire burns: the office steers"
-        assert f.engine.room_group_reading("heat").average_f == pytest.approx(65.0)
+        assert f.engine.steering.room_group_reading("heat").average_f == pytest.approx(65.0)
         f.set_signal(120, "off")
         f.room(125, 74.0)
         _office(f, 125, 65.0)
@@ -248,12 +248,12 @@ def test_the_fire_room_alone_stands_steering_down_and_the_card_says_why() -> Non
         f.engine._remote_target_f = 68.0
         f.room(5, 66.0)
         f.go(6)
-        assert f.engine._room_steering_context(None) is not None, "the control: no fire, the room steers"
+        assert f.engine.steering._room_steering_context(None) is not None, "the control: no fire, the room steers"
         f.set_signal(10, "on")
         f.room(30, 78.0)
         f.go(31)
-        assert f.engine._room_steering_context(None) is None, "the thermostat follows its normal target"
-        view = f.engine.room_steering_view()
+        assert f.engine.steering._room_steering_context(None) is None, "the thermostat follows its normal target"
+        view = f.engine.steering.room_steering_view()
         assert view.heating.excluded_ids == (LIVING,) and view.heating.used_ids == ()
         assert rsl.steering_reason(_snapshot(view.heating)) == FIRE_REASON
     finally:
@@ -267,7 +267,7 @@ def test_with_the_heat_hold_on_steering_still_stands_down_entirely() -> None:
         f.set_signal(10, "on")
         f.go(15)
         assert f.engine.fireplace_hold_active()
-        _gate, reason = f.engine._remote_offset_gate_and_reason()
+        _gate, reason = f.engine.steering._remote_offset_gate_and_reason()
         assert reason == "fireplace"
         assert f.coord.fireplace.excluded_room_id() == LIVING
     finally:

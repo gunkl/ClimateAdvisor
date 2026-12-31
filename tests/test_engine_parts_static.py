@@ -34,8 +34,8 @@ def _foreign_uses(tree: ast.AST, part: str) -> list[int]:
     )
 
 
-def test_the_engine_has_parts():
-    assert "fan_owner" in PARTS
+def test_the_engine_has_its_parts():
+    assert {"fan_owner", "heat_or_cool", "radiator", "steering", "whf_safety", "window_cooling"} <= set(PARTS)
 
 
 @pytest.mark.parametrize("part", PARTS)

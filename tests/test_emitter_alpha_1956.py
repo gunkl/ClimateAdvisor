@@ -270,13 +270,13 @@ class Env:
             dry_run=dry_run,
         )
         self.peak = peak
-        self.engine._emitter_alpha_hooks = el.EmitterAlphaHooks(
+        self.engine.radiator._emitter_alpha_hooks = el.EmitterAlphaHooks(
             coast=lambda reading, now: el.CoastView(peak_f=self.peak, coast_min=45.0, confidence="ok"),
             k=lambda: 1.0,
             fraction=lambda: 0.75,
             stepper=lambda: None,
         )
-        self.engine.note_heating_state(True, start - timedelta(minutes=20))
+        self.engine.radiator.note_heating_state(True, start - timedelta(minutes=20))
 
     def set_room(self, indoor: float, action: str | None = None) -> None:
         cs = self.hass.states.get(ENTITY)
@@ -298,7 +298,7 @@ class Env:
         return self.run(self.engine._set_temperature(target, reason="band", mode="heat"))
 
     def check(self):
-        return self.run(self.engine.overshoot_limit_check())
+        return self.run(self.engine.radiator.overshoot_limit_check())
 
     def sp(self) -> list[float]:
         return [
@@ -319,13 +319,13 @@ class TestEngine:
         assert env.sp() == [68.0, 67.0]
         started = env.events(el.EVENT_STARTED)
         assert started and started[0]["lowered_by_f"] == 1.0 and started[0]["target"] == 68.0
-        assert env.engine.ca_stop_mark()["reason"] == "ca_limiter"
+        assert env.engine.radiator.ca_stop_mark()["reason"] == "ca_limiter"
         assert env.engine._pending_setpoint_target == 68.0  # the comfort target never moves
-        assert env.engine.commanded_setpoint_for(68.0, "heat") == 67.0
-        assert env.engine.remote_comfort_target_f() == 68.0  # the P7 deadband excuse judges the target
+        assert env.engine.steering.commanded_setpoint_for(68.0, "heat") == 67.0
+        assert env.engine.steering.remote_comfort_target_f() == 68.0  # the P7 deadband excuse judges the target
         env.write()  # any other writer (the 30-minute band) re-sends the target: the term is kept
         assert env.sp()[-1] == 67.0
-        view = env.engine.coast_adjustment_view()
+        view = env.engine.radiator.coast_adjustment_view()
         assert view["reason"] == "overshoot" and view["heat_f"] == 67.0 and view["lowered_by_f"] == 1.0
         # the room rises from the stored heat, then turns down: released once peaked
         env.set_room(68.6, "idle")
@@ -341,7 +341,7 @@ class TestEngine:
         assert env.sp()[-1] == 68.0
         ended = env.events(el.EVENT_ENDED)
         assert ended and ended[0]["reason"] == el.END_PEAKED
-        assert env.engine.coast_adjustment_view() is None
+        assert env.engine.radiator.coast_adjustment_view() is None
 
     def test_comfort_guard_restores_at_once(self):
         env = Env()
@@ -364,18 +364,20 @@ class TestEngine:
             env.advance(600)
             env.check()
         assert off.sp() == [68.0]
-        assert off.engine._command_adjustments(68.0, "heat") == (("remote", 0.0),)
-        assert off.engine.coast_adjustment_view() is None
-        assert not off.events(el.EVENT_STARTED) and off.engine.ca_stop_mark() is None
+        assert off.engine.steering.command_adjustments(68.0, "heat") == (("remote", 0.0),)
+        assert off.engine.radiator.coast_adjustment_view() is None
+        assert not off.events(el.EVENT_STARTED) and off.engine.radiator.ca_stop_mark() is None
         assert base.sp() == off.sp() == [68.0]
-        assert base.engine.coast_adjustment_view() is None and not base.events(el.EVENT_STARTED)
-        assert base.engine.commanded_setpoint_for(68.0, "heat") == off.engine.commanded_setpoint_for(68.0, "heat")
+        assert base.engine.radiator.coast_adjustment_view() is None and not base.events(el.EVENT_STARTED)
+        assert base.engine.steering.commanded_setpoint_for(68.0, "heat") == off.engine.steering.commanded_setpoint_for(
+            68.0, "heat"
+        )
 
     def test_forced_air_never_limits(self):
         env = Env(heating_system="forced_air")
         env.write()
         env.check()
-        assert env.sp() == [68.0] and env.engine.coast_adjustment_view() is None
+        assert env.sp() == [68.0] and env.engine.radiator.coast_adjustment_view() is None
 
     def test_no_overshoot_predicted_no_write(self):
         env = Env(peak=68.3)
@@ -385,8 +387,8 @@ class TestEngine:
 
     def test_minimum_run(self):
         env = Env()
-        env.engine.note_heating_state(False, T0 - timedelta(minutes=6))
-        env.engine.note_heating_state(True, T0 - timedelta(minutes=5))
+        env.engine.radiator.note_heating_state(False, T0 - timedelta(minutes=6))
+        env.engine.radiator.note_heating_state(True, T0 - timedelta(minutes=5))
         env.write()
         env.check()
         assert env.sp() == [68.0]
@@ -396,10 +398,10 @@ class TestEngine:
         env.write()
         env.check()
         assert env.sp() == []  # nothing is sent
-        view = env.engine.coast_adjustment_view()
+        view = env.engine.radiator.coast_adjustment_view()
         assert view is not None and view["heat_f"] == 67.0
         assert env.events(el.EVENT_STARTED)[0]["observe_only"] is True
-        assert env.engine.ca_stop_mark() is None  # an observe-only decision is not CA's stop
+        assert env.engine.radiator.ca_stop_mark() is None  # an observe-only decision is not CA's stop
 
     @pytest.mark.parametrize("gate", ["sleep", "override", "paused"])
     def test_gates(self, gate):
@@ -417,7 +419,7 @@ class TestEngine:
         env.write()
         env.check()
         assert env.sp()[-1] == 67.0
-        env.run(env.engine.release_command_adjustments())
+        env.run(env.engine.steering.release_command_adjustments())
         assert env.sp()[-1] == 68.0
         assert env.events(el.EVENT_ENDED)[0]["reason"] == el.END_AUTOMATION_OFF
 
@@ -476,12 +478,12 @@ def test_the_shipped_path_records_the_stop_with_its_bedtime_and_prediction():
     from tests import test_emitter_phase4b_1775 as p4b
 
     eng, armed = p4b._real_engine(p4b._emitter_stepper(1.0))
-    eng.set_emitter_alpha_hooks(_hooks())
-    assert asyncio.run(eng.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is True
-    mark = eng.ca_stop_mark()
+    eng.radiator.set_emitter_alpha_hooks(_hooks())
+    assert asyncio.run(eng.radiator.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is True
+    mark = eng.radiator.ca_stop_mark()
     assert len(armed) == 1 and mark is not None
     assert mark["reason"] == "ca_early_stop" and mark["t"] == p4b._EARLY_AT.timestamp()
-    assert mark["drop_at"] == eng._stop_early_until.timestamp() and isinstance(mark["pred_f"], float)
+    assert mark["drop_at"] == eng.radiator._stop_early_until.timestamp() and isinstance(mark["pred_f"], float)
 
 
 def test_the_alpha_adds_the_early_stop_to_a_zone_on_another_engine():
@@ -497,13 +499,17 @@ def test_the_alpha_adds_the_early_stop_to_a_zone_on_another_engine():
             "heating_system": "radiators",
             CONF_EMITTER_OVERSHOOT_CONTROL: alpha,
         }
-        eng.set_emitter_alpha_hooks(_hooks(stepper=p4b._emitter_stepper(1.0)))
+        eng.radiator.set_emitter_alpha_hooks(_hooks(stepper=p4b._emitter_stepper(1.0)))
         return eng, armed
 
     off, off_armed = build(False)
-    assert asyncio.run(off.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is False and off_armed == []
+    assert (
+        asyncio.run(off.radiator.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is False and off_armed == []
+    )
     on, on_armed = build(True)
-    assert asyncio.run(on.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is True and len(on_armed) == 1
+    assert (
+        asyncio.run(on.radiator.maybe_stop_heating_early(p4b._EARLY_AT, lambda _w: 38.0)) is True and len(on_armed) == 1
+    )
 
 
 def test_underfloor_caps_the_early_stop_at_an_hour():
@@ -517,16 +523,38 @@ def test_live_emitter_without_a_time_constant_is_full_output_while_heating_and_z
 
 def test_the_coast_view_reader_returns_none_without_an_engine_or_on_a_failed_read() -> None:
     assert el.coast_view_of(SimpleNamespace()) is None
-    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=None))) is None
+    assert (
+        el.coast_view_of(
+            SimpleNamespace(automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=None)))
+        )
+        is None
+    )
 
     def _boom() -> dict[str, object]:
         raise RuntimeError("read failed")
 
-    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=_boom))) is None
-    assert el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: 3))) is None
+    assert (
+        el.coast_view_of(
+            SimpleNamespace(automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=_boom)))
+        )
+        is None
+    )
+    assert (
+        el.coast_view_of(
+            SimpleNamespace(
+                automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=lambda: 3))
+            )
+        )
+        is None
+    )
     view = {"reason": "overshoot", "lowered_by_f": 1.0, "until": None}
     assert (
-        el.coast_view_of(SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))) == view
+        el.coast_view_of(
+            SimpleNamespace(
+                automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=lambda: view))
+            )
+        )
+        == view
     )
 
 
@@ -587,7 +615,7 @@ def _sensor_coordinator(view):
 
     coord = MagicMock()
     coord.data = {"effective_target_temp": 68.0}
-    coord.automation_engine.coast_adjustment_view.return_value = view
+    coord.automation_engine.radiator.coast_adjustment_view.return_value = view
     return coord
 
 

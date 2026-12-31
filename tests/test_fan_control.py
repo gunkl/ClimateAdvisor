@@ -2905,7 +2905,10 @@ class TestFanThermostatCheck:
         engine._natural_vent_active = True
         engine.fan_owner.active = True
 
-        with patch("custom_components.climate_advisor.automation._in_sleep_window", return_value=False):
+        with (
+            patch("custom_components.climate_advisor.automation._in_sleep_window", return_value=False),
+            patch("custom_components.climate_advisor.fan_owner._in_sleep_window", return_value=False),
+        ):
             asyncio.run(engine.fan_thermostat_check(indoor=68.0, outdoor=60.0, trigger="test"))
 
         engine.fan_owner.deactivate.assert_awaited()

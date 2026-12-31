@@ -521,7 +521,7 @@ def resolve_active_band(
     covers ``now`` (``TouPeak.covers``), so a reader asking about another instant never gets a period it is outside.
 
     ``stopped_early`` (Issue #1775, phase 4b): the radiator / underfloor primary has already lowered the heating
-    setpoint ahead of bedtime (``AutomationEngine.stop_early_active``), so the sleep band is what is armed.
+    setpoint ahead of bedtime (``RadiatorStop.stop_early_active``), so the sleep band is what is armed.
 
     The ONE place the per-cycle ``select_comfort_band()`` inputs are assembled -- sleep window,
     aggressive savings, and the TOU away/vacation expansion -- so the engine's restore resolver,

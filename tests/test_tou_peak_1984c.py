@@ -254,7 +254,7 @@ def _off_coord(mode="heat", **kw):
     c.tou._edge_cancel = None
     c.tou._edge_at = None
     c._suppress_during_startup_coalescing = MagicMock(return_value=False)
-    c.automation_engine.stop_early_active = MagicMock(return_value=False)
+    c.automation_engine.radiator.stop_early_active = MagicMock(return_value=False)
     c.automation_engine.zone_hvac_action = MagicMock(return_value="heating")
     with patch("custom_components.climate_advisor.coordinator._call_later", return_value=MagicMock()):
         _resolve(c, IN_WINDOW)

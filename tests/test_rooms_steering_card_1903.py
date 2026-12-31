@@ -254,8 +254,8 @@ def test_the_snapshot_carries_the_facts_the_reason_needs() -> None:
         context="sleep",
     )
     engine = MagicMock()
-    engine.room_steering_view.return_value = view
-    engine._steering_thermostat.return_value = "climate.z"
+    engine.steering.room_steering_view.return_value = view
+    engine.steering.steering_thermostat.return_value = "climate.z"
     engine.dry_run = True
     coordinator = MagicMock()
     coordinator.automation_engine = engine

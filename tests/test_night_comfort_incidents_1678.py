@@ -22,6 +22,7 @@ real ``remote_offset_check``, real incident scan); the pure rules are tested dir
 from __future__ import annotations
 
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -70,7 +71,7 @@ def _with_zone1_swings(n: Night) -> Night:
         return {**real(*a, **k), **_ZONE1}
 
     n.co.learning.get_thermal_model = _model
-    assert n.ae._remote_swing_f(n.d["mode"]) == pytest.approx(1.44), "precondition: the loop's measured swing"
+    assert n.ae.steering.remote_swing_f(n.d["mode"]) == pytest.approx(1.44), "precondition: the loop's measured swing"
     return n
 
 
@@ -165,7 +166,7 @@ class TestRealFailuresStillFire:
         assert _scan(n) == []
         n.wait(10 * 60)  # well past the startup wait, nothing ever reported heating/cooling
         with n.sch.installed():
-            view = n.ae.remote_loop_comfort_view()
+            view = n.ae.steering.remote_loop_comfort_view()
         assert view is not None and not view.equipment_active, "the furnace never reported running"
         # (the loop stepped again after its wait; at the cap or past the wait, a furnace that never ran is a failure)
         n.set_bedroom(further - n.d["sign"] * 0.18)
@@ -184,7 +185,7 @@ class TestRealFailuresStillFire:
         n.window(True)  # a monitored window opens: the loop freezes (inside the debounce), then the pause closes it
         n.thermostat_reports(hvac_action=_ACTION[direction])
         with n.sch.installed():
-            assert n.ae.remote_loop_comfort_view() is None, "a gated loop has no view"
+            assert n.ae.steering.remote_loop_comfort_view() is None, "a gated loop has no view"
         n.set_bedroom(_DRIFT[direction][-1])
         assert _scan(n) != []
 
@@ -195,7 +196,7 @@ class TestRealFailuresStillFire:
         n.set_bedroom(_DRIFT[direction][-1])
         n.wait(121 * 60)  # no report for over two hours: the loop drops the offset, the reading is stale
         with n.sch.installed():
-            assert n.ae.remote_loop_comfort_view() is None, "a stale remote reading has no view"
+            assert n.ae.steering.remote_loop_comfort_view() is None, "a stale remote reading has no view"
         assert _scan(n) != []
 
     def test_the_thermostat_off(self, direction: str) -> None:
@@ -274,12 +275,16 @@ def test_production_promise_reading_carries_the_target_while_the_loop_holds_an_o
 
 def test_engine_comfort_target_reader_degrades_to_none() -> None:
     class Broken:
+        steering = property(lambda self: self)
+
         def remote_comfort_target_f(self):
             raise RuntimeError("boom")
 
     assert engine_comfort_target_f(None) is None
     assert engine_comfort_target_f(Broken()) is None
-    assert engine_comfort_target_f(type("E", (), {"remote_comfort_target_f": lambda self: True})()) is None
+    assert (
+        engine_comfort_target_f(SimpleNamespace(steering=SimpleNamespace(remote_comfort_target_f=lambda: True))) is None
+    )
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -603,17 +608,17 @@ def test_the_incident_row_hides_target_when_it_equals_the_setpoint_and_converts_
 class TestReadsDegrade:
     def test_engine_reads(self, monkeypatch) -> None:
         n = _with_zone1_swings(Night("hvac_fan", "heat", bedroom_f=_DRIFT["heat"][0]))
-        before = list(n.ae._remote_seen_values)
+        before = list(n.ae.steering._remote_seen_values)
         for junk in ("x", True, float("nan"), None):
-            n.ae._note_remote_reading(junk)
-        assert n.ae._remote_seen_values == before
+            n.ae.steering._note_remote_reading(junk)
+        assert n.ae.steering._remote_seen_values == before
         with n.sch.installed():
-            monkeypatch.setattr(n.ae, "_remote_context", lambda: None)
-            assert n.ae.remote_loop_comfort_view() is None  # no remote reading in use
-            monkeypatch.setattr(n.ae, "_remote_context", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
-            assert n.ae.remote_loop_comfort_view() is None
-            monkeypatch.setattr(n.ae, "_remote_offset_in_play", lambda: False)
-            assert n.ae.remote_loop_comfort_view() is None
+            monkeypatch.setattr(n.ae.steering, "_remote_context", lambda: None)
+            assert n.ae.steering.remote_loop_comfort_view() is None  # no remote reading in use
+            monkeypatch.setattr(n.ae.steering, "_remote_context", lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+            assert n.ae.steering.remote_loop_comfort_view() is None
+            monkeypatch.setattr(n.ae.steering, "_remote_offset_in_play", lambda: False)
+            assert n.ae.steering.remote_loop_comfort_view() is None
 
     def test_wake_band_resolver_fault(self, monkeypatch) -> None:
         import custom_components.climate_advisor.automation as auto  # noqa: PLC0415
@@ -638,7 +643,7 @@ class TestReadsDegrade:
             raise RuntimeError("boom")
 
         with n.sch.installed():
-            monkeypatch.setattr(ae, "remote_loop_comfort_view", boom)
+            monkeypatch.setattr(ae.steering, "remote_loop_comfort_view", boom)
             monkeypatch.setattr(ae, "wake_band_step", boom)
             assert co.comfort_score.remote_loop_view() is None
             assert co.comfort_score._recovers_from_wake_step(64.0, 66.0, 72.0) is False

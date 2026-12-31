@@ -299,7 +299,7 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
             occupancy_mode=coordinator._occupancy_mode,
             now=now,
             tou_expansion_f=(ae._active_tou_av_window().expansion_f if ae is not None else 0.0),
-            stopped_early=ae is not None and ae.stop_early_active(now) is True,
+            stopped_early=ae is not None and ae.radiator.stop_early_active(now) is True,
             safety_hold=_engine_safety_hold(ae, now),  # Issue #1985
             tou_peak=ae._active_tou_peak(now) if ae is not None else TOU_PEAK_NONE,  # Issue #1984
         )
@@ -318,7 +318,7 @@ def active_thresholds_for(coordinator: Any, now: datetime | None = None) -> dict
             out["cool_at_safety"] = True
         # Issue #1956 (Radiant overshoot control on): while the heating is let to coast the heat threshold is the
         # lowered target (also observe-only), so the heating group demand and the user's own hardware follow it.
-        _coast_fn = getattr(ae, "coast_adjustment_view", None) if ae is not None else None
+        _coast_fn = getattr(getattr(ae, "radiator", None), "coast_adjustment_view", None)
         _coast = _coast_fn(now) if callable(_coast_fn) else None
         if isinstance(_coast, dict):
             out["heat"] = float(_coast["heat_f"])

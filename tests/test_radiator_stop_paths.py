@@ -28,7 +28,7 @@ AFTERNOON = datetime(2026, 1, 13, 14, 0, tzinfo=UTC)
 
 def _owner(env: Env) -> Any:
     """Who decides about the radiators' stored heat."""
-    return env.engine
+    return env.engine.radiator
 
 
 def _hooks(env: Env, **over: Any) -> None:
@@ -305,7 +305,7 @@ def test_damaged_heating_runs_are_dropped_and_the_good_ones_kept():
         }
     )
     assert env.engine.get_serializable_state()["heating_runs"] == [good]
-    assert env.engine.heating_minutes_in_window(AFTERNOON) == 30.0
+    assert env.engine.radiator.heating_minutes_in_window(AFTERNOON) == 30.0
 
 
 def test_a_run_open_at_the_restart_ends_when_the_heating_was_last_seen():

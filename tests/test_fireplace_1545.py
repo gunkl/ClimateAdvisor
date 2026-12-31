@@ -1067,14 +1067,14 @@ def test_a_remote_main_sensor_never_lifts_the_fire_hold_above_the_away_temperatu
     )  # main sensor reads cold
     z.engine.set_fireplace_state(lock=True, circulating=False)
     assert z.engine.fireplace_hold_active()
-    gate, reason = z.engine._remote_offset_gate_and_reason()
+    gate, reason = z.engine.steering._remote_offset_gate_and_reason()
     assert reason == "fireplace" and gate.name == "CLOSED"
     z.write(62.0)  # the fire hold: heating at the Away temperature
     for _ in range(6):
         z.check()
         z.advance(900)
     assert z.sp() and max(z.sp()) <= 62.0, z.sp()
-    assert not z.engine._remote_offset_applied_f  # no offset in force (None or 0)
+    assert not z.engine.steering._remote_offset_applied_f  # no offset in force (None or 0)
     z.engine.set_fireplace_state(lock=False, circulating=False)  # the control: no fire, the loop steers again
     z.write(68.0)
     z.check()

@@ -81,9 +81,9 @@ def test_a_run_is_recorded_when_the_thermostat_comes_back_heating(rig):
 
 def test_the_engines_own_adjustment_check_may_fail(rig):
     cycles = rig.c.cycles
-    rig.c.automation_engine.overcool_adjustment_echo = _broken
+    rig.c.automation_engine.steering = SimpleNamespace(overcool_adjustment_echo=_broken)
     assert cycles.overcool_echo(_state()) is False
-    rig.c.automation_engine.overcool_adjustment_echo = lambda sp: sp == 70.0
+    rig.c.automation_engine.steering.overcool_adjustment_echo = lambda sp: sp == 70.0
     assert cycles.overcool_echo(_state(setpoint=70.0)) is True
     assert cycles.overcool_echo(_state(setpoint=71.0)) is False
 

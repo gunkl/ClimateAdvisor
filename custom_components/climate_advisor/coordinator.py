@@ -524,7 +524,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1517: and the primary's house model (engine-neutral stepper) for the lead times; None on a v3 zone.
         self.automation_engine._control_stepper_provider = self.predictions.control_house_stepper
         # Issue #1956 (Radiant overshoot control, alpha): the emitter model's live coast, learned numbers and stops.
-        self.automation_engine.set_emitter_alpha_hooks(
+        self.automation_engine.radiator.set_emitter_alpha_hooks(
             el.EmitterAlphaHooks(
                 coast=self.emitter.coast_now,
                 k=self.emitter.overshoot_k,
@@ -770,8 +770,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if engine is None or not getattr(self, "_automation_enabled", False):
             return
         try:
-            if engine.command_adjustments_applied():
-                await decide(self, engine.release_command_adjustments)
+            if engine.steering.command_adjustments_applied():
+                await decide(self, engine.steering.release_command_adjustments)
         except Exception:  # noqa: BLE001 - switching off / unloading must always work
             _LOGGER.warning("Releasing the setpoint adjustments before %s failed", why, exc_info=True)
 
@@ -994,7 +994,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             engine = getattr(self, "automation_engine", None)
             if bedtime_changed and engine is not None:
-                outcome = engine.reconcile_stop_early(dt_util.now())
+                outcome = engine.radiator.reconcile_stop_early(dt_util.now())
                 if outcome == "restarted":
                     decided.append("the early turn-down had started and is re-evaluated against the new bedtime")
                 elif outcome == "kept":
@@ -3421,7 +3421,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         if self._suppress_during_startup_coalescing("remote offset check"):
             return
-        await decide(self, self.automation_engine.remote_offset_check)
+        await decide(self, self.automation_engine.steering.remote_offset_check)
 
     async def _async_overcool_tick(self) -> None:
         """The one entry to the humid-overcool decision (Issue #1694): the 5-minute tick and every hvac_action change.
@@ -3431,9 +3431,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if getattr(self, "_shut_down", False) is True or self._startup_coalesce_active:
             return
         engine = getattr(self, "automation_engine", None)
-        if engine is None or not callable(getattr(engine, "overcool_check", None)):
+        if engine is None or not callable(getattr(getattr(engine, "steering", None), "overcool_check", None)):
             return
-        await decide(self, engine.overcool_check)
+        await decide(self, engine.steering.overcool_check)
 
     @check_after_event(after_thermostat_event)
     @_overcool_after_thermostat_event
@@ -3561,7 +3561,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # but only fan_thermostat_check() resolved the actual value through the
         # sleep-aware readings.indoor_temp() (which swaps to sleep_indoor_temp_entity
         # during the sleep window) — nat_vent_temperature_check() and
-        # comfort_family_temperature_check() each read the raw climate-entity
+        # heat_or_cool.comfort_family_temperature_check() each read the raw climate-entity
         # attribute directly, so on any install with a sleep sensor configured they
         # were making sleep-window decisions against the hallway thermostat's
         # reading instead of the bedroom's. Raw attrs are still used here ONLY for
@@ -4152,7 +4152,7 @@ def _is_own_setpoint_echo(self: Any, new_state: Any) -> bool:
     """The thermostat reports CA's own write that changed only the humid-overcool term (Issue #1694) or the overshoot
     limiter's term (Issue #1956); stub-safe."""
     engine = getattr(self, "automation_engine", None)
-    check = getattr(engine, "overcool_adjustment_echo", None)
+    check = getattr(getattr(engine, "steering", None), "overcool_adjustment_echo", None)
     if not callable(check):
         return False
     try:

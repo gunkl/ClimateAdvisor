@@ -265,17 +265,10 @@ class FanOwnerHost(EngineHost):
     def cancel_grace_intentionally(self, reason: str, *, ends_fan_off_hold: bool) -> None:
         self._engine._cancel_grace_intentionally(reason, ends_fan_off_hold=ends_fan_off_hold)
 
-    @property
-    def climate_entity(self) -> str:
-        return self._engine.climate_entity
-
     def command_context_matches(
         self, kind: str, event_context_id: str | None, event_context_parent_id: str | None
     ) -> bool:
         return self._engine.command_context_matches(kind, event_context_id, event_context_parent_id)
-
-    def decision_facts(self, facts: EngineFacts) -> contextlib.AbstractContextManager[None]:
-        return self._engine.decision_facts(facts)
 
     def decision_pass(self, method_name: str) -> contextlib.AbstractAsyncContextManager[None]:
         return self._engine._decision_pass(method_name)
@@ -404,10 +397,6 @@ class FanOwnerHost(EngineHost):
     async def nat_vent_temperature_check(self, current_temp: float, *, outdoor: float | None) -> None:
         await self._engine.nat_vent_temperature_check(current_temp, outdoor=outdoor)
 
-    @property
-    def natural_vent_active(self) -> bool:
-        return self._engine._natural_vent_active
-
     def outdoor_air_blocked(self) -> bool:
         return self._engine.outdoor_air_blocked()
 
@@ -424,10 +413,6 @@ class FanOwnerHost(EngineHost):
 
     def parse_grace_end(self) -> datetime | None:
         return self._engine._parse_grace_end()
-
-    @property
-    def paused_by_door(self) -> bool:
-        return self._engine._paused_by_door
 
     def pending_only_change(self) -> tuple[str | None, str | None] | None:
         return self._engine._pending_only_change()

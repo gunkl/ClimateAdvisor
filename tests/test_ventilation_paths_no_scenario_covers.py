@@ -506,8 +506,8 @@ def test_an_outdoor_air_entity_that_cannot_be_read_does_not_stop_a_start(monkeyp
 def test_a_damaged_heating_record_is_left_out(monkeypatch):
     house = House(monkeypatch)
     hour_ago, half_ago = ((house.now - timedelta(minutes=m)).isoformat() for m in (60, 30))
-    house.engine._heating_runs = [["damaged", half_ago], [hour_ago, "damaged"], [hour_ago, half_ago]]
-    assert house.engine.heating_minutes_in_window(house.now) == 30.0
+    house.engine.radiator._heating_runs = [["damaged", half_ago], [hour_ago, "damaged"], [hour_ago, half_ago]]
+    assert house.engine.radiator.heating_minutes_in_window(house.now) == 30.0
 
 
 @pytest.mark.parametrize(("second", "named"), [("cooling", True), ("idle", False)])

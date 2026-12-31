@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.climate_advisor.automation import HvacCommandResult
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_heat_sources_1546 import (
     _ROOM,
     MAIN,
@@ -34,7 +34,7 @@ STEER_LOG = "custom_components.climate_advisor"
 
 def _owner(engine: Any) -> Any:
     """Who steers the thermostat."""
-    return engine
+    return engine.steering
 
 
 def _wait(scheduler: Any, minutes: float) -> None:

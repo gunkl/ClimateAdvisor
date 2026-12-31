@@ -44,6 +44,7 @@ def _run(*, mode: str, setpoint: float | None, curve_temps: list[float] = _BREAC
     for i in range(cycles):
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
             patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = _NOW.replace(hour=10 + (i // 2), minute=30 * (i % 2))
@@ -114,6 +115,7 @@ def test_the_guard_reads_whichever_curve_the_decisions_are_handed(curve, outcome
     _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
         patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW
@@ -139,6 +141,7 @@ def _arm_twice(engine, *, gap_s: float = 1.0, between=None):
     for i in range(2):
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
             patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = _NOW.replace(second=0) + (timedelta(seconds=gap_s) * i)
@@ -206,6 +209,7 @@ def _run_without_in_flight(*, setpoint: float, held: dict | None):
     curve = _make_predicted_indoor(start_hour_utc=10, temps=_BREACH)
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
         patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW.replace(hour=10, minute=30)

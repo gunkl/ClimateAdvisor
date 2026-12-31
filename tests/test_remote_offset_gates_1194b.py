@@ -225,7 +225,7 @@ class Night:
         self.wait(150)  # clear of CA's 30 s / 120 s command-recency guards, so an occupant change reads as one
         want = self.target + self.d["sign"] * 4.0
         assert self.sp == want, f"precondition: thermostat at the cap ({want}), saw {self.sp}: {self.sp_writes()}"
-        assert self.ae._remote_offset_applied_f == pytest.approx(4.0)
+        assert self.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
 
     def plain(self) -> float:
         return self.target
@@ -382,7 +382,7 @@ class TestDoorWindow:
         assert n.sp == n.one_step()
         n.wait(150)
         mark = len(n.sp_writes())
-        raised_at = n.ae._remote_raise_at
+        raised_at = n.ae.steering._remote_raise_at
         n.window(True)
         n.wait(100)  # past the 300 s startup wait since the raise: outside the freeze the loop would raise again
         # ... and a report beyond target + swing (1.5 F) would step it down: neither may happen. (Kept inside the
@@ -395,8 +395,10 @@ class TestDoorWindow:
         writes = n.writes_since(mark)
         assert set(writes) <= {n.one_step()}, f"the held offset was stepped or withdrawn inside the debounce: {writes}"
         assert n.sp == n.one_step()
-        assert n.ae._remote_offset_f == pytest.approx(2.0) and n.ae._remote_offset_applied_f == pytest.approx(2.0)
-        assert n.ae._remote_raise_at == raised_at, "the freeze must not reset the loop's startup-wait clock"
+        assert n.ae.steering._remote_offset_f == pytest.approx(
+            2.0
+        ) and n.ae.steering._remote_offset_applied_f == pytest.approx(2.0)
+        assert n.ae.steering._remote_raise_at == raised_at, "the freeze must not reset the loop's startup-wait clock"
 
     def test_a_refresh_during_the_freeze_re_applies_the_held_offset(self, fan_mode, direction):
         """Another writer (the #489 refresh -> apply_classification -> band apply) writes the HELD offset, not 0."""
@@ -420,7 +422,7 @@ class TestDoorWindow:
         n = _night(fan_mode, direction, config={"sensor_debounce_seconds": 300}, outdoor_f=PAUSE_OUTDOOR_F[direction])
         n.offset_at_cap()
         cap = n.target + n.d["sign"] * 4.0
-        raised_at = n.ae._remote_raise_at
+        raised_at = n.ae.steering._remote_raise_at
         if bedroom_in_band:
             _bedroom_in_band(n)  # inside the hysteresis band: the loop holds the cap
         mark = len(n.sp_writes())
@@ -431,8 +433,8 @@ class TestDoorWindow:
         assert not n.ae._paused_by_door and n.mode == n.d["mode"]
         writes = n.writes_since(mark)
         assert set(writes) <= {cap}, f"a blip changed the setpoint: {writes}"
-        assert n.sp == cap and n.ae._remote_offset_f == pytest.approx(4.0)
-        assert n.ae._remote_raise_at == raised_at
+        assert n.sp == cap and n.ae.steering._remote_offset_f == pytest.approx(4.0)
+        assert n.ae.steering._remote_raise_at == raised_at
 
     @pytest.mark.parametrize("period_s, open_s", [(120, 10), (180, 20)])
     def test_a_busy_door_never_flaps_the_setpoint(self, fan_mode, direction, period_s, open_s):
@@ -652,7 +654,7 @@ def test_phantom_press_in_a_sealed_house_never_doubles_the_offset(direction):
     assert all(abs(w - n.target) <= 4.0 + 1e-6 for w in writes), f"doubled offset: {writes}"
     assert abs(n.sp - n.target) <= 4.0 + 1e-6
     assert len(writes) <= 4, f"write storm: {writes}"
-    assert n.ae._remote_offset_f <= 4.0 + 1e-6
+    assert n.ae.steering._remote_offset_f <= 4.0 + 1e-6
 
 
 @pytest.mark.parametrize("direction", HEAT_AND_COOL)
@@ -722,7 +724,7 @@ def test_the_systems_own_blower_session_on_an_hvac_fan_home_is_not_a_gate():
     n.run(n.ae.fan_owner.activate(reason="test circulation"))
     n.wait(5)
     assert n.ae.fan_owner.active and not n.ae._natural_vent_active, "precondition: a plain blower session"
-    assert n.mode == "heat" and n.ae._remote_offset_applied_f == pytest.approx(4.0)
+    assert n.mode == "heat" and n.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
     mark = len(n.sp_writes())
     n.set_bedroom(n.d["past_target"])
     n.wait(5)
@@ -868,19 +870,19 @@ _DOES_NOT_CLOSE_THE_GATE = {
 class TestGatePredicateTable:
     def test_open_gate_when_nothing_owns_the_thermostat(self, fan_mode):
         n = _night(fan_mode, "heat", config={"sensor_debounce_seconds": 300})
-        assert n.ae._remote_offset_gate() is RemoteOffsetGate.PROCEED
+        assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.PROCEED
 
     @pytest.mark.parametrize("what", sorted(_CLOSES_THE_GATE))
     def test_each_owner_closes_the_gate(self, fan_mode, what):
         n = _night(fan_mode, "heat", config={"sensor_debounce_seconds": 300})
         _CLOSES_THE_GATE[what](n)
-        assert n.ae._remote_offset_gate() is RemoteOffsetGate.CLOSED, what
+        assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.CLOSED, what
 
     def test_a_window_inside_its_debounce_freezes(self, fan_mode):
         n = _night(fan_mode, "heat", config={"sensor_debounce_seconds": 300})
         n.window(True)
         assert n.ae._sensor_debounce_pending
-        assert n.ae._remote_offset_gate() is RemoteOffsetGate.FREEZE
+        assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.FREEZE
 
     def test_a_window_open_past_its_debounce_without_a_pause_closes(self, fan_mode):
         """E.g. the occupant resumed into an open window: no extra degrees into a settled-open window."""
@@ -890,13 +892,13 @@ class TestGatePredicateTable:
         n.ae._paused_by_door = False  # isolate the sensor term from the pause flag
         with n.sch.installed():  # the debounce reads the (virtual) clock
             assert not n.ae._sensor_debounce_pending
-            assert n.ae._remote_offset_gate() is RemoteOffsetGate.CLOSED
+            assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.CLOSED
 
     @pytest.mark.parametrize("what", sorted(_DOES_NOT_CLOSE_THE_GATE))
     def test_a_bare_grace_or_fan_flag_does_not(self, fan_mode, what):
         n = _night(fan_mode, "heat", config={"sensor_debounce_seconds": 300})
         _DOES_NOT_CLOSE_THE_GATE[what](n)
-        assert n.ae._remote_offset_gate() is RemoteOffsetGate.PROCEED, what
+        assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.PROCEED, what
 
     def test_a_sensor_that_went_dark_after_reading_open_still_holds_the_gate(self, fan_mode):
         n = _night(fan_mode, "heat")
@@ -905,19 +907,19 @@ class TestGatePredicateTable:
         n.fh.states.set(WINDOW, FakeState(state="unavailable"))
         n.ae._paused_by_door = False  # isolate the sensor term from the pause flag
         assert n.ae._any_monitored_sensor_holding_open(), "precondition: the dark sensor still holds open (#1181)"
-        assert n.ae._remote_offset_gate() is RemoteOffsetGate.CLOSED
+        assert n.ae.steering._remote_offset_gate() is RemoteOffsetGate.CLOSED
 
     def test_the_gate_is_consulted_by_both_the_write_path_and_the_check(self, fan_mode):
         """No second copy of the gate: both readers go through ``_remote_offset_gate`` and nothing else decides."""
         import inspect
 
-        from custom_components.climate_advisor.automation import AutomationEngine
+        from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 
         for name in ("_remote_offset_for_write", "_remote_offset_check_locked"):
-            src = inspect.getsource(getattr(AutomationEngine, name))
+            src = inspect.getsource(getattr(SetpointSteering, name))
             # ``_remote_offset_gate_and_reason`` IS the one composition (``_remote_offset_gate`` returns its [0]).
             assert "self._remote_offset_gate()" in src or "self._remote_offset_gate_and_reason()" in src, name
-            assert "decide_scheduled_band_gate" not in src and "_any_monitored_sensor" not in src, name
+            assert "decide_scheduled_band_gate" not in src and "any_monitored_sensor" not in src, name
 
 
 @pytest.mark.parametrize(

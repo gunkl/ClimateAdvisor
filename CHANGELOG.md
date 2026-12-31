@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.33] — 2026-12-31
+
+### Internal
+- **#2153: The fan has files of its own.** Starting, stopping and minimum runtime are in `fan_owner.py`, the whole-house fan's safety check in `whf_safety_enforcer.py`, and cooling with open windows in `window_cooling.py`. `automation.py` is 6,243 lines shorter. 94 new tests cover fan behaviour no simulated home reached. Nothing changes in how your home is heated, cooled or ventilated.
+
+## [1.1.32] — 2026-12-31
+
+### Internal
+- **#2153: Steering and the radiator stop have files of their own.** Another room's reading, humid-day cooling and which thermostat steers are in `setpoint_steering.py`; the overshoot limit and the early stop for radiators and underfloor heating are in `radiator_stop.py`. `automation.py` is 2,320 lines shorter. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.31] — 2026-12-31
 
 ### Internal

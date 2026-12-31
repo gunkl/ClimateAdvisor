@@ -54,7 +54,7 @@ def zone(fake: FakePredictor, fitted: dict[str, Any]):  # noqa: F811
 def _warm_radiators(coord: Any, now: datetime, monkeypatch: pytest.MonkeyPatch) -> None:
     store = coord.emitter.store
     store.mass_f, store.emitter_f, store.state_at = 67.0, 12.0, (now - timedelta(minutes=10)).isoformat()
-    monkeypatch.setattr(coord.automation_engine, "heating_minutes_in_window", lambda _now, hours: 10.0)
+    monkeypatch.setattr(coord.automation_engine.radiator, "heating_minutes_in_window", lambda _now, hours: 10.0)
     monkeypatch.setattr(coord.weather, "outdoor_at", lambda _when: 30.0)
 
 
@@ -240,7 +240,7 @@ def test_a_damaged_run_record_gives_no_diagnostics(rig: _Rig) -> None:
 
 def test_an_engine_that_cannot_answer_has_no_early_stop(zone) -> None:
     coord, _ = zone
-    coord.automation_engine = SimpleNamespace(stop_early_active=_broken)
+    coord.automation_engine = SimpleNamespace(radiator=SimpleNamespace(stop_early_active=_broken))
     assert coord.emitter.early_stop_until() is None
 
 
@@ -262,7 +262,7 @@ def test_the_entities_follow_when_a_stop_ahead_begins(zone, monkeypatch, check: 
     run_coro(getattr(emitter, check)())
     assert shown == []  # nothing changed: nothing is shown again
     run_coro(getattr(emitter, check)())
-    assert shown == [1] and decide.await_args_list[0].args[0] == getattr(coord.automation_engine, asked)
+    assert shown == [1] and decide.await_args_list[0].args[0] == getattr(coord.automation_engine.radiator, asked)
 
 
 def test_the_overshoot_check_waits_after_a_restart_and_survives_a_failing_engine(zone, monkeypatch) -> None:

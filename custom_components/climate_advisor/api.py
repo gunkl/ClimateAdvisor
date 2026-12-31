@@ -2100,8 +2100,8 @@ def _number_f(value: object) -> float | None:
 
 
 def _steering_who(engine: Any) -> tuple[str, tuple[str, ...], float] | None:
-    """``AutomationEngine.steering_who_now()`` (Issue #1930) read tolerantly: a well-formed answer, else None."""
-    getter = getattr(engine, "steering_who_now", None)
+    """``SetpointSteering.steering_who_now()`` (Issue #1930) read tolerantly: a well-formed answer, else None."""
+    getter = getattr(getattr(engine, "steering", None), "steering_who_now", None)
     try:
         value = getter() if callable(getter) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body
@@ -2125,7 +2125,7 @@ def _steering_now_inputs(
     status payload: the engine's steering loop (``remote_offset_state``, the ``remote_offset`` status section) and the
     zone's steering snapshot (the steering entities), plus the occupancy mode."""
     engine = getattr(coordinator, "automation_engine", None)
-    getter = getattr(engine, "remote_offset_state", None)
+    getter = getattr(getattr(engine, "steering", None), "remote_offset_state", None)
     try:
         loop = getter() if callable(getter) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body

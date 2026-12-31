@@ -113,7 +113,7 @@ async def test_a_rooms_offset_is_kept_on_top_of_the_period(make_house) -> None:
     await house.advance(minutes=5)
     assert await targets() == {"a": (PERIOD_HEAT, PERIOD_COOL), "b": (PERIOD_HEAT + 2, PERIOD_COOL + 2)}
     # 70 F and 70 F - 2 average 69 F: that is what the steering compares with the period's 71 F
-    assert engine.room_steering_view().heating.average_f == pytest.approx(69.0)
+    assert engine.steering.room_steering_view().heating.average_f == pytest.approx(69.0)
 
 
 @pytest.mark.parametrize(

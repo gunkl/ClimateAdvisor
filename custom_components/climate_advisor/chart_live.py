@@ -104,7 +104,7 @@ def _overcool_target(engine: Any) -> float | None:
     """The comfort target while humid overcool lowers the setpoint (Issue #1694), else None: the same split as the
     remote-sensor offset, so the chart's Target line stays at the room's target and the commanded value is drawn as
     its own series (never a band change). Tolerant of stub engines."""
-    getter = getattr(engine, "overcool_view", None)
+    getter = getattr(getattr(engine, "steering", None), "overcool_view", None)
     if not callable(getter):
         return None
     try:
@@ -600,7 +600,7 @@ class ChartLive(ZonePart):
         comfort-band change. Read from the engine's one description of the loop, never re-derived.
         """
         engine = self.host.engine
-        getter = getattr(engine, "remote_offset_state", None)
+        getter = getattr(getattr(engine, "steering", None), "remote_offset_state", None)
         if not callable(getter):
             return None
         try:
@@ -653,10 +653,12 @@ class ChartLive(ZonePart):
     def steer_f(self) -> float | None:
         """The rooms' steering offset in force for chart_log's ``steer_f`` (Issue #1903 follow-up), internal F.
 
-        ``AutomationEngine.room_steering_offset_in_force_f``: 0.0 while the rooms hold no offset, None (no key on the
+        ``SetpointSteering.room_steering_offset_in_force_f``: 0.0 while the rooms hold no offset, None (no key on the
         row) for a zone with no steering room or when the engine cannot say. Never raises into a chart row.
         """
-        getter = getattr(getattr(self.host, "engine", None), "room_steering_offset_in_force_f", None)
+        getter = getattr(
+            getattr(getattr(self.host, "engine", None), "steering", None), "room_steering_offset_in_force_f", None
+        )
         if not callable(getter):
             return None
         try:
@@ -671,11 +673,11 @@ class ChartLive(ZonePart):
     def steer_by(self) -> dict[str, Any] | None:
         """Who steered at this row for chart_log's ``steer_by`` (Issue #1930): ``{"ids": [...], "push_f": F}``.
 
-        ``AutomationEngine.steer_by_now``: the rooms steering then, or the bedroom sensor's room at night, and the push
+        ``SetpointSteering.steer_by_now``: the rooms steering then, or the bedroom sensor's room at night, and the push
         (internal F, signed). None (no key on the row) when nobody steered or the engine cannot say. Only well-formed
         values are written. Never raises into a chart row.
         """
-        getter = getattr(getattr(self.host, "engine", None), "steer_by_now", None)
+        getter = getattr(getattr(getattr(self.host, "engine", None), "steering", None), "steer_by_now", None)
         if not callable(getter):
             return None
         try:
@@ -1122,8 +1124,10 @@ class ChartLive(ZonePart):
             return None, None
 
     def _overcool_commanded_window(self) -> tuple[datetime, float] | None:
-        """``AutomationEngine.overcool_commanded_window()`` (Issue #1694), tolerant of stub engines."""
-        getter = getattr(getattr(self.host, "engine", None), "overcool_commanded_window", None)
+        """``SetpointSteering.overcool_commanded_window()`` (Issue #1694), tolerant of stub engines."""
+        getter = getattr(
+            getattr(getattr(self.host, "engine", None), "steering", None), "overcool_commanded_window", None
+        )
         if not callable(getter):
             return None
         try:

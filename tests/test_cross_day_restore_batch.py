@@ -131,7 +131,7 @@ def _coord(persisted_state: dict, *, ai_client=None, config=None):
     coord._state_persistence = MagicMock()
     coord._state_persistence.load = MagicMock(return_value=persisted_state)
     coord._event_log = []
-    coord._nat_vent_was_active = False
+    coord.pre_cool._nat_vent_was_active = False
     coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord.last_update_error = None
     coord.last_update_error_time = None

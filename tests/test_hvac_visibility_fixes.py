@@ -21,9 +21,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.diagnostic_snapshot import REDACTED, recent_hvac_events, redact_sensitive
 from custom_components.climate_advisor.diagnostic_snapshot import _build_last_command as build_last_command
+from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 from custom_components.climate_advisor.status_live import StatusLive
 from custom_components.climate_advisor.watch_live import WatchLive
 from tests.helpers.multi_patch import patch_zone_clock
@@ -266,9 +266,11 @@ class TestPreCoolStatusText:
         )
         coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()
-        coord._pre_cool_trigger_dt = object()
-        asyncio.run(ClimateAdvisorCoordinator._async_pre_cool_trigger(coord, NOW))
-        return coord._pre_cool_status
+        coord.pre_cool = PreCoolLive(coord)
+        coord.pre_cool.modifier_for_night = MagicMock(return_value=-2.0)
+        coord.pre_cool.starts_at = object()
+        asyncio.run(coord.pre_cool._async_pre_cool_trigger(NOW))
+        return coord.pre_cool.status
 
     """Issue #1341: ``handle_pre_cool`` returns a code + message; the coordinator compares the code, never the words."""
 

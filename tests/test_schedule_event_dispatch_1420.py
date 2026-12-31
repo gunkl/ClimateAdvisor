@@ -34,15 +34,15 @@ def _setpoints(result, day_prefix: str) -> list[tuple[str, float]]:
 
 def test_coordinator_pre_cool_event_is_the_timer_one_write() -> None:
     """The coordinator's 02:30 pre-cool timer writes 70 once; the 02:30 event does not write it again."""
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 
     scenario = json.loads(PRE_COOL_1417.read_text(encoding="utf-8"))
-    original = ClimateAdvisorCoordinator.__dict__["_async_pre_cool_trigger"]
+    original = PreCoolLive.__dict__["_async_pre_cool_trigger"]
     session = FakeHassSession(scenario, use_coordinator=True)
     result = drive_scenario(session, scenario)
     assert _setpoints(result, "2026-07-17 02:") == [("2026-07-17 02:30:00+00:00", 70.0)]
-    assert session.coordinator._sim_pre_cool_fired_at == [datetime(2026, 7, 17, 2, 30, tzinfo=UTC)]
-    assert ClimateAdvisorCoordinator.__dict__["_async_pre_cool_trigger"] is original  # recorder removed on close
+    assert session.coordinator.pre_cool._sim_pre_cool_fired_at == [datetime(2026, 7, 17, 2, 30, tzinfo=UTC)]
+    assert PreCoolLive.__dict__["_async_pre_cool_trigger"] is original  # recorder removed on close
 
 
 def test_engine_only_pre_cool_event_still_calls_the_handler() -> None:
@@ -74,15 +74,15 @@ def test_daily_schedule_uses_the_coordinators_time_and_default() -> None:
 
 
 def test_overlapping_recorders_restore_the_original_in_any_order() -> None:
-    class _Coord:
+    class _Part:
         async def _async_pre_cool_trigger(self, now):  # pragma: no cover - never awaited here
             return now
 
-    original = _Coord.__dict__["_async_pre_cool_trigger"]
-    first, second = record_pre_cool_fires(_Coord), record_pre_cool_fires(_Coord)
+    original = _Part.__dict__["_async_pre_cool_trigger"]
+    first, second = record_pre_cool_fires(_Part), record_pre_cool_fires(_Part)
     first.start()
     second.start()
     first.stop()
-    assert _Coord.__dict__["_async_pre_cool_trigger"] is not original
+    assert _Part.__dict__["_async_pre_cool_trigger"] is not original
     second.stop()
-    assert _Coord.__dict__["_async_pre_cool_trigger"] is original
+    assert _Part.__dict__["_async_pre_cool_trigger"] is original

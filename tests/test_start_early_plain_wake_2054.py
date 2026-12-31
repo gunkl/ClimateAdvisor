@@ -201,7 +201,7 @@ def test_a_high_cost_period_comes_first(end, starts):
 def test_an_overnight_pre_cool_keeps_its_night():
     zone = _zone()
     assert zone.resolve() is not None
-    zone.c._pre_cool_trigger_dt = NIGHT + timedelta(hours=1, minutes=30)
+    zone.c.pre_cool.starts_at = NIGHT + timedelta(hours=1, minutes=30)
     assert zone.resolve() is None
 
 

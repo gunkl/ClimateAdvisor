@@ -137,8 +137,8 @@ def _make_real_coordinator(
     coord._any_sensor_open = MagicMock(return_value=False)
     coord._door_open_timers = {}
     coord._door_open_timer_expiry = {}
-    coord._pre_cool_trigger_dt = None
-    coord._pre_cool_target = None
+    coord.pre_cool.starts_at = None
+    coord.pre_cool.target = None
     coord.tou._phase = tou_phase_resolution
     coord.tou._active_period = tou_active_cost_resolution
     coord.config = {}
@@ -231,8 +231,8 @@ def _compute_next_automation_action(
     # these tests drive v3's curve (a v4 primary has none before its first refresh)
     coord.config = {"primary_engine": "v3", **config}
     if pre_cool_trigger_dt is not None:
-        coord._pre_cool_trigger_dt = pre_cool_trigger_dt
-        coord._pre_cool_target = pre_cool_target
+        coord.pre_cool.starts_at = pre_cool_trigger_dt
+        coord.pre_cool.target = pre_cool_target
 
     now_dt = datetime.combine(date(2026, 7, 10), now_time)
     with (

@@ -33,7 +33,7 @@ async def test_warm_day_before_a_hot_one_schedules_the_pre_cool_at_night(make_ho
     assert classification is not None and classification.day_type == "warm", classification
     assert classification.window_close_time is not None  # the 10:00 close that used to drive the trigger
 
-    trigger = coordinator._pre_cool_trigger_dt
+    trigger = coordinator.pre_cool.starts_at
     assert trigger is not None, "a warm day before a 99 F day is pre-cool eligible"
     assert _in_sleep_window(trigger, pre_cool_sleep_window_config(coordinator.config)), trigger
 
@@ -60,12 +60,12 @@ async def test_pre_cool_decided_in_the_evening_survives_midnight(make_house) -> 
     )
     await house.advance(minutes=10)
     coordinator = house.coordinator
-    trigger = coordinator._pre_cool_trigger_dt
+    trigger = coordinator.pre_cool.starts_at
     assert trigger == datetime(2026, 7, 16, 2, 30, tzinfo=UTC), trigger
 
     # Through the 23:59 day reset.
     await house.advance_to(datetime(2026, 7, 15, 23, 59, 30, tzinfo=UTC))
-    assert coordinator._pre_cool_trigger_dt == trigger, "the day reset must keep the night's pre-cool"
+    assert coordinator.pre_cool.starts_at == trigger, "the day reset must keep the night's pre-cool"
 
     # The forecast rolls at midnight: the hot day is now today, the day after it is mild.
     house.weather.set_conditions(high_f=99.0, low_f=70.0, tomorrow_high_f=75.0)
@@ -95,7 +95,7 @@ async def test_pre_cool_is_re_checked_at_fire_time_when_the_forecast_is_revised(
     )
     await house.advance(minutes=10)
     coordinator = house.coordinator
-    assert coordinator._pre_cool_trigger_dt == datetime(2026, 7, 16, 2, 30, tzinfo=UTC)
+    assert coordinator.pre_cool.starts_at == datetime(2026, 7, 16, 2, 30, tzinfo=UTC)
 
     await house.advance_to(datetime(2026, 7, 15, 23, 59, 30, tzinfo=UTC))
     house.weather.set_conditions(high_f=82.0, low_f=62.0, tomorrow_high_f=75.0)
@@ -126,7 +126,7 @@ async def test_pre_cool_still_runs_when_it_fires_inside_the_restart_coalesce(mak
     )
     await house.advance(minutes=10)
     coordinator = house.coordinator
-    trigger = coordinator._pre_cool_trigger_dt
+    trigger = coordinator.pre_cool.starts_at
     assert trigger == datetime(2026, 7, 16, 2, 30, tzinfo=UTC), trigger
 
     # Through midnight; the forecast rolls so the hot day is now today (as in the test above).
@@ -145,5 +145,5 @@ async def test_pre_cool_still_runs_when_it_fires_inside_the_restart_coalesce(mak
     await house.advance_to(datetime(2026, 7, 16, 2, 31, tzinfo=UTC))
     applied = [e for e in coordinator._event_log if e.get("type") == "pre_cool_applied"]
     assert len(applied) == 1, [e.get("type") for e in coordinator._event_log][-30:]
-    status = coordinator._pre_cool_status
+    status = coordinator.pre_cool.status
     assert status is not None and status.code == "active", status

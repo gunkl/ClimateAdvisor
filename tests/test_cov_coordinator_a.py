@@ -39,7 +39,7 @@ from custom_components.climate_advisor.history_fits import ventilation_row_state
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
-from custom_components.climate_advisor.status_text import fan_status_compound  # noqa: E402
+from custom_components.climate_advisor.status_text import CodedText, fan_status_compound  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
 from tests.test_tou_away_vacation_coordinator import _build_coordinator as _build_tou_coordinator  # noqa: E402
 
@@ -90,7 +90,7 @@ class TestModuleHelpers:
         assert fan_status_compound(None) is None
 
     def test_fan_status_compound_unknown_token_appends_english_notes(self):
-        base = coord_mod.CodedText("mystery", None, text="Mystery")
+        base = CodedText("mystery", None, text="Mystery")
         out = fan_status_compound(base, rate=i18n.Msg("status.thermostat_notice.use_learned"))
         assert out.code == "mystery"
         assert str(out).startswith("Mystery")
@@ -850,20 +850,20 @@ class TestSmallPaths:
         coord._executor_job.assert_awaited_once_with(coord.learning.save_state)
 
     def test_pre_cool_trigger_already_passed_is_not_scheduled(self, caplog):
-        coord = _coord(_pre_cool_trigger_scheduled=False)
-        coord._compute_pre_cool_trigger_time = MagicMock(return_value=_NOW - timedelta(minutes=10))
-        coord._pre_cool_modifier_for_night = MagicMock()
+        coord = _coord()
+        coord.pre_cool.trigger_time = MagicMock(return_value=_NOW - timedelta(minutes=10))
+        coord.pre_cool.modifier_for_night = MagicMock()
         with caplog.at_level(logging.INFO), patch(f"{_MOD}.dt_util.now", return_value=_NOW):
-            coord._maybe_schedule_pre_cool()
+            coord.pre_cool.schedule()
         assert "already passed" in caplog.text
-        assert coord._pre_cool_trigger_scheduled is False
-        coord._pre_cool_modifier_for_night.assert_not_called()
+        assert coord.pre_cool.scheduled is False
+        coord.pre_cool.modifier_for_night.assert_not_called()
 
     def test_pre_cool_reschedule_without_classification(self):
         coord = _coord(_current_classification=None)
-        coord._compute_pre_cool_trigger_time = MagicMock()
-        coord._maybe_reschedule_pre_cool_on_nat_vent_exit()
-        coord._compute_pre_cool_trigger_time.assert_not_called()
+        coord.pre_cool.trigger_time = MagicMock()
+        coord.pre_cool.after_natural_vent()
+        coord.pre_cool.trigger_time.assert_not_called()
 
 
 class TestRecordOnlyPaths:

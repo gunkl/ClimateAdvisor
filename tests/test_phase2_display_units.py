@@ -78,6 +78,7 @@ from datetime import datetime  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
 from custom_components.climate_advisor.const import ATTR_EFFECTIVE_TARGET_TEMP  # noqa: E402
+from custom_components.climate_advisor.pre_cool_live import PreCoolLive  # noqa: E402
 from tests.test_hvac_session_detection import _get_coordinator_class, _make_update_data_coord  # noqa: E402
 
 
@@ -288,18 +289,18 @@ class TestWordingUnits:
     def test_pre_cool_status_text_celsius(self):
         fake = MagicMock()
         fake.config = {"temp_unit": "celsius"}
-        fake._pre_cool_trigger_scheduled = False
-        fake._compute_pre_cool_trigger_time.return_value = _dt.datetime(2026, 7, 1, 23, 0)
-        fake._pre_cool_modifier_for_night.return_value = 0.0  # Issue #1378: the coordinator's per-night judgment
+        part = PreCoolLive(fake)
+        part.trigger_time = MagicMock(return_value=_dt.datetime(2026, 7, 1, 23, 0))
+        part.modifier_for_night = MagicMock(return_value=0.0)  # Issue #1378: the zone's per-night judgment
         with (
             patch(
                 "custom_components.climate_advisor.coordinator.dt_util.now", return_value=_dt.datetime(2026, 7, 1, 20)
             ),
-            patch("custom_components.climate_advisor.coordinator.compute_pre_cool_target", return_value=71.6),
+            patch("custom_components.climate_advisor.pre_cool_live.compute_pre_cool_target", return_value=71.6),
             patch("custom_components.climate_advisor.coordinator.async_track_point_in_time"),
         ):
-            _get_coordinator_class()._maybe_schedule_pre_cool(fake)
-        assert fake._pre_cool_status == "Pre-cool scheduled (22\u00b0C @ 11:00 PM)"
+            part.schedule()
+        assert part.status == "Pre-cool scheduled (22\u00b0C @ 11:00 PM)"
 
     def test_config_context_celsius(self):
         from custom_components.climate_advisor.ai_skills_context import build_config_context

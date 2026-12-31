@@ -287,9 +287,9 @@ def _make_update_data_coord(
 
     coord.history_fits._solar_phase_backfill = False  # Issue #310: periodic refit guard
     coord.history_fits._last_solar_phase_fit_date = None  # Issue #310
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_status = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool._cancel = None
+    coord.pre_cool.status = None
     coord._event_log = []
     coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)

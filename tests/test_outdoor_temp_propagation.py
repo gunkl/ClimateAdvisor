@@ -279,11 +279,11 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord._indoor_temp_history = [("2026-05-11T12:00:00", 71.0)]
         coord.weather.hourly = [_fc_entry("2026-05-11T13:00:00+00:00", 70.0)]
         coord.automation_engine = MagicMock()
-        coord._pre_cool_trigger_cancel = None
-        coord._pre_cool_trigger_scheduled = True
-        coord._pre_cool_status = "scheduled"
-        coord._pre_cool_trigger_dt = None
-        coord._pre_cool_target = None
+        coord.pre_cool._cancel = None
+        coord.pre_cool.scheduled = True
+        coord.pre_cool.status = "scheduled"
+        coord.pre_cool.starts_at = None
+        coord.pre_cool.target = None
         coord.day_record._session_mode = None  # set in __init__ in production (Issue #1241 reads it at rollover)
 
         new_forecast = [_fc_entry("2026-05-12T00:00:00+00:00", 60.0)]

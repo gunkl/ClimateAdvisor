@@ -339,7 +339,7 @@ def test_rf_timer_boundary_settle_window_is_a_utc_instant(monkeypatch, fan_mode,
 
 @pytest.mark.parametrize(("start", "_ends"), _CASES)
 def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(monkeypatch, start, _ends):
-    from custom_components.climate_advisor.coordinator import _decide_pre_cool_reschedule
+    from custom_components.climate_advisor.pre_cool import _decide_pre_cool_reschedule
     from custom_components.climate_advisor.status_live import comfort_hold_label
 
     _make_clock(monkeypatch, start)
@@ -376,7 +376,7 @@ def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(
 def _pre_cool_trigger(monkeypatch, now_local: datetime, *, window_close=None, wake="06:30", decided=None):
     from types import SimpleNamespace
 
-    from custom_components.climate_advisor.coordinator import _compute_pre_cool_trigger_time_pure
+    from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure
 
     _make_clock(monkeypatch, now_local)
     classification = SimpleNamespace(

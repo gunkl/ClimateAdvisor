@@ -13,7 +13,7 @@ the pending trigger earlier, never later.
 
 Covers:
   - _decide_pre_cool_reschedule() pure function boundaries
-  - _maybe_reschedule_pre_cool_on_nat_vent_exit() coordinator wiring
+  - pre_cool.after_natural_vent() wiring
   - _emit_event()'s True->False transition detection (the real production trigger)
 """
 
@@ -40,7 +40,7 @@ def _get_coordinator_class():
 
 
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
-from custom_components.climate_advisor.coordinator import _decide_pre_cool_reschedule  # noqa: E402
+from custom_components.climate_advisor.pre_cool import _decide_pre_cool_reschedule  # noqa: E402
 
 
 def _make_classification(setback_modifier: float = -3.0, tomorrow_high: float = 96) -> DayClassification:
@@ -137,22 +137,19 @@ def _make_coord_stub():
     coord.config = {"comfort_heat": 68, "comfort_cool": 74}
     coord._event_log = []
     coord._current_classification = _make_classification(setback_modifier=-3.0)
-    coord._pre_cool_trigger_dt = _NOW + timedelta(hours=2, minutes=30)
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_status = None
+    coord.pre_cool.starts_at = _NOW + timedelta(hours=2, minutes=30)
+    coord.pre_cool._cancel = None
+    coord.pre_cool.status = None
     coord.readings.indoor_temp = MagicMock(return_value=74.0)
     coord._last_outdoor_temp = 65.0
-    coord._nat_vent_was_active = False
+    coord.pre_cool._nat_vent_was_active = False
 
     ae = MagicMock()
     ae._natural_vent_active = False
     coord.automation_engine = ae
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
-    coord._maybe_reschedule_pre_cool_on_nat_vent_exit = types.MethodType(
-        ClimateAdvisorCoordinator._maybe_reschedule_pre_cool_on_nat_vent_exit, coord
-    )
-    coord._async_pre_cool_trigger = MagicMock()
+    coord.pre_cool._async_pre_cool_trigger = MagicMock()
     return coord
 
 
@@ -181,9 +178,9 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
         assert mock_track.call_count == 1, "the real timer must be rescheduled on the exit transition"
         _, _, scheduled_at = mock_track.call_args[0]
         assert scheduled_at == _NOW + timedelta(minutes=30)
-        assert coord._pre_cool_trigger_dt == _NOW + timedelta(minutes=30)
-        assert coord._pre_cool_trigger_cancel == "cancel-handle"
-        assert "rescheduled" in coord._pre_cool_status
+        assert coord.pre_cool.starts_at == _NOW + timedelta(minutes=30)
+        assert coord.pre_cool._cancel == "cancel-handle"
+        assert "rescheduled" in coord.pre_cool.status
 
     def test_no_reschedule_when_nat_vent_never_transitions(self):
         """Nat-vent inactive on both emits (no session ran at all) -> no false-positive reschedule."""
@@ -223,7 +220,7 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
         with (
             patch("custom_components.climate_advisor.coordinator.async_track_point_in_time") as mock_track,
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_NOW),
-            patch("custom_components.climate_advisor.coordinator._decide_pre_cool_reschedule", return_value=None),
+            patch("custom_components.climate_advisor.pre_cool_live._decide_pre_cool_reschedule", return_value=None),
         ):
             coord.automation_engine._natural_vent_active = True
             coord._emit_event("nat_vent_still_active", {})

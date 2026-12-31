@@ -276,6 +276,7 @@ class RealHASession:
     async def start(self) -> None:
         """Build the house for this scenario (setup, optional settle) and install the event tee."""
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 
         scenario, cfg = self.scenario, self.config
         first = (
@@ -325,7 +326,7 @@ class RealHASession:
         self._patch.start()
         # Issue #1420: note when the coordinator's own pre-cool timer fires, so a pre_cool event in that minute is
         # the timer (time-travel), not a second handler call
-        self._pre_cool_patch = record_pre_cool_fires(ClimateAdvisorCoordinator)
+        self._pre_cool_patch = record_pre_cool_fires(PreCoolLive)
         self._pre_cool_patch.start()
         logging.getLogger("custom_components.climate_advisor").addHandler(self._errors)
 

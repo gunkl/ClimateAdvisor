@@ -463,9 +463,9 @@ class FakeHassSession:
         if use_coordinator:
             # Issue #1420: note each fire of the coordinator's own pre-cool timer (class-level, so a timer armed
             # during set-up is seen too); stopped by close()
-            from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: PLC0415
+            from custom_components.climate_advisor.pre_cool_live import PreCoolLive  # noqa: PLC0415
 
-            self._pre_cool_patch = record_pre_cool_fires(ClimateAdvisorCoordinator)
+            self._pre_cool_patch = record_pre_cool_fires(PreCoolLive)
             self._pre_cool_patch.start()
             # skip_startup_coalesce (scenario field, default False - the honest default,
             # see build_headless_coordinator's docstring): a freshly built coordinator has

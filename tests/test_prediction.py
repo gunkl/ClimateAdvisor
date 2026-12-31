@@ -316,7 +316,7 @@ class TestBandScheduleComputedOnce:
 
         with (
             patch.object(coord_mod, "_compute_target_band_schedule", wrapped),
-            # Issue #558: today+tomorrow both hot now makes _compute_pre_cool_trigger_time()'s
+            # Issue #558: today+tomorrow both hot now makes pre_cool.trigger_time()'s
             # wake-time fallback branch reachable (previously short-circuited before any
             # datetime comparison since setback_modifier=0.0 skipped pre-cool entirely) —
             # as_local must actually attach a tz, not no-op, or naive/aware comparison fails.

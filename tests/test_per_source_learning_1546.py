@@ -1272,7 +1272,7 @@ def test_a_combined_rate_scales_the_main_sources_gain_in_the_lead_times(monkeypa
 def test_a_switch_with_no_turn_down_running_logs_only_the_new_source(monkeypatch, caplog):
     coord, hass, scheduler = _two(selection="main")
     monkeypatch.setattr(coord.automation_engine, "reconcile_stop_early", lambda now, **kw: None)
-    monkeypatch.setattr(coord, "_replan_pre_cool_for_new_times", lambda: [])
+    monkeypatch.setattr(coord.pre_cool, "replan", lambda: [])
     with scheduler.installed(), caplog.at_level("INFO"):
         coord.sources.apply_heat_source("second")
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Heat source main -> second")]

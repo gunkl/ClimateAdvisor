@@ -225,7 +225,7 @@ def test_the_wake_up_the_chart_and_the_overnight_pre_cool():
     floors = {h.strftime("%H:%M"): row["lower"] for h, row in zip(hours, rows, strict=True)}
     assert floors["05:00"] == 64.0 and floors["05:30"] == floors["06:00"] == floors["07:00"] == 68.0
 
-    zone.c._pre_cool_trigger_dt = night + timedelta(hours=1)
+    zone.c.pre_cool.starts_at = night + timedelta(hours=1)
     assert zone.resolve() is None  # the pre-cool keeps this night
 
 

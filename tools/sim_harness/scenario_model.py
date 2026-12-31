@@ -595,10 +595,10 @@ def daily_schedule_fires_at(coordinator: Any, etype: str, now: datetime) -> bool
 class _PreCoolFireRecorder:
     """Reference-counted class-level wrapper; see ``record_pre_cool_fires``."""
 
-    _installs: dict[Any, tuple[Any, int]] = {}  # coordinator class -> (original method, live sessions)
+    _installs: dict[Any, tuple[Any, int]] = {}  # pre-cool part's class -> (original method, live sessions)
 
-    def __init__(self, coordinator_cls: Any) -> None:
-        self._cls = coordinator_cls
+    def __init__(self, part_cls: Any) -> None:
+        self._cls = part_cls
         self._started = False
 
     def start(self) -> None:
@@ -612,13 +612,13 @@ class _PreCoolFireRecorder:
             return
         original = cls.__dict__["_async_pre_cool_trigger"]
 
-        async def _async_pre_cool_trigger(coordinator_self: Any, now: datetime) -> Any:
-            fired = getattr(coordinator_self, "_sim_pre_cool_fired_at", None)
+        async def _async_pre_cool_trigger(part_self: Any, now: datetime) -> Any:
+            fired = getattr(part_self, "_sim_pre_cool_fired_at", None)
             if not isinstance(fired, list):
                 fired = []
-                coordinator_self._sim_pre_cool_fired_at = fired
+                part_self._sim_pre_cool_fired_at = fired
             fired.append(now)
-            return await original(coordinator_self, now)
+            return await original(part_self, now)
 
         cls._async_pre_cool_trigger = _async_pre_cool_trigger
         self._installs[cls] = (original, 1)
@@ -635,16 +635,17 @@ class _PreCoolFireRecorder:
         self._cls._async_pre_cool_trigger = original
 
 
-def record_pre_cool_fires(coordinator_cls: Any) -> _PreCoolFireRecorder:
-    """A class-level wrapper that notes each time the coordinator's own pre-cool timer fires (Issue #1420).
+def record_pre_cool_fires(part_cls: Any) -> _PreCoolFireRecorder:
+    """A class-level wrapper that notes each time the zone's own pre-cool timer fires (Issue #1420).
 
-    ``coordinator._maybe_schedule_pre_cool`` arms ``_async_pre_cool_trigger`` with ``async_track_point_in_time``;
-    the wrapper appends the fire time (the callback's ``now``) to ``coordinator_self._sim_pre_cool_fired_at`` and
-    then runs the real trigger unchanged.  Class-level so a timer armed during set-up or after a restart (a new
-    instance) is seen too; reference-counted so sessions that overlap in one process (in any close order) install
-    it once and restore the original when the last one stops.  Returns an unstarted recorder (``start`` / ``stop``).
+    ``pre_cool.schedule`` arms ``_async_pre_cool_trigger`` with ``async_track_point_in_time``; ``part_cls`` is
+    ``PreCoolLive``. The wrapper appends the fire time (the callback's ``now``) to the part's
+    ``_sim_pre_cool_fired_at`` and then runs the real trigger unchanged.  Class-level so a timer armed during set-up
+    or after a restart (a new instance) is seen too; reference-counted so sessions that overlap in one process (in any
+    close order) install it once and restore the original when the last one stops.  Returns an unstarted recorder
+    (``start`` / ``stop``).
     """
-    return _PreCoolFireRecorder(coordinator_cls)
+    return _PreCoolFireRecorder(part_cls)
 
 
 def pre_cool_timer_fired_at(coordinator: Any, now: datetime) -> bool:
@@ -652,7 +653,7 @@ def pre_cool_timer_fired_at(coordinator: Any, now: datetime) -> bool:
 
     Production has only that timer, so a ``pre_cool`` event in the same minute IS that timer (Issue #1420).
     """
-    fired = getattr(coordinator, "_sim_pre_cool_fired_at", None) if coordinator is not None else None
+    fired = getattr(getattr(coordinator, "pre_cool", None), "_sim_pre_cool_fired_at", None)
     if not isinstance(fired, list):
         return False
     minute = now.replace(second=0, microsecond=0)

@@ -63,7 +63,7 @@ def _coord():
     coord.weather.hourly = []
     coord.weather.async_refresh_hourly = AsyncMock()
     coord._async_save_state = AsyncMock()
-    coord._cancel_pre_cool_trigger = MagicMock()
+    coord.pre_cool._cancel_timer = MagicMock()
     coord._emit_event = MagicMock()
     coord.learning = MagicMock()
     coord._executor_job = AsyncMock()

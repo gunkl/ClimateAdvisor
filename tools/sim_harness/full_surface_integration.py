@@ -155,13 +155,15 @@ def _break_pre_cool_target():
         # downstream formatting/logging might choke on.
         return original(config, setback_modifier) + 15.0
 
-    # Patch BOTH import sites: automation.py's own module-global reference (used by
-    # handle_pre_cool()) and coordinator.py's separately-bound imported reference
-    # (used by the 4 chart/scheduling call sites) — patching one does not affect
-    # the other's already-resolved module-global binding.
+    # Patch EVERY import site: automation.py's own module-global reference (used by
+    # handle_pre_cool()) and the separately-bound imported references of coordinator.py,
+    # pre_cool_live.py and pre_cool.py (the chart/scheduling call sites) — patching one does
+    # not affect the others' already-resolved module-global binding.
     with (
         patch("custom_components.climate_advisor.automation.compute_pre_cool_target", _broken),
         patch("custom_components.climate_advisor.coordinator.compute_pre_cool_target", _broken),
+        patch("custom_components.climate_advisor.pre_cool_live.compute_pre_cool_target", _broken),
+        patch("custom_components.climate_advisor.pre_cool.compute_pre_cool_target", _broken),
     ):
         yield
 
@@ -176,7 +178,7 @@ def _break_pre_cool_reschedule():
         # schedule transition, a known, named coverage gap — see the CLI report).
         return None
 
-    with patch("custom_components.climate_advisor.coordinator._decide_pre_cool_reschedule", _broken):
+    with patch("custom_components.climate_advisor.pre_cool_live._decide_pre_cool_reschedule", _broken):
         yield
 
 

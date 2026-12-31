@@ -333,9 +333,9 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.observations._pending = {}
     coord.observations.sample = MagicMock()
 
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_status = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool._cancel = None
+    coord.pre_cool.status = None
     coord._event_log = []
     coord.fan._last_commanded = None
     coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)

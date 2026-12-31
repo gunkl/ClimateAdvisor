@@ -62,7 +62,6 @@ from .automation import (
     CurrentHold,
     HvacCommandResult,
     OccupancyBankWrite,
-    PreCoolDecision,
     _in_sleep_window,
     _latched,
     _noop_cancel,
@@ -74,10 +73,7 @@ from .automation import (
     fallback_edges_without_classification,
     hold_after_msg,
     hold_sentence_msg,
-    pre_cool_sleep_window_config,
-    pre_cool_waking_date,
     resolve_active_band,
-    resolve_pre_cool_modifier,
     resolve_pre_cool_modifier_for_night,
     sleep_sensor_counts,
     tou_bank_band,
@@ -267,6 +263,7 @@ from .observations_live import ObservationsLive
 from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
 from .outdoor_air_live import OutdoorAirLive
 from .peak_arrival import PeakArrival
+from .pre_cool_live import PreCoolLive
 from .readings_live import ReadingsLive
 from .recalibration_live import RecalibrationLive
 from .record_text import split_msg_fields
@@ -286,7 +283,6 @@ from .schedule_times import (
     apply_schedule_time,
     held_to_state,
     holds_until,
-    next_schedule_event,
     normalize_schedule_time,
     restore_held,
     schedule_time,
@@ -304,8 +300,8 @@ from .setpoint_combinations import (
 )
 from .source_learning_live import SourceLearningLive
 from .state import StatePersistence
-from .status_live import StatusLive, armed_family_label, clock_time
-from .status_text import CodedText, code_of, msg_of, wire_of
+from .status_live import StatusLive, armed_family_label
+from .status_text import wire_of
 from .storage_paths import resolve_entry_scoped_path, split_shared_list_file
 from .sunlight_forecast_live import SunlightForecastLive
 from .swing_live import SwingLive
@@ -538,6 +534,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "day_record",
         "status",
         "chart",
+        "pre_cool",
         "manual_changes",
     )
     readings = PartSlot(ReadingsLive)  # Issues #895 / #1032 / #1690: what the sensors and the thermostat read now
@@ -573,6 +570,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     day_record = PartSlot(DayRecordLive)  # Issues #464 / #912: the day's record, and the runs whose minutes it counts
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
+    pre_cool = PartSlot(PreCoolLive)  # Issue #258: the overnight pre-cool: its start, its timer, its status
     manual_changes = PartSlot(ManualChangesLive)  # Issues #1216 / #1603: whose change at the thermostat it was
 
     runtime_today: RuntimeToday | None = None  # Issue #2066: set by the sensor platform; class default as below
@@ -769,22 +767,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # (old_state was unavailable/unknown, not a genuine off->on transition) rather than
         # a real door-open event — see _async_door_window_changed()/_sensor_debounce_pending().
         self._sensor_reconnect_blip_last_changed: dict[str, Any] = {}
-
-        # Overnight pre-cool phase (Issue #258): scheduled once per warming-trend day
-        self._pre_cool_trigger_scheduled: bool = False
-        self._pre_cool_trigger_cancel: Any | None = None
-        self._pre_cool_status: str | None = None  # surfaced in status API
-        self._pre_cool_trigger_dt: datetime | None = None  # full tz-aware trigger datetime
-        self._pre_cool_target: float | None = None  # pre-cool ceiling target temp
-        # Issue #1378: PreCoolDecision (waking date, modifier, deciding day's high/low) of the night the pending/last
-        # trigger was decided for. Survives the 23:59 day reset while that night is still ahead; after midnight the
-        # night is re-checked on the fresh forecast for its waking day, not on D+1's "tomorrow" (D+2).
-        self._pre_cool_decided: PreCoolDecision | None = None
-        # #437 follow-up: tracks natural_vent_active across _emit_event() calls so a
-        # True->False transition (nat-vent genuinely exiting, any of its 6 real exit
-        # paths) can pull a pending pre-cool trigger earlier instead of leaving it on
-        # the STATIC classification-time schedule.
-        self._nat_vent_was_active: bool = False
 
         # Issue #1128 (Step 3): the household promises see every command the engine sends.
         self.automation_engine._command_observer = self.watch.observe_command
@@ -1217,7 +1199,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                     decided.append("the early turn-down had started and is re-evaluated against the new bedtime")
                 elif outcome == "kept":
                     decided.append("the early turn-down had already started and stays")
-            decided.extend(self._replan_pre_cool_for_new_times())
+            decided.extend(self.pre_cool.replan())
         except Exception:  # noqa: BLE001 - a plan read must never fail a time change
             _LOGGER.debug("Re-planning after a schedule time change failed", exc_info=True)
         return decided
@@ -1262,7 +1244,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         decided: list[str] = []
         try:
             if any(k in changed for k in ("comfort_heat", "comfort_cool", "sleep_heat", "sleep_cool")):
-                decided.extend(self._replan_pre_cool_for_new_times())
+                decided.extend(self.pre_cool.replan())
         except Exception:  # noqa: BLE001 - a plan read must never fail a setting change
             _LOGGER.debug("Re-planning the pre-cool after a temperature change failed", exc_info=True)
         _LOGGER.info(
@@ -1274,25 +1256,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._spawn(self.async_request_refresh())
         self.async_update_listeners()  # the number entities
         return True
-
-    def _replan_pre_cool_for_new_times(self) -> list[str]:
-        """Re-plan a pending overnight pre-cool after a wake-up time or bedtime change; what was already decided."""
-        if not getattr(self, "_pre_cool_trigger_scheduled", False):
-            return []
-        trigger = getattr(self, "_pre_cool_trigger_dt", None)
-        if trigger is None or trigger <= dt_util.now():
-            return ["tonight's pre-cool has already started and is kept"]
-        self._cancel_pre_cool_trigger()
-        self._pre_cool_trigger_scheduled = False
-        self._pre_cool_trigger_dt = None
-        self._pre_cool_target = None
-        self._pre_cool_status = None
-        self._maybe_schedule_pre_cool()
-        if self._pre_cool_trigger_scheduled:
-            return ["the overnight pre-cool was re-planned"]
-        return [
-            "no overnight pre-cool is planned for the new time (it has passed or is not needed); the old one is dropped"
-        ]
 
     def _schedule_time_for_next_event(self, key: str, default: str) -> Any:
         """The wake-up time or bedtime that ``key``'s next event will use (a held change included once released)."""
@@ -3623,7 +3586,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         indoor_temp, sleep_sensor_active, outdoor_temp = self.readings.read_temperatures(forecast)
 
         # Schedule overnight pre-cool if a warming trend is active (idempotent — runs once per day)
-        self._maybe_schedule_pre_cool()
+        self.pre_cool.schedule()
 
         # Issue #1230 R3b: the operation timeline is generated ONCE per cycle, here, before any surface is computed:
         # Next Action, Next Automation, the briefing and the REST endpoint all read this one result.
@@ -5453,52 +5416,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.check_linked_zones("5-minute check")  # Issue #1986
         await self.tou.async_check()
 
-    def _compute_pre_cool_trigger_time(self) -> datetime | None:
-        """Compute the pre-cool trigger time for tonight.
-
-        Thin ``self``-bound wrapper around the pure ``_compute_pre_cool_trigger_time_pure()``
-        (Issue #514) — see that module-level function's docstring for the algorithm
-        (nat-vent window close + delay, or wake_time - offset fallback). Kept as a method
-        for existing callers that expect bound access to live classification/config/clock.
-        """
-        return _compute_pre_cool_trigger_time_pure(
-            self._current_classification,
-            self.config,
-            dt_util.now(),
-            decided=self._pre_cool_decision(),
-        )
-
-    def _pre_cool_decision(self) -> PreCoolDecision | None:
-        """``_pre_cool_decided`` when it is a real record (Issue #1378; tests build partial coordinators)."""
-        decided = getattr(self, "_pre_cool_decided", None)
-        # Production and tests only ever assign a PreCoolDecision or None here.
-        return decided if isinstance(decided, PreCoolDecision) else None
-
-    def _pre_cool_modifier_for_night(self, at: datetime) -> float | None:
-        """Pre-cool eligibility for the night containing ``at``, on the day it wakes into (Issue #1378)."""
-        return resolve_pre_cool_modifier_for_night(
-            self._current_classification,
-            self.config,
-            at=at,
-            now=dt_util.now(),
-            decided=self._pre_cool_decision(),
-        )
-
-    def _held_pre_cool_span(self, now: datetime) -> tuple[datetime, datetime, float] | None:
-        """``(since, coming wake-up, ceiling)`` of the pre-cool the thermostat is holding now, or None.
-
-        Once tonight's trigger has fired, ``_compute_pre_cool_trigger_time()`` answers for the NEXT night. The rest of
-        tonight is therefore drawn from what the engine holds, never from that next night's forecast.
-        """
-        engine = getattr(self, "automation_engine", None)
-        in_force = getattr(engine, "_pre_cool_band_in_force_now", None)  # a pure read: the chart builds off the loop
-        band = in_force() if in_force is not None else None
-        since = getattr(engine, "_pre_cool_band_since", None)
-        if not isinstance(band, ComfortBand) or not isinstance(since, datetime):
-            return None
-        wake = next_schedule_event(self.config, CONF_WAKE_TIME, dt_util.as_local(now))
-        return (since, wake, band.ceiling) if wake is not None else None
-
     def _build_target_band_for(
         self,
         now: datetime,
@@ -5541,12 +5458,12 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _pc_target: float | None = None
         # Issue #1378: eligibility is judged for the trigger's own night (after midnight that night wakes into
         # TODAY, not the classification's tomorrow), the same way the scheduler and the handler judge it.
-        _pc_trigger_time = self._compute_pre_cool_trigger_time() if self._current_classification else None
-        _pc_held = self._held_pre_cool_span(now)
+        _pc_trigger_time = self.pre_cool.trigger_time() if self._current_classification else None
+        _pc_held = self.pre_cool.held_span(now)
         if not _zone_service_of(self).cool:
             _pc_trigger_time = _pc_held = None  # Issue #1544: no pre-cool dip drawn in a zone that cannot cool now
         if _pc_trigger_time is not None:
-            _pc_modifier = self._pre_cool_modifier_for_night(_pc_trigger_time)
+            _pc_modifier = self.pre_cool.modifier_for_night(_pc_trigger_time)
             if _pc_modifier is not None:
                 _pc_local = dt_util.as_local(_pc_trigger_time)
                 _pc_trigger_h = _pc_local.hour + _pc_local.minute / 60.0
@@ -5738,162 +5655,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         _heat_direction = bool(self._current_classification and self._current_classification.hvac_mode == "heat")
         return (_lower if _heat_direction else _upper), "passive"
 
-    def _cancel_pre_cool_trigger(self) -> None:
-        """Cancel any pending pre-cool trigger timer (Issue #1102, F5).
-
-        Shared by the nat-vent-exit reschedule, the midnight reset and async_shutdown().
-        ``getattr`` default: tests partially instantiate the coordinator via object.__new__.
-        """
-        cancel = getattr(self, "_pre_cool_trigger_cancel", None)
-        if cancel is not None:
-            cancel()
-            _LOGGER.debug("Pre-cool trigger timer cancelled")
-        self._pre_cool_trigger_cancel = None
-
-    def _maybe_schedule_pre_cool(self) -> None:
-        """Schedule the overnight pre-cool trigger if tonight is eligible and not yet scheduled."""
-        now = dt_util.now()
-        if self._pre_cool_trigger_scheduled:
-            decided = self._pre_cool_decision()
-            if decided is None or decided[0] >= pre_cool_waking_date(now, self.config):
-                return
-            # Issue #1378: the night it was decided for is over (it fired before this morning's wake); decide the
-            # next one now, while today's classification still sees that night's day as "tomorrow".
-            self._pre_cool_trigger_scheduled = False
-        if not _zone_service_of(self).cool:
-            # Issue #1544: no overnight pre-cool is planned, shown or promised in a zone that cannot cool now (no
-            # cooling equipment, a cool lockout or the Heat-only season). Not marked scheduled: the next cycle asks
-            # again, so a lockout that releases this evening still gets tonight's pre-cool.
-            return
-        trigger_time = self._compute_pre_cool_trigger_time()
-        if trigger_time is None:
-            return
-        if trigger_time <= now:
-            _LOGGER.info(
-                "Pre-cool trigger time %s already passed; skipping scheduling",
-                dt_util.as_local(trigger_time).strftime("%H:%M"),
-            )
-            return
-
-        # Build the pre-cool target for status display
-        _modifier = self._pre_cool_modifier_for_night(trigger_time)
-        pre_cool_target = compute_pre_cool_target(self.config, _modifier if _modifier is not None else 0.0)
-        if _modifier is not None:
-            # Issue #1378: remember which night this was decided for, and how, so it survives the 23:59 reset.
-            # The deciding day's own forecast high/low is the base for the fire-time trend re-check -- only when
-            # that day is the one before the night's waking day (decided before midnight / after wake).
-            _waking = pre_cool_waking_date(trigger_time, self.config)
-            _c = self._current_classification
-            _prev_is_today = _waking != dt_util.as_local(now).date()
-            self._pre_cool_decided = PreCoolDecision(
-                _waking,
-                _modifier,
-                getattr(_c, "today_high", None) if _prev_is_today else None,
-                getattr(_c, "today_low", None) if _prev_is_today else None,
-            )
-
-        self._pre_cool_trigger_cancel = _track_point_in_time(
-            self, self._zone_scoped(self._async_pre_cool_trigger), trigger_time
-        )
-        self._pre_cool_trigger_scheduled = True
-        self._pre_cool_trigger_dt = trigger_time
-        self._pre_cool_target = pre_cool_target
-        self._pre_cool_status = CodedText(
-            "scheduled",
-            i18n.Msg(
-                "status.pre_cool_status.scheduled",
-                target=i18n.Temp(pre_cool_target, self.config.get("temp_unit", "fahrenheit")),
-                t=clock_time(trigger_time),
-            ),
-        )
-
-    async def _async_pre_cool_trigger(self, now: datetime) -> None:
-        """Handle the overnight pre-cool trigger point."""
-        self._pre_cool_trigger_dt = None  # trigger has fired; no longer a future candidate
-        # Issue #1378: judge the night on the day it wakes into. After midnight the classification is already that
-        # day's, so its "tomorrow" is a day too far; it is re-checked on the fresh forecast for today
-        # (warming trend from the recorded decision, or hot).
-        _modifier = self._pre_cool_modifier_for_night(now)
-        if _modifier is None:
-            _LOGGER.info("Pre-cool trigger fired: skipped — the day this night wakes into is not pre-cool eligible")
-            self._pre_cool_status = None
-            await self.async_refresh()
-            return
-        nat_vent_just_closed = not self.automation_engine.natural_vent_active
-        indoor_temp = self.readings.indoor_temp()
-        result = await decide(
-            self,
-            self.automation_engine.handle_pre_cool,
-            indoor_temp=indoor_temp,
-            nat_vent_just_closed=nat_vent_just_closed,
-            modifier=_modifier,
-            # Issue #1645: the engine has no plan of its own until apply_classification() runs (not for 300 s after
-            # a restart); the coordinator's restored one is what judged this night eligible, so it is used too.
-            classification=self._current_classification,
-        )
-        _LOGGER.info("Pre-cool trigger handler completed: %s", result)
-        # Issue #1341: compare the result's code, never its English text.
-        _result_code = code_of(result, "")
-        _result_params = result.msg.params if msg_of(result) is not None else {}
-        if _result_code == "suppressed_session":
-            self._pre_cool_status = CodedText("suppressed", i18n.Msg("status.pre_cool_status.suppressed_session"))
-        elif _result_code == "suppressed_achieved":
-            self._pre_cool_status = CodedText(
-                "suppressed", i18n.Msg("status.pre_cool_status.suppressed_achieved", **_result_params)
-            )
-        elif _result_code == "not_applied":
-            # Issue #1049: the write was blocked/failed/not sent -- never present it as active.
-            self._pre_cool_status = CodedText(
-                "not_applied", i18n.Msg("status.pre_cool_status.not_applied", **_result_params)
-            )
-        elif _result_code == "applied":
-            self._pre_cool_status = CodedText("active", i18n.Msg("status.pre_cool_status.active", **_result_params))
-        elif _result_code == "skipped_cool_unavailable":
-            # Issue #1544: the zone could not cool when the trigger fired (a lockout or the season engaged after it
-            # was scheduled): the "Pre-cool scheduled" line must not stay on Status for a pre-cool that never runs.
-            self._pre_cool_status = None
-        await self.async_refresh()
-
-    def _maybe_reschedule_pre_cool_on_nat_vent_exit(self) -> None:
-        """Pull a pending pre-cool trigger earlier when nat-vent exits for real, ahead
-        of its originally-scheduled window_close_time (#437 follow-up).
-
-        Occupant impact without this: a nat-vent session that ends early — the
-        reactivation gate exiting, a sensor closing, outdoor rising, an away/vacation
-        ceiling exit, or a startup reconcile — leaves pre-cool waiting on the STATIC
-        classification-time schedule (window_close_time + 30 min, computed once at
-        classification time), wasting the AC-vs-free-cooling decision gap between the
-        real exit and the stale trigger time. Called from _emit_event() on every
-        natural_vent_active True->False transition.
-        """
-        from .const import PRE_COOL_POST_NAT_VENT_DELAY_MINUTES
-
-        if not self._current_classification:
-            return
-        # Issue #1378: judged for the pending trigger's own night (see _pre_cool_modifier_for_night()).
-        _modifier = self._pre_cool_modifier_for_night(self._pre_cool_trigger_dt or dt_util.now())
-        new_trigger = _decide_pre_cool_reschedule(
-            current_trigger_at=self._pre_cool_trigger_dt,
-            pre_cool_eligible=_modifier is not None,
-            nat_vent_close_delay_minutes=PRE_COOL_POST_NAT_VENT_DELAY_MINUTES,
-            now=dt_util.now(),
-        )
-        if new_trigger is None:
-            return
-        self._cancel_pre_cool_trigger()
-        self._pre_cool_trigger_cancel = _track_point_in_time(
-            self, self._zone_scoped(self._async_pre_cool_trigger), new_trigger
-        )
-        self._pre_cool_trigger_dt = new_trigger
-        _local_trigger = dt_util.as_local(new_trigger)
-        self._pre_cool_status = CodedText(
-            "rescheduled", i18n.Msg("status.pre_cool_status.rescheduled", t=clock_time(_local_trigger))
-        )
-        _LOGGER.info(
-            "Pre-cool trigger pulled earlier to %s — nat-vent exited ahead of its scheduled window close",
-            _local_trigger.strftime("%H:%M"),
-        )
-
     async def _async_end_of_day(self, now: datetime) -> None:
         """Finalize the day's record and reset for tomorrow."""
         await self.day_record.async_close()
@@ -5914,23 +5675,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # to the raw (pre-Issue #511) weather attribute with a WARNING each time.
         await self.weather.async_refresh_hourly()
 
-        # Reset pre-cool state for the new day -- except a pre-cool decided for the night now starting (Issue #1378).
-        # Its trigger is usually after midnight (wake - 4 h); cancelling it here and re-deciding on the new day's
-        # classification judged the night on the day AFTER the one it banks for, so a warm day before a hot one
-        # lost its overnight pre-cool. Kept, the 00:00 cycle does not schedule a second one for the same night.
-        _decided = getattr(self, "_pre_cool_decided", None)
-        if isinstance(_decided, tuple) and _decided[0] > dt_util.as_local(dt_util.now()).date():
-            _LOGGER.info(
-                "Day reset: keeping the pre-cool decided for the night ending %s (Issue #1378)",
-                _decided[0].isoformat(),
-            )
-        else:
-            self._cancel_pre_cool_trigger()
-            self._pre_cool_trigger_scheduled = False
-            self._pre_cool_status = None
-            self._pre_cool_trigger_dt = None
-            self._pre_cool_target = None
-            self._pre_cool_decided = None
+        self.pre_cool.new_day()
 
         await self._async_save_state()
 
@@ -6675,16 +6420,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1128: CA's declared lifecycle words feed promise 4 (and promise 7's exclusions).
         self.watch.record_event(_now, event_type, data)
 
-        # #437 follow-up: detect a genuine nat-vent True->False exit transition (any of
-        # the 5 real exit paths — comfort-floor, away-ceiling,
-        # outdoor-rise, reconcile, or all-sensors-closed — this deliberately does NOT
-        # enumerate event-type strings, which would silently miss a future exit path)
-        # and pull a pending pre-cool trigger earlier if it's still on the stale
-        # classification-time schedule.
-        _nat_vent_active_now = bool(self.automation_engine._natural_vent_active) if self.automation_engine else False
-        if getattr(self, "_nat_vent_was_active", False) and not _nat_vent_active_now:
-            self._maybe_reschedule_pre_cool_on_nat_vent_exit()
-        self._nat_vent_was_active = _nat_vent_active_now
+        self.pre_cool.follow_natural_vent()
 
     def _resolve_active_comfort_band(self) -> tuple[float | None, float | None]:
         """Resolve the currently-active (comfort_heat, comfort_cool) band.
@@ -7316,7 +7052,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             # handles are in _unsub_listeners below).
             self._unsubscribe_occupancy_listeners()
             self._comfort_period_watch.stop()  # Issue #2004
-            self._cancel_pre_cool_trigger()
 
             for unsub in self._unsub_listeners:
                 unsub()
@@ -7324,38 +7059,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self._unsubscribe_door_window_listeners()
             if engine is not None:
                 engine.cleanup()
-
-
-def _decide_pre_cool_reschedule(
-    *,
-    current_trigger_at: datetime | None,
-    pre_cool_eligible: bool,
-    nat_vent_close_delay_minutes: float,
-    now: datetime,
-) -> datetime | None:
-    """Pure decision for _maybe_reschedule_pre_cool_on_nat_vent_exit() (#437 follow-up):
-    should a pending pre-cool trigger be pulled earlier because nat-vent just exited
-    for real, ahead of its originally-scheduled window_close_time?
-
-    Returns the new (earlier) trigger time, or None when no reschedule should happen:
-      - no trigger is currently pending (already fired today, or none was ever needed —
-        `current_trigger_at is None`)
-      - tonight isn't pre-cool eligible per ``resolve_pre_cool_modifier()`` (neither a
-        warming trend nor tomorrow's forecast classifying hot — pre-cool wouldn't have
-        been scheduled in the first place; Issue #558)
-      - the candidate time (now + the same nat-vent-close delay the original schedule
-        uses) is NOT earlier than what's already scheduled — this only ever pulls the
-        trigger EARLIER, never later, so a nat-vent exit that happens to occur close to
-        (or after) the already-scheduled time can't accidentally push pre-cool back.
-    """
-    if current_trigger_at is None:
-        return None
-    if not pre_cool_eligible:
-        return None
-    candidate = instant_after(nat_vent_close_delay_minutes * 60.0, now=now)
-    if candidate >= current_trigger_at:
-        return None
-    return candidate
 
 
 def _compute_thermal_factors(chart_entries: list[dict]) -> dict:
@@ -7587,152 +7290,6 @@ def _simulate_indoor_physics_v3(
         elif q_hvac < 0:
             t_next = max(t_next, setpoint)
     return t_next
-
-
-def _compute_pre_cool_trigger_time_pure(
-    classification: DayClassification | None,
-    config: dict[str, Any],
-    now: datetime,
-    *,
-    decided: PreCoolDecision | None = None,
-) -> datetime | None:
-    """Pure computation behind ``ClimateAdvisorCoordinator._compute_pre_cool_trigger_time()``
-    (Issue #514) — takes ``classification``/``config``/``now`` explicitly instead of reading
-    ``self.*`` or calling ``dt_util.now()`` internally, mirroring ``_compute_target_band_schedule()``'s
-    own already-pure shape. This is the root fix for the call-site-divergence bug class: because
-    the canonical trigger-time logic previously lived only as a bound method,
-    ``_build_predicted_indoor_future()`` (a module-level function with no ``self``) couldn't call
-    it directly and reimplemented it inline instead — see that function's ``band_schedule`` fallback
-    branch. Any future caller can now import and call this function directly instead of writing a
-    third divergent copy.
-
-    Primary: nat-vent window close time + PRE_COOL_POST_NAT_VENT_DELAY_MINUTES.
-    Fallback: wake_time - PRE_COOL_WAKE_OFFSET_HOURS.
-    Returns None if the trigger's night isn't eligible for pre-cool — see
-    ``resolve_pre_cool_modifier_for_night()`` (Issue #1378: judged on the day that night wakes into; ``decided`` is
-    the coordinator's record of a night already decided).
-    """
-    from .const import (
-        CONF_SLEEP_COOL,
-        DEFAULT_SLEEP_COOL,
-        PRE_COOL_POST_NAT_VENT_DELAY_MINUTES,
-        PRE_COOL_WAKE_OFFSET_HOURS,
-    )
-
-    c = classification
-    if c is None:
-        return None
-    # Neither night this could land on (one waking into today, one into tomorrow) is eligible: nothing to schedule.
-    _local_midnight = dt_util.as_local(now).replace(hour=0, minute=0, second=0, microsecond=0)
-    if (
-        resolve_pre_cool_modifier(c, config) is None
-        and resolve_pre_cool_modifier_for_night(c, config, at=_local_midnight, now=now, decided=decided) is None
-    ):
-        return None
-    sleep_cool = float(config.get(CONF_SLEEP_COOL, DEFAULT_SLEEP_COOL))
-
-    def _eligible_target(trigger_at: datetime) -> float | None:
-        # Issue #1378: eligibility belongs to the trigger's own night -- the day it wakes into -- not always to the
-        # classification's "tomorrow" (a day too far once the classification is the new day's, after midnight).
-        _modifier = resolve_pre_cool_modifier_for_night(c, config, at=trigger_at, now=now, decided=decided)
-        if _modifier is None:
-            return None
-        # Verify the pre-cool target would actually differ from sleep_cool
-        _target = compute_pre_cool_target(config, _modifier)
-        if _target >= sleep_cool:
-            _LOGGER.info(
-                "Pre-cool scheduling: clamped target (%.1f°F) == sleep_cool (%.1f°F); skipping",
-                _target,
-                sleep_cool,
-            )
-            return None
-        return _target
-
-    today = now.date()
-
-    # Primary: nat-vent window close time + delay
-    if c.window_close_time is not None:
-        wct_dt = dt_util.as_local(datetime.combine(today, c.window_close_time).replace(tzinfo=None))
-        # If window close is before midnight (typical), use today; else tomorrow
-        if wct_dt < now:
-            wct_dt = wct_dt + timedelta(days=1)
-        trigger = instant_after(PRE_COOL_POST_NAT_VENT_DELAY_MINUTES * 60.0, now=wct_dt)  # Issue #1199: UTC
-        # Issue #1371: pre-cool is an OVERNIGHT banking phase. The classifier's window close is 10:00 on a warm
-        # day and 17:00 on a mild one, so "close + 30 min" used to fire at 10:30 AM / 5:30 PM while people were
-        # awake: it armed the sleep band's lowered ceiling for one cycle and the thermostat flipped
-        # cool -> heat -> cool. The window-close trigger now counts only when it lands in the sleep window.
-        if _in_sleep_window(dt_util.as_local(trigger), pre_cool_sleep_window_config(config)):
-            pre_cool_target = _eligible_target(trigger)
-            if pre_cool_target is None:
-                return None
-            _LOGGER.info(
-                "Pre-cool scheduled for %s (nat-vent close %s + %dmin); target %.1f°F",
-                dt_util.as_local(trigger).strftime("%H:%M"),
-                c.window_close_time.strftime("%H:%M"),
-                PRE_COOL_POST_NAT_VENT_DELAY_MINUTES,
-                pre_cool_target,
-            )
-            return trigger
-        _LOGGER.info(
-            "Pre-cool: nat-vent close %s + %dmin is during awake hours; using the overnight trigger instead",
-            c.window_close_time.strftime("%H:%M"),
-            PRE_COOL_POST_NAT_VENT_DELAY_MINUTES,
-        )
-
-    # Fallback: wake_time - offset
-    wake_str = schedule_time(config, CONF_WAKE_TIME, "06:30")
-    wake_h, wake_m = int(wake_str.split(":")[0]), int(wake_str.split(":")[1])
-    wake_dt = dt_util.as_local(datetime.combine(today, time(wake_h, wake_m)).replace(tzinfo=None))
-    # If wake_time already passed, schedule for tomorrow night
-    if wake_dt < now:
-        wake_dt = wake_dt + timedelta(days=1)
-
-    def _night_trigger(wake_at: datetime) -> datetime:
-        trig = instant_after(-PRE_COOL_WAKE_OFFSET_HOURS * 3600.0, now=wake_at)  # Issue #1199: UTC
-        # Issue #1371: never earlier than bedtime (a short night, e.g. 02:00 -> 05:00, would put wake - 4 h
-        # before the occupant is asleep). Bedtime is the last sleep_time before this wake time.
-        try:
-            _sp = str(schedule_time(config, CONF_SLEEP_TIME, "22:30")).split(":")
-            sleep_dt = dt_util.as_local(
-                datetime.combine(wake_at.date(), time(int(_sp[0]), int(_sp[1]))).replace(tzinfo=None)
-            )
-            if sleep_dt >= wake_at:
-                sleep_dt = sleep_dt - timedelta(days=1)
-            if trig < sleep_dt:
-                trig = dt_util.as_utc(sleep_dt)
-        except ValueError, IndexError:
-            pass  # malformed sleep_time: keep wake - offset
-        return trig
-
-    plan = sleep_plan(config)
-    if plan is not None:  # Issue #2008: the coming night's own bedtime and wake-up; the night after when it is late
-        night = plan.night(dt_util.as_local(now))
-        while night is not None:
-            trigger = max(instant_after(-PRE_COOL_WAKE_OFFSET_HOURS * 3600.0, now=night[1]), dt_util.as_utc(night[0]))
-            if trigger > now:
-                break
-            night = plan.night(night[1])
-        if night is None:
-            return None
-        wake_str = night[1].isoformat(timespec="minutes")
-    else:
-        trigger = _night_trigger(wake_dt)
-    # Issue #1371: scheduled before wake (e.g. the 05:00 classification), "wake - 4 h" today is already in the
-    # past, and the caller then skipped pre-cool altogether. The night that banks for the coming day is the
-    # NEXT one, so move one day ahead.
-    if plan is None and trigger <= now:
-        trigger = _night_trigger(wake_dt + timedelta(days=1))
-    pre_cool_target = _eligible_target(trigger)
-    if pre_cool_target is None:
-        return None
-    _LOGGER.info(
-        "Pre-cool scheduled for %s (wake_time %s - %.0fh fallback); target %.1f°F",
-        dt_util.as_local(trigger).strftime("%H:%M"),
-        wake_str,
-        PRE_COOL_WAKE_OFFSET_HOURS,
-        pre_cool_target,
-    )
-    return trigger
 
 
 def _aware_le(a: datetime, b: datetime) -> bool:
@@ -8118,7 +7675,7 @@ def _build_predicted_indoor_future(
         band_schedule: Pre-computed _compute_target_band_schedule() output (Issue #470).
             When provided, reused directly instead of recomputing pre-cool trigger/target
             and calling _compute_target_band_schedule() again — the caller (get_chart_data())
-            already computes it once via the canonical self._compute_pre_cool_trigger_time().
+            already computes it once via the canonical ``pre_cool.trigger_time()``.
             When omitted (e.g. direct unit tests of this function), falls back to computing
             it internally as before, for full backward compatibility.
 
@@ -8247,7 +7804,7 @@ def _build_predicted_indoor_future(
     # then look up per entry. Avoids re-parsing config + ramp math 24+ times.
     #
     # Issue #470: when the caller (get_chart_data()) already computed this schedule
-    # once via the canonical self._compute_pre_cool_trigger_time(), reuse it directly
+    # once via the canonical ``pre_cool.trigger_time()``, reuse it directly
     # instead of recomputing it here via an independent (and not identical) inline
     # pre-cool trigger-time formula. Both read the same configured sleep temperatures (Issue #2058).
     if band_schedule is not None:

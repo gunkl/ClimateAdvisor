@@ -312,12 +312,12 @@ class StatusHost(ZoneHost):
     @property
     def pre_cool_target(self) -> float | None:
         """What tonight's overnight pre-cool cools to."""
-        return self._c._pre_cool_target
+        return self._c.pre_cool.target
 
     @property
     def pre_cool_status(self) -> Any:
         """The overnight pre-cool's own status line, None without one."""
-        return getattr(self._c, "_pre_cool_status", None)
+        return self._c.pre_cool.status
 
     def outdoor_direction_ok(
         self, outdoor: float | None, indoor: float | None, heat: float, cool: float, *, humid: HumidAirVerdict | None

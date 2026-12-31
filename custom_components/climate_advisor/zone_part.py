@@ -283,7 +283,7 @@ class ZoneHost:
     @property
     def pre_cool_at(self) -> datetime | None:
         """When tonight's overnight pre-cool starts."""
-        return self._c._pre_cool_trigger_dt
+        return self._c.pre_cool.starts_at
 
     @property
     def early(self) -> EarlyStartLive | None:
@@ -413,7 +413,7 @@ class ZoneHost:
 
     def replan_pre_cool(self) -> list[str]:
         """Plan a coming overnight pre-cool again; what was already decided, in words for the log."""
-        return self._c._replan_pre_cool_for_new_times()
+        return self._c.pre_cool.replan()
 
     def learning_indoor_f(self) -> float | None:
         """The main sensor's reading to learn from; None while nothing may be learned from it."""

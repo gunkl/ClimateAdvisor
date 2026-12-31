@@ -395,8 +395,8 @@ class TestStartupCoalesceCompute:
         coord._resolved_sensors = []
         coord._is_sensor_open = MagicMock(return_value=False)
         coord._any_sensor_open = MagicMock(return_value=False)
-        coord._pre_cool_trigger_dt = None
-        coord._pre_cool_target = None
+        coord.pre_cool.starts_at = None
+        coord.pre_cool.target = None
 
         c = DayClassification(
             day_type="mild",

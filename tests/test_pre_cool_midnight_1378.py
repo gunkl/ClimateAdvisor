@@ -34,7 +34,7 @@ from custom_components.climate_advisor.automation import (  # noqa: E402
     pre_cool_waking_date,
     resolve_pre_cool_modifier_for_night,
 )
-from custom_components.climate_advisor.coordinator import _compute_pre_cool_trigger_time_pure  # noqa: E402
+from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure  # noqa: E402
 
 pytestmark = pytest.mark.tz_sensitive
 
@@ -176,12 +176,12 @@ def _coord(classification, *, now: datetime):
     coord.hass = MagicMock()
     coord.config = dict(_CFG)
     coord._current_classification = classification
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_trigger_dt = None
-    coord._pre_cool_status = None
-    coord._pre_cool_target = None
-    coord._pre_cool_decided = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool._cancel = None
+    coord.pre_cool.starts_at = None
+    coord.pre_cool.status = None
+    coord.pre_cool.target = None
+    coord.pre_cool.decided = None
     coord._zone_scoped = lambda fn: fn
     return coord
 
@@ -191,7 +191,7 @@ def _schedule(coord, now):
         patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
         patch("custom_components.climate_advisor.coordinator.async_track_point_in_time") as track,
     ):
-        coord._maybe_schedule_pre_cool()
+        coord.pre_cool.schedule()
     return track
 
 
@@ -199,8 +199,8 @@ def test_evening_decision_is_recorded_for_the_night_it_banks_for():
     coord = _coord(_c(80, 95), now=_at(_D, 14))
     track = _schedule(coord, _at(_D, 14))
     assert track.call_count == 1
-    assert coord._pre_cool_trigger_dt == _at(_HOT, 2, 30)
-    assert coord._pre_cool_decided == PreCoolDecision(_HOT, HOT_DAY_PRE_COOL_MODIFIER, 80, 60)
+    assert coord.pre_cool.starts_at == _at(_HOT, 2, 30)
+    assert coord.pre_cool.decided == PreCoolDecision(_HOT, HOT_DAY_PRE_COOL_MODIFIER, 80, 60)
 
 
 async def _end_of_day(coord, now):
@@ -220,12 +220,12 @@ def test_day_reset_keeps_a_pre_cool_decided_for_the_coming_night():
     coord = _coord(_c(80, 95), now=_at(_D, 14))
     _schedule(coord, _at(_D, 14))
     cancel = MagicMock()
-    coord._pre_cool_trigger_cancel = cancel
+    coord.pre_cool._cancel = cancel
     asyncio.run(_end_of_day(coord, _at(_D, 23, 59)))
     cancel.assert_not_called()
-    assert coord._pre_cool_trigger_dt == _at(_HOT, 2, 30)
-    assert coord._pre_cool_trigger_scheduled is True
-    assert coord._pre_cool_decided == PreCoolDecision(_HOT, HOT_DAY_PRE_COOL_MODIFIER, 80, 60)
+    assert coord.pre_cool.starts_at == _at(_HOT, 2, 30)
+    assert coord.pre_cool.scheduled is True
+    assert coord.pre_cool.decided == PreCoolDecision(_HOT, HOT_DAY_PRE_COOL_MODIFIER, 80, 60)
 
     # 00:00 cycle on the hot day: its classification looks at a mild day after. No second schedule, no cancel.
     coord._current_classification = _c(95, 75)
@@ -236,40 +236,40 @@ def test_day_reset_keeps_a_pre_cool_decided_for_the_coming_night():
 
 def test_day_reset_still_clears_a_night_that_is_over():
     coord = _coord(_c(80, 95), now=_at(_D, 14))
-    coord._pre_cool_trigger_scheduled = True
-    coord._pre_cool_decided = PreCoolDecision(_D, -2.0)  # fired at 02:30 this morning
-    coord._pre_cool_status = "pre-cool active (76°F ceiling)"
+    coord.pre_cool.scheduled = True
+    coord.pre_cool.decided = PreCoolDecision(_D, -2.0)  # fired at 02:30 this morning
+    coord.pre_cool.status = "pre-cool active (76°F ceiling)"
     asyncio.run(_end_of_day(coord, _at(_D, 23, 59)))
-    assert coord._pre_cool_trigger_scheduled is False
-    assert coord._pre_cool_decided is None
-    assert coord._pre_cool_status is None
+    assert coord.pre_cool.scheduled is False
+    assert coord.pre_cool.decided is None
+    assert coord.pre_cool.status is None
 
 
 def test_day_reset_clears_when_nothing_was_decided():
     coord = _coord(_c(70, 70), now=_at(_D, 14))
     asyncio.run(_end_of_day(coord, _at(_D, 23, 59)))
-    assert coord._pre_cool_trigger_scheduled is False and coord._pre_cool_decided is None
+    assert coord.pre_cool.scheduled is False and coord.pre_cool.decided is None
 
 
 def test_next_night_is_decided_after_this_nights_trigger_fired():
     """After a 02:30 pre-cool fires, the next night is decided after wake on today's classification (whose
     tomorrow IS that night's day, warming trend included) instead of waiting for the 23:59 reset."""
     coord = _coord(_c(80, 92, -3.0), now=_at(_HOT, 3))
-    coord._pre_cool_trigger_scheduled = True
-    coord._pre_cool_decided = PreCoolDecision(_HOT, -2.0)
+    coord.pre_cool.scheduled = True
+    coord.pre_cool.decided = PreCoolDecision(_HOT, -2.0)
 
     # 03:00, same night: nothing new.
     assert _schedule(coord, _at(_HOT, 3)).call_count == 0
     # 09:00: the night ending Jul 17 is decided now, with the warming trend.
     assert _schedule(coord, _at(_HOT, 9)).call_count == 1
-    assert coord._pre_cool_trigger_dt == _at(date(2026, 7, 17), 2, 30)
-    assert coord._pre_cool_decided == PreCoolDecision(date(2026, 7, 17), -3.0, 80, 60)
+    assert coord.pre_cool.starts_at == _at(date(2026, 7, 17), 2, 30)
+    assert coord.pre_cool.decided == PreCoolDecision(date(2026, 7, 17), -3.0, 80, 60)
 
 
 def test_a_flag_set_without_a_decision_still_blocks_scheduling():
     """Partial stubs that set only the old once-per-day flag keep their meaning."""
     coord = _coord(_c(80, 95), now=_at(_D, 14))
-    coord._pre_cool_trigger_scheduled = True
+    coord.pre_cool.scheduled = True
     assert _schedule(coord, _at(_D, 14)).call_count == 0
 
 
@@ -285,7 +285,7 @@ def _fire(coord, now):
     coord.readings.indoor_temp = MagicMock(return_value=77.0)
     coord.async_refresh = AsyncMock()
     with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now):
-        asyncio.run(coord._async_pre_cool_trigger(now))
+        asyncio.run(coord.pre_cool._async_pre_cool_trigger(now))
     return coord.automation_engine.handle_pre_cool
 
 
@@ -293,7 +293,7 @@ def test_trigger_after_midnight_applies_the_evening_decision():
     """02:30 on the hot day: today's classification sees a mild tomorrow; the warm-up the evening decided on (70/55
     -> 95/70) still holds on the fresh forecast, so the pre-cool runs with the trend modifier."""
     coord = _coord(_c(95, 75, today_low=70), now=_at(_HOT, 2, 30))
-    coord._pre_cool_decided = _DEC
+    coord.pre_cool.decided = _DEC
     handle = _fire(coord, _at(_HOT, 2, 30))
     handle.assert_awaited_once()
     assert handle.await_args.kwargs["modifier"] == -3.0
@@ -303,7 +303,7 @@ def test_trigger_after_midnight_skips_when_the_forecast_was_revised_away():
     """Re-checked at fire time: overnight the hot day was revised to 72/56 (barely warmer than the deciding day's
     70/55, and not hot), so the AC does not run at 02:30."""
     coord = _coord(_c(72, 70, today_low=56), now=_at(_HOT, 2, 30))
-    coord._pre_cool_decided = _DEC
+    coord.pre_cool.decided = _DEC
     handle = _fire(coord, _at(_HOT, 2, 30))
     handle.assert_not_awaited()
 

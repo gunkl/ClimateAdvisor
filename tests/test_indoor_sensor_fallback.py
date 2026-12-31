@@ -315,6 +315,7 @@ class TestDesignRule:
     def test_other_modules_do_not_import_the_funnel(self):
         pkg = Path(inspect.getsourcefile(_get_coordinator_class())).parent
         for py in sorted(pkg.glob("*.py")):
-            if py.name in ("coordinator.py", "readings_live.py"):  # the planning cycle's ``read_temperatures``
+            # the planning cycle's ``read_temperatures``, and a change of who is home (which rooms count)
+            if py.name in ("coordinator.py", "readings_live.py", "occupancy_live.py"):
                 continue
             assert ".sensor_health.refresh(" not in py.read_text(encoding="utf-8"), py.name

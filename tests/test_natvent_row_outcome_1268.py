@@ -234,7 +234,7 @@ def _open_window(day: str, fan: str, *, settled: bool = True):
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: not settled
     before = engine._test_state.state
-    with patch("custom_components.climate_advisor.automation.async_call_later"):
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, lambda: engine.handle_door_window_open("binary_sensor.window"))
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]
     assert row["result"] == "natural_ventilation", "precondition: ventilation started"
@@ -259,7 +259,7 @@ def test_nat_vent_start_reports_the_thermostat_turned_off(day, fan):
 def test_blower_start_whose_off_failed_says_not_sent():
     from unittest.mock import AsyncMock
 
-    from custom_components.climate_advisor.automation import HvacCommandResult
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     engine = _engine_for("warm", FAN_MODE_HVAC)
     engine._set_hvac_mode = AsyncMock(return_value=HvacCommandResult.FAILED)
@@ -269,7 +269,7 @@ def test_blower_start_whose_off_failed_says_not_sent():
     _set_indoor(engine, 73.0)
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
-    with patch("custom_components.climate_advisor.automation.async_call_later"):
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, lambda: engine.handle_door_window_open("binary_sensor.window"))
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]
     assert row["hvac_mode_set"] == {"mode": "off", "outcome": "failed"}

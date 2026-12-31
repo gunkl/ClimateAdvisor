@@ -31,11 +31,9 @@ if _STUBS.exists() and str(_STUBS) not in sys.path:
 # Imports
 # ---------------------------------------------------------------------------
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
+from custom_components.climate_advisor.comfort_band import select_comfort_band  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,

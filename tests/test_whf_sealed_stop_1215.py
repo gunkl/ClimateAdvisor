@@ -230,7 +230,7 @@ def clock():
     with (
         patch("custom_components.climate_advisor.automation.dt_util.now", side_effect=c.now),
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
-        patch("custom_components.climate_advisor.automation.async_call_later", side_effect=c.schedule),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=c.schedule),
     ):
         yield c
     for coro in c.tasks:  # tasks the engine spawned that the test never ran: close, never leak

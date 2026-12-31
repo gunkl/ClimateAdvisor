@@ -19,13 +19,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 import custom_components.climate_advisor.automation as _automation_mod
-from custom_components.climate_advisor.automation import AutomationEngine, ComfortModeWrite, HvacCommandResult
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classification_fsm import (
     CeilingGuardEligibility,
     ClassificationDecision,
     ClassificationFsmEventKind,
 )
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.hvac_command_result import ComfortModeWrite, HvacCommandResult
 from custom_components.climate_advisor.occupancy_fsm import (
     HomeInputs,
     HomeNotifyOutcome,

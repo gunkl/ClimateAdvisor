@@ -97,7 +97,7 @@ def _recheck(day, fan, path):
         engine._pre_pause_mode = None
         engine._test_state.state = "off"
     handler = engine.check_natural_vent_conditions if path == "reeval" else engine._re_pause_for_open_sensor
-    with patch("custom_components.climate_advisor.automation.async_call_later"):
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, handler)
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]
     assert row["result"] == "natural_ventilation", "precondition: ventilation restarted"

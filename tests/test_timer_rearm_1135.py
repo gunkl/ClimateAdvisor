@@ -43,7 +43,7 @@ class _Armed:
 def armed():
     rec = _Armed()
     with (
-        patch(f"{_AUTOMATION}.async_call_later", side_effect=rec),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=rec),
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
         patch(f"{_AUTOMATION}.dt_util.now", side_effect=lambda: rec.now),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),

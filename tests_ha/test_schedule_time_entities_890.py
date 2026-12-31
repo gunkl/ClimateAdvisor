@@ -178,7 +178,7 @@ async def _house_through(make_house, hours: float, **kwargs):
 def _asleep(house) -> bool:
     from homeassistant.util import dt as dt_util
 
-    from custom_components.climate_advisor.automation import _in_sleep_window
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window
 
     return _in_sleep_window(dt_util.now(), house.coordinator.config)
 

@@ -175,16 +175,16 @@ class TestSetTemperatureCommandFailure:
         engine = _make_automation_engine()
         engine.hass.services.async_call.side_effect = Exception("boom")
         scheduled = []
-        # async_call_later is imported into automation.py's namespace; patch it
+        # async_call_later is imported into shutdown_guard.py's namespace; patch it
         # there so we can prove it's never reached on the failure path.
-        import custom_components.climate_advisor.automation as automation_module
+        from custom_components.climate_advisor import shutdown_guard
 
-        original = automation_module.async_call_later
-        automation_module.async_call_later = lambda *a, **k: scheduled.append((a, k))
+        original = shutdown_guard.async_call_later
+        shutdown_guard.async_call_later = lambda *a, **k: scheduled.append((a, k))
         try:
             asyncio.run(engine._set_temperature(72, reason="test"))
         finally:
-            automation_module.async_call_later = original
+            shutdown_guard.async_call_later = original
 
         assert scheduled == []
 

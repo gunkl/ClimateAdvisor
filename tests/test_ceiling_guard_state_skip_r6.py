@@ -127,7 +127,7 @@ def _band_engine(mode: str = "cool", setpoint: float = 72.0):
 
 
 def _arm_twice(engine, *, gap_s: float = 1.0, between=None):
-    from custom_components.climate_advisor.automation import ComfortBand
+    from custom_components.climate_advisor.comfort_band import ComfortBand
 
     band = ComfortBand(floor=66.0, ceiling=72.0, active="ceiling", reason="sleep band", context="sleep")
     for i in range(2):

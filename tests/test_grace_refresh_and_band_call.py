@@ -25,10 +25,8 @@ if "homeassistant" not in sys.modules:
 
     install_ha_stubs()
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    ComfortBand,
-)
+from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import (  # noqa: E402
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
 )

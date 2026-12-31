@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import ComfortBand
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from tests.test_mode_change_clock import _make_engine
 
 _CFG = {

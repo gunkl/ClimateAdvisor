@@ -41,8 +41,8 @@ def _reconstruct_inputs(self: Any, indoor: float | None, outdoor: float | None) 
     from homeassistant.util import dt as dt_util  # noqa: PLC0415
 
     from custom_components.climate_advisor import const  # noqa: PLC0415
-    from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
     from custom_components.climate_advisor.fan_thermostat_decision import FanThermostatInputs  # noqa: PLC0415
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
 
     comfort_heat_raw = float(self.config.get("comfort_heat", 70))
     sleep_heat = float(self.config.get(const.CONF_SLEEP_HEAT, comfort_heat_raw))

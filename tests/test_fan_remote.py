@@ -52,7 +52,7 @@ from custom_components.climate_advisor.fan_status import (  # noqa: E402
 )
 from tests.helpers.fan_parts import attach_fan_parts  # noqa: E402
 
-_PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+_PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _PATCH_CALLBACK = "custom_components.climate_advisor.automation.callback"
 _PATCH_DT_NOW = "custom_components.climate_advisor.automation.dt_util.now"
 _PATCH_COORDINATOR_DT_NOW = "custom_components.climate_advisor.coordinator.dt_util.now"

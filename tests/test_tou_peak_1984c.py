@@ -27,21 +27,19 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS  # noqa: E402
-from custom_components.climate_advisor.automation import (  # noqa: E402
+from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.comfort_band import (  # noqa: E402
     BAND_CONTEXT_SAFETY_HOLD,
     BAND_CONTEXT_TOU_PEAK_OFF,
     BAND_CONTEXTS,
-    AutomationEngine,
     ComfortBand,
-    CurrentHold,
     apply_tou_peak,
     band_resolver_for,
-    hold_band_label_msg,
     resolve_active_band,
-    safety_hold_sentence_msg,
     select_comfort_band,
     tou_peak_off_hold,
 )
+from custom_components.climate_advisor.current_hold import CurrentHold, hold_band_label_msg, safety_hold_sentence_msg
 from custom_components.climate_advisor.engine_inputs import (  # noqa: E402
     DURING_LOWER,
     DURING_NORMAL,

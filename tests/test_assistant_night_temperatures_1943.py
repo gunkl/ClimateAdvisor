@@ -12,10 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.climate_advisor import automation as am
+from custom_components.climate_advisor import comfort_band as cb
 from custom_components.climate_advisor import comfort_periods as cp
 from custom_components.climate_advisor.arrival_window import ARRIVAL_KEY, ArrivalSpan
 from custom_components.climate_advisor.assistant_helper import night_temperatures
+from custom_components.climate_advisor.current_hold import tou_bank_band
+from custom_components.climate_advisor.engine_inputs import DURING_LOWER, DURING_OFF, TouPeak
 from custom_components.climate_advisor.safety_hold import HOLD_LINKED, SafetyHold
 
 NIGHT = datetime(2026, 1, 15, 23, 30)
@@ -34,7 +36,7 @@ CONFIG = {
 
 def _band(at=NIGHT, occupancy="home", mode="heat", config=None, **kwargs):
     day = SimpleNamespace(hvac_mode=mode, day_type="cold" if mode == "heat" else "hot")
-    return am.resolve_active_band(day, {**CONFIG, **(config or {})}, occupancy_mode=occupancy, now=at, **kwargs)
+    return cb.resolve_active_band(day, {**CONFIG, **(config or {})}, occupancy_mode=occupancy, now=at, **kwargs)
 
 
 def _told(band, unit="fahrenheit", *, in_control=True):
@@ -42,7 +44,7 @@ def _told(band, unit="fahrenheit", *, in_control=True):
 
 
 def _peak(during, lower=4.0):
-    return am.TouPeak(during=during, lower_by_f=lower, start=NIGHT - timedelta(hours=1), end=NIGHT + timedelta(hours=1))
+    return TouPeak(during=during, lower_by_f=lower, start=NIGHT - timedelta(hours=1), end=NIGHT + timedelta(hours=1))
 
 
 NO = {"apply_now": False}
@@ -68,21 +70,21 @@ def test_a_bedtime_turn_down_that_started_early_counts():
 
 @pytest.mark.parametrize(("unit", "heat"), [("fahrenheit", 62.0), ("celsius", 16.7)])
 def test_a_lower_high_cost_period_moves_the_night_range(unit, heat):
-    band = _band(tou_peak=_peak(am.DURING_LOWER))
-    assert band.context == am.BAND_CONTEXT_TOU_PEAK_LOWER, "the label alone does not say it is night"
+    band = _band(tou_peak=_peak(DURING_LOWER))
+    assert band.context == cb.BAND_CONTEXT_TOU_PEAK_LOWER, "the label alone does not say it is night"
     told = _told(band, unit)
     assert told["apply_now"] is True and told["heat"] == pytest.approx(heat, abs=0.05)
-    assert _told(_band(DAY, tou_peak=_peak(am.DURING_LOWER))) == NO
+    assert _told(_band(DAY, tou_peak=_peak(DURING_LOWER))) == NO
 
 
 def test_an_off_high_cost_period_replaces_it():
-    assert _told(_band(tou_peak=_peak(am.DURING_OFF))) == NO
+    assert _told(_band(tou_peak=_peak(DURING_OFF))) == NO
 
 
 def test_a_linked_zone_that_waits_a_little_is_on_moved_night_temperatures():
     """Issue #1986: 1 F short of the night temperature while the other zone goes first; not when it is left unheated."""
     waiting = _band(safety_hold=SafetyHold(reasons=(HOLD_LINKED,), back_heat_f=1.0))
-    assert waiting.context == am.BAND_CONTEXT_LINKED_ZONE
+    assert waiting.context == cb.BAND_CONTEXT_LINKED_ZONE
     assert _told(waiting) == {"apply_now": True, "heat": 65.0, "cool": 78.0}
     assert _told(_band(safety_hold=SafetyHold(heat=True, reasons=(HOLD_LINKED,)))) == NO
     # it may not cool while the other zone heats: at night it is still heated to the night temperature
@@ -94,17 +96,17 @@ def test_an_expected_arrival_in_the_sleep_hours_gets_the_night_range():
     """Issue #1981: Away, but the house is kept as if somebody were home."""
     span = ArrivalSpan(NIGHT - timedelta(hours=1), NIGHT, NIGHT + timedelta(hours=2), True, lambda: NIGHT)
     band = _band(occupancy="away", config={ARRIVAL_KEY: span})
-    assert band.context == am.BAND_CONTEXT_ARRIVAL and _told(band) == {"apply_now": True, "heat": 66.0, "cool": 78.0}
+    assert band.context == cb.BAND_CONTEXT_ARRIVAL and _told(band) == {"apply_now": True, "heat": 66.0, "cool": 78.0}
 
 
 def test_an_early_start_ends_it(monkeypatch):
-    monkeypatch.setattr(am, "early_edges", lambda config, at, floor, ceiling, **k: (70.0, ceiling))
+    monkeypatch.setattr(cb, "early_edges", lambda config, at, floor, ceiling, **k: (70.0, ceiling))
     band = _band()
-    assert band.context == am.BAND_CONTEXT_EARLY_START and _told(band) == NO
+    assert band.context == cb.BAND_CONTEXT_EARLY_START and _told(band) == NO
 
 
 def test_a_time_of_use_pre_heat_owns_the_thermostat():
-    assert _told(am.tou_bank_band(_band(), 72.0, "heat")) == NO
+    assert _told(tou_bank_band(_band(), 72.0, "heat")) == NO
 
 
 def test_not_while_something_else_decides_the_temperature():

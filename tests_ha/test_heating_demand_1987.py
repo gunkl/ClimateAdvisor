@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from custom_components.climate_advisor.automation import active_thresholds_for
+from custom_components.climate_advisor.current_hold import active_thresholds_for
 from custom_components.climate_advisor.heating_demand import CHECK_KEY
 
 pytestmark = [pytest.mark.house, pytest.mark.unit_sensitive]

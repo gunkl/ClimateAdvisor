@@ -16,9 +16,10 @@ import pytest
 
 from custom_components.climate_advisor import chart_data, window_advice_live, zone_part
 from custom_components.climate_advisor import coordinator as coord_mod
-from custom_components.climate_advisor.automation import AutomationEngine, active_thresholds_for
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.briefing import generate_briefing
 from custom_components.climate_advisor.comfort_periods import comfort_setting
+from custom_components.climate_advisor.current_hold import active_thresholds_for
 from custom_components.climate_advisor.nat_vent_cycling import nat_vent_band
 from custom_components.climate_advisor.ode_ceiling_guard import (
     OdeCeilingGuardInputs,

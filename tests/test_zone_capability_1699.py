@@ -17,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.climate_advisor import zone_capability as zc
-from custom_components.climate_advisor.automation import HvacCommandResult, hvac_outcome_label
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.comfort_family_decision import ComfortFamilyInputs, decide_comfort_family
 from custom_components.climate_advisor.comfort_family_fsm import (
@@ -28,6 +27,7 @@ from custom_components.climate_advisor.comfort_family_fsm import (
     ComfortFamilyState,
     transition,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult, hvac_outcome_label
 from tools.sim_harness.build_engine import build_headless_engine
 from tools.sim_harness.run_production import run_production_scenario
 
@@ -312,7 +312,7 @@ class TestBackstop:
     def test_zone_with_neither_family_turns_the_thermostat_off(self, config, modes, live, outdoor):
         """Neither side available: the thermostat is not left running the locked mode -- it is switched Off."""
         engine, hass, scheduler, _ = _engine(config, state=live, modes=modes)
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         with scheduler.installed():
             if outdoor is not None:
@@ -324,7 +324,7 @@ class TestBackstop:
 
     def test_zone_with_neither_family_already_off_writes_nothing(self):
         engine, hass, scheduler, _ = _engine({"hvac_season": "cool_only"}, state="off", modes=("off", "heat"))
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         with scheduler.installed():
             asyncio.run(engine._apply_comfort_band(ComfortBand(64.4, 71.6, "floor", "t"), reason="t"))
@@ -858,7 +858,7 @@ class TestRecordedDecision:
 
 class TestPreCoolHold:
     def test_held_pre_cool_band_ends_when_cool_locks(self):
-        from custom_components.climate_advisor.automation import BAND_CONTEXT_SLEEP, ComfortBand
+        from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_SLEEP, ComfortBand
 
         engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8, "wake_time": "06:30"})
         sleep_band = ComfortBand(64.4, 71.6, "ceiling", "sleep", context=BAND_CONTEXT_SLEEP)

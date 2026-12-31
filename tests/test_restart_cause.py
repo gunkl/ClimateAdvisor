@@ -33,12 +33,12 @@ if "homeassistant" not in sys.modules:
 
 from homeassistant.util import dt as dt_util  # noqa: E402
 
-from custom_components.climate_advisor.automation import _refuse_if_shut_down  # noqa: E402
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
 from custom_components.climate_advisor.predictions_live import PredictionsLive
+from custom_components.climate_advisor.shutdown_guard import _refuse_if_shut_down  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers

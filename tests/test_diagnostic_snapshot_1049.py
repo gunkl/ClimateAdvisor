@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 from custom_components.climate_advisor import ai_skills_investigator as investigator_module
 from custom_components.climate_advisor import api as api_module
-from custom_components.climate_advisor.automation import HvacCommandResult, HvacWriteRecord
+from custom_components.climate_advisor.automation import HvacWriteRecord
 from custom_components.climate_advisor.diagnostic_snapshot import (
     REDACTED,
     build_diagnostic_snapshot,
@@ -23,6 +23,7 @@ from custom_components.climate_advisor.diagnostic_snapshot import (
     render_diagnostic_snapshot_compact,
     render_diagnostic_snapshot_text,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
 _SENSI_ATTRS = {
     "hvac_modes": ["off", "heat", "cool", "heat_cool"],

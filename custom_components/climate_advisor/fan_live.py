@@ -113,13 +113,13 @@ class FanLive(ZonePart):
         self._last_commanded: bool | None = None  # Issue #361: command-only mode — last on/off commanded
         self._lead_in_cancel: Callable[[], None] | None = None  # Issue #1535: the lead-in fan re-check
         self._release_cancel: Callable[[], None] | None = None  # Issue #1215
-        # Issue #874: dedup window for the "WHF fan_owner.active=True but physical state=off"
+        # Issue #874: dedup window for the "WHF _fan_active=True but physical state=off"
         # stale-flag warning, shared by both whf_status() and status()
         # so the same real drift condition logs at most once per 60s regardless of which
         # function (or how many times either function) is called per update cycle.
         self._stale_flag_warned_at: datetime | None = None
         # Issue #988: dedup window for the HVAC-fan-mode sibling of the warning above
-        # ("HVAC fan fan_owner.active=True but thermostat reports fan off"). Kept as its own field,
+        # ("HVAC fan _fan_active=True but thermostat reports fan off"). Kept as its own field,
         # not shared with _stale_flag_warned_at, because FAN_MODE_BOTH can have both
         # conditions live at the same time and one must not suppress logging the other.
         self._hvac_stale_flag_warned_at: datetime | None = None

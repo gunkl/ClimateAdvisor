@@ -112,8 +112,11 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 - **A part never writes what somebody else owns.** The owner gets a method that says what happens for the home
   (`adopt_nat_vent_session`), and the host calls it. Nobody else writes a part's state:
   `tests/test_engine_parts_static.py` checks both.
+- **A part that decides has `decision_facts()`** and passes it to its host. `engine_inputs.decide()` asks the object it
+  calls for it; without it the facts of that call are silently dropped. `tests/test_engine_state_ownership_static.py`
+  checks it.
 - **A new part also joins** `.strict-typing`, `tools/coverage_floors.json`, the weekly mutation tests
-  (`tools/mutation_plan.py`, `setup.cfg`) and the table below. Tests that replace the clock or the log replace them in the
+  (`tools/mutation_tests.json`, `setup.cfg`) and the table below. Tests that replace the clock or the log replace them in the
   part's module.
 
 | Slot on the engine | Module | Owns |

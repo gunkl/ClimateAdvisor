@@ -44,7 +44,9 @@ def test_an_unreadable_schedule_is_skipped() -> None:
 
 def test_describe_zone_names_the_limit_while_a_limited_bank_holds() -> None:
     coord = SimpleNamespace(
-        current_hold_payload=lambda: {"kind": "tou_bank", "mode": "heat", "target": 22.0, "limited": True}
+        target_band=SimpleNamespace(
+            current_hold_payload=lambda: {"kind": "tou_bank", "mode": "heat", "target": 22.0, "limited": True}
+        )
     )
     assert llm._tou_bank_limited(coord) == {"preheat_limited_to": 22.0}
     coord.target_band.current_hold_payload = lambda: {

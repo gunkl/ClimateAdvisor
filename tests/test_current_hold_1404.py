@@ -423,13 +423,13 @@ def test_next_automation_label_for_the_bank_end_is_ontology_clean() -> None:
 # ── review mirrors: the family after a bank, the widened Away/Vacation period ──────────────────────────────────────
 def test_armed_family_follows_the_selector_for_an_awake_home_only() -> None:
     coord = _coordinator(occupancy=OCCUPANCY_HOME, phase=TOUPhase.NONE)
-    coord.automation_engine._last_resolved_family = "heating"
+    coord.automation_engine.heat_or_cool._last_resolved_family = "heating"
     assert coord.target_band._armed_family(NOW) == "heat"
     assert coord.target_band.current_hold(NOW).family == "heat"
     coord.config.update({"sleep_time": "13:00", "wake_time": "15:00"})  # asleep at 14:00: the day's mode stands
     assert coord.target_band._armed_family(NOW) is None
     away = _coordinator(phase=TOUPhase.NONE)
-    away.automation_engine._last_resolved_family = "heating"
+    away.automation_engine.heat_or_cool._last_resolved_family = "heating"
     assert away.target_band._armed_family(NOW) is None
     assert _coordinator().target_band.current_hold(NOW).family == "cool"  # a bank: its own mode
 

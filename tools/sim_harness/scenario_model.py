@@ -328,11 +328,12 @@ def snapshot_engine_state(engine: Any) -> dict[str, Any]:
         "_nat_vent_soft_start",  # Issue #606
         "_nat_vent_outdoor_exit_time",  # Issue #606
         "_last_outdoor_temp",  # Issue #633
-        "_comfort_mode_family",  # Issue #821 - "heating"/"cooling"/None
         "_fan_manual_origin_unclosed",  # Issue #829
         "_nat_vent_cutoff_already_reached",  # Issue #1230 R6b
     ):
         snap[attr] = getattr(engine, attr, None)
+    # Issue #821: "heating"/"cooling"/None.
+    snap["_comfort_mode_family"] = engine.heat_or_cool.comfort_mode_family
     # Issue #633: today's outdoor peak/sample count. Issue #1443: the engine holds no copy; it reads them from the
     # coordinator in the facts passed in at each decision, so the snapshot asks the engine's facts source for one built
     # now (same keys).

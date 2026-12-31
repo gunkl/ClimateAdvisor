@@ -143,6 +143,7 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | What is recommended to the home's own automations: windows, outdoor-air ventilation, whole-house fan | `signals` |
 | The Debug tab and the diagnostics download | `debug` |
 | Changes at the thermostat: a person's or Climate Advisor's own, and the grace that has nothing left to protect | `manual_changes` |
+| Heat or cool: which side of the comfort range the thermostat guards, what ran last, and the log of held changes | `heat_or_cool` (engine part) |
 | Overnight pre-cool: whether and when tonight | `pre_cool` |
 | Doors and windows: what they read, the delay after opening, what happens then | `openings` |
 | Who is home: the switches, their one-minute confirmation, the delay after leaving | `occupancy` |

@@ -187,7 +187,7 @@ class _Rig:
         ae._hvac_cmd_fail_announced = None
         ae._hvac_cmd_fail_mode = None
         # Real deadband values per day type (config defaults: hot/cold 5 F, others 2 F).
-        ae._comfort_deadband_for_day_type = lambda dt: 5.0 if dt in ("hot", "cold") else 2.0
+        ae.heat_or_cool.comfort_deadband_for_day_type = lambda dt: 5.0 if dt in ("hot", "cold") else 2.0
         coord.automation_engine = ae
         coord._current_classification = SimpleNamespace(day_type=day_type) if day_type else None
         self.ae = ae

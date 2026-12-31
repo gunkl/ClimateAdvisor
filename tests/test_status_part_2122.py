@@ -66,7 +66,7 @@ def _hold(**over: Any) -> SimpleNamespace:
         "window_min": 60,
         "until_ts": "2026-01-05T13:00:00+00:00",
     }
-    return SimpleNamespace(_last_comfort_hold={**record, **over})
+    return SimpleNamespace(heat_or_cool=SimpleNamespace(last_comfort_hold={**record, **over}))
 
 
 def test_a_hold_without_a_readable_end_time_counts_the_window_from_now() -> None:
@@ -80,20 +80,24 @@ def test_a_damaged_hold_record_says_nothing() -> None:
     assert comfort_hold_label(_hold(window_min=float("inf"), until_ts=None), NOW) is None
 
 
+def _family(read: Any) -> SimpleNamespace:
+    return SimpleNamespace(heat_or_cool=SimpleNamespace(current_thermostat_family=read))
+
+
 def test_the_family_the_thermostat_runs_in_is_named_only_when_it_is_known() -> None:
-    assert armed_family_label(SimpleNamespace(_current_thermostat_family=_broken)) is None
-    assert armed_family_label(SimpleNamespace(_current_thermostat_family=lambda _now: None)) is None
-    known = SimpleNamespace(_current_thermostat_family=lambda _now: SimpleNamespace(value="heating"))
+    assert armed_family_label(_family(_broken)) is None
+    assert armed_family_label(_family(lambda _now: None)) is None
+    known = _family(lambda _now: SimpleNamespace(value="heating"))
     assert armed_family_label(known) == "heating"
 
 
 def test_a_zone_that_does_not_hold_back_has_no_hold_text(zone) -> None:
     coord, _scheduler = zone
     engine = coord.automation_engine
-    engine._last_comfort_hold = None
+    engine.heat_or_cool._last_comfort_hold = None
     assert coord.status.comfort_hold_text(engine, NOW, "fahrenheit") is None
     assert coord.status.comfort_hold_wire(engine, NOW, "fahrenheit") is None
-    engine._last_comfort_hold = _hold()._last_comfort_hold
+    engine.heat_or_cool._last_comfort_hold = _hold().heat_or_cool.last_comfort_hold
     assert coord.status.comfort_hold_text(engine, NOW, "fahrenheit") == comfort_hold_label(engine, NOW)
     assert coord.status.comfort_hold_wire(engine, NOW, "fahrenheit")["key"] == "status.comfort_hold.holding"
 

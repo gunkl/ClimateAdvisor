@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.31] — 2026-12-31
+
+### Internal
+- **#2153: The choice between heating and cooling has a file of its own.** It was part of `automation.py`, which is 1,218 lines shorter, and is now in `heat_or_cool.py`. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.30] — 2026-12-31
 
 ### Internal

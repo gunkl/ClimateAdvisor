@@ -49,7 +49,7 @@ def _make_coord(*, sleep_time: str = "22:30", wake_time: str = "06:30") -> Magic
     ae._fan_active = False
     ae.nat_vent_temperature_check = AsyncMock()
     ae.fan_thermostat_check = AsyncMock()
-    ae.comfort_family_temperature_check = AsyncMock()
+    ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
     ae.remote_offset_check = AsyncMock()  # Issue #1194 (a): the sleep listener also drives the outer loop
     coord.automation_engine = ae
 
@@ -109,4 +109,4 @@ class TestSleepIndoorTempListener:
         assert coord.readings.indoor_temp.call_count == 1
         assert coord.automation_engine.nat_vent_temperature_check.call_args[0][0] == 66.0
         assert coord.automation_engine.fan_thermostat_check.call_args[1]["indoor"] == 66.0
-        assert coord.automation_engine.comfort_family_temperature_check.call_args[0][0] == 66.0
+        assert coord.automation_engine.heat_or_cool.comfort_family_temperature_check.call_args[0][0] == 66.0

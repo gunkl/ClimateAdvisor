@@ -308,7 +308,7 @@ def test_away_too_warm_with_the_window_shut_waits_for_the_five_minute_rule(monke
     house = House(monkeypatch, fan_mode="hvac_fan", nat_vent_reactivation_lockout_s=1200)
     _blower_session(house)
     house.forget()
-    house.engine._comfort_mode_family = "heating"
+    house.engine.heat_or_cool._comfort_mode_family = "heating"
     _too_warm_while_away(house, check)
     getattr(house, check)()
     (row,) = house.payloads("nat_vent_away_ceiling_exit")
@@ -321,7 +321,7 @@ def test_away_too_warm_with_the_window_shut_waits_for_the_five_minute_rule(monke
     assert (MAIN, "set_fan_mode") in house.sent
     assert house.engine.natural_vent_active is False
     assert "fan_mode_change" not in house.payloads("nat_vent_away_ceiling_exit")[1]
-    assert house.engine._comfort_mode_family == "cooling"
+    assert house.engine.heat_or_cool._comfort_mode_family == "cooling"
     house.window = True
     _starts_again_only_after_the_wait(house)
 

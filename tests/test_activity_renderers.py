@@ -23,7 +23,7 @@ from unittest.mock import patch
 
 import pytest
 
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 
 # ── HA module stubs ──────────────────────────────────────────────────────────
 if "homeassistant" not in sys.modules:
@@ -590,7 +590,7 @@ class TestEventRenderersCoverage:
     )
 
     def _extract_emitted_types(self) -> set[str]:
-        """Read automation.py, the zone's files and blower_balance_live.py; return all emitted event type literals.
+        """Read the engine's and the zone's files and blower_balance_live.py; return all emitted event type literals.
 
         Issue #649: `_exit_nat_vent()` centralizes emission for its callers' nat-vent
         exit events — callers now pass the type as an `event_type="..."` keyword
@@ -601,8 +601,7 @@ class TestEventRenderersCoverage:
         pattern = re.compile(r'_?emit_event(?:_callback)?\s*\(\s*["\'](\w+)["\']')
         event_type_kwarg_pattern = re.compile(r'event_type\s*=\s*["\'](\w+)["\']')
         for fname in (
-            "custom_components/climate_advisor/automation.py",
-            *(f"custom_components/climate_advisor/{name}" for name in zone_files()),
+            *(f"custom_components/climate_advisor/{name}" for name in (*engine_files(), *zone_files())),
             # Issue #1587 step 4: the blower balancing tests emit through the coordinator (self._co._emit_event)
             "custom_components/climate_advisor/blower_balance_live.py",
         ):

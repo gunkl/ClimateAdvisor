@@ -165,9 +165,9 @@ def _engine(
         humid_latches=latched,
     )
     if cooled_min is not None:
-        engine._last_hvac_cooling_active = (_NOW - timedelta(minutes=cooled_min)).isoformat()
+        engine.heat_or_cool._last_hvac_cooling_active = (_NOW - timedelta(minutes=cooled_min)).isoformat()
     if heated_min is not None:
-        engine._last_hvac_heating_active = (_NOW - timedelta(minutes=heated_min)).isoformat()
+        engine.heat_or_cool._last_hvac_heating_active = (_NOW - timedelta(minutes=heated_min)).isoformat()
     return engine
 
 

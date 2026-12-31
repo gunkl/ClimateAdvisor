@@ -314,6 +314,6 @@ def test_a_run_open_at_the_restart_ends_when_the_heating_was_last_seen():
     env.engine.restore_state({"heating_runs": [[start, None]], "last_hvac_heating_active": seen})
     assert env.engine.get_serializable_state()["heating_runs"] == [[start, seen]]
     never = Env(start=AFTERNOON)
-    never.engine._last_hvac_heating_active = None
+    never.engine.heat_or_cool._last_hvac_heating_active = None
     never.engine.restore_state({"heating_runs": [[start, None]]})
     assert never.engine.get_serializable_state()["heating_runs"] == [[start, start]]

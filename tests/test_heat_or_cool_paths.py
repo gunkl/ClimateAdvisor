@@ -105,7 +105,7 @@ class Zone:
 
 def _owner(zone: Zone) -> Any:
     """Who chooses between heating and cooling."""
-    return zone.engine
+    return zone.engine.heat_or_cool
 
 
 # ── an open door holds the thermostat off ──────────────────────────────────────────────────────────────────────────

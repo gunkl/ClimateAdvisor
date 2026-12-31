@@ -240,7 +240,7 @@ def _with_hvac_mode(c: DayClassification, mode: str) -> DayClassification:
 def armed_family_label(ae: Any) -> str | None:
     """Issue #1066: "heating"/"cooling"/None from the thermostat's actual mode (not the FSM flag)."""
     try:
-        fam = ae._current_thermostat_family(dt_util.now())
+        fam = ae.heat_or_cool.current_thermostat_family(dt_util.now())
     except Exception:  # noqa: BLE001 - diagnostics must never break the debug view
         return None
     value = getattr(fam, "value", None)
@@ -250,13 +250,13 @@ def armed_family_label(ae: Any) -> str | None:
 def comfort_hold_msg(ae: Any, now: datetime, unit: str = "fahrenheit") -> i18n.Msg | None:
     """Issue #1073: plain-language settling-guard hold ("holding cooling: ..."), None when not holding.
 
-    Built from ``AutomationEngine._last_comfort_hold``. "until" is the ABSOLUTE time the recency window
+    Built from ``HeatOrCool.last_comfort_hold``. "until" is the ABSOLUTE time the recency window
     lapses (the ran timestamp + window, stored as ``until_ts`` when the hold starts/refreshes); it falls
     back to now + (window - ran) only for a record without ``until_ts``. Temperatures are shown in the
     user's display unit (``unit``) and the text carries no entity identifiers.
     """
     try:
-        hold = getattr(ae, "_last_comfort_hold", None)
+        hold = ae.heat_or_cool.last_comfort_hold
         if not isinstance(hold, dict):
             return None
         candidate = hold.get("candidate_family")

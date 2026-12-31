@@ -35,6 +35,7 @@ def _fire_guard(*, dry_run: bool):
     curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
     with (
         patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
         patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
     ):
         mock_dt.now.return_value = _NOW

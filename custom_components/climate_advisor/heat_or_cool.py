@@ -272,7 +272,7 @@ class HeatOrCool(EnginePart):
         # whenever CA commands heat, commands active cool, or nat-vent/WHF
         # activates/deactivates — see arm_comfort_family(). Not persisted across
         # restarts — a fresh process has no flapping history to guard against, same as
-        # _nat_vent_outdoor_exit_time.
+        # natural_vent.outdoor_exit_time.
         self._comfort_mode_family: str | None = None
         self._comfort_mode_family_entry_time: datetime | None = None
         # Same-tick guard (folded in from Issue #699's own finding): so a family
@@ -283,9 +283,9 @@ class HeatOrCool(EnginePart):
         # Reset scope, precisely (do not assume "this tick" means literally one
         # coordinator cycle): only reset at the top of apply_classification() — the
         # resolver's own primary call graph — NOT at the top of every method that can
-        # call arm_comfort_family() (nat-vent activate/deactivate, _exit_nat_vent(),
+        # call arm_comfort_family() (nat-vent activate/deactivate, natural_vent.exit_nat_vent(),
         # the away-ceiling exit branches, etc., several of which run outside
-        # apply_classification() entirely, e.g. from check_natural_vent_conditions()
+        # apply_classification() entirely, e.g. from natural_vent.check_natural_vent_conditions()
         # or handle_door_window_open()). A family change committed from one of those
         # other paths therefore latches this flag until the NEXT apply_classification()
         # call — up to ~30 minutes on the normal coordinator cadence — not "this tick"
@@ -299,7 +299,7 @@ class HeatOrCool(EnginePart):
         # Issue #827: the comfort-family FSM's own cross-call dwell/sustain-confirm
         # bookkeeping (comfort_family_fsm.ComfortFamilyDwellState) — a pure leaf/FSM
         # owns no mutable state itself, so the shell carries it across calls, same
-        # convention as _nat_vent_exit_candidate_since above. Replaces the retired
+        # convention as natural_vent._nat_vent_exit_candidate_since above. Replaces the retired
         # _resolve_comfort_family_mode()'s heat-only _comfort_floor_fallback_since
         # field with the FSM's own richer (dwell_since + 3 sustain-confirm
         # candidates) bookkeeping shape. None on cold start — transition() defaults
@@ -411,7 +411,7 @@ class HeatOrCool(EnginePart):
              non-locked-out transition — so ``tools/sim_harness/outcomes.py``'s
              ``"comfort_family"`` assertion type keeps reading a live, correct value
              with zero changes to that harness (Design §2 preserved contract).
-          2. The 7 out-of-scope callers (nat-vent/WHF activation, ``_exit_nat_vent()``
+          2. The 7 out-of-scope callers (nat-vent/WHF activation, ``natural_vent.exit_nat_vent()``
              and its bypass branches, the away-ceiling exit branches) — independently
              migrated, working parts of the completed strangler-fig epic; untouched
              by this issue.

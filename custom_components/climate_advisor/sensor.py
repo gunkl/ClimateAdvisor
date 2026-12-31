@@ -669,7 +669,7 @@ class ClimateAdvisorContactStatusSensor(_ProseSensor):
             "sensor_count": len(details),
             "open_count": open_count,
             "paused_by_door": self.coordinator.automation_engine.is_paused_by_door,
-            "natural_vent_active": self.coordinator.automation_engine.natural_vent_active,
+            "natural_vent_active": self.coordinator.automation_engine.natural_vent.active,
             "sensors": details,
             **self._code_attrs(self._raw()),
         }

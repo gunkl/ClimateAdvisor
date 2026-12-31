@@ -373,7 +373,7 @@ class WhfSafetyLive(ZonePart):
         ae: AutomationEngine | None = self.host.engine  # None on a partially built coordinator (tests)
         if ae is None:
             return None
-        if fan_on is not True or fan_on_for_s is None or ae.fan_owner.active or ae._natural_vent_active:
+        if fan_on is not True or fan_on_for_s is None or ae.fan_owner.active or ae.natural_vent.active:
             return None
         on_at = dt_util.now() - timedelta(seconds=fan_on_for_s)
         if not self._after_startup(on_at):

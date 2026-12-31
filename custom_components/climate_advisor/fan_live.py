@@ -603,7 +603,7 @@ class FanLive(ZonePart):
         if not ae.fan_owner.active:
             return
         if (
-            ae._natural_vent_active
+            ae.natural_vent.active
             or ae.fan_owner.min_runtime_active
             or ae.fan_owner.override_active
             or ae.fan_owner.command_pending
@@ -754,7 +754,7 @@ class FanLive(ZonePart):
                 state is None
                 or str(state.attributes.get("hvac_action", "")).lower() != "fan"
                 or ae.fan_owner.active
-                or ae._natural_vent_active
+                or ae.natural_vent.active
                 or ae.fan_owner.override_active
                 or ae.fan_owner.command_pending
                 or self.is_recent_command(threshold_seconds=30.0)
@@ -862,7 +862,7 @@ class FanLive(ZonePart):
         # after the real exit already happened.
         #
         # Issue #510 0.2: this backstop now ALSO catches the mirror-direction drift bug
-        # (a stale _natural_vent_active flag masking a physically-running WHF) with zero
+        # (a stale natural_vent.active flag masking a physically-running WHF) with zero
         # additional code — is_untracked is derived from status(), and 0.1b's
         # fix in that function makes the nat-vent-stale case resolve to "running (untracked)"
         # too (previously it resolved to "nat-vent (session active, fan idle)", which this
@@ -875,7 +875,7 @@ class FanLive(ZonePart):
         # not a display concern (0.1a/0.1b already fix display immediately and independently).
         #
         # Issue #955: 0.1b's "resolve to running (untracked)" above was itself unconditional —
-        # a mid-session nat-vent cycle-off (_natural_vent_active stays True) had no OFF-direction
+        # a mid-session nat-vent cycle-off (natural_vent.active stays True) had no OFF-direction
         # recency guard the way the ground-truth fallback got under #571, so a very recent
         # CA-issued cycle-off could still misread as externally-owned here for a ~30s window.
         # Fixed by routing 0.1b's branch through the same resolve_untracked_fan_status() guard.
@@ -1134,7 +1134,7 @@ class FanLive(ZonePart):
 
         Issue #955: the nat-vent branch (0.1b) gained the identical OFF-direction guard —
         it was left out of #571's scope even though a mid-session nat-vent cycle-off
-        (``_natural_vent_active`` stays True) hits that branch, not the ground-truth
+        (``natural_vent.active`` stays True) hits that branch, not the ground-truth
         fallback, and needs the same propagation grace window.
         """
         ae = self.host.engine
@@ -1184,9 +1184,9 @@ class FanLive(ZonePart):
         # for an unrelated reason — trust confirmed ground truth over the session flag.
         # Issue #955: also gate this through the same OFF-direction recency guard Issue #571
         # added to the ground-truth-fallback branch below — a mid-session nat-vent cycle-off
-        # (_natural_vent_active stays True) hits THIS branch, not that one, and a very recent
+        # (natural_vent.active stays True) hits THIS branch, not that one, and a very recent
         # CA-issued off-command needs the identical propagation grace window here too.
-        if ae._natural_vent_active:
+        if ae.natural_vent.active:
             if _physical_on() is True:
                 _nv_status = resolve_untracked_fan_status(
                     recent_fan_command=self.is_recent_command(threshold_seconds=30.0),
@@ -1267,7 +1267,7 @@ class FanLive(ZonePart):
                     status = "inactive"
             else:
                 status = "active"
-        elif ae._natural_vent_active:
+        elif ae.natural_vent.active:
             # Issue #955: same OFF-direction recency guard as status()'s
             # mirror branch above — a mid-session nat-vent cycle-off stays in this
             # branch (not the ground-truth fallback below) and needs the identical
@@ -1413,7 +1413,7 @@ class FanLive(ZonePart):
             return "active"
         # Issue #988: nat-vent session flag can go stale the same way WHF's can (Issue #510
         # 0.1b) — trust confirmed ground truth over the session flag here too.
-        if ae._natural_vent_active:
+        if ae.natural_vent.active:
             if _thermostat_fan_on() is True:
                 _nv_status = resolve_untracked_fan_status(
                     recent_fan_command=self.is_recent_command(threshold_seconds=30.0),
@@ -1486,10 +1486,10 @@ class FanLive(ZonePart):
         """
         try:
             ae = self.host.engine
-            if ae is None or not ae._natural_vent_active or ae.fan_owner.active:
+            if ae is None or not ae.natural_vent.active or ae.fan_owner.active:
                 return None
             indoor = ae._get_indoor_temp_f()
-            if indoor is None or indoor < ae._nat_vent_band_now().on:
+            if indoor is None or indoor < ae.natural_vent.nat_vent_band_now().on:
                 return None
             if getattr(ae, "_fireplace_lock", False):
                 return "fireplace"

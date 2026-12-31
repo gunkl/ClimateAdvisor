@@ -207,7 +207,7 @@ class EarlyStartLive(ZonePart):
             return "manual"
         if (
             engine.is_paused_by_door
-            or engine.natural_vent_active
+            or engine.natural_vent.active
             or engine.fan_owner.owns_hvac()
             or c.any_sensor_open()
         ):

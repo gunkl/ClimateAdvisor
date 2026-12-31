@@ -4,8 +4,8 @@ Reimplements ``handle_all_doors_windows_closed()``'s post-nat-vent-check
 ``if self._pre_pause_mode:`` split — the #523 bug's exit-side twin (the entry
 side is ``door_window_pause_entry.py``).
 
-**Explicit scope boundary.** The nat-vent handoff (``if self._natural_vent_active:
-await self._exit_nat_vent(...); return``) and Issue #277's whole-house-fan stop
+**Explicit scope boundary.** The nat-vent handoff (``if natural_vent.active:
+await natural_vent.exit_nat_vent(...); return``) and Issue #277's whole-house-fan stop
 are NOT modeled here — both are cross-lifecycle/shell concerns the assembly FSM
 handles as its own transition branch BEFORE calling this function, same as
 ``nat_vent_fsm.py``'s active-session dispatch happening before its own gate

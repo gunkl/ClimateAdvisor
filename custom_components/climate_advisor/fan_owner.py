@@ -156,7 +156,7 @@ class FanCommandResult(Enum):
     DRY_RUN = "dry_run"
     # Issue #1876: a night nat-vent session started IDLE -- no fan command was sent on purpose (the bedroom is below
     # the cycling on-point); the session is recorded and the in-session cycling rule switches the fan on at the
-    # on-point. Never returned by ``fan_owner.activate()`` itself, only by ``_start_nat_vent_fan()``.
+    # on-point. Never returned by ``fan_owner.activate()`` itself, only by ``natural_vent.start_nat_vent_fan()``.
     SESSION_IDLE = "session_idle"
 
 
@@ -201,6 +201,31 @@ def _fan_device_label(config: dict) -> str:
     return "none"
 
 
+def _fan_transition_text(config: dict, *, activating: bool) -> str:
+    """Return the correct Activity Report transition text for this install's fan mode.
+
+    Issue #957: a whole-house fan has no "auto" state -- it's a binary on/off relay.
+    "auto" is only ever correct for FAN_MODE_HVAC (the thermostat's own blower mode).
+    Every event payload that describes a fan transition must go through this single
+    choke point instead of hand-writing its own arrow string, matching the existing
+    `_fan_device_label()` precedent -- hand-written literals had drifted to hardcode
+    "on->auto"/"auto->on" even in FAN_MODE_WHOLE_HOUSE-only code paths (nat-vent),
+    producing HVAC-thermostat-fan phrasing for a device that doesn't have that state.
+    """
+    mode = config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
+    # Issue #1341: the same message keys as ``ai_skills_context._fan_transition_msg`` (the mirror), so the
+    # Activity record renders this text and its payload-less fallback identically.
+    whf_clause = i18n.Msg("activity.fan_whf_on" if activating else "activity.fan_whf_off")
+    hvac_fan_clause = i18n.Msg("activity.fan_hvac_on" if activating else "activity.fan_hvac_off")
+    if mode == FAN_MODE_WHOLE_HOUSE:
+        return MsgText(whf_clause)
+    if mode == FAN_MODE_HVAC:
+        return MsgText(hvac_fan_clause)
+    if mode == FAN_MODE_BOTH:
+        return MsgText(i18n.Msg("activity.join_comma_2", a=whf_clause, b=hvac_fan_clause))
+    return ""
+
+
 def _fan_archetype_requires_open_sensor(fan_mode: str) -> bool:
     """Return whether this fan archetype's only legitimate reason to run is nat-vent.
 
@@ -215,7 +240,7 @@ def _fan_archetype_requires_open_sensor(fan_mode: str) -> bool:
     circulation scheduler, or the thermostat's own blower during an active
     heat/cool cycle) — Issue #984.
 
-    Shared by nat_vent_temperature_check() (automation.py, Issue #561/#134's
+    Shared by natural_vent.nat_vent_temperature_check() (automation.py, Issue #561/#134's
     original site) and fan_owner._reconcile_locked()'s unwarranted-fan branch
     (Issue #984) so the archetype grouping is defined once, not reimplemented per
     call site.
@@ -227,7 +252,7 @@ class FanOwnerHost(EngineHost):
     """What the fan may ask of the engine besides."""
 
     def adopt_nat_vent_session(self) -> None:
-        self._engine.adopt_nat_vent_session()
+        self._engine.natural_vent.adopt_nat_vent_session()
 
     def announce_pending_change_ended(self, pending: tuple[str | None, str | None] | None, reason: str) -> None:
         self._engine._announce_pending_change_ended(pending, reason)
@@ -244,7 +269,7 @@ class FanOwnerHost(EngineHost):
     def build_nat_vent_fsm_inputs(
         self, *, now: datetime, indoor: float | None, outdoor: float | None, paused_by_door: bool | None
     ) -> NatVentFsmInputs:
-        return self._engine._build_nat_vent_fsm_inputs(
+        return self._engine.natural_vent.build_nat_vent_fsm_inputs(
             now=now, indoor=indoor, outdoor=outdoor, paused_by_door=paused_by_door
         )
 
@@ -295,7 +320,7 @@ class FanOwnerHost(EngineHost):
         self._engine.end_cancelled_fan_grace(trigger)
 
     async def exit_nat_vent(self, *, reason: str | i18n.Msg, set_outdoor_exit_time: bool = False) -> FanCommandResult:
-        return await self._engine._exit_nat_vent(reason=reason, set_outdoor_exit_time=set_outdoor_exit_time)
+        return await self._engine.natural_vent.exit_nat_vent(reason=reason, set_outdoor_exit_time=set_outdoor_exit_time)
 
     def facts(self, now: datetime) -> EngineFacts:
         return self._engine._facts(now)
@@ -314,7 +339,7 @@ class FanOwnerHost(EngineHost):
         return self._engine._fan_start_blind()
 
     async def fan_thermostat_check(self, *, indoor: float | None, outdoor: float | None, trigger: str) -> None:
-        await self._engine.fan_thermostat_check(indoor=indoor, outdoor=outdoor, trigger=trigger)
+        await self._engine.natural_vent.fan_thermostat_check(indoor=indoor, outdoor=outdoor, trigger=trigger)
 
     def fireplace_circulation_owns_blower(self) -> bool:
         return self._engine._fireplace_circulation_owns_blower()
@@ -324,7 +349,7 @@ class FanOwnerHost(EngineHost):
         return bool(getattr(self._engine, "_fireplace_lock", False))
 
     def forget_nat_vent_session(self) -> None:
-        self._engine.forget_nat_vent_session()
+        self._engine.natural_vent.forget_nat_vent_session()
 
     def full_off_now(self) -> frozenset[str]:
         return self._engine.full_off_now()
@@ -392,10 +417,10 @@ class FanOwnerHost(EngineHost):
         return self._engine._mode_change_context(reason)
 
     def nat_vent_lockout_status(self, now: datetime) -> tuple[float, float] | None:
-        return self._engine._nat_vent_lockout_status(now)
+        return self._engine.natural_vent.nat_vent_lockout_status(now)
 
     async def nat_vent_temperature_check(self, current_temp: float, *, outdoor: float | None) -> None:
-        await self._engine.nat_vent_temperature_check(current_temp, outdoor=outdoor)
+        await self._engine.natural_vent.nat_vent_temperature_check(current_temp, outdoor=outdoor)
 
     def outdoor_air_blocked(self) -> bool:
         return self._engine.outdoor_air_blocked()
@@ -675,7 +700,7 @@ class FanOwner(EnginePart):
         self.min_runtime_active: bool = False  # True if THIS feature activated the fan
         self._fan_min_cycle_cancel: Any | None = None  # cancel token for pending on/off timer
         # Thermostatic fan backstop timer (Issue #327): self-rescheduling timer started in
-        # activate, cancelled in deactivate + cleanup. Ensures fan_thermostat_check
+        # activate, cancelled in deactivate + cleanup. Ensures natural_vent.fan_thermostat_check
         # fires even when temperature sensors update slowly.
         self._fan_thermo_cancel: Any | None = None
         # Generation counter (Issue #561, defense-in-depth): _fan_thermo_cancel can only
@@ -1221,9 +1246,9 @@ class FanOwner(EnginePart):
                 )
             # Issue #731 Phase 5: origin_state captured before this block's writes, routed through
             # resolve_fan_fsm_state(). Kept distinct from USER_FAN_OFF: the settle branch deliberately does NOT
-            # start a fresh fan-off grace and may route through _exit_nat_vent() instead of
+            # start a fresh fan-off grace and may route through natural_vent.exit_nat_vent() instead of
             # _clear_fan_flags_and_start_grace(). The nat-vent-active branch's real flag change happens
-            # asynchronously inside the scheduled _exit_nat_vent() task; the else branch's
+            # asynchronously inside the scheduled natural_vent.exit_nat_vent() task; the else branch's
             # active/on_since clear IS synchronous and is reflected in the post-state re-derivation.
             from .fan_fsm import FanFsmEventKind
 
@@ -1352,14 +1377,14 @@ class FanOwner(EnginePart):
         session it never should have.
 
         Callers emit their own specific event (with a literal event-type string) before
-        calling this — mirroring the established `_exit_nat_vent()` pattern — so the static
+        calling this — mirroring the established `natural_vent.exit_nat_vent()` pattern — so the static
         event-coverage check (`tests/test_activity_renderers.py`) can still find the literal,
         and so each caller's payload shape stays under its own control.
 
         Args:
             reason: Human-readable reason logged alongside the correction.
             trigger_label: `trigger` field on the grace period, for log/event correlation.
-            preserve_nat_vent_session: When True, `_natural_vent_active` is left untouched so
+            preserve_nat_vent_session: When True, `natural_vent.active` is left untouched so
                 the session survives the correction (Issue #423 drift-correction case). When
                 False (the default, matching the original `on_fan_turned_off()` behavior), the
                 session ends — a genuine fan-off is a real end-of-session signal.
@@ -2062,7 +2087,7 @@ class FanOwner(EnginePart):
         Decision logic:
         - thermostat_fan_running False → ``no-fan``: ensure all fan flags are clean.
         - nat-vent eligible (any_sensor_open AND outdoor < indoor AND nat-vent gate passes)
-          → ``adopt-on``: set active=True, _natural_vent_active=True, start backstop.
+          → ``adopt-on``: set active=True, natural_vent.active=True, start backstop.
         - else fan is running but not warranted → ``turn-off``: deactivate per archetype.
 
         Args:
@@ -2354,7 +2379,7 @@ class FanOwner(EnginePart):
 
         if not fan_control_enabled(fan_mode):
             # No fan configured: thermostat blower is not ours. Clear fan-lifecycle flags only;
-            # nat-vent session flags (_natural_vent_active/_nat_vent_soft_start) are untouched.
+            # nat-vent session flags (natural_vent.active/natural_vent.soft_start) are untouched.
             self.active = False
             self.on_since = None
             _LOGGER.info(
@@ -2395,7 +2420,7 @@ class FanOwner(EnginePart):
             # stranded WHF HVAC suppression left over from a session that ended without
             # a matching deactivate() call (Issue #405). Without this, a nat-vent
             # cycling-off (restore_hvac=False, by design) followed by a coalesce boundary
-            # that observes the fan already off would clear _natural_vent_active here but
+            # that observes the fan already off would clear natural_vent.active here but
             # leave pre_fan_hvac_mode stranded non-None forever, permanently blocking
             # every future HVAC write via owns_hvac() with no recovery path.
             #
@@ -2403,13 +2428,13 @@ class FanOwner(EnginePart):
             # (fan_fsm.py's STARTUP_RECONCILE event kind), even though this call site is
             # STARTUP_RECONCILE's real production origin per fan_fsm.py's own docstring.
             # This write group spans TWO independent lifecycles: active/on_since
-            # are fan-lifecycle fields, but _natural_vent_active/_nat_vent_soft_start belong
+            # are fan-lifecycle fields, but natural_vent.active/natural_vent.soft_start belong
             # to nat-vent's own lifecycle (fan_fsm.py's module docstring explicitly notes
             # natural_vent_active is read here only as a cross-lifecycle boolean, not a
             # field this FSM derives). _apply_fan_fsm_state() only ever writes
             # active/override_active/min_runtime_active/pre_fan_hvac_mode
-            # (None-clear) — it does not and should not own _natural_vent_active/
-            # _nat_vent_soft_start. Routing this write group through the dispatcher would
+            # (None-clear) — it does not and should not own natural_vent.active/
+            # natural_vent.soft_start. Routing this write group through the dispatcher would
             # silently drop the nat-vent-side flag changes once _fan_fsm_authoritative
             # flips True (the FSM branch would apply only the fan-side quarter of this
             # reconcile decision), a correctness regression waiting for a future phase.
@@ -2495,14 +2520,15 @@ class FanOwner(EnginePart):
                 ),
                 release_suppression=True,
                 # Issue #1212: bookkeeping, not a stop decision -- a start deferred by the toggle floor (e.g. a
-                # grace-expiry reactivation while paused) is still retried by check_natural_vent_conditions(), so
-                # its record and #1205 pending fact must survive this call.
+                # grace-expiry reactivation while paused) is still retried by
+                # natural_vent.check_natural_vent_conditions(), so its record and #1205 pending fact must survive this
+                # call.
                 abandons_deferral=False,
             )
             return
 
         # Issue #952: thermostat_fan_running=True here can be a stale read racing CA's own
-        # deactivate() call from nat_vent_temperature_check() moments earlier in the
+        # deactivate() call from natural_vent.nat_vent_temperature_check() moments earlier in the
         # same tick — for dual-entity WHF setups the physical entity hasn't reported the
         # new off state back to HA yet by the time the resulting state-change listener
         # re-invokes this reconcile. Without this guard, the adopt-on branch below wrongly
@@ -2537,9 +2563,9 @@ class FanOwner(EnginePart):
         # handle_door_window_open()) has never modeled soft-start adoption, so an
         # FSM-produced ACTIVE_SOFT_START result is treated the same as "not eligible" here.
         # The FSM's current_state is deliberately forced to INACTIVE rather than read from
-        # self.nat_vent_lifecycle_state: this call site is a pure entry-gate question
+        # natural_vent.nat_vent_lifecycle_state: this call site is a pure entry-gate question
         # ("should today's already-physically-running fan be trusted as CA-owned nat-vent"),
-        # independent of whatever _natural_vent_active/_paused_by_door happen to read at
+        # independent of whatever natural_vent.active/_paused_by_door happen to read at
         # reconcile time (e.g. restored-but-stale post-restart state) — exactly the same
         # always-fresh-compute semantics the old reactivation gate (#1142) has. Forcing INACTIVE
         # routes transition() through _transition_from_inactive(), the FSM branch that calls
@@ -2554,7 +2580,7 @@ class FanOwner(EnginePart):
         # repeats" — false for 2 of its 4 real triggers (thermostat_state_change,
         # post_grace_expiry are event-driven, not cadence-bound, and can fire
         # sub-minute). Passing the real value is safe uniformly across all 4 triggers:
-        # _nat_vent_outdoor_exit_time is never persisted across restarts (state.py),
+        # natural_vent.outdoor_exit_time is never persisted across restarts (state.py),
         # so is_reactivation_locked_out() can only fire when a real exit was armed
         # earlier in this same running process — no restart-staleness hazard.
         _fsm_inputs = self.host.build_nat_vent_fsm_inputs(
@@ -2644,7 +2670,7 @@ class FanOwner(EnginePart):
             # jumping forward each time, understating the displayed session duration.
             # Issue #731 Phase 5: deliberately NOT routed through resolve_fan_fsm_state() —
             # same cross-lifecycle reasoning as the no-fan branch above (this write group
-            # also sets _natural_vent_active, which _apply_fan_fsm_state() does not own).
+            # also sets natural_vent.active, which _apply_fan_fsm_state() does not own).
             # Stays a direct write.
             _already_adopted = self.host.natural_vent_active
             if not self.active:
@@ -2736,8 +2762,9 @@ class FanOwner(EnginePart):
                 # would be left set: the fan "running" on paper (fan card "active", a false sealed-house alert, a
                 # needless turn-off on re-enable), plus a nat_vent_reconcile_exit row, the #790 lockout and the #446
                 # cooldown for a stop that was never sent. Nothing is sent, so nothing is recorded (#1304, same shape
-                # as #1311's observed-off branch). A session CA really started is still handed to _exit_nat_vent()
-                # below, which keeps it while its fan runs. On re-enable the WHF safety check decides afresh.
+                # as #1311's observed-off branch). A session CA really started is still handed to
+                # natural_vent.exit_nat_vent() below, which keeps it while its fan runs. On re-enable the WHF safety
+                # check decides afresh.
                 _LOGGER.info(
                     "[DRY RUN] Fan reconcile: would stop a fan Climate Advisor does not own -- nothing sent,"
                     " nothing recorded (trigger=%s) role=%s",
@@ -2768,24 +2795,24 @@ class FanOwner(EnginePart):
             _prev_correction_at = _last_correction
             self._last_unwarranted_fan_correction_at = _now
 
-            # Ensure flags are correct before deactivating — _exit_nat_vent()'s internal
+            # Ensure flags are correct before deactivating — natural_vent.exit_nat_vent()'s internal
             # deactivate() call is a no-op unless active reads True.
             #
             # Issue #731 Phase 5: deliberately NOT routed through resolve_fan_fsm_state().
             # Unlike the two branches above, this IS a single raw fan-lifecycle flag (no
             # cross-lifecycle field alongside it) — but it exists purely to make the
-            # immediately-following _exit_nat_vent()/deactivate() call see an owned
+            # immediately-following natural_vent.exit_nat_vent()/deactivate() call see an owned
             # fan; deactivate() itself already runs its own ACTIVATE/DEACTIVATE_REQUESTED
             # dispatch (Site A) and owns the real hardware-confirmed active write (Site
             # B). Wiring this transient pre-flag through the dispatcher too would just be a
             # second, throwaway derivation of the same axis moments before the real one.
             self.active = True  # let deactivate see an owned fan
-            # Issue #417: route through the canonical _exit_nat_vent() choke point (Issue
+            # Issue #417: route through the canonical natural_vent.exit_nat_vent() choke point (Issue
             # #411) instead of hand-rolling the pause/grace decision here — this makes a
             # genuine reconcile-driven turn-off behave identically to the other nat-vent
             # exit sites (sets _paused_by_door + _pre_pause_mode when the window is still
             # open, starts a grace period otherwise). Emit a specific event first since
-            # _exit_nat_vent() always passes emit_event=False to deactivate(),
+            # natural_vent.exit_nat_vent() always passes emit_event=False to deactivate(),
             # assuming the caller already recorded one — this call site didn't before.
             if self.host.emit_event:
                 self.host.emit_event(
@@ -2795,7 +2822,7 @@ class FanOwner(EnginePart):
                         "fan_device": _fan_device_label(self.host.config),
                     },
                 )
-            # Issue #790: arms the same reactivation lockout every other _exit_nat_vent()
+            # Issue #790: arms the same reactivation lockout every other natural_vent.exit_nat_vent()
             # call site arms — previously exempted on the same debunked "runs at most
             # once per restart/30-min backstop" cadence claim as the check-side bypass
             # fixed above, but 2 of this method's 4 triggers are event-driven and can
@@ -2824,8 +2851,8 @@ class FanOwner(EnginePart):
             #
             # Silently adopt the running fan as CA-tracked (so a later real off is
             # still detected as fan_deactivated) without narrating it as a nat-vent
-            # session ending: do NOT set _natural_vent_active, do NOT call
-            # _exit_nat_vent(), do NOT emit nat_vent_reconcile_exit, do NOT start a
+            # session ending: do NOT set natural_vent.active, do NOT call
+            # natural_vent.exit_nat_vent(), do NOT emit nat_vent_reconcile_exit, do NOT start a
             # grace period. Before this fix, every ordinary blower cycle on a plain
             # HVAC-fan configuration was misread as an aborted natural-ventilation
             # session, spamming the Activity Report with a phantom "natural
@@ -2995,20 +3022,20 @@ class FanOwner(EnginePart):
     def end_fan_override_for_rule2_stop(self, result: FanCommandResult) -> None:
         """End the occupant's older fan override once rule 2's stop for their newer HVAC change has gone out.
 
-        Issue #1204 (owner decision A3). The one place for all four ``_stand_down_whf_for_override_conflict()``
-        callers, and for the WHF safety enforcer's rule-2 stop (``whf_safety._after_whf_safety_stop()``). The fan is
-        off, so its override is over: left armed, the fan card read "off (manual override)" for 3 h or more (Manual
-        Change Pause 0) or about 25 min past the run's own deadline (pause 900 s). Reason
-        ``whf_safety_stop`` (a listed P4 fan ending), keep_grace semantics: the grace is never cancelled here, since
-        the occupant's HVAC change is what it protects next. Unlike ``end_fan_override_and_grace()`` this does not
-        wait for ``_manual_change_protected()``: the override-detected caller is a task scheduled from
-        ``start_override_confirmation()``, and the clear runs only after its ``await deactivate()``, by which
-        time the change is usually already pending (or confirmed, with no confirm window). The clear does not rely
-        on that ordering, and that guard would leave the override armed for the whole grace on any path where
-        neither is set. The kept grace is not orphaned: a pending change is exempt in
+        Issue #1204 (owner decision A3). The one place for all four
+        ``natural_vent.stand_down_whf_for_override_conflict()`` callers, and for the WHF safety enforcer's rule-2 stop
+        (``whf_safety._after_whf_safety_stop()``). The fan is off, so its override is over: left armed, the fan card
+        read "off (manual override)" for 3 h or more (Manual Change Pause 0) or about 25 min past the run's own deadline
+        (pause 900 s). Reason ``whf_safety_stop`` (a listed P4 fan ending), keep_grace semantics: the grace is never
+        cancelled here, since the occupant's HVAC change is what it protects next. Unlike
+        ``end_fan_override_and_grace()`` this does not wait for ``_manual_change_protected()``: the override-detected
+        caller is a task scheduled from ``start_override_confirmation()``, and the clear runs only after its ``await
+        deactivate()``, by which time the change is usually already pending (or confirmed, with no confirm window). The
+        clear does not rely on that ordering, and that guard would leave the override armed for the whole grace on any
+        path where neither is set. The kept grace is not orphaned: a pending change is exempt in
         ``decide_orphaned_grace()`` (Issue #1216); if that change self-resolves,
         ``_end_grace_left_protecting_nothing()`` ends the grace. A stop that did not go out (rate-limited, never
-        for a safety stop today) keeps the override, mirroring ``_end_nat_vent_session()`` (Issue #931).
+        for a safety stop today) keeps the override, mirroring ``natural_vent.end_nat_vent_session()`` (Issue #931).
 
         Two guards keep the clear to the case it is for. Observe-only (``dry_run``): ``deactivate()`` sends nothing
         (``DRY_RUN``, Issue #1304), so the occupant's fan is still running and its override stays (same as the WHF
@@ -3210,14 +3237,14 @@ class FanOwner(EnginePart):
 
         Sole builder for ``FanFsmInputs`` — every field is read directly off ``self.*``,
         never via a ``_dispatched_*`` mirror, same #717 revert rationale the other three
-        lifecycle builders (``_build_nat_vent_fsm_inputs()``, ``_build_door_window_fsm_inputs()``,
+        lifecycle builders (``natural_vent.build_nat_vent_fsm_inputs()``, ``_build_door_window_fsm_inputs()``,
         ``_build_override_grace_fsm_inputs()``) already follow.
 
         The fields that are NOT attributes on ``self`` (``indoor``/``outdoor``/``hysteresis``/
         ``in_sleep_window``/``fan_min_runtime_minutes``/``natural_vent_active``/
         ``fan_drift_tick_count``) are accepted as optional keyword overrides — same
         "``None`` means fall back to a live-resolved default" convention
-        ``_build_nat_vent_fsm_inputs()`` documents for its own per-call-site parameters
+        ``natural_vent.build_nat_vent_fsm_inputs()`` documents for its own per-call-site parameters
         (``hysteresis``, ``paused_by_door``, ``fan_hardware_active``).
 
         ``fan_drift_tick_count`` exists because ``_reconcile_physical_drift()``
@@ -3343,7 +3370,7 @@ class FanOwner(EnginePart):
 
         True when fan_mode is WHOLE_HOUSE/BOTH AND a suppression session is active
         (``pre_fan_hvac_mode is not None`` — the same flag ``activate``/
-        ``deactivate`` use to track an active suppression, not ``_natural_vent_active``,
+        ``deactivate`` use to track an active suppression, not ``natural_vent.active``,
         which also covers HVAC-fan-mode nat-vent where HVAC is NOT suppressed).
 
         Issue #392 Fix 1b: this is the seed of a future ``FanSession.may_run_hvac()`` object
@@ -3581,7 +3608,7 @@ class FanOwner(EnginePart):
         (``fan.on_grace_ended`` -> ``reconcile``) owns the "still running"
         case; releasing here too would race it.
 
-        Guard (Issue #530): also no-op if ``_natural_vent_active`` is still True. Physical
+        Guard (Issue #530): also no-op if ``natural_vent.active`` is still True. Physical
         fan state alone is not sufficient — ``clear_fan_override()`` calls this method
         whenever an override is cleared, including cases where the fan happens to be
         physically off at that instant but CA still considers a nat-vent session live (e.g.
@@ -3589,8 +3616,8 @@ class FanOwner(EnginePart):
         live: ``handle_morning_wakeup()`` decided ``DEFER_NAT_VENT`` — "leaving fan alone" —
         moments before this exact call released suppression anyway, letting the very next
         comfort-band write arm active HVAC with windows still open). As long as
-        ``_natural_vent_active`` is True, the nat-vent session itself owns when suppression
-        ends — via ``_exit_nat_vent()`` — not this override-clear side effect.
+        ``natural_vent.active`` is True, the nat-vent session itself owns when suppression
+        ends — via ``natural_vent.exit_nat_vent()`` — not this override-clear side effect.
         """
         if self.pre_fan_hvac_mode is None:
             return  # no suppression session to release
@@ -3949,10 +3976,11 @@ class FanOwner(EnginePart):
         """Why a Climate Advisor fan START would be refused right now, as ``(result, why)``, or None (Issue #1876 B-F2).
 
         The ONE list, in ``activate()``'s order, read by ``activate()`` itself, the idle night start
-        (``_start_nat_vent_fan``) and the pause's take-over check (``fan_start_runtime_refusal``), so they cannot
-        disagree. ``ALREADY_IN_STATE`` ("already running") is the #392 no-op, not a refusal: each caller decides what a
-        running fan means. ``reason`` (only ``activate()``): log each refusal as before and clear a moot deferral;
-        without it this is a pure read. ``restriction``: the blower restriction verdict the caller already read.
+        (``natural_vent.start_nat_vent_fan``) and the pause's take-over check (``fan_start_runtime_refusal``), so they
+        cannot disagree. ``ALREADY_IN_STATE`` ("already running") is the #392 no-op, not a refusal: each caller decides
+        what a running fan means. ``reason`` (only ``activate()``): log each refusal as before and clear a moot
+        deferral; without it this is a pure read. ``restriction``: the blower restriction verdict the caller already
+        read.
 
         Order: no fan, fireplace (#1545), the occupant's fan override, the fan-off hold (#1205), an occupant fan press
         settling (#1215), the occupant's protected thermostat change (#714/#1133), already running (#392), indoor
@@ -4312,7 +4340,7 @@ class FanOwner(EnginePart):
             self.host.arm_post_fan_setpoint_verify("_fan_on_verify_cancel")
 
             # Issue #327: thermostatic backstop timer — fires every 5 min while the fan
-            # is CA-owned; calls fan_thermostat_check so a slow-updating outdoor sensor
+            # is CA-owned; calls natural_vent.fan_thermostat_check so a slow-updating outdoor sensor
             # cannot leave the fan running indefinitely between state-listener events.
             self.start_fan_thermo_backstop()
         except Exception:
@@ -4329,7 +4357,7 @@ class FanOwner(EnginePart):
         """Start (or restart) the 5-minute thermostatic backstop timer (Issue #327).
 
         The timer is self-rescheduling: each fire re-schedules the next tick before
-        calling fan_thermostat_check, so it runs continuously while the fan is active.
+        calling natural_vent.fan_thermostat_check, so it runs continuously while the fan is active.
         Cancelled by deactivate and cleanup. Issue #1102: a shut-down engine refuses
         to arm, so a tick already in flight during cleanup() cannot re-arm the chain.
         """
@@ -4371,14 +4399,14 @@ class FanOwner(EnginePart):
         await self.host.whf_safety.enforce("backstop")
         # Issue #423: self-healing physical-state check — if active is stale (e.g.
         # from a reconcile that "adopted" a fan that was never actually turned on),
-        # correct it here so fan_thermostat_check()/nat_vent_temperature_check() below see
+        # correct it here so natural_vent.fan_thermostat_check()/natural_vent.nat_vent_temperature_check() below see
         # the corrected state instead of stale-True on this same tick.
         self._reconcile_physical_drift()
         await self.host.fan_thermostat_check(indoor=indoor, outdoor=outdoor, trigger="timer")
-        # Issue #402 follow-up: nat_vent_temperature_check() (the function that owns the
+        # Issue #402 follow-up: natural_vent.nat_vent_temperature_check() (the function that owns the
         # cycling on/off-threshold decision) is otherwise invoked ONLY when the coordinator
         # detects the thermostat's current_temperature attribute change — it has no timer
-        # of its own. fan_thermostat_check()'s backstop above only protects the coarser
+        # of its own. natural_vent.fan_thermostat_check()'s backstop above only protects the coarser
         # hard floor (comfort_heat), not the cycling off-threshold, so indoor could sit
         # below the cycling off-threshold for minutes with nothing re-checking until a
         # genuine new temperature-changed event arrived. Piggyback the existing 5-minute
@@ -4510,7 +4538,7 @@ class FanOwner(EnginePart):
 
         On confirmed drift, clears the stale flags via `_clear_fan_flags_and_start_grace()`
         with `preserve_nat_vent_session=True` — the nat-vent session survives so the
-        immediately-following `nat_vent_temperature_check()` call in `_thermo_backstop_task()`
+        immediately-following `natural_vent.nat_vent_temperature_check()` call in `_thermo_backstop_task()`
         can re-fire `activate()` on the same tick if conditions still warrant it.
 
         Architecture-reset Step 2 (session state machine slice): the decision itself now
@@ -4640,7 +4668,7 @@ class FanOwner(EnginePart):
                     " physical state=off — self-correcting stale flag (Issue #423)"
                 )
             # Issue #561: preserving the nat-vent session across this correction (so
-            # nat_vent_temperature_check() can immediately re-fire) is only correct if the
+            # natural_vent.nat_vent_temperature_check() can immediately re-fire) is only correct if the
             # session is still justified by an open sensor. Computed before the event so the
             # read-back row can say what actually happened (session kept vs. AC released).
             _was_nat_vent_active = self.host.natural_vent_active
@@ -4660,7 +4688,7 @@ class FanOwner(EnginePart):
                     _cancel_payload["session_kept"] = bool(_preserve_session)
                 self.host.emit_event("fan_cancel", _cancel_payload)
             # Issue #561: preserving the nat-vent session across this correction (so
-            # nat_vent_temperature_check() can immediately re-fire below) is only correct if
+            # natural_vent.nat_vent_temperature_check() can immediately re-fire below) is only correct if
             # the session is still legitimately justified by an open sensor. Without this
             # check, a session whose windows already closed while the physical-drift-confirm
             # was pending (2 backstop ticks = ~10 min) would be preserved indefinitely — with
@@ -4691,7 +4719,7 @@ class FanOwner(EnginePart):
                 # Issue #449: the control entity's own HA-reported state can silently stay
                 # stuck "on" (a one-way transmitter has no feedback of its own) even though
                 # ground truth has just confirmed the fan is physically off — reconcile it now
-                # so the very next reactivation attempt (nat_vent_temperature_check()'s
+                # so the very next reactivation attempt (natural_vent.nat_vent_temperature_check()'s
                 # immediate same-tick re-fire, when the session was preserved above)
                 # starts from a control entity that genuinely reads "off".
                 #
@@ -4764,10 +4792,10 @@ class FanOwner(EnginePart):
                 (clears ``pre_fan_hvac_mode``) independent of whether it also *writes* a
                 restored mode right now. Defaults to ``restore_hvac`` when not given, matching
                 historical behavior for existing callers. Genuine session-end callers
-                (``_exit_nat_vent()``'s sensor-open branch, the reconcile "no-fan" branch) pass
+                (``natural_vent.exit_nat_vent()``'s sensor-open branch, the reconcile "no-fan" branch) pass
                 ``True`` explicitly even when ``restore_hvac=False`` (don't write into an open
                 window, but don't strand the snapshot either) — see Issue #618. Mid-session
-                cycling-off (``nat_vent_temperature_check()``) leaves this at its
+                cycling-off (``natural_vent.nat_vent_temperature_check()``) leaves this at its
                 ``restore_hvac``-tracking default (``False``) since that stranding is
                 intentional — the session is still ongoing and expected to resume.
             emit_event: When True (default), emit a ``fan_deactivated`` event so the Activity
@@ -4815,7 +4843,7 @@ class FanOwner(EnginePart):
             release_suppression = False
         if restore_hvac and self.host.manual_change_protected():
             # Issue #1147 mirror (#1133 family): the ONE place a fan stop writes a pre-suppression HVAC
-            # mode back. Every nat-vent / WHF exit that bypasses _exit_nat_vent() reaches that write
+            # mode back. Every nat-vent / WHF exit that bypasses natural_vent.exit_nat_vent() reaches that write
             # here, so the occupant's change is protected once, not per call site. (An occupant FAN press
             # REPLACES any earlier thermostat change -- handle_fan_manual_override() -- so a snapshot taken
             # under a fan session is never a protected change's mode; the normal pre-fan restore below runs
@@ -4876,7 +4904,7 @@ class FanOwner(EnginePart):
         # multiple gate sites into a single real state transition.
         #
         # Issue #402 follow-up: the fan can already be physically off from a nat-vent
-        # cycling-off (nat_vent_temperature_check calls deactivate(restore_hvac=False),
+        # cycling-off (natural_vent.nat_vent_temperature_check calls deactivate(restore_hvac=False),
         # which intentionally leaves pre_fan_hvac_mode set so the session survives the
         # cycle). If a later caller asks to restore_hvac=True while the fan is already
         # inactive, a bare early-return here would skip the HVAC-suppression release too —
@@ -4991,12 +5019,12 @@ class FanOwner(EnginePart):
             # is also reachable mid-nat-vent-session (a duplicate/redundant deactivate()
             # call landing here while active is already False from a cycling-off toggle
             # but the session is still open) — Issue #733's original "never outlive
-            # active reading False" premise doesn't hold there: nat_vent_temperature_check()
+            # active reading False" premise doesn't hold there: natural_vent.nat_vent_temperature_check()
             # still needs the backstop alive to notice the fan should cycle back on. Gate on
             # release_suppression (True only when this deactivation genuinely ends WHF's
             # ownership/session — see this method's own docstring) instead of unconditionally
-            # cancelling. Do NOT change this to read self._natural_vent_active directly —
-            # _exit_nat_vent() calls deactivate() BEFORE _end_nat_vent_session() clears
+            # cancelling. Do NOT change this to read natural_vent.active directly —
+            # natural_vent.exit_nat_vent() calls deactivate() BEFORE natural_vent.end_nat_vent_session() clears
             # that flag, so it is still True at the exact moment a genuine session-end
             # deactivation reaches this line.
             if release_suppression:
@@ -5201,12 +5229,12 @@ class FanOwner(EnginePart):
                 self.host.whf_safety.arm_restore_pending(fan_already_off=False, verify_timer=True)
             # Issue #327 / Issue #996: only cancel the thermostatic backstop when this
             # deactivation actually ends WHF's ownership/session (release_suppression=True).
-            # Mid-session nat-vent cycling-off (nat_vent_temperature_check(), restore_hvac=False,
+            # Mid-session nat-vent cycling-off (natural_vent.nat_vent_temperature_check(), restore_hvac=False,
             # release_suppression left at its restore_hvac-tracking default of False) must leave
             # the backstop armed — it is the only thing (besides a fragile thermostat
             # current_temperature state-change listener) that ever re-invokes
-            # nat_vent_temperature_check() to notice the fan should cycle back on. Do NOT
-            # change this to read self._natural_vent_active directly — see the matching
+            # natural_vent.nat_vent_temperature_check() to notice the fan should cycle back on. Do NOT
+            # change this to read natural_vent.active directly — see the matching
             # comment on the already-inactive branch above for why that's wrong.
             if release_suppression:
                 self.cancel_fan_thermo_backstop()

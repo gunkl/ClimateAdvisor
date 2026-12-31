@@ -17,7 +17,7 @@ shutdowns) mutate the flags directly and are NOT part of this priority chain
 — they're not reached from ``check_natural_vent_conditions()`` at all, so
 folding them in here would silently change what this function models. Scope
 is exactly the 4 checks inside ``check_natural_vent_conditions()`` guarded by
-``if self._natural_vent_active:`` in the code this replaces.
+``if natural_vent.active:`` in the code this replaces.
 
 Reuses ``fan_thermostat_decision.resolve_hard_exit_floor()`` (already pure,
 already the single source of truth for the comfort-floor threshold per Issue
@@ -39,7 +39,7 @@ OCCUPANCY_AWAY = "away"
 
 
 class NatVentExitReason(Enum):
-    """The exit reasons check_natural_vent_conditions() checks, in priority
+    """The exit reasons natural_vent.check_natural_vent_conditions() checks, in priority
     order — first match wins. NONE means the session should continue."""
 
     NONE = "none"
@@ -66,8 +66,8 @@ class NatVentExitInputs:
     """Every input the exit chain may read — explicit, nothing hidden.
 
     Field-by-field correspondence to the real code (all reads inside
-    check_natural_vent_conditions(), only reached while
-    self._natural_vent_active is True):
+    natural_vent.check_natural_vent_conditions(), only reached while
+    natural_vent.active is True):
       indoor, outdoor        -> self._get_indoor_temp_f() / self._last_outdoor_temp
       comfort_heat_raw       -> config comfort_heat
       sleep_heat             -> config CONF_SLEEP_HEAT, falls back to comfort_heat_raw
@@ -94,13 +94,13 @@ class NatVentExitInputs:
 
 
 def decide_nat_vent_exit(inputs: NatVentExitInputs) -> NatVentExitDecision:
-    """Pure reimplementation of check_natural_vent_conditions()'s active-session
+    """Pure reimplementation of natural_vent.check_natural_vent_conditions()'s active-session
     exit chain (automation.py ~L3134-3331). Same 4 checks, same priority order,
     same boundary semantics as production — exists to be differentially
     validated against the real method, not to introduce new behavior.
 
     Callers must only invoke this while the session is active — mirrors every
-    real call site's own ``if self._natural_vent_active:`` guard, which this
+    real call site's own ``if natural_vent.active:`` guard, which this
     function does not re-check (the flag itself isn't one of its inputs).
     """
     # 0. Manual override conflict (Issue #714) — checked before every other

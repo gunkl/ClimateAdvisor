@@ -133,7 +133,7 @@ class OdeCeilingGuardInputs:
       comfort_cool                   -> config comfort_cool
       outdoor                          -> self._last_outdoor_temp
       indoor                             -> self._get_indoor_temp_f()
-      natural_vent_active                 -> self._natural_vent_active
+      natural_vent_active                 -> natural_vent.active
       ceiling_threshold                    -> self._ceiling_threshold(comfort_cool) — caller-
                                               resolved; see module docstring's five-whys for why
                                               this module does not re-derive it itself.

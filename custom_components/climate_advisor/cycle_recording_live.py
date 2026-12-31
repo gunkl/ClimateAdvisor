@@ -138,7 +138,7 @@ class CycleRecordingLive(ZonePart):
         return (
             bool(self.host.any_sensor_open()),
             bool(ae.fan_owner.active or ae.fan_owner.override_active),
-            bool(ae._natural_vent_active),
+            bool(ae.natural_vent.active),
         )
 
     def _collect(self, closed: list[dict] | None) -> None:

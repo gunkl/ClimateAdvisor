@@ -765,7 +765,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             _nat_vent_target_display = display_temp(_nat_vent_band["nat_vent_target"], unit)
             _nat_vent_on_threshold_display = display_temp(_nat_vent_band["nat_vent_on_threshold"], unit)
             _nat_vent_off_threshold_display = display_temp(_nat_vent_band["nat_vent_off_threshold"], unit)
-            _nat_vent_active = bool(ae._natural_vent_active)
+            _nat_vent_active = bool(ae.natural_vent.active)
             # Issue #1142 D7: AC assist no longer exists (blower ventilation holds the thermostat Off); key kept, False.
             _nat_vent_ac_assist = False
 

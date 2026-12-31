@@ -138,7 +138,7 @@ class ComfortScoreLive(ZonePart):
     def nat_vent_tolerates(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """True if this comfort-band deviation is expected nat-vent cycling tolerance, not a violation.
 
-        WHF nat-vent cycling (see automation.py's nat_vent_temperature_check()) is designed to
+        WHF nat-vent cycling (see automation.py's natural_vent.nat_vent_temperature_check()) is designed to
         let indoor oscillate slightly past the comfort_heat/comfort_cool band edges — the fan
         cycles on/off around a midpoint using the same CONF_NAT_VENT_HYSTERESIS_F hysteresis band.
         A momentary deviation within that hysteresis tolerance, while a nat-vent session is
@@ -147,7 +147,7 @@ class ComfortScoreLive(ZonePart):
         false-positive detection (incident emission, violation-minute accumulation); it does not
         change the underlying >0.5°F trigger threshold or any other decision logic.
         """
-        if not (self.host.engine and self.host.engine._natural_vent_active):
+        if not (self.host.engine and self.host.engine.natural_vent.active):
             return False
         hysteresis = float(self.host.config.get(CONF_NAT_VENT_HYSTERESIS_F, NAT_VENT_HYSTERESIS_F))
         return (comfort_heat - hysteresis) <= indoor <= (comfort_cool + hysteresis)

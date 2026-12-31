@@ -70,7 +70,7 @@ def compute_pre_cool_target(config: dict, setback_modifier: float) -> float:
     ``raw_target = sleep_cool + setback_modifier`` (modifier is negative on a warming trend, so
     this lowers the ceiling below the normal sleep target). The result is floored at
     ``sleep_heat + hysteresis`` — the same "+1 above the floor" convention
-    ``nat_vent_temperature_check()`` already uses for sleep-window fan cycling — so pre-cool can
+    ``natural_vent.nat_vent_temperature_check()`` already uses for sleep-window fan cycling — so pre-cool can
     travel the full ``[sleep_heat, sleep_cool]`` range instead of being clamped near daytime
     ``comfort_heat`` (the original formula's floor, which left little to no headroom once
     ``sleep_cool`` was reformatted to a flat, cooler-than-daytime default).

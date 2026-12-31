@@ -732,7 +732,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # was never reflected here even though the thermostat was really being held at the
             # setback band — exactly the kind of divergence this field exists to catch.
             #
-            # Issue #1345: the assembly lives in automation.active_thresholds_for(), which the Heat /
+            # Issue #1345: the assembly lives in current_hold.active_thresholds_for(), which the Heat /
             # Cool Threshold sensors also read, so these fields and the sensors cannot drift
             # (#402/#1080 sibling-formulation class). Before the first classification it returns
             # the shared fallback_edges_without_classification() placeholder.

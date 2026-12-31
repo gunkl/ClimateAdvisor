@@ -143,7 +143,7 @@ def _break_setpoint_verify():
 def _break_pre_cool_target():
     from unittest.mock import patch  # noqa: PLC0415
 
-    # Capture the real implementation directly from its SOURCE module (automation.py),
+    # Capture the real implementation directly from its SOURCE module (pre_cool.py),
     # not via a lazy re-import inside _broken() — the latter would resolve to whichever
     # of the two patches below is applied at call time and recurse infinitely.
     from custom_components.climate_advisor.pre_cool import compute_pre_cool_target as original  # noqa: PLC0415

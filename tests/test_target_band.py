@@ -303,9 +303,9 @@ class TestSetbackModifier:
         coord.config = dict(_BASE_CONFIG)
         coord._current_classification = cls
         coord._occupancy_mode = occupancy
-        coord._occupancy_restore_held_cache = False
+        coord.occupancy.restore_held = False
         coord.weather.hourly = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
-        coord._compute_pre_cool_trigger_time = lambda: None
+        coord.pre_cool.trigger_time = lambda: None
         coord.tou.bank_window = lambda: None
         with patch("custom_components.climate_advisor.target_band.dt_util.as_local", side_effect=lambda x: x):
             band = coord.target_band.build(_NOW, None)
@@ -456,7 +456,7 @@ class TestTouPreconditionWindow:
 # ---------------------------------------------------------------------------
 # Pure pre-cool-trigger-time extraction (Issue #514, Phase 2 step 1)
 #
-# _compute_pre_cool_trigger_time() was previously only reachable as a bound
+# pre_cool.trigger_time() was previously only reachable as a bound
 # coordinator method (reading self._current_classification/self.config and
 # calling dt_util.now() internally) — this is the root enabler that let
 # _build_predicted_indoor_future() (a module-level function with no `self`)
@@ -471,19 +471,15 @@ class TestPreCoolTriggerTimePureExtraction:
 
     def _make_coordinator(self, classification, config: dict):
         """Bare ClimateAdvisorCoordinator bound to the real
-        _compute_pre_cool_trigger_time method — object.__new__() + types.MethodType()
+        pre_cool.trigger_time method — object.__new__() + types.MethodType()
         (the established partial-instantiation pattern for coordinator unit tests,
         see test_contact_status.py / test_daily_record_accuracy.py)."""
-        import types
 
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = config
         coord._current_classification = classification
-        coord._compute_pre_cool_trigger_time = types.MethodType(
-            ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
-        )
         return coord
 
     def _classification(self, **overrides):
@@ -511,10 +507,9 @@ class TestPreCoolTriggerTimePureExtraction:
 
     def test_wrapper_matches_pure_function_nat_vent_close_branch(self):
         """Primary branch: nat-vent window_close_time + delay."""
-        from custom_components.climate_advisor.coordinator import (
-            _compute_pre_cool_trigger_time_pure,
-            dt_util,
-        )
+        from homeassistant.util import dt as dt_util
+
+        from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure
 
         classification = self._classification()
         config = dict(_BASE_CONFIG)
@@ -529,7 +524,7 @@ class TestPreCoolTriggerTimePureExtraction:
             ),
         ):
             coord = self._make_coordinator(classification, config)
-            method_result = coord._compute_pre_cool_trigger_time()
+            method_result = coord.pre_cool.trigger_time()
             pure_result = _compute_pre_cool_trigger_time_pure(classification, config, fixed_now)
 
         assert method_result is not None, "fixture must actually reach the nat-vent-close branch"
@@ -537,10 +532,9 @@ class TestPreCoolTriggerTimePureExtraction:
 
     def test_wrapper_matches_pure_function_wake_time_fallback_branch(self):
         """Fallback branch: no window_close_time -> wake_time - offset."""
-        from custom_components.climate_advisor.coordinator import (
-            _compute_pre_cool_trigger_time_pure,
-            dt_util,
-        )
+        from homeassistant.util import dt as dt_util
+
+        from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure
 
         classification = self._classification(window_close_time=None, windows_recommended=False)
         config = dict(_BASE_CONFIG)
@@ -555,7 +549,7 @@ class TestPreCoolTriggerTimePureExtraction:
             ),
         ):
             coord = self._make_coordinator(classification, config)
-            method_result = coord._compute_pre_cool_trigger_time()
+            method_result = coord.pre_cool.trigger_time()
             pure_result = _compute_pre_cool_trigger_time_pure(classification, config, fixed_now)
 
         assert method_result is not None, "fixture must actually reach the wake-time fallback branch"
@@ -563,10 +557,9 @@ class TestPreCoolTriggerTimePureExtraction:
 
     def test_wrapper_matches_pure_function_ineligible_returns_none(self):
         """Not pre-cool-eligible (mild day, hvac off) -> both paths return None identically."""
-        from custom_components.climate_advisor.coordinator import (
-            _compute_pre_cool_trigger_time_pure,
-            dt_util,
-        )
+        from homeassistant.util import dt as dt_util
+
+        from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure
 
         classification = self._classification(
             day_type="mild",
@@ -581,7 +574,7 @@ class TestPreCoolTriggerTimePureExtraction:
 
         with patch.object(dt_util, "now", return_value=fixed_now):
             coord = self._make_coordinator(classification, config)
-            method_result = coord._compute_pre_cool_trigger_time()
+            method_result = coord.pre_cool.trigger_time()
 
         pure_result = _compute_pre_cool_trigger_time_pure(classification, config, fixed_now)
 

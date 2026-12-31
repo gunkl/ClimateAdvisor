@@ -317,7 +317,7 @@ class TestBriefingStalenessOnCutoffDrift:
 
         coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
-        coord._last_predicted_indoor = []
+        coord.predictions.last_predicted_indoor = []
         coord._current_classification = None
         # Issue #847/#430: BriefingLive.build_text() now reads self.data for the live
         # outdoor-temp sanity check threaded into _warm_day_plan()/_mild_day_plan().
@@ -339,11 +339,11 @@ class TestBriefingStalenessOnCutoffDrift:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(

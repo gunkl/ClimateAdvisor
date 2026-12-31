@@ -547,7 +547,7 @@ def _gate_stub(indoor_dp: float | None, outdoor_dp: float | None, **config: Any)
     coord._current_classification = c
     coord._last_outdoor_temp = 70.0
     coord.readings.indoor_temp = MagicMock(return_value=76.0)
-    coord._schedule_planned_window_exit_check = MagicMock()
+    coord.openings.check_planned_window_end = MagicMock()
     coord.config = {"comfort_cool": 75.0, "comfort_heat": 68.0, **config}
     coord.engine_facts = lambda now: EngineFacts(
         as_of=now, indoor_dew_point_f=indoor_dp, outdoor_dew_point_f=outdoor_dp
@@ -585,7 +585,7 @@ class TestWindowsGate:
         coord = _gate_stub(indoor_dp, outdoor_dp)
         coord.window_advice.apply_outdoor_gate()
         assert coord._current_classification.windows_recommended is (not withdrawn)
-        assert coord._schedule_planned_window_exit_check.called is withdrawn
+        assert coord.openings.check_planned_window_end.called is withdrawn
 
     def test_guard_off(self):
         coord = _gate_stub(55.0, 66.9, **{CONF_HUMID_AIR_GUARD_ENABLED: False})
@@ -789,7 +789,7 @@ class TestEdges:
         coord = _gate_stub(55.0, 66.9)
         coord.data = {}
         coord.async_update_listeners = MagicMock()
-        coord._any_sensor_open_and_settled = lambda: True
+        coord.openings.any_open_and_settled = lambda: True
         coord._startup_coalesce_active = False
         coord._occupancy_mode = "home"
         coord.window_advice._humid_notice_episode = False
@@ -813,7 +813,7 @@ class TestEdges:
         coord = _gate_stub(55.0, 66.9)
         coord.data = {}
         coord.async_update_listeners = MagicMock()
-        coord._any_sensor_open_and_settled = lambda: True
+        coord.openings.any_open_and_settled = lambda: True
         coord._startup_coalesce_active = False
         coord._occupancy_mode = "home"
         coord.window_advice._humid_notice_episode = False

@@ -108,7 +108,7 @@ class _Co:
         self.hass.states.set(TSTAT, "heat", fan_mode="auto", fan_modes=["auto", "on"], hvac_action="idle")
         self.automation_engine = _Engine(self.hass)
         self._occupancy_mode = "away"
-        self._occupancy_away_since: Any = T0 - timedelta(hours=1)
+        self.occupancy = SimpleNamespace(away_since=T0 - timedelta(hours=1))
         self._startup_coalesce_active = False
         self._unsub_listeners: list[Any] = []
         self.windows = False
@@ -119,7 +119,11 @@ class _Co:
         self.events: list[tuple[str, dict[str, Any]]] = []
         self.spawned: list[Any] = []
 
-    def _any_sensor_open(self) -> bool:
+    @property
+    def openings(self) -> SimpleNamespace:
+        return SimpleNamespace(any_open=self._any_open)
+
+    def _any_open(self) -> bool:
         if self.windows == "boom":
             raise RuntimeError("no sensors")
         return bool(self.windows)
@@ -344,7 +348,7 @@ def test_state_round_trip(co):
 def test_away_test_runs_fifteen_minutes_and_is_measured(co, clock, caplog):
     caplog.set_level("INFO", logger=bbl.__name__)
     live = bbl.BlowerBalanceLive(co)
-    co._occupancy_away_since = T0  # the home just emptied
+    co.occupancy.away_since = T0  # the home just emptied
     _step(live, co)
     assert live.trial is None  # just left
     clock.advance(5)

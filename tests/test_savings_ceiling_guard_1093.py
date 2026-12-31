@@ -236,7 +236,7 @@ def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
     coordinator_cls = coordinator_mod.ClimateAdvisorCoordinator
     coord = object.__new__(coordinator_cls)
     coord.config = {"sensor_polarity_inverted": inverted}
-    coord._resolved_sensors = list(states)
+    coord.openings.sensors = list(states)
     coord.whf_safety._started_at = now - timedelta(seconds=10)
 
     def _get(entity_id):
@@ -258,7 +258,7 @@ def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
     engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
         fan_on=None, fan_on_for_s=None, sensors=_readings()
     )
-    engine._sensor_check_callback = coord._any_sensor_open
+    engine._sensor_check_callback = coord.openings.any_open
     return engine
 
 
@@ -423,7 +423,7 @@ class TestCoordinatorPlanCacheReadsTheArmedCeiling:
             "primary_engine": "v3",
         }
         coord._current_classification = _fc_classification(hvac_mode="off")
-        coord._last_predicted_indoor = [
+        coord.predictions.last_predicted_indoor = [
             {"ts": (base + timedelta(hours=i)).isoformat(), "temp": t} for i, t in enumerate(temps)
         ]
         now_p, as_local_p = _patched_dt_util(_get_coordinator_module())

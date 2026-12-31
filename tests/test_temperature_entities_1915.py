@@ -117,7 +117,7 @@ def _coordinator(**config):
     coord._spawn = MagicMock(side_effect=lambda coro: coro.close())
     coord.async_update_listeners = MagicMock()
     coord.async_request_refresh = AsyncMock()
-    coord._pre_cool_trigger_scheduled = False
+    coord.pre_cool.scheduled = False
     return coord
 
 
@@ -143,12 +143,12 @@ def test_a_vacation_temperature_cleared_in_configure_is_blank_again():
 
 def test_a_sleep_change_re_plans_a_pending_pre_cool():
     coord = _coordinator()
-    coord._replan_pre_cool_for_new_times = MagicMock(return_value=["the overnight pre-cool was re-planned"])
+    coord.pre_cool.replan = MagicMock(return_value=["the overnight pre-cool was re-planned"])
     coord.apply_temperature_settings({**coord.config, "sleep_cool": 71.0})
-    coord._replan_pre_cool_for_new_times.assert_called_once()
-    coord._replan_pre_cool_for_new_times.reset_mock()
+    coord.pre_cool.replan.assert_called_once()
+    coord.pre_cool.replan.reset_mock()
     coord.apply_temperature_settings({**coord.config, "setback_heat": 58.0})
-    coord._replan_pre_cool_for_new_times.assert_not_called()
+    coord.pre_cool.replan.assert_not_called()
 
 
 def test_saving_writes_the_entry_key_configure_uses_and_does_not_reload():
@@ -317,7 +317,7 @@ def test_a_failing_findings_read_never_fails_the_saved_change(monkeypatch):
 
 def test_a_failing_pre_cool_replan_never_blocks_the_change():
     coord = _coordinator()
-    coord._replan_pre_cool_for_new_times = MagicMock(side_effect=RuntimeError("boom"))
+    coord.pre_cool.replan = MagicMock(side_effect=RuntimeError("boom"))
     assert coord.apply_temperature_settings({**coord.config, "sleep_heat": 63.0}) is True
     assert coord.config["sleep_heat"] == 63.0
 

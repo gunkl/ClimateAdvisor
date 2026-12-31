@@ -340,8 +340,10 @@ REGISTRY: dict[str, dict[str, Any]] = {
     ),
     "v4_live.py:self.store.load": io("v4 model store JSON read (one model dict)"),
     "v4_live.py:self._files.save": io("v4 model store atomic JSON write (one model dict, 0.5 ms)"),
-    "coordinator.py:self._v3_archive.load": io("v3 archive JSON read", cpu_ms=75, at="1 sensor x 4 leads x 400 days"),
-    "coordinator.py:self._v3_archive.save": io(
+    "predictions_live.py:self.v3_archive.load": io(
+        "v3 archive JSON read", cpu_ms=75, at="1 sensor x 4 leads x 400 days"
+    ),
+    "predictions_live.py:archive.save": io(
         "v3 archive atomic JSON write", cpu_ms=105, at="1 sensor x 4 leads x 400 days"
     ),
     "v4_live.py:archive.save": io(
@@ -384,8 +386,8 @@ REGISTRY: dict[str, dict[str, Any]] = {
         cpu_ms=175,
         at="3 sensors x 7 leads x 400 days (the archive's own retention; 2 sensors 100-120 ms, 5 sensors 250-315 ms)",
     ),
-    # ---- coordinator.py: short CPU ---------------------------------------------------------------------------------
-    "coordinator.py:_build_predicted_indoor_future": short_cpu(
+    # ---- predictions_live.py: short CPU ----------------------------------------------------------------------------
+    "predictions_live.py:_build_predicted_indoor_future": short_cpu(
         3.9,
         "168 h hourly forecast, physics ODE with a band schedule",
         "v3 ODE curve, linear in forecast hours (3 call sites)",
@@ -781,7 +783,7 @@ def test_near_budget_entries_are_listed_and_marked_both_ways() -> None:
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), overmarked))
     io_unmarked = {**REGISTRY, "cycle_recording_live.py:store.save": io("r", cpu_ms=464, at="x")}
     assert any("near_budget must be True" in p for p in budget_problems(scan_package(), io_unmarked))
-    io_overmarked = {**REGISTRY, "coordinator.py:self._v3_archive.save": io("r", cpu_ms=70, at="x", near_budget=True)}
+    io_overmarked = {**REGISTRY, "predictions_live.py:archive.save": io("r", cpu_ms=70, at="x", near_budget=True)}
     assert any("near_budget must be False" in p for p in budget_problems(scan_package(), io_overmarked))
     uncosted = {**REGISTRY, "v4_live.py:self.store.load": io("r", near_budget=True)}
     assert any("costed short_cpu or io" in p for p in budget_problems(scan_package(), uncosted))

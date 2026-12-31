@@ -24,6 +24,7 @@ Three rules live here, so every module follows them the same way:
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Mapping, MutableMapping
 from datetime import datetime, time, timedelta
 from typing import Any
@@ -31,6 +32,8 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from .awake_schedule import SleepPlan, build_plan, week_in_use
+
+_LOGGER = logging.getLogger(__name__)
 
 CONF_WAKE_TIME = "wake_time"
 CONF_SLEEP_TIME = "sleep_time"
@@ -107,6 +110,21 @@ def parse_schedule_time(raw: Any) -> time | None:
         return time(int(parts[0]), int(parts[1]))
     except ValueError, IndexError:
         return None
+
+
+def _parse_time(time_str: str) -> time:
+    """Parse a time string like '06:30' into a time object."""
+    try:
+        parts = time_str.split(":")
+        if len(parts) < 2:
+            raise ValueError(f"Expected HH:MM format, got {time_str!r}")
+        return time(int(parts[0]), int(parts[1]))
+    except ValueError, IndexError, AttributeError:
+        _LOGGER.warning(
+            "Could not parse time %r — defaulting to 06:00",
+            time_str,
+        )
+        return time(6, 0)
 
 
 def normalize_schedule_time(value: time | str | None) -> str | None:

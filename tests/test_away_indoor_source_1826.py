@@ -406,9 +406,9 @@ class TestReviewFollowUps:
     def test_a_failing_health_refresh_cannot_skip_the_occupancy_change(self) -> None:
         n = Night("hvac_fan", "heat", bedroom_f=57.4, config=_SETBACK)
         n.co.sensor_health.refresh = MagicMock(side_effect=RuntimeError("boom"))
-        n.co._compute_occupancy_mode = MagicMock(return_value="vacation")
+        n.co.occupancy.mode_from_toggles = MagicMock(return_value="vacation")
         with n.sch.installed():
-            asyncio.run(n.co._apply_confirmed_occupancy_change("input_boolean.vacation"))
+            asyncio.run(n.co.occupancy.apply_confirmed_change("input_boolean.vacation"))
         assert n.co._occupancy_mode == "vacation"
 
     def test_the_cross_validation_text_follows_the_gate_and_the_active_band(self) -> None:

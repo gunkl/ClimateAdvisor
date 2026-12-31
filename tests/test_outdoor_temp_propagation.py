@@ -236,16 +236,16 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
 
 class TestChartMachineryNonRegressionGuardrail:
-    """Issue #511 must not touch _pred_archive, chart_log, _build_predicted_indoor_future,
+    """Issue #511 must not touch pred_archive, chart_log, _build_predicted_indoor_future,
     or compute_target_band_schedule — the outdoor-temp refresh path is a fully separate
     code path from chart-prediction machinery (verified during design; this test guards
     against future accidental coupling)."""
 
     def test_apply_outdoor_temp_does_not_touch_pred_archive(self):
         coord = _make_coordinator()
-        coord._pred_archive = {"sentinel": 123.0}
+        coord.predictions.pred_archive = {"sentinel": 123.0}
         coord._apply_outdoor_temp(70.0, record_history=False)
-        assert coord._pred_archive == {"sentinel": 123.0}
+        assert coord.predictions.pred_archive == {"sentinel": 123.0}
 
     def test_refresh_outdoor_temp_does_not_call_build_predicted_indoor_future(self):
         coord = _make_coordinator(outdoor_temp_source=TEMP_SOURCE_WEATHER_SERVICE)
@@ -253,10 +253,11 @@ class TestChartMachineryNonRegressionGuardrail:
         weather_state.attributes = {"temperature": 65.0}
         coord.hass.states.get = MagicMock(return_value=weather_state)
         coord.weather.hourly = []
-        mod = importlib.import_module("custom_components.climate_advisor.coordinator")
+        target_band_live = importlib.import_module("custom_components.climate_advisor.target_band_live")
+        predictions_live = importlib.import_module("custom_components.climate_advisor.predictions_live")
         with (
-            patch.object(mod, "_build_predicted_indoor_future") as mock_ode,
-            patch.object(mod, "compute_target_band_schedule") as mock_band,
+            patch.object(predictions_live, "_build_predicted_indoor_future") as mock_ode,
+            patch.object(target_band_live, "compute_target_band_schedule") as mock_band,
         ):
             coord.readings.refresh_outdoor_temp()
             mock_ode.assert_not_called()
@@ -279,11 +280,11 @@ class TestAsyncEndOfDayRefetchesHourlyForecast:
         coord._indoor_temp_history = [("2026-05-11T12:00:00", 71.0)]
         coord.weather.hourly = [_fc_entry("2026-05-11T13:00:00+00:00", 70.0)]
         coord.automation_engine = MagicMock()
-        coord._pre_cool_trigger_cancel = None
-        coord._pre_cool_trigger_scheduled = True
-        coord._pre_cool_status = "scheduled"
-        coord._pre_cool_trigger_dt = None
-        coord._pre_cool_target = None
+        coord.pre_cool._cancel = None
+        coord.pre_cool.scheduled = True
+        coord.pre_cool.status = "scheduled"
+        coord.pre_cool.starts_at = None
+        coord.pre_cool.target = None
         coord.day_record._session_mode = None  # set in __init__ in production (Issue #1241 reads it at rollover)
 
         new_forecast = [_fc_entry("2026-05-12T00:00:00+00:00", 60.0)]

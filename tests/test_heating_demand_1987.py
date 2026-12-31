@@ -187,7 +187,7 @@ def _coordinator(modes_unknown=False, **kw):
         v4=SimpleNamespace(store=SimpleNamespace(v4_model=model), thermostat_modes_unknown=lambda: modes_unknown),
         _last_outdoor_temp=30.0,
         readings=SimpleNamespace(indoor_temp=lambda: 70.0),
-        _any_sensor_settled_open=lambda: False,
+        openings=SimpleNamespace(any_settled_open=lambda: False),
         fireplace=SimpleNamespace(burning=False),
         equipment=SimpleNamespace(service=lambda: zc.FULL_SERVICE),
     )
@@ -229,7 +229,9 @@ def test_an_unlearned_fit_is_empty_with_the_reason():
 
 
 def test_a_window_or_a_fire_keeps_the_last_number():
-    c = _coordinator(_any_sensor_settled_open=lambda: True, readings=SimpleNamespace(indoor_temp=lambda: 62.0))
+    c = _coordinator(
+        openings=SimpleNamespace(any_settled_open=lambda: True), readings=SimpleNamespace(indoor_temp=lambda: 62.0)
+    )
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_WINDOW, 2.1)
     c = _coordinator(fireplace=SimpleNamespace(burning=True))
     assert _now(c, last=47) == hd.HeatingDemand(47, hd.REASON_HELD_FIRE, 2.1)

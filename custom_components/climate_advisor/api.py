@@ -1279,7 +1279,7 @@ class ClimateAdvisorConfigView(HomeAssistantView):
         with log_capture.zone_scope(coordinator.zone_label):
             config = coordinator.config
             settings = []
-            effective_engines = coordinator.effective_engines()
+            effective_engines = coordinator.predictions.effective_engines()
 
             held_times = getattr(coordinator, "_pending_schedule_times", None)  # Issue #890: show the saved setting
             awake = getattr(coordinator, "awake", None)

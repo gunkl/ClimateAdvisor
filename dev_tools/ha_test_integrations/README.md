@@ -26,8 +26,8 @@ Advisor's multi-zone support, built for GitHub issue #809.
 A `climate` entity (`SimulatedThermostat`) whose indoor temperature evolves
 using the **real** Climate Advisor thermal ODE — it imports and calls
 `_simulate_indoor_physics` directly from
-`custom_components/climate_advisor/coordinator.py` (a pure, module-level
-function, `coordinator.py:9313-9363`) rather than reimplementing the physics.
+`custom_components/climate_advisor/indoor_prediction.py` (a pure, module-level
+function) rather than reimplementing the physics.
 This means the simulator can never drift out of sync with production's
 actual thermal model, but it also means **this integration only works when
 `climate_advisor` is installed on the same HA instance** — if the import
@@ -241,7 +241,7 @@ addition to `climate`:
   Point `climate_advisor`'s own occupancy config
   (`CONF_HOME_TOGGLE`/`CONF_VACATION_TOGGLE`/`CONF_GUEST_TOGGLE`) at whichever
   of these your test scenario needs — this requires **zero** `climate_advisor`
-  changes, confirmed directly from `_is_toggle_on()` (`coordinator.py:1802-1814`),
+  changes, confirmed directly from `occupancy._toggle_on()` (`occupancy_live.py`),
   which only ever checks `state.state == "on"` against whatever entity_id it's
   configured with. There is **no separate "Away" switch** — production has no
   `CONF_AWAY_TOGGLE` field; it derives Away from the Home switch being off

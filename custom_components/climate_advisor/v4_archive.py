@@ -3,7 +3,7 @@
 Shadow data only: nothing in a decision path reads it. It exists so v4's forecasts can later be scored against
 what the house then did (the "Prediction accuracy" preview page, ``prediction_accuracy.py``).
 
-Same first-write-wins rule as the v3 ``_pred_archive`` (docs/chart-log-spec.md): the value kept for a 30-minute slot
+Same first-write-wins rule as the v3 ``pred_archive`` (docs/chart-log-spec.md): the value kept for a 30-minute slot
 and look-ahead is the one written when the slot was that far ahead, and a later prediction for the same slot never
 overwrites it. Every slot is filled at every look-ahead (Issue #1423): a slot no cycle had within 15 minutes of the
 look-ahead (two cycles more than 30 minutes apart) takes the closer of the two neighbouring cycles' values, within

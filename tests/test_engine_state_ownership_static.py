@@ -60,7 +60,7 @@ PRODUCTION_ALLOWLIST: dict[tuple[str, str], str] = {
         "_command_observer",
     ): "observer install, once in __init__ (#1128 promises): sees every command, changes nothing",
     (
-        "custom_components/climate_advisor/coordinator.py",
+        "custom_components/climate_advisor/occupancy_live.py",
         "_occupancy_bank_write",
     ): "callback install (#1409): always the same bound method, no state; set before each occupancy handler",
 }

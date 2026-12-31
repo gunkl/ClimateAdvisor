@@ -1,5 +1,5 @@
 """Tests for occupancy_priority.py (Issue #744) — pure guest > vacation > home/away
-priority resolution, extracted from ClimateAdvisorCoordinator._compute_occupancy_mode().
+priority resolution, extracted from OccupancyLive.mode_from_toggles().
 """
 
 from __future__ import annotations

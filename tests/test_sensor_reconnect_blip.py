@@ -3,11 +3,11 @@ open must not be treated as a fresh debounce-pending open.
 
 Root cause: a group/helper contact-sensor entity blips `unavailable -> on` during an HA
 restart/integration reload (confirmed via live REST state history), stamping a fresh
-`last_changed` on a window that has physically been open for hours. `_sensor_debounce_pending()`
+`last_changed` on a window that has physically been open for hours. `openings.delay_pending()`
 previously read that fresh timestamp the same as a genuine open, letting a downstream guard in
 `_apply_comfort_band()` (Issue #629) skip pausing and arm an active HVAC mode through the open
 window. Fixed by recording reconnect-blip timestamps in `_async_door_window_changed()` and
-excluding them in `_sensor_debounce_pending()` — while a GENUINE off->on transition (Issue #623's
+excluding them in `openings.delay_pending()` — while a GENUINE off->on transition (Issue #623's
 own scenario: a user briefly opening a door) must still start debounce normally.
 
 Pattern: coordinator direct instantiation via object.__new__, mirroring
@@ -81,18 +81,13 @@ def _make_coordinator_stub(*, sensor_debounce_seconds: int = 600) -> MagicMock:
 
     coord._current_classification = None
     coord.day_record.record = None
-    coord._resolved_sensors = [_SENSOR]
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
-    coord._sensor_reconnect_blip_last_changed = {}
+    coord.openings.sensors = [_SENSOR]
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
+    coord.openings._reconnect_blips = {}
     coord._async_save_state = AsyncMock()
     coord.async_request_refresh = AsyncMock()
 
-    import types
-
-    coord._async_door_window_changed = types.MethodType(ClimateAdvisorCoordinator._async_door_window_changed, coord)
-    coord._sensor_debounce_pending = types.MethodType(ClimateAdvisorCoordinator._sensor_debounce_pending, coord)
-    coord._is_sensor_open = types.MethodType(ClimateAdvisorCoordinator._is_sensor_open, coord)
     coord.sensor_polarity_inverted = False
 
     return coord
@@ -100,7 +95,7 @@ def _make_coordinator_stub(*, sensor_debounce_seconds: int = 600) -> MagicMock:
 
 class TestReconnectBlipExcludedFromDebouncePending:
     """Issue #645: an unavailable/unknown -> on transition on an already-open sensor must
-    not make _sensor_debounce_pending() read True."""
+    not make openings.delay_pending() read True."""
 
     def test_reconnect_from_unavailable_does_not_start_debounce(self):
         now = datetime(2026, 8, 15, 8, 0, 0)
@@ -112,12 +107,12 @@ class TestReconnectBlipExcludedFromDebouncePending:
         coord.hass.states.get = MagicMock(return_value=new_state)
 
         event = _make_event(_SENSOR, old_state, new_state)
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
 
         # No debounce timer registered for a reconnect blip.
-        assert coord._door_open_timers == {}
-        # And _sensor_debounce_pending() must not read this fresh last_changed as pending.
-        assert coord._sensor_debounce_pending() is False, (
+        assert coord.openings.open_timers == {}
+        # And openings.delay_pending() must not read this fresh last_changed as pending.
+        assert coord.openings.delay_pending() is False, (
             "a sensor reconnecting from unavailable/unknown while already open must not read "
             "as debounce-pending (Issue #645) — the window has been open for hours, only HA's "
             "own state machine stamped a fresh timestamp on the availability blip"
@@ -133,9 +128,9 @@ class TestReconnectBlipExcludedFromDebouncePending:
         coord.hass.states.get = MagicMock(return_value=new_state)
 
         event = _make_event(_SENSOR, old_state, new_state)
-        asyncio.run(coord._async_door_window_changed(event))
+        asyncio.run(coord.openings._async_door_window_changed(event))
 
-        assert coord._sensor_debounce_pending() is False
+        assert coord.openings.delay_pending() is False
 
     def test_genuine_off_to_on_transition_still_starts_debounce(self):
         """Control (Issue #623 preserved): a REAL off->on transition must still be treated
@@ -152,10 +147,10 @@ class TestReconnectBlipExcludedFromDebouncePending:
         event = _make_event(_SENSOR, old_state, new_state)
         with patch(_PATCH_CALL_LATER) as mock_call_later, patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             mock_call_later.return_value = MagicMock()
-            asyncio.run(coord._async_door_window_changed(event))
+            asyncio.run(coord.openings._async_door_window_changed(event))
 
-        assert _SENSOR in coord._door_open_timers, "a genuine open must still start a debounce timer"
-        assert coord._sensor_debounce_pending() is True, (
+        assert _SENSOR in coord.openings.open_timers, "a genuine open must still start a debounce timer"
+        assert coord.openings.delay_pending() is True, (
             "a genuine off->on transition must still read as debounce-pending (Issue #623) — "
             "this fix must only exclude reconnect blips, not weaken real transient-open protection"
         )
@@ -173,10 +168,10 @@ class TestReconnectBlipExcludedFromDebouncePending:
         event = _make_event(_SENSOR, None, new_state)
         with patch(_PATCH_CALL_LATER) as mock_call_later, patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             mock_call_later.return_value = MagicMock()
-            asyncio.run(coord._async_door_window_changed(event))
+            asyncio.run(coord.openings._async_door_window_changed(event))
 
-        assert _SENSOR in coord._door_open_timers
-        assert coord._sensor_debounce_pending() is True
+        assert _SENSOR in coord.openings.open_timers
+        assert coord.openings.delay_pending() is True
 
 
 @pytest.fixture(autouse=True)

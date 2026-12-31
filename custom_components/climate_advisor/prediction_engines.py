@@ -141,7 +141,7 @@ def _parse(entries: Sequence[Mapping[str, Any]] | None) -> Path:
 
 
 class V3Engine:
-    """Today's ODE prediction: the learning database's thermal model, ``_last_predicted_indoor``, ``_pred_archive``."""
+    """Today's ODE prediction: the learning database's thermal model, the zone's ``predictions``."""
 
     id = ENGINE_V3
     label = "v3"
@@ -169,12 +169,12 @@ class V3Engine:
         return str((state or {}).get("confidence", "none")) if isinstance(state, Mapping) else "none"
 
     def state_of(self, source: Any) -> Any:
-        # Issue #1443: the coordinator owns the thermal model (the engine reads it, holds no copy).
-        model = getattr(source, "_thermal_model", None)
+        # Issue #1443: the zone's ``predictions`` own the thermal model (the engine reads it, holds no copy).
+        model = _of(source, "predictions.thermal_model")
         return model if isinstance(model, Mapping) else {}
 
     def future_path(self, source: Any) -> dict[str, Path]:
-        pts = _parse(getattr(source, "_last_predicted_indoor", None))
+        pts = _parse(_of(source, "predictions.last_predicted_indoor"))
         return {CA_LINE: pts} if pts else {}
 
     def control_model(self, state: Any, base: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -185,15 +185,15 @@ class V3Engine:
         return self.future_path(source)  # the cycle's own curve, rebuilt before the decisions
 
     def past(self, source: Any, sensor: str, lead: str, start: float, end: float) -> dict[int, float]:
-        """v3's one line (``_ca``): at 4 h the chart-log ``_pred_archive`` (its long history) first; every look-ahead
-        it reached also from its own ``_v3_archive`` (1/4/12/24 h, Issue #1492) for the slots the former lacks."""
+        """v3's one line (``_ca``): at 4 h the chart-log ``pred_archive`` (its long history) first; every look-ahead
+        it reached also from its own ``v3_archive`` (1/4/12/24 h, Issue #1492) for the slots the former lacks."""
         if sensor != CA_LINE:
             return {}
         out: dict[int, float] = {}
         if lead == "4h":
-            archive = getattr(source, "_pred_archive", None) or {}
+            archive = _of(source, "predictions.pred_archive") or {}
             out = {int(k): float(v) for k, v in archive.items() if start <= k < end}
-        v3_archive = getattr(source, "_v3_archive", None)
+        v3_archive = _of(source, "predictions.v3_archive")
         if v3_archive is not None:
             for slot, v in v3_archive.series(CA_LINE, lead, start, end).items():
                 out.setdefault(int(slot), v)

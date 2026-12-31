@@ -19,7 +19,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import sys
-import types
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -178,14 +177,12 @@ def _make_coord(*, fan_command_time=None):
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.cancel_delays = MagicMock()
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
 
     bind_thermostat_listener(coord, ClimateAdvisorCoordinator)
-    coord._is_recent_hvac_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_hvac_command, coord)
-    coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
     # Issue #423: archetype-aware fan-running derivation, bound for real so tests can mock
     # just fan.physical_state/fan.state_feedback underneath it.
     coord.fan.physical_state = MagicMock(return_value=None)  # default: command-only / no feedback

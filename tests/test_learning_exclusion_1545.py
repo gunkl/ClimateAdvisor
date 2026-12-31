@@ -457,7 +457,7 @@ def _v4_env(**kw):
     c.v4.fit_running = False
     c.v4._night_replay_running = False
     c.v4._last_fit_attempt = None
-    c.engine_running = lambda engine: True  # type: ignore[method-assign]
+    c.predictions.engine_running = lambda engine: True  # type: ignore[method-assign]
     c.v4._stamp_attempt = MagicMock()
     c.v4._run_fit = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
     c.v4._night_replay_task = MagicMock(return_value=SimpleNamespace(close=MagicMock()))
@@ -517,11 +517,11 @@ def test_predictions_keep_running_while_paused():
     c.learning = MagicMock()
     c.learning.get_thermal_model.return_value = {"heating_rate_f_per_hour": 2.5, "confidence": "high"}
     c._last_outdoor_temp = 40.0
-    c._solar_phase_offset = None
+    c.predictions.solar_phase_offset = None
     with env.patches()[0]:
-        c._refresh_thermal_model_cache()
+        c.predictions.refresh_thermal_model()
     c.learning.get_thermal_model.assert_called_once()
-    assert c._thermal_model["heating_rate_f_per_hour"] == 2.5
+    assert c.predictions.thermal_model["heating_rate_f_per_hour"] == 2.5
 
 
 # --------------------------------------------------------------------------------------------- chart rows
@@ -883,7 +883,7 @@ def test_the_pause_writes_a_marked_chart_row_at_once(tmp_path):
     c._occupancy_mode = "home"
     c.readings.indoor_temp = lambda: 70.0  # type: ignore[method-assign]
     c.readings.outdoor_temp = lambda *a, **k: 40.0  # type: ignore[method-assign]
-    c._any_sensor_open = lambda: False  # type: ignore[method-assign]
+    c.openings.any_open = lambda: False  # type: ignore[method-assign]
     c._current_classification = None
     c.chart.hvac_action = lambda fs: "idle"  # type: ignore[method-assign]
     c.fan.is_running = lambda fs: False  # type: ignore[method-assign]

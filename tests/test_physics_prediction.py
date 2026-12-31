@@ -12,10 +12,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.coordinator import (
-    _build_predicted_indoor_future,
-    _simulate_indoor_physics,
-)
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future, _simulate_indoor_physics
 
 # Reuse the helpers from test_prediction.py
 _PRED_CONFIG = {
@@ -202,7 +199,7 @@ class TestBuildPredictedIndoorFuturePhysics:
 
     def _call(self, entries, *, now=_PRED_NOW, indoor=68.0, model=None, config=None):
         cfg = config or _PRED_CONFIG
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             return _build_predicted_indoor_future(
                 entries,
                 cfg,
@@ -225,7 +222,7 @@ class TestBuildPredictedIndoorFuturePhysics:
 
         physics = self._call(entries, now=now, indoor=65.0)
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             setpoint = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
 
         temps_physics = [r["temp"] for r in physics]
@@ -244,7 +241,7 @@ class TestBuildPredictedIndoorFuturePhysics:
         """thermal_model=None → setpoint fallback, no crash."""
         now = datetime(2026, 4, 10, 6, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 5)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         assert len(result) == 7
 

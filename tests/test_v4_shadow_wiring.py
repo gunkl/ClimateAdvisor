@@ -363,16 +363,16 @@ def test_live_setpoints_are_both_band_edges_like_the_backtest(fake: FakePredicto
     coord.v4.store.v4_model = _fake_model_dict(coord)
     _seed_cycle_inputs(coord, scheduler)
     # a cold day: classification says heat -> heat setpoint = band floor, no cool setpoint
-    from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor import v4_live
 
-    original = coord_mod._compute_day_hvac_modes
-    coord_mod._compute_day_hvac_modes = lambda *_a, **_k: {  # type: ignore[assignment]
+    original = v4_live._compute_day_hvac_modes
+    v4_live._compute_day_hvac_modes = lambda *_a, **_k: {  # type: ignore[assignment]
         (scheduler.now() + timedelta(days=d)).date(): m for d, m in ((0, "heat"), (1, "cool"), (2, "off"))
     }
     try:
         _cycle(coord, scheduler)
     finally:
-        coord_mod._compute_day_hvac_modes = original  # type: ignore[assignment]
+        v4_live._compute_day_hvac_modes = original  # type: ignore[assignment]
     inputs = fake.predict_calls[0]["inputs"]
     today = scheduler.now().date()
     todays = [i for i in inputs if i.ts.date() == today]
@@ -508,7 +508,7 @@ def _full_cycle(coord, fake_hass, scheduler) -> tuple[list, dict, list]:
         scheduler.advance_by(0)
     calls = [{k: v for k, v in c.items() if k not in ("time", "context")} for c in fake_hass.action_log]
     assert calls, "the cycle issued no service call: this comparison would prove little"
-    return list(coord._last_predicted_indoor), dict(coord._pred_archive), calls
+    return list(coord.predictions.last_predicted_indoor), dict(coord.predictions.pred_archive), calls
 
 
 def test_a_full_cycle_gives_the_same_v3_results_with_and_without_v4(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -688,8 +688,8 @@ def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raise
     fake: FakePredictor, caplog: pytest.LogCaptureFixture
 ) -> None:
     coord, fake_hass, scheduler = _build()
-    coord._v3_archive.dirty = True
-    coord._v3_archive.save = lambda: False  # type: ignore[method-assign]
+    coord.predictions.v3_archive.dirty = True
+    coord.predictions.v3_archive.save = lambda: False  # type: ignore[method-assign]
     with scheduler.installed():
         run_coro(coord._flush_prediction_files())
     warns = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
@@ -698,7 +698,7 @@ def test_shutdown_flush_warns_when_v3s_archive_cannot_be_written_and_never_raise
     def broken() -> bool:
         raise OSError("disk gone")
 
-    coord._v3_archive.save = broken  # type: ignore[method-assign]
+    coord.predictions.v3_archive.save = broken  # type: ignore[method-assign]
     caplog.clear()
     with scheduler.installed():
         run_coro(coord._flush_prediction_files())  # shutdown continues

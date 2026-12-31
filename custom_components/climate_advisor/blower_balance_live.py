@@ -236,7 +236,7 @@ class BlowerBalanceLive:
 
     def _windows_open(self) -> bool:
         try:
-            return bool(self._co._any_sensor_open())
+            return bool(self._co.openings.any_open())
         except Exception:  # noqa: BLE001 - no sensors resolved yet: closed
             return False
 
@@ -501,7 +501,7 @@ class BlowerBalanceLive:
             asleep = _in_sleep_window(dt_util.as_local(now), dict(self._config()))
         except Exception:  # noqa: BLE001 - no schedule: awake
             asleep = False
-        away_since = getattr(self._co, "_occupancy_away_since", None)
+        away_since = self._co.occupancy.away_since
         inputs = TrialInputs(
             now=now,
             learning_on=settings.learning,

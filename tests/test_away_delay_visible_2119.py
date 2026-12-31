@@ -40,7 +40,7 @@ def _house(mode: str):
         mode=mode,
         config={CONF_HOME_TOGGLE: HOME, CONF_VACATION_TOGGLE: VACATION, "away_delay_minutes": 30},
     )
-    coord._compute_occupancy_mode()
+    coord.occupancy.mode_from_toggles()
 
     def toggle(entity: str, value: str) -> None:
         live[entity] = _make_state(value)
@@ -59,7 +59,7 @@ def _house(mode: str):
 
 def _together(coord) -> None:
     """The end time exists exactly while the timer does."""
-    assert (coord._occupancy_away_ends is None) is (coord._occupancy_away_timer_cancel is None)
+    assert (coord.occupancy.away_ends is None) is (coord.occupancy.away_timer is None)
 
 
 def _left():
@@ -67,32 +67,32 @@ def _left():
     _together(coord)
     toggle(HOME, "off")
     _together(coord)
-    assert isinstance(coord._occupancy_away_ends, datetime)
+    assert isinstance(coord.occupancy.away_ends, datetime)
     return coord, clock, toggle
 
 
 def test_leaving_keeps_the_end_of_the_wait_the_high_cost_hours_part_got():
     coord, clock, _toggle = _left()
     assert [t["delay"] for t in clock.live()] == [1800]
-    assert coord.tou._arrivals.until == coord._occupancy_away_ends
+    assert coord.tou._arrivals.until == coord.occupancy.away_ends
 
 
 def test_coming_back_early_ends_it():
     coord, _clock, toggle = _left()
     toggle(HOME, "on")
     _together(coord)
-    assert coord._occupancy_away_ends is None
+    assert coord.occupancy.away_ends is None
 
 
 def test_vacation_ends_it_and_vacation_to_away_waits_again():
     coord, _clock, toggle = _left()
     toggle(VACATION, "on")
     _together(coord)
-    assert coord._occupancy_away_ends is None
+    assert coord.occupancy.away_ends is None
     toggle(VACATION, "off")  # still nobody home: Away
     assert coord._occupancy_mode == "away"
     _together(coord)
-    assert isinstance(coord._occupancy_away_ends, datetime)
+    assert isinstance(coord.occupancy.away_ends, datetime)
 
 
 def test_the_finished_wait_is_gone_before_the_away_temperatures_are_sent():
@@ -101,7 +101,7 @@ def test_the_finished_wait_is_gone_before_the_away_temperatures_are_sent():
     with patch.object(coord.hass, "async_create_task", side_effect=lambda coro: coro.close()):
         timer["cb"](None)
     _together(coord)
-    assert coord._occupancy_away_ends is None
+    assert coord.occupancy.away_ends is None
 
 
 # ------------------------------------------------------------------------------------------------- what is said of it
@@ -111,8 +111,8 @@ def _waiting(coord, scheduler, minutes: int = 25) -> datetime:
     coord._occupancy_mode = "away"
     coord.automation_engine.set_occupancy_mode("away")
     coord.automation_engine.set_away_setback_pending(True)
-    coord._occupancy_away_ends = scheduler.now() + timedelta(minutes=minutes)
-    return coord._occupancy_away_ends
+    coord.occupancy.away_ends = scheduler.now() + timedelta(minutes=minutes)
+    return coord.occupancy.away_ends
 
 
 def _next(coord) -> tuple[str, str]:

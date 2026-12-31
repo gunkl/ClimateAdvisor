@@ -961,7 +961,7 @@ class TestCoordinatorWiring:
         coord.sensor_health.refresh = MagicMock()
         coord._startup_coalesce_active = False  # steady state (#1194 b: the loop is silent while coalescing)
         coord._last_outdoor_temp = 50.0
-        coord._last_predicted_indoor = None
+        coord.predictions.last_predicted_indoor = None
         coord._async_run_temp_reactive_checks = types.MethodType(cls._async_run_temp_reactive_checks, coord)
         coord._on_sleep_indoor_temp_changed = types.MethodType(cls._on_sleep_indoor_temp_changed, coord)
         with patch.object(mod.dt_util, "now", return_value=datetime(2026, 11, 2, 2, 0)):
@@ -992,7 +992,7 @@ class TestCoordinatorWiring:
             start_time=NIGHT,
             skip_startup_coalesce=True,
         )
-        co._resolved_sensors = []
+        co.openings.sensors = []
         co.automation_engine._current_classification = _classification("heat")
         fh.states.set(
             BEDROOM,

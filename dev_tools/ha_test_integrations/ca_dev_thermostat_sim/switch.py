@@ -12,9 +12,9 @@ be pointed at and that could disagree with the Home switch's state; fixed to
 match production's real three-toggle model exactly (bug found live 2026-09-16).
 
 climate_advisor's own occupancy config reads whatever entity_id it's pointed at
-via _is_toggle_on() (coordinator.py), which only checks `state.state == "on"`. A
+via occupancy._toggle_on() (occupancy_live.py), which only checks `state.state == "on"`. A
 standard HA switch entity satisfies that with zero climate_advisor changes —
-confirmed by reading _is_toggle_on() directly, not assumed.
+confirmed by reading occupancy._toggle_on() directly, not assumed.
 
 These switches can always be toggled manually (e.g. from a dashboard) in addition to
 being driven by the occupancy scheduler (see occupancy_schedule.py) — the scheduler

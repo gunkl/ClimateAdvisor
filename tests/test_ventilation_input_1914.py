@@ -43,8 +43,8 @@ from custom_components.climate_advisor.const import (  # noqa: E402
     THERMAL_OBS_CAP,
     THERMAL_OBS_KIND_CAPS,
 )
-from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future  # noqa: E402
 from custom_components.climate_advisor.entity_health import ENTITY_HEALTH_REGISTRY  # noqa: E402
+from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future  # noqa: E402
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
 from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
@@ -110,9 +110,9 @@ class TestFractions:
         coord = object.__new__(_coord_cls())
         coord.config = _cfg(bypass=True, level=True)
         coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({VENT: "on", LEVEL: "50"})))
-        assert coord._ventilation_fractions(_NOW) == pytest.approx((0.5, 0.0))
+        assert coord.outdoor_air.ventilation_fractions(_NOW) == pytest.approx((0.5, 0.0))
         coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({VENT: "on", BYPASS: "on"})))
-        assert coord._ventilation_fractions(_NOW) == pytest.approx((0.0, 1.0))
+        assert coord.outdoor_air.ventilation_fractions(_NOW) == pytest.approx((0.0, 1.0))
 
     def test_configured_needs_a_switch_entity(self):
         assert vent.ventilation_configured(_cfg())
@@ -332,7 +332,7 @@ def _live_coord(states: dict[str, str], cfg: dict | None = None, *, indoor=72.0,
     coord.chart.log = None
     coord.readings.indoor_reading = MagicMock(return_value=IndoorTempReading(indoor, "climate.test", indoor))
     coord.readings.indoor_temp = MagicMock(return_value=indoor)
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.fan.physically_running = MagicMock(return_value=False)
     coord._async_save_state = AsyncMock()
     coord.observations._current_sample = lambda elapsed: {
@@ -484,18 +484,18 @@ class TestUsualPattern:
         now = _NOW + timedelta(minutes=20)
         hour = timedelta(hours=1)
         with patch_zone_clock(_dt(now)):
-            assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour)]
+            assert coord.outdoor_air.planned_ventilation_hours(now) == [(_NOW, _NOW + hour)]
             later = (_NOW + 3 * hour + timedelta(minutes=5), _NOW + 4 * hour + timedelta(minutes=30))
             coord.outdoor_air.recommended_ventilation_hours = lambda: [later]
-            assert coord.planned_ventilation_hours(now) == [(_NOW, _NOW + hour), later]
+            assert coord.outdoor_air.planned_ventilation_hours(now) == [(_NOW, _NOW + hour), later]
             coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({BYPASS: "off"})))
-            assert coord.planned_ventilation_hours(now) == [later]
-            plan = coord._ventilation_forecast(now)
+            assert coord.outdoor_air.planned_ventilation_hours(now) == [later]
+            plan = coord.outdoor_air.ventilation_forecast(now)
         assert plan is not None and plan.current_hour == _NOW and not plan.live_recovery
         # a period counts every hour it overlaps: 15:05-16:30 is the 15:00 and 16:00 hours
         assert plan.outdoor_air_hours == frozenset({_NOW + 3 * hour, _NOW + 4 * hour})
         coord.config = {}
-        assert coord._ventilation_forecast(now) is None
+        assert coord.outdoor_air.ventilation_forecast(now) is None
 
     def test_shares_per_hour(self):
         hour = timedelta(hours=1)
@@ -517,17 +517,17 @@ class TestUsualPattern:
         coord = object.__new__(_coord_cls())
         coord.config = _cfg(vent=True, level=True)
         coord.hass = SimpleNamespace(states=SimpleNamespace(get=_getter({VENT: "on", LEVEL: "50"})))
-        coord._usual_recovery_hours = lambda now: frozenset({14})
+        coord.outdoor_air._usual_recovery_hours = lambda now: frozenset({14})
         hour = timedelta(hours=1)
         hours = [_NOW + i * hour for i in range(3)]
         with patch_zone_clock(_dt(_NOW)):
-            assert coord._ventilation_forecast_shares(hours, _NOW) == [
+            assert coord.outdoor_air.ventilation_shares(hours, _NOW) == [
                 (_NOW, 0.5, 0.0),
                 (_NOW + hour, 0.0, 0.0),
                 (_NOW + 2 * hour, 1.0, 0.0),
             ]
             coord.config = {}
-            assert coord._ventilation_forecast_shares(hours[:1], _NOW) == [(_NOW, 0.0, 0.0)]
+            assert coord.outdoor_air.ventilation_shares(hours[:1], _NOW) == [(_NOW, 0.0, 0.0)]
 
     def test_span_hours_edges(self):
         hour = timedelta(hours=1)

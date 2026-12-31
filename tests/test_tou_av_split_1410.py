@@ -132,7 +132,7 @@ def _coord(occupancy: str = OCCUPANCY_AWAY, step: object = None) -> ClimateAdvis
     coord.tou._away_frozen = None
     coord.tou._bank_sticky = None
     coord._last_outdoor_temp = 90.0
-    coord.control_thermal_model = lambda _m: dict(_MODEL)
+    coord.predictions.control_thermal_model = lambda _m: dict(_MODEL)
     attrs = {} if step is None else {"target_temp_step": step}
     coord.hass.states.get = MagicMock(return_value=SimpleNamespace(state="cool", attributes=attrs))
     return coord
@@ -161,7 +161,7 @@ class TestCoordinatorFreeze:
         coord = _coord()
         # Issue #1517: the leak-aware lead needs a cooling rate that beats the leak (the old plain formula never
         # noticed 1 F/h could not hold 77 F against a 90 F outdoor); at 3 F/h the lead is ~77 min, so 12:00 is early.
-        coord.control_thermal_model = lambda _m: {**_MODEL, "k_active_cool": -3.0}
+        coord.predictions.control_thermal_model = lambda _m: {**_MODEL, "k_active_cool": -3.0}
         assert _cycle(coord, _dt(12), 79.0).phase == TOUPhase.NONE
         assert coord.tou._away_frozen is None
 

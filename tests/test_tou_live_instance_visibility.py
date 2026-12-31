@@ -90,7 +90,7 @@ def _build_coordinator(hvac_mode: str) -> ClimateAdvisorCoordinator:
     ae._grace_end_time = None
     ae._is_within_planned_window_period = MagicMock(return_value=False)
     coord.automation_engine = ae
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
     return coord

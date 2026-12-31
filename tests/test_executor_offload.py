@@ -21,6 +21,7 @@ from pathlib import Path
 from tests.helpers.part_files import zone_files
 
 COORDINATOR_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+PREDICTIONS_PY = COORDINATOR_PY.with_name("predictions_live.py")
 API_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "api.py"
 
 _TARGET_FN = "_build_predicted_indoor_future"
@@ -97,6 +98,13 @@ class TestODEExecutorOffload:
             "Wrap in await hass.async_add_executor_job(functools.partial(...)) to avoid "
             "blocking the HA event loop."
         )
+
+    def test_no_direct_calls_in_the_predictions_part(self):
+        """The two methods above ask the predictions part for the curve: the same rule for every async method there."""
+        methods = _extract_async_methods(ast.parse(PREDICTIONS_PY.read_text(encoding="utf-8")))
+        assert {"async_predict_with_v3", "_build_no_model_path"} <= {name for name, _node in methods}
+        direct = [f"{name}:{call.lineno}" for name, node in methods for call in _find_direct_calls_in_node(node)]
+        assert not direct, f"_build_predicted_indoor_future called directly in predictions_live.py: {direct}"
 
     def test_no_direct_calls_in_async_plan_day_for_briefing(self):
         """_async_plan_day_for_briefing must use async_add_executor_job for the ODE call.

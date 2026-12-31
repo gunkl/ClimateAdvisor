@@ -23,7 +23,7 @@ MODELS COMPARED ON THE SAME INPUTS (same anchors, forecast, setpoints, windows p
   * v4   - ``predictor_v4.fit`` / ``predict``  (the integration module, pure Python)
   * v3   - v3 AS IT WAS (``--v3-model honest``, the default and the gate): at 4 h the logged
            chart_log ``pred_indoor`` (exactly the line the occupant saw) where present; at 1/12 h (and
-           4 h where nothing was logged) the PRODUCTION ``coordinator._build_predicted_indoor_future``
+           4 h where nothing was logged) the PRODUCTION ``indoor_prediction._build_predicted_indoor_future``
            imported headless (HA stubs from tools/sim_harness/ha_stubs.py) replayed with the thermal
            model rebuilt by production's own ``LearningEngine`` from observations dated before the
            anchor's day. Anchors the retained observations cannot rebuild (fewer than
@@ -127,7 +127,7 @@ CA = "_ca"
 
 # Predictor override: tests (and callers) set this to a module-like object implementing the contract.
 _PREDICTOR: Any = None
-_COORDINATOR: Any = None
+_V3: Any = None
 
 
 class LeakageError(RuntimeError):
@@ -568,7 +568,7 @@ def interp_hourly(vals: list[float], step_s: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Module loading (predictor_v4 and the production coordinator, headless)
+# Module loading (predictor_v4 and the production v3 curve, headless)
 # ---------------------------------------------------------------------------
 
 
@@ -607,14 +607,14 @@ def _install_ha_stubs() -> None:
     install_ha_stubs()
 
 
-def load_coordinator() -> Any:
-    """The production coordinator module, imported with homeassistant.* stubbed (the sim-harness pattern)."""
-    global _COORDINATOR  # noqa: PLW0603
-    if _COORDINATOR is not None:
-        return _COORDINATOR
+def load_v3() -> Any:
+    """The production v3 curve's module, imported with homeassistant.* stubbed (the sim-harness pattern)."""
+    global _V3  # noqa: PLW0603
+    if _V3 is not None:
+        return _V3
     _install_ha_stubs()
-    _COORDINATOR = importlib.import_module("custom_components.climate_advisor.coordinator")
-    return _COORDINATOR
+    _V3 = importlib.import_module("custom_components.climate_advisor.indoor_prediction")
+    return _V3
 
 
 def _set_ha_timezone(tz: tzinfo) -> None:
@@ -859,7 +859,7 @@ def window_plan_span(
 
 
 def v3_curve(
-    coord: Any,
+    v3_mod: Any,
     *,
     idx: ChartIndex,
     anchor: datetime,
@@ -881,8 +881,8 @@ def v3_curve(
     for h, val in enumerate(hourly):
         entries.append({"datetime": at(anchor, 3600 * h).astimezone(tz).isoformat(), "temperature": val})
     lo0, hi0 = band_fn(anchor.timestamp(), anchor.timestamp())
-    comfort_heat = lo0 if lo0 is not None else float(getattr(coord, "DEFAULT_COMFORT_HEAT", 68))
-    comfort_cool = hi0 if hi0 is not None else float(getattr(coord, "DEFAULT_COMFORT_COOL", 74))
+    comfort_heat = lo0 if lo0 is not None else float(getattr(v3_mod, "DEFAULT_COMFORT_HEAT", 68))
+    comfort_cool = hi0 if hi0 is not None else float(getattr(v3_mod, "DEFAULT_COMFORT_COOL", 74))
     band_schedule = []
     for h in range(1, len(hourly)):
         t = at(anchor, 3600 * h)
@@ -894,7 +894,7 @@ def v3_curve(
                 "upper": hi if hi is not None else comfort_cool,
             }
         )
-    modes = coord._compute_day_hvac_modes(entries, anchor, None)
+    modes = v3_mod._compute_day_hvac_modes(entries, anchor, None)
     open_t = close_t = None
     if span is not None:  # v3 takes one time-of-day span on the anchor's day (clipped at midnight)
         s0, s1 = span[0].astimezone(tz), span[1].astimezone(tz)
@@ -906,7 +906,7 @@ def v3_curve(
         window_open_time=open_t,
         window_close_time=close_t,
     )
-    result = coord._build_predicted_indoor_future(
+    result = v3_mod._build_predicted_indoor_future(
         entries,
         {"comfort_heat": comfort_heat, "comfort_cool": comfort_cool},
         anchor,
@@ -1247,17 +1247,17 @@ def run_backtest(
     win_records = window_records(learning_db)
     snaps_sorted = archive_snapshots or []
 
-    coord = None
+    v3_mod = None
     v3_models = V3Models(learning_db, args.v3_model, getattr(args, "v3_asof_min_obs", V3_ASOF_MIN_OBS))
     honest = args.v3_model == "honest"
     asof_unavailable = 0
     if not args.no_v3:
         try:
-            coord = load_coordinator()
+            v3_mod = load_v3()
         except Exception as exc:  # noqa: BLE001
-            log(f"  v3 replay disabled: coordinator import failed ({type(exc).__name__}: {exc})")
-    v3_enabled = coord is not None and v3_models.available
-    if coord is not None and not v3_models.available:
+            log(f"  v3 replay disabled: import failed ({type(exc).__name__}: {exc})")
+    v3_enabled = v3_mod is not None and v3_models.available
+    if v3_mod is not None and not v3_models.available:
         log("  v3 replay disabled: no learning DB thermal model (pass --learning-db or use SSH)")
 
     emit_on = getattr(args, "engine", "v4") == "emitter"
@@ -1616,7 +1616,7 @@ def run_backtest(
             if v3_enabled and asof_model is not None:
                 try:
                     v3c_asof = v3_curve(
-                        coord,
+                        v3_mod,
                         idx=idx,
                         anchor=A,
                         hourly=hourly,
@@ -1630,7 +1630,7 @@ def run_backtest(
             if v3_enabled:
                 try:
                     v3c = v3_curve(
-                        coord,
+                        v3_mod,
                         idx=idx,
                         anchor=A,
                         hourly=hourly,

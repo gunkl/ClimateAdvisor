@@ -1314,7 +1314,7 @@ async def build_thermal_pipeline_context(hass: Any, coordinator: Any, **kwargs: 
 
     # Issue #1529: the primary prediction engine's refits came back unusable while its learned model stays in use
     try:
-        fn = getattr(coordinator, "prediction_refit_note", None)
+        fn = getattr(getattr(coordinator, "predictions", None), "prediction_refit_note", None)
         note = fn() if callable(fn) else ""
         if note:
             lines.append(f"Prediction model: {note}")

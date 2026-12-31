@@ -172,7 +172,7 @@ def test_nothing_for_an_empty_house(mode):
     ("why", "arrange"),
     [
         ("manual", lambda c: setattr(c.automation_engine, "_manual_override_active", True)),
-        ("window", lambda c: setattr(c, "_any_sensor_open", lambda: True)),
+        ("window", lambda c: setattr(c.openings, "any_open", lambda: True)),
     ],
 )
 def test_it_waits_for_a_manual_change_or_an_open_window(why, arrange):
@@ -201,7 +201,7 @@ def test_a_high_cost_period_comes_first(end, starts):
 def test_an_overnight_pre_cool_keeps_its_night():
     zone = _zone()
     assert zone.resolve() is not None
-    zone.c._pre_cool_trigger_dt = NIGHT + timedelta(hours=1, minutes=30)
+    zone.c.pre_cool.starts_at = NIGHT + timedelta(hours=1, minutes=30)
     assert zone.resolve() is None
 
 

@@ -1,25 +1,28 @@
 """Whether outdoor air may come in, in the running zone: the Humid-Air Guard, the "Outdoor air not suitable" entity and
-the ventilator's outdoor-air mode (Issues #1690, #1691, #1692, #1867, #1914).
+the mechanical ventilator (Issues #1690, #1691, #1692, #1867, #1914).
 
 Occupant view: no fan start and no "open the windows" while the air outside would make the house humid, or while your
-own entity says that the outdoor air is not suitable; and when outdoor-air ventilation is worth turning on.
+own entity says that the outdoor air is not suitable; when outdoor-air ventilation is worth turning on, and what the
+ventilator is expected to do in the forecast (Climate Advisor never commands it).
 
-The pure halves: ``humidity_facts`` (the dew point, the guard's rule and its latches) and ``operation_timeline``
-(the ventilation plan). ``readings`` reads the dew points. The engine owns both refusals of a fan start; every advice
-surface reads the same answer from here. Nothing is saved: a restart reads and plans again.
+The pure halves: ``humidity_facts`` (the dew point, the guard's rule and its latches), ``operation_timeline`` (the
+ventilation plan) and ``ventilation`` (what the ventilator does). ``readings`` reads the dew points. The engine owns
+both refusals of a fan start; every advice surface reads the same answer from here. Nothing is saved: a restart reads
+and plans again.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import Event
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 
+from . import ventilation as vent_input
 from .const import CONF_OUTDOOR_AIR_BLOCK_ENTITY
 from .humidity_facts import (
     HUMID_AIR_CEILING_LATCH,
@@ -66,6 +69,10 @@ class OutdoorAirHost(ZoneHost):
         """Add the cooling minutes since the last count to the day's record now."""
         self._c.day_record.flush_runtime("cool")
 
+    def kept_chart_rows(self) -> list[dict[str, Any]]:
+        """The rows of the chart's history, none in a zone built without its files."""
+        return list(getattr(self._c.chart.log, "_entries", None) or [])
+
     @property
     def event_log(self) -> list[Any]:
         """The Activity events, oldest first. Read only."""
@@ -87,6 +94,7 @@ class OutdoorAirLive(ZonePart):
         self._was_blocked: bool | None = None
         self._unsub: Callable[[], None] | None = None
         self._ventilation_plan: VentilationPlan | None = None
+        self._usual_hours: tuple[datetime, frozenset[int]] | None = None  # the usual recovery hours, and of which hour
 
     async def async_start(self) -> None:
         """Listen to the "Outdoor air not suitable" entity (Issue #1867). Not configured: nothing subscribed."""
@@ -312,6 +320,99 @@ class OutdoorAirLive(ZonePart):
         the setting, a plan or a learned bypass rate. The forecast's hook (``planned_ventilation_hours``) reads it."""
         plan = self.current_ventilation_plan()
         return plan.spans() if plan is not None and plan.ready else []
+
+    # ---- the ventilator as an input (Issue #1914); Climate Advisor never commands it ----
+
+    def ventilation_fractions(self, now: datetime | None = None) -> tuple[float, float]:
+        """``(heat_recovery, outdoor_air)``, each 0..1, from the zone's ventilation entities as they read now.
+
+        The one reading the chart columns, the learning, the forecast and the outdoor-air recommendation share
+        (``ventilation.ventilation_fractions``: recovery = ventilator on and outdoor-air mode not on; outdoor air =
+        outdoor-air entity on; both scaled by the level entity / 100 when readable; unknown or unavailable = 0).
+        ``now`` is accepted so callers can pass the cycle's time; the entities' current states are read. Never raises.
+        """
+        del now
+        hass = getattr(self.host, "hass", None)
+        states = getattr(hass, "states", None)
+        if states is None:
+            return 0.0, 0.0
+        return vent_input.ventilation_fractions(states.get, getattr(self.host, "config", None))
+
+    def planned_ventilation_hours(self, now: datetime | None = None) -> list[tuple[datetime, datetime]]:
+        """The periods the forecast expects outdoor-air (bypass) ventilation in: a sorted list of ``(start, end)``.
+
+        The single injection point for the outdoor-air plan: the recommendation's own periods
+        (``recommended_ventilation_hours()``, when the zone has one), plus the hour now while outdoor-air
+        mode is on (the live state carries on for the current hour). Climate Advisor never commands the ventilator, so
+        nothing else is assumed.
+        """
+        local_now = dt_util.as_local(now or dt_util.now())
+        spans: list[tuple[datetime, datetime]] = []
+        try:
+            spans.extend(
+                (a, b)
+                for a, b in (self.recommended_ventilation_hours() or [])
+                if isinstance(a, datetime) and isinstance(b, datetime) and b > a
+            )
+        except Exception:  # noqa: BLE001 - the forecast falls back to the live state
+            _LOGGER.debug("ventilation: recommended periods read failed", exc_info=True)
+        if self.ventilation_fractions(local_now)[1] > 0.0:
+            start = vent_input.hour_start(local_now)
+            spans.append((start, start + timedelta(hours=1)))
+        return sorted(spans)
+
+    def _usual_recovery_hours(self, now: datetime) -> frozenset[int]:
+        """The heat-recovery usual daily pattern (``ventilation.usual_recovery_hours``), recomputed once an hour."""
+        key = vent_input.hour_start(now)
+        cached = self._usual_hours
+        if cached is not None and cached[0] == key:
+            return cached[1]
+        try:
+            hours = vent_input.usual_recovery_hours(self.host.kept_chart_rows(), now)
+        except Exception:  # noqa: BLE001 - a bad row never breaks the forecast
+            _LOGGER.debug("ventilation: usual pattern read failed", exc_info=True)
+            hours = frozenset()
+        self._usual_hours = (key, hours)
+        return hours
+
+    def ventilation_forecast(self, now: datetime | None = None) -> vent_input.VentilationForecast | None:
+        """What the v3 forecast assumes about the ventilator (None when no ventilation entity is set).
+
+        Heat recovery: the usual daily pattern of the last 14 days; the hour now follows the live state. Outdoor air:
+        ``planned_ventilation_hours``. Built on the event loop (it reads states), read in the executor (immutable).
+        """
+        if not vent_input.ventilation_configured(getattr(self.host, "config", None)):
+            return None
+        local_now = dt_util.as_local(now or dt_util.now())
+        try:
+            recovery, outdoor_air = self.ventilation_fractions(local_now)
+            return vent_input.VentilationForecast(
+                recovery_hours=self._usual_recovery_hours(local_now),
+                outdoor_air_hours=vent_input.span_hours(self.planned_ventilation_hours(local_now)),
+                current_hour=vent_input.hour_start(local_now),
+                live_recovery=recovery,
+                live_outdoor_air=outdoor_air,
+            )
+        except Exception:  # noqa: BLE001 - the forecast falls back to the closed-house rate
+            _LOGGER.debug("ventilation: forecast plan failed", exc_info=True)
+            return None
+
+    def ventilation_shares(
+        self, hours: Iterable[datetime], now: datetime | None = None
+    ) -> list[tuple[datetime, float, float]]:
+        """Expected ventilator shares per forecast hour (Issue #1914): ``[(local hour start, recovery, outdoor air)]``.
+
+        One entry per given hour, each share 0..1, from the same plan the v3 forecast uses
+        (``ventilation_forecast``: the usual recovery pattern, ``planned_ventilation_hours`` and the live state for
+        the hour now). All zeros when no ventilation entity is set. Hour starts are timezone-aware local times.
+        """
+        plan = self.ventilation_forecast(now)
+        out: list[tuple[datetime, float, float]] = []
+        for h in hours:
+            start = vent_input.hour_start(dt_util.as_local(h))
+            recovery, outdoor_air = plan.shares_at(start) if plan is not None else (0.0, 0.0)
+            out.append((start, recovery, outdoor_air))
+        return out
 
     # ---- what the surfaces say about it ----
 

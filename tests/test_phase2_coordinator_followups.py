@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import importlib
 import sys
-import types
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+
+from custom_components.climate_advisor import target_band
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -39,7 +40,7 @@ NOW = datetime(2026, 10, 10, 14, 0)
 
 def _band(hold: bool, mode: str = "home"):
     stamps = [datetime(2026, 10, 10, h) for h in (12, 13, 14, 15, 16)] + [datetime(2026, 10, 11, 14)]
-    out = _coord_mod().compute_target_band_schedule(stamps, CFG, mode, NOW, restore_hold=hold)
+    out = target_band.compute_target_band_schedule(stamps, CFG, mode, NOW, restore_hold=hold)
     return {r["ts"][:13]: (r["lower"], r["upper"]) for r in out}
 
 
@@ -72,8 +73,7 @@ class TestExecutorPathIsReadOnly:
         c._occupancy_mode = "home"
         c.weather.hourly = []
         c.tou.bank_window = lambda: None
-        c._occupancy_restore_held_cache = cached
-        c._occupancy_restore_held = types.MethodType(cls._occupancy_restore_held, c)
+        c.occupancy.restore_held = cached
         return c
 
     def _forecast(self):
@@ -98,9 +98,9 @@ class TestExecutorPathIsReadOnly:
     def test_loop_refresh_updates_the_cache_from_the_engine(self):
         engine = SimpleNamespace(occupancy_restore_hold_reason=lambda: "open_sensor")
         c = self._coord(engine, False)
-        assert c._occupancy_restore_held() is True and c._occupancy_restore_held_cache is True
+        assert c.occupancy.refresh_restore_hold() is True and c.occupancy.restore_held is True
         engine.occupancy_restore_hold_reason = lambda: None
-        assert c._occupancy_restore_held() is False and c._occupancy_restore_held_cache is False
+        assert c.occupancy.refresh_restore_hold() is False and c.occupancy.restore_held is False
 
 
 class TestOccupancyRestoreHeldAccessor:
@@ -112,12 +112,12 @@ class TestOccupancyRestoreHeldAccessor:
     def test_reads_engine_accessor(self):
         held = SimpleNamespace(occupancy_restore_hold_reason=lambda: "manual_override")
         free = SimpleNamespace(occupancy_restore_hold_reason=lambda: None)
-        assert self._coord(held)._occupancy_restore_held() is True
-        assert self._coord(free)._occupancy_restore_held() is False
-        assert self._coord(None)._occupancy_restore_held() is False
+        assert self._coord(held).occupancy.refresh_restore_hold() is True
+        assert self._coord(free).occupancy.refresh_restore_hold() is False
+        assert self._coord(None).occupancy.refresh_restore_hold() is False
 
     def test_mock_engine_is_not_treated_as_held(self):
-        assert self._coord(MagicMock())._occupancy_restore_held() is False
+        assert self._coord(MagicMock()).occupancy.refresh_restore_hold() is False
 
 
 def _fan_coord(states: dict, *, state_entity=None, feedback=True):

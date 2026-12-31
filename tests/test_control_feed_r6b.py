@@ -14,6 +14,7 @@ import time
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -162,18 +163,18 @@ def _ready(coord, scheduler, primary: str = "v4", model: dict | None = None, *, 
 
 def _refresh(coord, scheduler) -> None:
     with scheduler.installed():
-        run_coro(coord._refresh_control_prediction())
+        run_coro(coord.predictions.refresh_control_prediction())
 
 
 def test_v3_primary_hands_the_decisions_v3s_own_curve_and_model_unchanged() -> None:
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, "v3")
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 71.0}]
+    coord.predictions.last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 71.0}]
     _refresh(coord, scheduler)
-    assert coord._control_path is None
-    assert coord.control_predicted_indoor() is coord._last_predicted_indoor
+    assert coord.predictions.control_path is None
+    assert coord.predictions.control_predicted_indoor() is coord.predictions.last_predicted_indoor
     base = {"confidence": "low"}
-    assert coord.control_thermal_model(base) is base
+    assert coord.predictions.control_thermal_model(base) is base
 
 
 def test_v4_primary_with_a_fit_feeds_the_decisions_its_own_no_ac_path_on_the_v3_grid(caplog) -> None:
@@ -182,16 +183,18 @@ def test_v4_primary_with_a_fit_feeds_the_decisions_its_own_no_ac_path_on_the_v3_
         {"confidence": "ok", "primary": coord.config["climate_entity"], "house": {"a_o": 0.08, "s": 0.0}}
     )
     _ready(coord, scheduler, "v4", model)
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]  # v3's curve must not leak
+    coord.predictions.last_predicted_indoor = [
+        {"ts": scheduler.now().isoformat(), "temp": 12.3}
+    ]  # v3's curve must not leak
     with caplog.at_level(logging.INFO):
         _refresh(coord, scheduler)
-    path = coord.control_predicted_indoor()
-    assert path and path is coord._control_path and all(set(e) == {"ts", "temp"} for e in path)
+    path = coord.predictions.control_predicted_indoor()
+    assert path and path is coord.predictions.control_path and all(set(e) == {"ts", "temp"} for e in path)
     assert all(50.0 < e["temp"] < 90.0 for e in path), "the path is in internal degrees F, not v3's 12.3"
     with scheduler.installed():
-        grid = coord._control_grid()
+        grid = coord.predictions._control_grid()
     assert {e["ts"] for e in path} <= {g.isoformat() for g in grid}, "every point sits on v3's hourly + midpoint grid"
-    assert coord.control_thermal_model({"confidence": "none"})["confidence"] == "medium"
+    assert coord.predictions.control_thermal_model({"confidence": "none"})["confidence"] == "medium"
     assert "Decisions now use prediction engine v4 (was: startup)" in caplog.text
     # the house at 70 F drifting to a 55-64 F outdoor temperature with no AC and no heat: the path falls
     assert path[-1]["temp"] < path[0]["temp"]
@@ -200,12 +203,14 @@ def test_v4_primary_with_a_fit_feeds_the_decisions_its_own_no_ac_path_on_the_v3_
 def test_primary_without_a_fit_runs_the_schedule_estimate_and_the_blank_model_logged_once_per_episode(caplog) -> None:
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, "v4", None)
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 99.0}]
+    coord.predictions.last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 99.0}]
     with caplog.at_level(logging.INFO):
         for _ in range(3):
             _refresh(coord, scheduler)
-    assert coord._control_path is not None and all(e["temp"] != 99.0 for e in coord.control_predicted_indoor())
-    assert coord.control_thermal_model(dict(V3_MODEL))["k_passive"] is None
+    assert coord.predictions.control_path is not None and all(
+        e["temp"] != 99.0 for e in coord.predictions.control_predicted_indoor()
+    )
+    assert coord.predictions.control_thermal_model(dict(V3_MODEL))["k_passive"] is None
     assert coord.automation_engine._control_model()["confidence"] == "none"  # the engine reads the same
     lines = [r for r in caplog.records if "has no usable fit yet" in r.getMessage()]
     assert len(lines) == 1, "once per episode, not once per cycle"
@@ -222,26 +227,26 @@ def test_switching_v3_to_v4_without_a_model_defaults_then_v4_when_the_fit_lands_
     coord, _hass, scheduler = _build()
     v3_curve = [{"ts": scheduler.now().isoformat(), "temp": 71.0}]
     _ready(coord, scheduler, "v3")
-    coord._last_predicted_indoor = v3_curve
+    coord.predictions.last_predicted_indoor = v3_curve
     with caplog.at_level(logging.INFO):
         _refresh(coord, scheduler)
-        assert coord.control_predicted_indoor() is v3_curve
+        assert coord.predictions.control_predicted_indoor() is v3_curve
         # the occupant switches the primary to v4 (after the reload): no v4 model yet
         _ready(coord, scheduler, "v4", None)
-        coord._last_predicted_indoor = v3_curve
+        coord.predictions.last_predicted_indoor = v3_curve
         _refresh(coord, scheduler)
-        assert coord.control_predicted_indoor() is not v3_curve
-        assert coord.control_thermal_model(dict(V3_MODEL))["k_active_heat"] is None
+        assert coord.predictions.control_predicted_indoor() is not v3_curve
+        assert coord.predictions.control_thermal_model(dict(V3_MODEL))["k_active_heat"] is None
         # the first fit lands
         coord.v4.store.v4_model = v4_model_from_spec(
             {"confidence": "low", "primary": coord.config["climate_entity"], "house": {"a_o": 0.05}}
         )
         _refresh(coord, scheduler)
-        assert coord.control_thermal_model(dict(V3_MODEL))["confidence"] == "low"
+        assert coord.predictions.control_thermal_model(dict(V3_MODEL))["confidence"] == "low"
         # and back to v3
         coord.config["primary_engine"] = "v3"
         _refresh(coord, scheduler)
-    assert coord.control_predicted_indoor() is v3_curve
+    assert coord.predictions.control_predicted_indoor() is v3_curve
     msgs = [r.getMessage() for r in caplog.records]
     assert any("has no usable fit yet" in m for m in msgs)
     assert any("Decisions now use prediction engine v4 (was: defaults)" in m for m in msgs)
@@ -253,11 +258,11 @@ def test_the_shadow_engine_is_never_consulted_for_the_decisions() -> None:
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
     _refresh(coord, scheduler)
-    alone = [dict(e) for e in coord.control_predicted_indoor()]
+    alone = [dict(e) for e in coord.predictions.control_predicted_indoor()]
     _ready(coord, scheduler, "v4", model, shadow="v3")
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]
+    coord.predictions.last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]
     _refresh(coord, scheduler)
-    assert [dict(e) for e in coord.control_predicted_indoor()] == alone
+    assert [dict(e) for e in coord.predictions.control_predicted_indoor()] == alone
 
 
 def test_a_stale_pre_decision_prediction_is_not_trusted() -> None:
@@ -282,7 +287,7 @@ def test_a_failed_pre_decision_prediction_falls_back_to_the_schedule_estimate_fo
     monkeypatch.setattr(v4_shadow, "run_cycle", boom)
     _refresh(coord, scheduler)
     assert coord.v4.control_future is None
-    assert coord._control_path is not None  # the schedule estimate, never an exception into the cycle
+    assert coord.predictions.control_path is not None  # the schedule estimate, never an exception into the cycle
 
 
 def test_the_pre_decision_prediction_writes_no_shadow_state_and_costs_milliseconds() -> None:
@@ -325,9 +330,9 @@ def test_without_a_forecast_the_decisions_get_no_curve_rather_than_a_guess() -> 
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
     coord.weather.hourly = []
-    coord._control_cyclers.pop("v4", None)  # no pre-decision run of its own this cycle
+    coord.v4.control_cycle = AsyncMock()  # no pre-decision run of its own this cycle
     _refresh(coord, scheduler)
-    assert coord._control_path == []
+    assert coord.predictions.control_path == []
 
 
 def test_a_failure_before_the_engine_is_known_never_borrows_v3s_curve_for_v4(monkeypatch) -> None:
@@ -335,7 +340,7 @@ def test_a_failure_before_the_engine_is_known_never_borrows_v3s_curve_for_v4(mon
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]
+    coord.predictions.last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]
 
     def not_ready(*a, **k):
         raise RuntimeError("engine layer")
@@ -354,28 +359,28 @@ def test_a_failure_before_the_engine_is_known_never_borrows_v3s_curve_for_v4(mon
 
     monkeypatch.setattr(pe, "primary_id", primary)
     _refresh(coord, scheduler)
-    estimate = coord._control_path
+    estimate = coord.predictions.control_path
     assert estimate is not None and all(e.get("temp") != 12.3 for e in estimate)  # the schedule estimate
 
     answers[:] = ["v4", "v3"]  # v3 is the primary when the failure is handled: its own curve (None)
     _refresh(coord, scheduler)
-    assert coord._control_path is None
+    assert coord.predictions.control_path is None
 
     answers[:] = ["v4", RuntimeError("config")]  # the engine cannot be read: never v3's curve
     _refresh(coord, scheduler)
-    assert coord._control_path is not None
+    assert coord.predictions.control_path is not None
 
     async def no_estimate():
         raise RuntimeError("no schedule")
 
-    monkeypatch.setattr(coord, "_build_no_model_path", no_estimate)
+    monkeypatch.setattr(coord.predictions, "_build_no_model_path", no_estimate)
     _refresh(coord, scheduler)
-    assert coord._control_path == []  # no curve this cycle, and no exception into the cycle
+    assert coord.predictions.control_path == []  # no curve this cycle, and no exception into the cycle
 
     async def cancelled():
         raise asyncio.CancelledError
 
-    monkeypatch.setattr(coord, "_build_no_model_path", cancelled)
+    monkeypatch.setattr(coord.predictions, "_build_no_model_path", cancelled)
     with pytest.raises(asyncio.CancelledError):
         _refresh(coord, scheduler)
     monkeypatch.setattr(pe, "control_ready", lambda *a, **k: (_ for _ in ()).throw(asyncio.CancelledError()))

@@ -62,7 +62,7 @@ def _assert_surfaces_agree(house, *, day_label: str, seen: dict) -> None:
     now = dt_util.now()
     cls = c._current_classification
     assert cls is not None
-    windows_open = c._any_sensor_open()
+    windows_open = c.openings.any_open()
 
     # --- Next Action: the timeline's window step, never a window the plan does not hold --------------------------
     card = c.status.next_action(

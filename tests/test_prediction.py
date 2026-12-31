@@ -7,22 +7,25 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from custom_components.climate_advisor import indoor_prediction
 from custom_components.climate_advisor.const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
     VACATION_SETBACK_EXTRA,
 )
-from custom_components.climate_advisor.coordinator import (
-    ClimateAdvisorCoordinator,
-    _build_future_forecast_outdoor,
-    _build_outdoor_curve,
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.forecast_source import current_hour_temp
+from custom_components.climate_advisor.indoor_prediction import (
     _build_predicted_indoor_future,
     _compute_thermal_factors,
-    _cosine_outdoor_curve,
     _find_ceiling_breach_time,
 )
-from custom_components.climate_advisor.forecast_source import current_hour_temp
+from custom_components.climate_advisor.outdoor_curve import (
+    _build_future_forecast_outdoor,
+    _build_outdoor_curve,
+    _cosine_outdoor_curve,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers shared by TestHourlyForecastOutdoorPrediction
@@ -69,7 +72,7 @@ class TestHourlyForecastOutdoorPrediction:
         forecast = [_hourly_entry(h, float(h * 2)) for h in range(24)]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, forecast)
@@ -109,7 +112,7 @@ class TestHourlyForecastOutdoorPrediction:
         ]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, sparse)
@@ -139,7 +142,7 @@ class TestHourlyForecastOutdoorPrediction:
         mid_forecast = [_hourly_entry(h, 70.0) for h in range(6, 19)]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, mid_forecast)
@@ -165,7 +168,7 @@ class TestHourlyForecastOutdoorPrediction:
         ]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, forecast)
@@ -183,7 +186,7 @@ class TestHourlyForecastOutdoorPrediction:
         mixed = today_entries + tomorrow_entries
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(_TODAY),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, mixed)
@@ -208,7 +211,7 @@ class TestHourlyForecastOutdoorPrediction:
         forecast = [_hourly_entry(h, 68.0 + (4.0 * h / 23.0)) for h in range(24)]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, forecast)
@@ -222,7 +225,7 @@ class TestHourlyForecastOutdoorPrediction:
         forecast = [_hourly_entry(h, 70.0) for h in range(24)]
 
         with patch(
-            "custom_components.climate_advisor.coordinator.dt_util",
+            "custom_components.climate_advisor.outdoor_curve.dt_util",
             _mock_dt_util(),
         ):
             result = _build_outdoor_curve(_HIGH, _LOW, forecast)
@@ -246,7 +249,7 @@ def _make_chart_coordinator(temp_unit: str = "fahrenheit", thermal_model_return:
     coord._indoor_temp_history = []
 
     ae = MagicMock()
-    coord._thermal_model = None
+    coord.predictions.thermal_model = None
     coord.automation_engine = ae
 
     learning = MagicMock()
@@ -317,10 +320,10 @@ class TestBandScheduleComputedOnce:
         wrapped = MagicMock(side_effect=original)
 
         with (
-            # one stand-in, both callers: the target band part and the prediction built in the coordinator
+            # one stand-in, both callers: the target band part and the forecast
             patch.object(band_live, "compute_target_band_schedule", wrapped),
-            patch.object(coord_mod, "compute_target_band_schedule", wrapped),
-            # Issue #558: today+tomorrow both hot now makes _compute_pre_cool_trigger_time()'s
+            patch.object(indoor_prediction, "compute_target_band_schedule", wrapped),
+            # Issue #558: today+tomorrow both hot now makes pre_cool.trigger_time()'s
             # wake-time fallback branch reachable (previously short-circuited before any
             # datetime comparison since setback_modifier=0.0 skipped pre-cool entirely) —
             # as_local must actually attach a tz, not no-op, or naive/aware comparison fails.
@@ -460,7 +463,7 @@ class TestBuildFutureForecastOutdoor:
             self._make_entry((now_utc + timedelta(hours=i + 1)).isoformat(), 70.0 + i)
             for i in range(6)
         ]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now_utc)):
+        with patch("custom_components.climate_advisor.outdoor_curve.dt_util", _make_dt_util_mock(now_utc)):
             result = _build_future_forecast_outdoor(entries)
         assert len(result) == 6
         for item in result:
@@ -475,7 +478,7 @@ class TestBuildFutureForecastOutdoor:
         now_utc = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
         # 72 future entries = 3 days of hourly data
         entries = [self._make_entry((now_utc + timedelta(hours=i + 1)).isoformat(), 55.0 + (i % 20)) for i in range(72)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now_utc)):
+        with patch("custom_components.climate_advisor.outdoor_curve.dt_util", _make_dt_util_mock(now_utc)):
             result = _build_future_forecast_outdoor(entries)
         assert len(result) == 72
         # All should have ISO ts strings and float temps
@@ -492,7 +495,7 @@ class TestBuildFutureForecastOutdoor:
         now_utc = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
         # Insert in reverse order
         entries = [self._make_entry((now_utc + timedelta(hours=6 - i)).isoformat(), 65.0) for i in range(5)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now_utc)):
+        with patch("custom_components.climate_advisor.outdoor_curve.dt_util", _make_dt_util_mock(now_utc)):
             result = _build_future_forecast_outdoor(entries)
         assert result == sorted(result, key=lambda x: x["ts"])
 
@@ -526,21 +529,21 @@ class TestOutdoorConditionalDiff:
     """Tests for _outdoor_conditional_diff — smooth bucket transitions."""
 
     def test_cold_zone_returns_cold_diff(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         assert _outdoor_conditional_diff(50.0, tf) == pytest.approx(15.0)
         assert _outdoor_conditional_diff(58.0, tf) == pytest.approx(15.0)
 
     def test_warm_zone_returns_warm_diff(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         assert _outdoor_conditional_diff(72.0, tf) == pytest.approx(0.0)
         assert _outdoor_conditional_diff(80.0, tf) == pytest.approx(0.0)
 
     def test_cold_mild_midpoint_is_halfway(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 16.0, "mild_diff": 8.0, "warm_diff": 0.0}
         # Midpoint 60°F = halfway between 58 and 62
@@ -548,7 +551,7 @@ class TestOutdoorConditionalDiff:
         assert mid == pytest.approx(12.0, abs=0.1)
 
     def test_mild_warm_midpoint_is_halfway(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 2.0}
         # Midpoint 70°F = halfway between 68 and 72
@@ -556,7 +559,7 @@ class TestOutdoorConditionalDiff:
         assert mid == pytest.approx(5.0, abs=0.1)
 
     def test_no_jump_crossing_cold_mild_boundary(self):
-        from custom_components.climate_advisor.coordinator import _outdoor_conditional_diff
+        from custom_components.climate_advisor.indoor_prediction import _outdoor_conditional_diff
 
         tf = {"cold_diff": 15.0, "mild_diff": 8.0, "warm_diff": 0.0}
         d59 = _outdoor_conditional_diff(59.0, tf)
@@ -590,7 +593,7 @@ class TestBuildPredictedIndoorFuture:
     """Tests for _build_predicted_indoor_future — automation-plan-based future prediction."""
 
     def _call(self, forecast, config=_PRED_CONFIG, now=_PRED_NOW):
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             return _build_predicted_indoor_future(forecast, config, now)
 
     def test_empty_on_none(self):
@@ -616,7 +619,7 @@ class TestBuildPredictedIndoorFuture:
         """Cold day (high=40°F) → heat mode → hour 14 (waking) at comfort_heat=70."""
         now = datetime(2026, 4, 10, 6, 0, 0, tzinfo=UTC)  # 6 AM so h=14 is future
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 25)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         waking = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 14]
         assert waking, "Expected hour-14 entries"
@@ -627,7 +630,7 @@ class TestBuildPredictedIndoorFuture:
         """Hot day (high=90°F) → cool mode → hour 14 (waking) at comfort_cool=75."""
         now = datetime(2026, 4, 10, 6, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 90.0) for i in range(1, 25)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         waking = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 14]
         assert waking
@@ -638,7 +641,7 @@ class TestBuildPredictedIndoorFuture:
         """Mild day (high=65°F) → off mode → indoor = outdoor+2."""
         now = datetime(2026, 4, 10, 6, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 65.0) for i in range(1, 25)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         for e in result:
             assert e["temp"] == pytest.approx(67.0, abs=0.1)
@@ -649,7 +652,7 @@ class TestBuildPredictedIndoorFuture:
         # Mix: entries at 50°F plus one at 65°F to push day_high to THRESHOLD_MILD → "off"
         entries = [_pred_entry(now + timedelta(hours=i), 50.0) for i in range(1, 25)]
         entries.append(_pred_entry(now + timedelta(hours=3), 65.0))  # sets day high = 65
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         for e in result:
             assert e["temp"] >= 59.9, f"Floor should clamp to setback_heat=60, got {e['temp']}"
@@ -661,7 +664,7 @@ class TestBuildPredictedIndoorFuture:
         """
         now = datetime(2026, 4, 10, 0, 0, 0, tzinfo=UTC)  # midnight
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 49)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now)
         sleep_entries = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 2]
         assert sleep_entries, "Expected entries at hour=2 (pre-wake sleep period)"
@@ -673,7 +676,7 @@ class TestBuildPredictedIndoorFuture:
         config = {**_PRED_CONFIG, "sleep_heat": 63}  # explicit user preference
         now = datetime(2026, 4, 10, 0, 0, 0, tzinfo=UTC)
         entries = [_pred_entry(now + timedelta(hours=i), 40.0) for i in range(1, 25)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now)):
             result = _build_predicted_indoor_future(entries, config, now)
         sleep_entries = [e for e in result if datetime.fromisoformat(e["ts"]).hour == 2]
         assert sleep_entries
@@ -700,7 +703,7 @@ class TestBuildPredictedIndoorFuture:
 
         now_aware = datetime(2026, 4, 10, 12, 0, 0, tzinfo=UTC)
         entries = [{"datetime": (now_aware + timedelta(hours=i)).isoformat(), "temperature": 65.0} for i in range(1, 4)]
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(now_aware)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(now_aware)):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now_aware)
         assert len(result) == 5
 
@@ -724,7 +727,7 @@ class TestBuildPredictedIndoorFuture:
         # Entry at 02:00 UTC = 21:00 local (UTC-5) — heat day, waking hours locally
         entries = [_pred_entry(now_utc + timedelta(hours=2), 40.0)]
 
-        with patch("custom_components.climate_advisor.coordinator.dt_util", tz_mock):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", tz_mock):
             result = _build_predicted_indoor_future(entries, _PRED_CONFIG, now_utc)
 
         assert result, "Expected entry at 02:00 UTC / 21:00 local to appear in result"
@@ -785,7 +788,7 @@ class TestBuildPredictedIndoorFutureOccupancy:
 
     def _call(self, forecast, occupancy_mode=OCCUPANCY_HOME, now=None, config=_PRED_CONFIG):
         _now = now or self._NOW
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(_now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(_now)):
             return _build_predicted_indoor_future(forecast, config, _now, occupancy_mode=occupancy_mode)
 
     def test_away_uses_setback_setpoints_in_fallback(self):
@@ -908,7 +911,7 @@ class TestBuildPredictedIndoorFuturePhysics:
         indoor_temp=65.0,
     ):
         _now = now or self._NOW
-        with patch("custom_components.climate_advisor.coordinator.dt_util", _make_dt_util_mock(_now)):
+        with patch("custom_components.climate_advisor.indoor_prediction.dt_util", _make_dt_util_mock(_now)):
             return _build_predicted_indoor_future(
                 forecast,
                 config,

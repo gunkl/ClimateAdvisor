@@ -14,7 +14,7 @@ Two REAL commands run during an Off override grace and open the guard window (Ph
   ``set_hvac_mode`` service call land inside the thermostat's handling of CA's ``set_fan_mode``.
 * ``whole_house_fan``: a window opened during the grace starts the whole-house fan, whose start sends
   ``climate.set_hvac_mode(off)`` (WHF/AC exclusion), stamping ``_hvac_command_time``: a mode change in the next 3 s
-  (``_is_recent_hvac_command``) was dropped.
+  (``is_recent_hvac_command``) was dropped.
 
 Now a change dropped only by those guards is re-checked once the guard clears and, when the thermostat still shows it
 and it is not Climate Advisor's own mode write, routed through the same Fix-D supersede (``OVERRIDE_SUPERSEDED``) and
@@ -125,7 +125,9 @@ async def _change_after_whf_start(house, engine, target: str) -> None:
         if engine._hvac_command_time != stamp:
             break
     assert engine._hvac_command_time != stamp, "precondition: the fan start sent a real HVAC command"
-    assert house.coordinator._is_recent_hvac_command(), "precondition: the occupant's change lands inside the window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(), (
+        "precondition: the occupant's change lands inside the window"
+    )
     await house.occupant_sets_thermostat(mode=target)
     assert house.thermostat.mode == target
 
@@ -178,7 +180,9 @@ async def test_cas_own_mode_echo_inside_the_window_is_not_the_occupant(make_hous
     assert house.thermostat.mode == "off", "precondition: the echo has not arrived yet"
     await house.advance(seconds=2)
     assert house.thermostat.mode == "cool", "precondition: CA's echo arrived"
-    assert house.coordinator._is_recent_hvac_command(), "precondition: the echo landed inside the guard window"
+    assert house.coordinator.manual_changes.is_recent_hvac_command(), (
+        "precondition: the echo landed inside the guard window"
+    )
     _sim(house).set_echo_delay(0)
     await house.advance(seconds=20)
     assert engine._manual_override_active and engine._manual_override_mode == "off", (
@@ -191,7 +195,7 @@ async def test_cas_own_mode_echo_inside_the_window_is_not_the_occupant(make_hous
 @pytest.mark.parametrize("fan", ["hvac_fan", "whf"])
 async def test_control_change_outside_the_window_is_superseded_at_once(make_house, fan, day) -> None:
     house, engine = await _confirmed_off(make_house, fan, day)
-    assert not house.coordinator._is_recent_hvac_command()
+    assert not house.coordinator.manual_changes.is_recent_hvac_command()
     await house.occupant_sets_thermostat(mode="heat")
     assert not engine._manual_override_active, _state(house, engine)
     assert engine._override_confirm_pending and engine._override_confirm_mode == "heat", _state(house, engine)

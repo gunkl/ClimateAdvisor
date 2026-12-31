@@ -179,13 +179,10 @@ def _to_utc(value: datetime) -> datetime:
 
 def _scan_for_breach(predicted_indoor: list[dict], threshold: float) -> datetime | None:
     """Pure reimplementation of the inline breach scan in apply_classification()
-    (which itself documents itself as "avoids circular import" — coordinator.py's
-    ``_find_ceiling_breach_time()`` cannot be imported from automation.py without
-    a cycle, since coordinator.py imports automation.py). This module is a leaf
-    with no automation.py/coordinator.py imports, so it does not inherit that
-    constraint — but it still keeps its own independent copy rather than
-    importing coordinator.py, preserving the "pure modules never import the
-    orchestration layer" convention every other leaf in this codebase follows."""
+    (written there as "avoids circular import" when ``_find_ceiling_breach_time()``, now in
+    indoor_prediction.py, still lived in coordinator.py). This module keeps its own independent
+    copy, preserving the "pure modules never import the orchestration layer" convention every
+    other leaf in this codebase follows."""
     for entry in predicted_indoor:
         temp = entry.get("temp")
         if temp is None or temp <= threshold:

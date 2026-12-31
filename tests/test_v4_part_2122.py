@@ -79,7 +79,7 @@ def test_unload_cancels_the_fit_the_replay_and_the_nightly_timer(zone) -> None:
 
 
 def test_a_part_without_files_loads_and_cycles_quietly() -> None:
-    host = SimpleNamespace(engine_running=lambda _id: True, executor_job=AsyncMock())
+    host = SimpleNamespace(predictions=SimpleNamespace(engine_running=lambda _id: True), executor_job=AsyncMock())
     v4 = V4Live(host)
     run_coro(v4.async_load())
     run_coro(v4.shadow_cycle())

@@ -22,7 +22,7 @@ def _v4_coord(*, shadow: str = "v3"):
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model, shadow=shadow)
-    coord._last_predicted_indoor = list(V3_CURVE)  # v3's curve, "hot": must never reach a decision
+    coord.predictions.last_predicted_indoor = list(V3_CURVE)  # v3's curve, "hot": must never reach a decision
     return coord, scheduler
 
 
@@ -34,9 +34,9 @@ def test_a_failure_in_the_pre_decision_step_leaves_the_schedule_estimate_not_v3s
 
     monkeypatch.setattr(pe, "resample_path", boom)
     _refresh(coord, scheduler)
-    curve = coord.control_predicted_indoor()
+    curve = coord.predictions.control_predicted_indoor()
     assert curve is not None and curve != V3_CURVE
-    assert curve == coord._control_path
+    assert curve == coord.predictions.control_path
 
 
 def test_if_even_the_schedule_estimate_fails_the_decisions_see_no_curve(monkeypatch) -> None:
@@ -46,22 +46,22 @@ def test_if_even_the_schedule_estimate_fails_the_decisions_see_no_curve(monkeypa
         raise RuntimeError("no estimate")
 
     monkeypatch.setattr(pe, "resample_path", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
-    monkeypatch.setattr(coord, "_build_no_model_path", boom)
+    monkeypatch.setattr(coord.predictions, "_build_no_model_path", boom)
     _refresh(coord, scheduler)
-    assert coord.control_predicted_indoor() == []
+    assert coord.predictions.control_predicted_indoor() == []
 
 
 def test_before_the_first_refresh_a_non_v3_primary_has_no_curve_not_v3s() -> None:
     coord, scheduler = _v4_coord()
-    coord._control_path = None  # nothing refreshed yet
-    assert coord.control_predicted_indoor() is None
+    coord.predictions.control_path = None  # nothing refreshed yet
+    assert coord.predictions.control_predicted_indoor() is None
 
 
 def test_v3_primary_still_reads_its_own_curve() -> None:
     coord, scheduler = _v4_coord(shadow="none")
     coord.config["primary_engine"] = "v3"
-    coord._control_path = None
-    assert coord.control_predicted_indoor() == V3_CURVE
+    coord.predictions.control_path = None
+    assert coord.predictions.control_predicted_indoor() == V3_CURVE
 
 
 def test_at_most_two_engines_run_and_v3_observations_are_not_an_engine() -> None:
@@ -73,11 +73,11 @@ def test_at_most_two_engines_run_and_v3_observations_are_not_an_engine() -> None
 
 def test_v3_curve_is_not_built_unless_v3_is_primary_or_shadow() -> None:
     coord, _scheduler = _v4_coord(shadow="none")
-    assert coord.engine_running("v3") is False and coord.engine_running("v4") is True
+    assert coord.predictions.engine_running("v3") is False and coord.predictions.engine_running("v4") is True
     coord.config["shadow_engine"] = "v3"
-    assert coord.engine_running("v3") is True
+    assert coord.predictions.engine_running("v3") is True
     coord.config.update({"primary_engine": "v3", "shadow_engine": "none"})
-    assert coord.engine_running("v3") is True and coord.engine_running("v4") is False
+    assert coord.predictions.engine_running("v3") is True and coord.predictions.engine_running("v4") is False
 
 
 # ------------------------------------------------------------------------------ hvac_mode_writes assertion

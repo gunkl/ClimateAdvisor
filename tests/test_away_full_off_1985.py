@@ -96,7 +96,7 @@ def test_a_single_thermostat_is_turned_off_and_never_started(strategy, mode):
     for temp in (59.0, 45.0, 34.0, 95.0):  # far past both safe temperatures (60 / 85)
         _room(hass, scheduler, DAIKIN, temp, SPLIT_MODES, wait=1800)
         with scheduler.installed():
-            asyncio.run(coord._run_occupancy_handler(mode))
+            asyncio.run(coord.occupancy.run_handler(mode))
             asyncio.run(ae.apply_classification(coord._current_classification))
             scheduler.advance_by(1)
     assert _starts(hass, DAIKIN, start) == []
@@ -132,7 +132,7 @@ def test_the_choice_applies_at_once_while_away():
     _occupancy(coord, scheduler, "vacation")
     start = len(hass.action_log)
     with scheduler.installed():
-        coord.apply_away_strategy({**coord.config, "away_strategy_main": FULL})
+        coord.away_off.apply_choice({**coord.config, "away_strategy_main": FULL})
         scheduler.advance_by(1)
     assert ("set_hvac_mode", "off") in _to(hass, DAIKIN, start)
 
@@ -164,15 +164,15 @@ def test_status_follows_the_new_choice_at_once(monkeypatch, unit):
     _published(coord)
     asked = _no_refresh(coord, monkeypatch)
     with scheduler.installed():
-        coord.apply_away_strategy({**coord.config, "away_strategy_main": FULL})
+        coord.away_off.apply_choice({**coord.config, "away_strategy_main": FULL})
         scheduler.advance_by(1)
     assert coord.data["automation_status"].code == "away_full_off"
     assert asked == []  # only what is shown is refreshed: the day is not planned again
 
 
 async def _toggle(coord, mode: str) -> None:
-    coord._compute_occupancy_mode = lambda: mode
-    await coord._apply_confirmed_occupancy_change("input_boolean.anyone_home")
+    coord.occupancy.mode_from_toggles = lambda: mode
+    await coord.occupancy.apply_confirmed_change("input_boolean.anyone_home")
 
 
 @pytest.mark.parametrize("unit", ["fahrenheit", "celsius"])
@@ -437,7 +437,7 @@ def test_turned_on_by_hand_it_is_respected_then_turned_off_again():
         scheduler.advance_by(1500)
         assert ("set_hvac_mode", "off") not in _to(hass, DAIKIN, start)
         scheduler.advance_by(3600)
-        asyncio.run(coord._run_occupancy_handler("vacation"))
+        asyncio.run(coord.occupancy.run_handler("vacation"))
         scheduler.advance_by(1)
     assert _starts(hass, DAIKIN, start) == []
     assert ("set_hvac_mode", "off") in _to(hass, DAIKIN, start)

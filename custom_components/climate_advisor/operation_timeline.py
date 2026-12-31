@@ -1609,7 +1609,7 @@ def open_hour_rate(
 
 
 def solar_factor(local_hour: int, phase_offset_h: float) -> float:
-    """The v3 sun shape (coordinator._solar_factor): a half sine over the daytime, shifted by the learned phase."""
+    """The v3 sun shape (indoor_prediction._solar_factor): a half sine over the day, shifted by the learned phase."""
     eff = local_hour - int(round(phase_offset_h))
     if eff < THERMAL_SOLAR_DAYTIME_START_H or eff >= THERMAL_SOLAR_DAYTIME_END_H:
         return 0.0

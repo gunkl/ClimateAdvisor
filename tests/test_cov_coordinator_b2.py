@@ -18,6 +18,7 @@ import pytest
 
 from custom_components.climate_advisor import coordinator as _coord_mod
 from custom_components.climate_advisor import cycle_recording_live as _part_mod
+from custom_components.climate_advisor import prediction_engines
 from custom_components.climate_advisor.const import (
     OBS_TYPE_HVAC_HEAT,
     OBS_TYPE_PASSIVE_DECAY,
@@ -303,7 +304,7 @@ def _cycle_coord(*, recorder=True, learning_enabled=True):
 class TestCycleWiring:
     def test_primary_engine_lookup_failure_reads_as_not_v3(self):
         coord = _cycle_coord()
-        with patch.object(_coord_mod.prediction_engines, "primary_id", side_effect=KeyError("x")):
+        with patch.object(prediction_engines, "primary_id", side_effect=KeyError("x")):
             assert coord.cycles._primary_is_v3() is False
 
     def test_disabled_recorder_records_nothing(self):

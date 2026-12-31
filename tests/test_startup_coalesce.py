@@ -148,8 +148,8 @@ def _make_thermostat_coord_stub(**overrides):
     coord._current_classification = _make_classification()
     coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
@@ -165,9 +165,9 @@ def _make_thermostat_coord_stub(**overrides):
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
-    coord._last_predicted_indoor = None
-    coord._resolved_sensors = []
-    coord._is_sensor_open = MagicMock(return_value=False)
+    coord.predictions.last_predicted_indoor = None
+    coord.openings.sensors = []
+    coord.openings.is_open = MagicMock(return_value=False)
     coord.chart.log = MagicMock()
 
     # Startup coalescing state — set defaults, overrides applied below
@@ -215,17 +215,17 @@ def _make_coalesce_coord_stub(**overrides):
     coord._startup_coalesce_active = True
     coord._startup_timer_fired = True
     coord._startup_coalesce_expiry = "2026-06-12T14:05:00"
-    coord._resolved_sensors = []
-    coord._is_sensor_open = MagicMock(return_value=False)
+    coord.openings.is_open = MagicMock(return_value=False)
     coord.readings.indoor_temp = MagicMock(return_value=72.0)
     coord._last_outdoor_temp = 65.0
-    coord._last_predicted_indoor = None
+    coord.predictions.last_predicted_indoor = None
     coord._emit_event = MagicMock()
     coord._async_save_state = AsyncMock()
 
     climate_state = _make_state("cool")
     hass.states.get = MagicMock(return_value=climate_state)
 
+    coord.openings.sensors = overrides.pop("sensors", [])
     for k, v in overrides.items():
         setattr(coord, k, v)
 
@@ -349,10 +349,10 @@ class TestStartupCoalesceCompute:
         ae._grace_active = False
         ae._is_within_planned_window_period = MagicMock(return_value=False)
         coord.automation_engine = ae
-        coord._door_open_timers = {}
-        coord._door_open_timer_expiry = {}
-        coord._resolved_sensors = []
-        coord._is_sensor_open = MagicMock(return_value=False)
+        coord.openings.open_timers = {}
+        coord.openings.timer_expiry = {}
+        coord.openings.sensors = []
+        coord.openings.is_open = MagicMock(return_value=False)
 
         result = coord.status.next_automation_action(None)
         action, _ = result
@@ -390,13 +390,13 @@ class TestStartupCoalesceCompute:
         ae._grace_active = False
         ae._is_within_planned_window_period = MagicMock(return_value=False)
         coord.automation_engine = ae
-        coord._door_open_timers = {}
-        coord._door_open_timer_expiry = {}
-        coord._resolved_sensors = []
-        coord._is_sensor_open = MagicMock(return_value=False)
-        coord._any_sensor_open = MagicMock(return_value=False)
-        coord._pre_cool_trigger_dt = None
-        coord._pre_cool_target = None
+        coord.openings.open_timers = {}
+        coord.openings.timer_expiry = {}
+        coord.openings.sensors = []
+        coord.openings.is_open = MagicMock(return_value=False)
+        coord.openings.any_open = MagicMock(return_value=False)
+        coord.pre_cool.starts_at = None
+        coord.pre_cool.target = None
 
         c = DayClassification(
             day_type="mild",
@@ -447,11 +447,11 @@ class TestStartupCoalesceDoCoalesce:
             coord.automation_engine._natural_vent_active = True
 
         coord = _make_coalesce_coord_stub(
-            _resolved_sensors=["binary_sensor.front_window"],
+            sensors=["binary_sensor.front_window"],
             _last_outdoor_temp=65.0,  # outdoor < indoor, conditions met
         )
         coord.readings.indoor_temp = MagicMock(return_value=73.0)
-        coord._is_sensor_open = MagicMock(return_value=True)  # sensor open
+        coord.openings.is_open = MagicMock(return_value=True)  # sensor open
         coord.automation_engine.handle_door_window_open = AsyncMock(side_effect=_activate_nat_vent)
 
         asyncio.run(coord._do_startup_coalesce())
@@ -471,7 +471,7 @@ class TestStartupCoalesceDoCoalesce:
         HVAC mode is restored immediately rather than waiting 30 minutes.
         """
         coord = _make_coalesce_coord_stub()
-        # No sensors open (default _resolved_sensors=[])
+        # No sensors open (default sensors=[])
 
         asyncio.run(coord._do_startup_coalesce())
 
@@ -493,11 +493,11 @@ class TestStartupCoalesceDoCoalesce:
         window at restart silently fell through to an unsuppressed apply_classification.
         """
         coord = _make_coalesce_coord_stub(
-            _resolved_sensors=["binary_sensor.front_window"],
+            sensors=["binary_sensor.front_window"],
             _last_outdoor_temp=80.0,  # outdoor > indoor — nat-vent gate fails
         )
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
-        coord._is_sensor_open = MagicMock(return_value=True)
+        coord.openings.is_open = MagicMock(return_value=True)
 
         asyncio.run(coord._do_startup_coalesce())
 
@@ -562,11 +562,11 @@ class TestStartupCoalesceDoCoalesce:
         """sensors_open_count reflects the number of open sensors at coalesce time."""
         sensors = ["binary_sensor.a", "binary_sensor.b"]
         coord = _make_coalesce_coord_stub(
-            _resolved_sensors=sensors,
+            sensors=sensors,
             _last_outdoor_temp=80.0,  # no nat-vent so we can check count independently
         )
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
-        coord._is_sensor_open = MagicMock(return_value=True)
+        coord.openings.is_open = MagicMock(return_value=True)
 
         asyncio.run(coord._do_startup_coalesce())
 
@@ -614,7 +614,7 @@ class TestRegularCycleCoalesceGating:
             mod.ClimateAdvisorCoordinator._suppress_during_startup_coalescing, coord
         )
         coord._startup_coalesce_active = startup_coalesce_active
-        coord._any_sensor_open = MagicMock(return_value=any_sensor_open)
+        coord.openings.any_open = MagicMock(return_value=any_sensor_open)
         coord.day_record.record = today_record
         return coord
 

@@ -804,9 +804,9 @@ def _press_stays_missed(monkeypatch) -> None:
     """Issues #1612/#1613: the coordinator re-checks a press dropped by its in-flight guards once they clear, so on
     these days the press is no longer missed. Turn the re-check off to recreate a press the detection misses (as it
     still does inside the start-up coalescing window, or for a change the re-check never judges as the occupant's)."""
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+    from custom_components.climate_advisor.manual_changes_live import ManualChangesLive
 
-    monkeypatch.setattr(ClimateAdvisorCoordinator, "_note_dropped_change", lambda self, *a, **k: None)
+    monkeypatch.setattr(ManualChangesLive, "_note_dropped_change", lambda self, *a, **k: None)
 
 
 def _remove_rule2_state_backstop(monkeypatch) -> None:

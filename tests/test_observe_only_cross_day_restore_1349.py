@@ -25,6 +25,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningState  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 
 _NOW = datetime(2026, 1, 16, 0, 35, 0, tzinfo=UTC)
 _TODAY = "2026-01-16"
@@ -41,6 +42,7 @@ def _coord(persisted_state: dict):
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()

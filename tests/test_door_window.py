@@ -45,7 +45,7 @@ def _resolve_monitored_sensors(
 ) -> list[str]:
     """Resolve all monitored sensor entity IDs.
 
-    This mirrors ClimateAdvisorCoordinator._resolve_monitored_sensors().
+    This mirrors OpeningsLive.configured_sensors().
     Binary sensor groups are themselves binary_sensor entities, so no
     expansion is needed — they are monitored directly.
     """
@@ -59,7 +59,7 @@ def _is_sensor_open(
 ) -> bool:
     """Check if a sensor is open, respecting polarity.
 
-    This mirrors ClimateAdvisorCoordinator._is_sensor_open().
+    This mirrors OpeningsLive.is_open().
     """
     state = hass_states_get(entity_id)
     if not state:
@@ -2326,7 +2326,7 @@ class TestDebounceGraceInteraction:
         assert new_logic_detected is True
 
     def test_manual_override_cancels_debounce_timers(self):
-        """Simulates _cancel_all_debounce_timers: all timers cancelled, dict cleared."""
+        """Simulates OpeningsLive.cancel_delays(): all timers cancelled, dict cleared."""
         cancel_a = MagicMock()
         cancel_b = MagicMock()
         door_open_timers = {
@@ -2334,7 +2334,7 @@ class TestDebounceGraceInteraction:
             "binary_sensor.back_door": cancel_b,
         }
 
-        # Replicate coordinator._cancel_all_debounce_timers() logic
+        # Replicate coordinator.openings.cancel_delays() logic
         for cancel_fn in door_open_timers.values():
             cancel_fn()
         door_open_timers.clear()

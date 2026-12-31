@@ -330,7 +330,7 @@ class CoordinatorEngineInputs:
     """Production source: asks the coordinator to compute a snapshot (no copy, no setters, no live per-fact reads).
 
     ``build_facts`` delegates to ``coordinator.engine_facts(now)``, the same builder the coordinator uses for the
-    snapshots it passes in itself; ``thermal_model`` is the model accessor (the coordinator's ``_thermal_model``).
+    snapshots it passes in itself; ``thermal_model`` is the model accessor (the zone's ``predictions.thermal_model``).
     """
 
     __slots__ = ("_coordinator",)
@@ -343,7 +343,7 @@ class CoordinatorEngineInputs:
         return builder(now) if callable(builder) else EngineFacts(as_of=now)
 
     def thermal_model(self) -> dict:
-        return getattr(self._coordinator, "_thermal_model", None) or {}
+        return getattr(getattr(self._coordinator, "predictions", None), "thermal_model", None) or {}
 
     def today_record(self) -> Any:
         """The coordinator's live DailyRecord (Issue #1474: replaced each day, so never held by the engine)."""

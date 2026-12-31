@@ -129,7 +129,7 @@ def _make_coordinator_stub(config: dict | None = None) -> MagicMock:
     coord.hass = hass
     coord.config = config
     coord.automation_engine = _make_mock_engine()
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.readings.indoor_temp = MagicMock(return_value=71.0)
     coord._last_outdoor_temp = 57.0
     coord.fan._state_entity_warned = False
@@ -334,7 +334,7 @@ class TestFanCancelCoordinator:
         classification.day_type = "warm"
         classification.hvac_mode = "cool"
         coord._current_classification = classification
-        coord._last_predicted_indoor = 72.0
+        coord.predictions.last_predicted_indoor = 72.0
         coord.readings.indoor_temp = MagicMock(return_value=72.0)
 
         ae.apply_classification = AsyncMock()

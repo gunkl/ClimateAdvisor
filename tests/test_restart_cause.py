@@ -38,6 +38,7 @@ from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -66,8 +67,8 @@ def _make_coord_stub():
 
     coord.config = {"climate_entity": "climate.thermostat"}
     coord._unsub_listeners = []
-    coord._door_open_timers = {}
-    coord._door_open_timer_expiry = {}
+    coord.openings.open_timers = {}
+    coord.openings.timer_expiry = {}
     coord._user_initiated_shutdown = False
 
     coord.learning = MagicMock()
@@ -81,14 +82,15 @@ def _make_coord_stub():
     coord.automation_engine.cleanup = MagicMock()
 
     coord.day_record.flush_hvac_runtime = MagicMock()
-    coord._cancel_occupancy_away_timer = MagicMock()
-    coord._unsubscribe_door_window_listeners = MagicMock()
+    coord.occupancy.cancel_away_timer = MagicMock()
+    coord.openings._unsubscribe = MagicMock()
     coord._async_save_state = AsyncMock()
     coord._flush_prediction_files = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload
     coord._release_command_adjustments = AsyncMock()  # review FINAL-B F1: the unload's plain-setpoint release
     coord.cycles.async_load = AsyncMock()  # Issue #1512: the stored heat/cool cycles
     coord.v4.async_load = AsyncMock()  # Issue #1230: the v4 archive and model
     coord.emitter.async_load = AsyncMock()  # Issue #1775: the radiator / underfloor files
+    coord.predictions = PredictionsLive(coord)  # no files: nothing to read
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.cycles.persist = AsyncMock()  # Issue #1512: the open heat/cool cycle is closed and saved at unload
 

@@ -14,6 +14,8 @@ import logging
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from custom_components.climate_advisor import outdoor_curve
+
 _TZ = timezone(timedelta(hours=-8))
 _NOW = datetime(2026, 11, 4, 17, 0, tzinfo=_TZ)
 _WEATHER = "weather.forecast_home"
@@ -96,7 +98,7 @@ class TestConsumersUseTheKeptForecast:
         _refresh(coord)
         classification = MagicMock(today_high=90.0, today_low=30.0)
         with patch.object(mod.dt_util, "now", return_value=_NOW):
-            curve = mod._build_future_forecast_outdoor(coord.weather.hourly, classification)
+            curve = outdoor_curve._build_future_forecast_outdoor(coord.weather.hourly, classification)
         assert curve[0]["temp"] == 51.0  # the forecast's own value at now, not a 30-90 cosine day
         assert len(curve) == 48
 
@@ -193,13 +195,11 @@ class TestWeatherIndependentCycle:
         coord._current_classification = MagicMock() if classification else None
         coord._startup_timer_fired = True
         coord._startup_coalesce_active = True
-        for name in (
-            "_refresh_thermal_model_cache",
-            "_resolve_target_band_schedule",
-            "_check_stuck_grace",
-            "_check_orphaned_grace",
-        ):
+        for name in ("_resolve_target_band_schedule",):
             setattr(coord, name, MagicMock())
+        coord.predictions.refresh_thermal_model = MagicMock()
+        coord.manual_changes.check_stuck_grace = MagicMock()
+        coord.manual_changes.check_orphaned_grace = MagicMock()
         coord.readings.check_climate_unit = MagicMock()
         coord.readings.check_unit_sources = MagicMock()
         coord.day_record.ensure = MagicMock()
@@ -223,8 +223,8 @@ class TestWeatherIndependentCycle:
         coord._do_startup_coalesce.assert_awaited_once()  # ends the post-restart window
         coord.day_record.ensure.assert_called_once_with(coord._current_classification)
         coord.comfort_score.track.assert_called_once_with(66.0)
-        coord._check_stuck_grace.assert_called_once()
-        coord._check_orphaned_grace.assert_called_once()
+        coord.manual_changes.check_stuck_grace.assert_called_once()
+        coord.manual_changes.check_orphaned_grace.assert_called_once()
         coord.tou.async_apply_bank.assert_awaited_once()
         coord._async_save_state.assert_awaited_once()
 

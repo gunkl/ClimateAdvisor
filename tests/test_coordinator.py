@@ -42,6 +42,7 @@ from custom_components.climate_advisor.const import (
     WARM_WINDOW_CLOSE_HOUR,
 )
 from custom_components.climate_advisor.day_record_live import DayRecordLive
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive
 
@@ -771,12 +772,15 @@ class TestBriefingNotificationSplit:
         coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
-        coord._last_predicted_indoor = []
+        coord.predictions = PredictionsLive(coord)
+        coord.predictions._v3_curve_wanted = MagicMock(return_value=True)
         # Issue #1230 R6b: the primary engine's prediction and rates feed the decisions. With v3 as the primary (what
         # this bare mock models) the curve is v3's and the model is the learning engine's, unchanged.
-        coord._refresh_control_prediction = AsyncMock()
-        coord.control_predicted_indoor = MagicMock(side_effect=lambda: coord._last_predicted_indoor)
-        coord.control_thermal_model = MagicMock(side_effect=lambda base: base)
+        coord.predictions.refresh_control_prediction = AsyncMock()
+        coord.predictions.control_predicted_indoor = MagicMock(
+            side_effect=lambda: coord.predictions.last_predicted_indoor
+        )
+        coord.predictions.control_thermal_model = MagicMock(side_effect=lambda base: base)
 
         # async_add_executor_job is now awaited by _async_plan_day_for_briefing for ODE offload.
         # Execute the partial synchronously so patched _build_predicted_indoor_future is used.
@@ -797,11 +801,11 @@ class TestBriefingNotificationSplit:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -827,11 +831,11 @@ class TestBriefingNotificationSplit:
         assert coord.weather.hourly is known
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -862,11 +866,11 @@ class TestBriefingNotificationSplit:
         assert email_msg == FULL_BRIEFING
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -894,11 +898,11 @@ class TestBriefingNotificationSplit:
         mock_gen.assert_not_called()
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -922,11 +926,11 @@ class TestBriefingNotificationSplit:
         assert notify_calls[0][0][2]["message"] == SHORT_BRIEFING
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -947,11 +951,11 @@ class TestBriefingNotificationSplit:
         assert coord.briefing._full == FULL_BRIEFING
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -974,11 +978,11 @@ class TestBriefingNotificationSplit:
         assert coord.briefing._full == FULL_BRIEFING
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1014,11 +1018,11 @@ class TestBriefingSameCycleReuse:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1044,11 +1048,11 @@ class TestBriefingSameCycleReuse:
         assert len(notify_calls) == 2
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1069,11 +1073,11 @@ class TestBriefingSameCycleReuse:
         mock_classify.assert_called_once()
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1102,11 +1106,11 @@ class TestBriefingNotificationGating:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1127,11 +1131,11 @@ class TestBriefingNotificationGating:
         assert coord.briefing._sent_today is True
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1151,11 +1155,11 @@ class TestBriefingNotificationGating:
         assert len(notify_calls) == 2
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1175,11 +1179,11 @@ class TestBriefingNotificationGating:
         assert len(notify_calls) == 2
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1199,11 +1203,11 @@ class TestBriefingNotificationGating:
         assert coord.briefing._sent_today is True
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1483,11 +1487,14 @@ class TestBriefingRegeneration:
         coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
-        coord._last_predicted_indoor = []
+        coord.predictions = PredictionsLive(coord)
+        coord.predictions._v3_curve_wanted = MagicMock(return_value=True)
         # Issue #1230 R6b: v3 as the primary (what this bare mock models): v3's curve and model, unchanged.
-        coord._refresh_control_prediction = AsyncMock()
-        coord.control_predicted_indoor = MagicMock(side_effect=lambda: coord._last_predicted_indoor)
-        coord.control_thermal_model = MagicMock(side_effect=lambda base: base)
+        coord.predictions.refresh_control_prediction = AsyncMock()
+        coord.predictions.control_predicted_indoor = MagicMock(
+            side_effect=lambda: coord.predictions.last_predicted_indoor
+        )
+        coord.predictions.control_thermal_model = MagicMock(side_effect=lambda base: base)
         coord._current_classification = None
 
         # async_add_executor_job is now awaited by _async_update_data/_async_plan_day_for_briefing for ODE offload.
@@ -1503,11 +1510,11 @@ class TestBriefingRegeneration:
         return coord
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1531,11 +1538,11 @@ class TestBriefingRegeneration:
         assert coord.briefing._day_type == DAY_TYPE_HOT
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1589,11 +1596,11 @@ class TestBriefingRegeneration:
         assert coord.briefing._full == "Old warm briefing"
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1662,11 +1669,11 @@ class TestBriefingRegeneration:
                 side_effect=_side_effect_regen,
             ),
             patch(
-                "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+                "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
                 return_value=[],
             ),
             patch(
-                "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+                "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
                 return_value=[],
             ),
         ):
@@ -1675,11 +1682,11 @@ class TestBriefingRegeneration:
         assert coord.briefing._day_type == DAY_TYPE_HOT
 
     @patch(
-        "custom_components.climate_advisor.coordinator._build_future_forecast_outdoor",
+        "custom_components.climate_advisor.zone_part._build_future_forecast_outdoor",
         return_value=[],
     )
     @patch(
-        "custom_components.climate_advisor.coordinator._build_predicted_indoor_future",
+        "custom_components.climate_advisor.predictions_live._build_predicted_indoor_future",
         return_value=[],
     )
     @patch(
@@ -1754,10 +1761,10 @@ class TestBriefingRegeneration:
         # Populate archive with two int-keyed entries
         key1 = 1747202400  # 2026-05-14 22:40:00 UTC (30-min boundary)
         key2 = 1747204200  # 2026-05-14 23:10:00 UTC (30-min boundary)
-        coord._pred_archive = {key1: 71.5, key2: 72.3}
+        coord.predictions.pred_archive = {key1: 71.5, key2: 72.3}
 
         # Simulate _build_state_dict pred_archive serialization
-        serialized = {str(k): v for k, v in coord._pred_archive.items()}
+        serialized = {str(k): v for k, v in coord.predictions.pred_archive.items()}
 
         # Verify JSON key types
         for k in serialized:
@@ -1765,7 +1772,7 @@ class TestBriefingRegeneration:
 
         # Simulate async_restore_state restore block
         restored_coord = self._make_coord()
-        restored_coord._pred_archive = {}
+        restored_coord.predictions.pred_archive = {}
 
         raw_archive = serialized
         if isinstance(raw_archive, dict):
@@ -1775,16 +1782,16 @@ class TestBriefingRegeneration:
                     restored[int(k)] = float(v)
                 except ValueError, TypeError:
                     continue
-            restored_coord._pred_archive = restored
+            restored_coord.predictions.pred_archive = restored
 
-        assert restored_coord._pred_archive[key1] == 71.5
-        assert restored_coord._pred_archive[key2] == 72.3
-        assert len(restored_coord._pred_archive) == 2
+        assert restored_coord.predictions.pred_archive[key1] == 71.5
+        assert restored_coord.predictions.pred_archive[key2] == 72.3
+        assert len(restored_coord.predictions.pred_archive) == 2
 
     def test_pred_archive_persistence_skips_invalid_keys(self):
         """Corrupted state dict with non-numeric keys is restored safely."""
         coord = self._make_coord()
-        coord._pred_archive = {}
+        coord.predictions.pred_archive = {}
 
         # Simulated corrupted state containing non-numeric keys
         bad_archive = {"not_a_number": 70.0, "also_bad": 71.0, "1747202400": 72.5}
@@ -1796,11 +1803,11 @@ class TestBriefingRegeneration:
                     restored[int(k)] = float(v)
                 except ValueError, TypeError:
                     continue
-            coord._pred_archive = restored
+            coord.predictions.pred_archive = restored
 
         # Only the valid numeric key survives
-        assert len(coord._pred_archive) == 1
-        assert coord._pred_archive[1747202400] == 72.5
+        assert len(coord.predictions.pred_archive) == 1
+        assert coord.predictions.pred_archive[1747202400] == 72.5
 
     def test_end_of_day_resets_day_type(self):
         """_async_end_of_day resets _day_type to None."""
@@ -2288,7 +2295,7 @@ class TestOdeThermalModelGate:
         Uses outdoor=72°F so day high >= 60°F → mode="off" (the actual regression scenario:
         warm/mild day, HVAC off, fallback anchors to current_indoor_temp without updating).
         """
-        from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+        from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 
         now = datetime.datetime(2026, 5, 13, 7, 37, 0)
         # 72°F outdoor → day high=72°F ≥ 60°F → mode="off" → off-day constant fallback
@@ -2322,7 +2329,7 @@ class TestOdeThermalModelGate:
         With outdoor=72°F, indoor=69°F, k_passive=-0.05 (mild decay toward outdoor), the
         ODE tracks the home's actual trajectory rather than staying pinned at current_indoor_temp.
         """
-        from custom_components.climate_advisor.coordinator import _build_predicted_indoor_future
+        from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
 
         now = datetime.datetime(2026, 5, 13, 7, 37, 0)
         forecast = _build_future_forecast(now, outdoor_temp=72.0)

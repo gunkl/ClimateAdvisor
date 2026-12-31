@@ -71,7 +71,7 @@ def test_an_overlap_that_cannot_be_judged_still_alerts():
 def test_open_windows_reach_the_promise_reading():
     c = _make_coord()
     assert c.watch.host.contacts_open() is None  # no sensors: not known
-    c._resolved_sensors = ["binary_sensor.window"]
+    c.openings.sensors = ["binary_sensor.window"]
     for is_open in (True, False):
         reading = sensor_reading(
             state="on" if is_open else "off", is_open=is_open, age_s=600.0, since_start_s=600.0, readable_for_s=600.0

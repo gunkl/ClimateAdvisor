@@ -95,7 +95,7 @@ def _orphan_setup():
         config={"fan_mode": "disabled", "comfort_heat": 70, "comfort_cool": 78}, skip_startup_coalesce=True
     )
     co.fan_remote.running_timer = lambda: None
-    co._resolved_sensors = []
+    co.openings.sensors = []
     ce = co.config["climate_entity"]
     fh.states.set(ce, _thermo("on", "fan"))
     return co, fh, sch, ev, ce

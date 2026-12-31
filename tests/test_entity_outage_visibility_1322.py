@@ -74,7 +74,7 @@ class TestActivityRows:
         _patch_now(monkeypatch, [T0, T0 + _datetime.timedelta(minutes=30)])
         coord = _make_coordinator(config)
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "unavailable"})
-        coord._sensor_last_readings = lambda: {}
+        coord.openings.last_readings = {}
         coord.fan.physical_state = lambda: None
         coord.sensor_health.check_entities()
         _states(coord, {"weather.home": "sunny", "climate.thermostat": "heat", "binary_sensor.front_door": "off"})

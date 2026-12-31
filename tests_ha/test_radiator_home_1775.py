@@ -511,14 +511,20 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     (phase 3 is selection and parity: no emitter-aware control yet)."""
     house = await radiator_house(ca_config={"heating_system": "radiators", "primary_engine": "emitter"})
     coord = house.coordinator
-    assert coord.primary_engine_id() == "emitter" and coord.engine_running("emitter") and not coord.engine_running("v4")
+    assert (
+        coord.predictions.primary_engine_id() == "emitter"
+        and coord.predictions.engine_running("emitter")
+        and not coord.predictions.engine_running("v4")
+    )
 
     # learning: no model yet
     await house.advance(hours=1)
-    payload = coord.prediction_engines_payload()
+    payload = coord.predictions.prediction_engines_payload()
     assert payload["primary"] == "emitter" and payload["fallback"] is True
     assert payload["control"]["source"] == "defaults" and "Radiator / underfloor model" in payload["control"]["text"]
-    assert coord.control_thermal_model({"k_active_heat": 2.0})["k_active_heat"] is None  # the blank defaults
+    assert (
+        coord.predictions.control_thermal_model({"k_active_heat": 2.0})["k_active_heat"] is None
+    )  # the blank defaults
     chart = house.coordinator.chart.get_chart_data("24h")
     assert chart["schedule_estimate"], "the chart shows the schedule estimate while the model learns"
     assert not chart["emitter"].get("future", {}).get("_ca"), "no emitter line before it has learned"
@@ -528,14 +534,14 @@ async def test_the_emitter_model_as_primary_drives_the_plan_and_the_chart_once_i
     await _emitter_fit(coord)
     assert coord.emitter.model_summary()["confidence"] != "none"
     await house.advance(hours=2)
-    payload = coord.prediction_engines_payload()
+    payload = coord.predictions.prediction_engines_payload()
     assert payload["fallback"] is False and payload["control"] == {
         **payload["control"],
         "source": "emitter",
         "ready": True,
     }
-    assert coord.emitter.control_future is not None and coord._control_path
-    rates = coord.control_thermal_model({"k_active_heat": 2.0})
+    assert coord.emitter.control_future is not None and coord.predictions.control_path
+    rates = coord.predictions.control_thermal_model({"k_active_heat": 2.0})
     assert rates["k_active_heat"] not in (None, 2.0) and rates["k_active_heat"] > 0
     chart = coord.chart.get_chart_data("24h")
     assert chart["prediction_engines"]["primary"] == "emitter" and chart["schedule_estimate"] == []
@@ -554,12 +560,16 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
     await _emitter_fit(coord)
     await house.advance(hours=2)
     fitted_at = coord.emitter.model_summary()["fitted_at"]
-    assert coord.prediction_engines_payload()["fallback"] is False
+    assert coord.predictions.prediction_engines_payload()["fallback"] is False
 
     await house.reload_zone(heating_system="forced_air")
     coord = house.coordinator
     assert house.ca_entry.data["primary_engine"] == "emitter", "the stored choice is kept"
-    assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
+    assert (
+        coord.predictions.primary_engine_id() == "v4"
+        and coord.predictions.engine_running("v4")
+        and not coord.predictions.engine_running("emitter")
+    )
     assert coord.emitter.model_summary() is None and _emitter_files(house), "the shadow stops; its files stay"
     await house.advance(hours=1)  # a cycle runs without crashing
     chart = coord.chart.get_chart_data("24h")
@@ -569,8 +579,12 @@ async def test_switching_the_heating_system_to_forced_air_falls_back_and_switchi
 
     await house.reload_zone(heating_system="radiators")
     coord = house.coordinator
-    assert coord.primary_engine_id() == "emitter" and coord.emitter.model_summary()["fitted_at"] == fitted_at
-    assert coord.prediction_engines_payload()["fallback"] is False, "the stored model came back with the choice"
+    assert (
+        coord.predictions.primary_engine_id() == "emitter" and coord.emitter.model_summary()["fitted_at"] == fitted_at
+    )
+    assert coord.predictions.prediction_engines_payload()["fallback"] is False, (
+        "the stored model came back with the choice"
+    )
 
 
 # ---- (h) the pre-heat lead steps the radiators warming up (#1775 phase 4a) ----
@@ -601,7 +615,7 @@ async def test_the_bank_starts_earlier_on_the_emitter_model_than_on_a_house_with
     coord = house.coordinator
     _seed_history(house, monkeypatch, tau_e_min=60.0 if lag else 0.5)
     await _emitter_fit(coord)
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None, "the model has learned this home"
     tau_e = coord.emitter.store.model["house"]["tau_e"]
     assert (tau_e > 0.7) if lag else (tau_e < 0.2), tau_e  # fitted from the plant: ~1 h radiators, or minutes
@@ -628,7 +642,7 @@ async def test_a_forced_air_zone_gets_the_lead_it_always_got(radiator_house, mon
     house = await radiator_house(ca_config=_BANK_CONFIG)
     await _nightly_fit(house, monkeypatch)
     coord = house.coordinator
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None, "v4 has learned this home"
     assert (stepper.step_heat, stepper.coast, stepper.e_start) == (None, None, None)
     await house.advance_to(datetime(2026, 1, 15, 15, 30, tzinfo=UTC))
@@ -668,8 +682,8 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
     _seed_history(house, monkeypatch)
     await _emitter_fit(coord)
     await house.advance(hours=1)
-    assert coord.prediction_engines_payload()["control"]["ready"] is True
-    stepper = coord.control_house_stepper()
+    assert coord.predictions.prediction_engines_payload()["control"]["ready"] is True
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None and stepper.step_heat is not None
     assert _first_setback_at(house) is None  # the comfort setpoint until the setback
     reads: list[tuple[datetime, float]] = []  # (check time, the room's reading) at every five-minute check
@@ -750,7 +764,7 @@ async def test_a_forced_air_zone_lowers_the_heating_setpoint_at_bedtime_not_befo
     coord = house.coordinator
     await _nightly_fit(house, monkeypatch)
     await house.advance(hours=1)
-    stepper = coord.control_house_stepper()
+    stepper = coord.predictions.control_house_stepper()
     assert stepper is not None and stepper.step_heat is None
     await _run_to(house, _BEDTIME + timedelta(minutes=10))
     stopped = _first_setback_at(house)

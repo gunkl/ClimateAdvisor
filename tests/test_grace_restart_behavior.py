@@ -151,8 +151,8 @@ def _make_thermostat_coord_stub(**ae_overrides):
     coord._async_save_state = AsyncMock()
 
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321): suppress coalescing in unit tests
-    coord._is_recent_hvac_command = MagicMock(return_value=False)
-    coord._is_recent_temp_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_hvac_command = MagicMock(return_value=False)
+    coord.manual_changes.is_recent_temp_command = MagicMock(return_value=False)
     coord._emit_event = MagicMock()
     coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
@@ -208,8 +208,8 @@ def _make_restore_coord_stub(ae_mock=None):
     coord.briefing._day_type = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord._occupancy_away_since = None
-    coord._pred_archive = {}
+    coord.occupancy.away_since = None
+    coord.predictions.pred_archive = {}
     coord.ai_client = None
     coord._event_log = []
     coord.history_fits._passive_k_backfilled = False

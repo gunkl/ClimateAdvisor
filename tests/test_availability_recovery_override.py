@@ -20,10 +20,10 @@ from custom_components.climate_advisor.const import (
     is_availability_recovery,
     is_unavailable_state,
 )
+from tests.helpers.multi_patch import patch_zone_clock
 from tests.test_heat_cool_override import (
     _NOW_BASE,
     _PATCH_CALLBACK,
-    _PATCH_DT_UTIL,
     _make_coordinator_stub,
     _make_event,
 )
@@ -32,7 +32,7 @@ from tests.test_heat_cool_override import (
 def _run(coord, event) -> None:
     mock_dt = MagicMock()
     mock_dt.now.return_value = _NOW_BASE
-    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
         asyncio.run(coord._async_thermostat_changed(event))
 
 
@@ -110,7 +110,7 @@ class TestPauseOverride:
     def test_real_turn_on_during_pause_still_overrides(self):
         coord = _make_coordinator_stub()
         coord.automation_engine.is_paused_by_door = True
-        coord._cancel_all_debounce_timers = MagicMock()
+        coord.openings.cancel_delays = MagicMock()
         _run(coord, _make_event(old_hvac_mode="off", new_hvac_mode="heat"))
         assert coord.automation_engine.handle_manual_override_during_pause.call_count == 1
 

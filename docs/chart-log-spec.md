@@ -27,7 +27,7 @@
 | How does a past time-of-use bank draw on the chart history? | As the hold (Issue #1406, 0.9.6+): rows where the chart drew a band other than the band schedule carry `hold_lower`/`hold_upper` (internal °F, written only then); the history draws them, else `lower`/`upper`, which keep their meaning for the replay tools. | [Hold Fields](#hold-fields-issue-1406) |
 | Which chart-log fields does `get_chart_data()` convert to the display unit in `state_log`, and which does it leave raw? | It converts exactly the keys in `chart_data.CHART_LOG_CONVERTED_TEMP_KEYS` (`pred_outdoor`, `pred_indoor`, `pred_outdoor_avg`, `pred_indoor_avg`, `lower`, `upper`, `hold_lower`, `hold_upper`, `indoor_primary`, and since Issue #1414 `feelslike`, `outdoor_feelslike`; `humidity` / `outdoor_humidity` are % and never converted). `indoor`, `outdoor`, `setpoint`, `nat_vent_target` stay raw °F because they are consumed through separately-converted series, and converting them would double-convert `effective_target_history`. | [Temperature Units and Display Conversion](#temperature-units-and-display-conversion-issue-1015) |
 | Why does a Celsius install's historical Predicted Outdoor line still look wrong after the #1015 fix? | Chart-log entries written before the fix hold `pred_outdoor` in the provider's native unit and were deliberately not migrated, so the line stays wrong for windows still containing them until they age out (24h/3d raw views; up to 7/30/365 days for the 7d/30d/1y averages). Entries written after the fix are correct. | [Known limitation: pre-fix history](#known-limitation-pre-fix-history-not-migrated) |
-| How is `pred_indoor` populated in each chart log entry? | Read from `_pred_archive` (first-write-wins prediction archive): the value for time T was written ~4 hours before T arrived, producing a genuine advance prediction. Falls back to `_last_predicted_indoor[0]["temp"]` only during the warmup period (first 4h after HA restart). `null` only if both archive and cache are empty. **Since #1230 R6 (X5) this is also the normal case when v3 is neither the primary nor the shadow engine** (the default, v4 primary with no comparison): v3's modelled curve and its 4 h archive are not built, so `_pred_archive` and `_last_predicted_indoor` stay empty and `pred_indoor` is `null` on every new row. Every consumer treats null as "no value": chart-log hourly/daily aggregation (`pred_indoor` / `pred_indoor_avg` null), the chart's past Predicted line (v3 line hidden unless v3 is primary/shadow), `prediction_accuracy` (v3 series empty, v4's live archive unaffected), `control_quality` (`archive_lead` n=0), and the backtest's `pred_indoor` sanity row (skipped when no row has a value). Pinned by `tests/test_control_feed_r6_x2_x5.py::test_null_pred_indoor_breaks_no_consumer`. Selected by `_select_pred_indoor(now_dt) -> (value, source)`; written regardless of whether `indoor` or `pred_outdoor` is null (Issue #1039). | [First-Write-Wins Prediction Archive](#first-write-wins-prediction-archive) |
+| How is `pred_indoor` populated in each chart log entry? | Read from `pred_archive` (first-write-wins prediction archive): the value for time T was written ~4 hours before T arrived, producing a genuine advance prediction. Falls back to `last_predicted_indoor[0]["temp"]` only during the warmup period (first 4h after HA restart). `null` only if both archive and cache are empty. **Since #1230 R6 (X5) this is also the normal case when v3 is neither the primary nor the shadow engine** (the default, v4 primary with no comparison): v3's modelled curve and its 4 h archive are not built, so `pred_archive` and `last_predicted_indoor` stay empty and `pred_indoor` is `null` on every new row. Every consumer treats null as "no value": chart-log hourly/daily aggregation (`pred_indoor` / `pred_indoor_avg` null), the chart's past Predicted line (v3 line hidden unless v3 is primary/shadow), `prediction_accuracy` (v3 series empty, v4's live archive unaffected), `control_quality` (`archive_lead` n=0), and the backtest's `pred_indoor` sanity row (skipped when no row has a value). Pinned by `tests/test_control_feed_r6_x2_x5.py::test_null_pred_indoor_breaks_no_consumer`. Selected by `select_pred_indoor(now_dt) -> (value, source)`; written regardless of whether `indoor` or `pred_outdoor` is null (Issue #1039). | [First-Write-Wins Prediction Archive](#first-write-wins-prediction-archive) |
 | What fallback does `_build_future_forecast_outdoor()` use when hourly forecast is empty? | When hourly forecast is empty or yields no future entries and a `classification` is provided, generates a cosine curve using `classification.today_high`/`classification.today_low`. Returns `[]` only if no classification is provided. | [Coordinator Chart Log Wiring](#coordinator-chart-log-wiring) |
 | What fallback does `_build_predicted_indoor_future()` use when hourly forecast is empty? | When `classification` is provided, synthesises a cosine-based hourly list from `classification.today_high`/`classification.today_low` and proceeds normally. Returns `[]` only if no classification is provided. | [Coordinator Chart Log Wiring](#coordinator-chart-log-wiring) |
 | How does the chart show forecast days beyond the weather integration's native hourly horizon (e.g. met.no's ~48h)? | `get_chart_data()` calls `_build_extended_hourly_forecast()`, which appends synthetic cosine-shaped hourly days (via `_synthesize_hourly_day()`) built from the same integration's longer-range daily forecast, tagged `"synthetic": True`. Chart-display-only — never written back to `self.weather.hourly`, so it has zero effect on live automation decisions. | [Chart Forecast Horizon Extension (Issue #906)](#chart-forecast-horizon-extension-issue-906) |
@@ -149,7 +149,7 @@ Entries with unparseable `ts` fields are treated differently in the two prune co
 | `windows_recommended` | `bool` | Always | Whether natural ventilation was recommended at this tick (the live-gated flag: False while the humid-air guard withdraws the window advice, Issue #1692) |
 | `pred_outdoor` | `float \| null` | Always | Hourly forecast temperature for the current local hour, extracted by `forecast_source.current_hour_temp()` from `self.weather.hourly`. Since Issue #1015 (0.7.82) that list is normalised to internal °F at its source, so this value is °F on every install; entries written before 0.7.82 on Celsius installs hold the provider's native unit (see [Known limitation](#known-limitation-pre-fix-history-not-migrated)). `null` when the hourly forecast has no entry matching the current hour, or when hourly forecast is unavailable. (Fixed in Issue #132: previously stored a normalised value from `_build_outdoor_curve()`, which caused spikes at classification boundaries.) |
 | `sunlight` | `float` | Only with a sunlight source | Issue #2134: the W/m² the zone's `sunlight_forecast_entity` gives for the current hour. Read by the nightly fits from the raw rows; stripped from the chart payload (`CHART_LOG_STATE_LOG_STRIPPED_KEYS`). |
-| `pred_indoor` | `float \| null` | Always | Predicted indoor temperature: read from `_pred_archive` (first-write-wins archive). The archived value for time T was written when T was ~4 hours in the future — i.e., the prediction was made ~4 hours before T arrived. Falls back to `_last_predicted_indoor[0]["temp"]` only during the warmup period (first 4 hours after HA restart). Written on every entry regardless of `indoor` or `pred_outdoor` being null (Issue #1039: during an indoor-sensor outage the entry holds `indoor=null` with a real `pred_indoor`); `null` when both archive and cache are empty, which since #1230 R6 (X5) is every new row while v3 is neither the primary nor the comparison engine (the 0.9.4 default). Selection is `_select_pred_indoor()`. See [First-Write-Wins Prediction Archive](#first-write-wins-prediction-archive). |
+| `pred_indoor` | `float \| null` | Always | Predicted indoor temperature: read from `pred_archive` (first-write-wins archive). The archived value for time T was written when T was ~4 hours in the future — i.e., the prediction was made ~4 hours before T arrived. Falls back to `last_predicted_indoor[0]["temp"]` only during the warmup period (first 4 hours after HA restart). Written on every entry regardless of `indoor` or `pred_outdoor` being null (Issue #1039: during an indoor-sensor outage the entry holds `indoor=null` with a real `pred_indoor`); `null` when both archive and cache are empty, which since #1230 R6 (X5) is every new row while v3 is neither the primary nor the comparison engine (the 0.9.4 default). Selection is `select_pred_indoor()`. See [First-Write-Wins Prediction Archive](#first-write-wins-prediction-archive). |
 | `indoor_primary` | `float \| null` | Optional (Issue #1234, v0.8.34+) | The always-primary indoor reading in internal °F (`IndoorTempReading.primary_value` - never the sleep-window swap that `indoor` may carry). Written only on `hvac_action_change` rows, and only when a value exists; absent on every other row and on older logs. Read by `tools/thermal_replay.py`'s swing backfill (which uses ONLY this field) and by `tools/swing_audit.py --chart-log`. Because it exists only on `hvac_action_change` rows, the coast overshoot (Issue #1233, peak/trough after a stop) cannot be backfilled from chart_log for rows written before 0.9.1; from 0.9.1 on, every row carries `indoor_sensors`, so the 30-minute series of the primary sensor is recoverable as `indoor_sensors[<primary entity>]` and that gap is closable (Issue #1230 R0). Not averaged into hourly/daily buckets. |
 | `comfort_target` | `float \| null` | Optional (Issue #1194 d, v0.8.46+) | The room's comfort target in internal °F, written only on rows where the remote-sensor outer loop holds an offset (or, since Issue #1694, humid overcool holds a lowering of the cool setpoint: `chart_live._overcool_target`), so `setpoint` (the COMMANDED value, target + offset) and the target the room should reach are charted apart (`AutomationEngine.remote_offset_state()` via `chart.comfort_target()`). Absent on every other row and on older logs. Hourly/daily buckets carry it only when at least one row in the bucket has it: the average of each row's `comfort_target`, or its `setpoint` when it has none (`_bucket_comfort_target()`), so the 7d/30d/1y Target line stays at the room's target. |
 | `occupancy` | `str` | Optional (Issue #1230 R2, v0.9.4+) | The zone's occupancy mode on the row (`home`, `away`, `vacation`, `guest`), written at all five `append` sites (`coordinator.chart.row_context()`). Draws the Status chart's Away / Vacation strip. Absent on older rows. Hourly/daily buckets keep the dominant mode. Not a temperature: nothing to convert. |
@@ -574,7 +574,7 @@ In all error paths `load()` returns `None` and does not raise. The coordinator r
 
 This section covers the coordinator-side logic that computes `pred_outdoor` and `pred_indoor` before calling `ChartStateLog.append()`, and the helper functions used for the future predicted lines in `get_chart_data()`.
 
-**Covered functions:** `current_hour_temp` in `forecast_source.py`; `_build_future_forecast_outdoor`, `_build_predicted_indoor_future` in `coordinator.py`.
+**Covered functions:** `current_hour_temp` in `forecast_source.py`; `_build_future_forecast_outdoor` in `outdoor_curve.py`; `_build_predicted_indoor_future` in `indoor_prediction.py`.
 
 ### `pred_outdoor` and `pred_indoor` at append time
 
@@ -591,18 +591,18 @@ _pred_outdoor_val = self.weather.forecast_now(now_dt)
 - Returns `None` if hourly forecast is absent or has no entry for the current hour.
 - Uses the same field name and timezone handling as `_build_future_forecast_outdoor()` so past and future predicted outdoor values come from the same data source.
 
-**`pred_indoor`** is read from `_pred_archive` — the first-write-wins prediction archive (added in Issue #139):
+**`pred_indoor`** is read from `pred_archive` — the first-write-wins prediction archive (added in Issue #139):
 
 ```python
-_archived_pred = self._lookup_pred_archive(_now_dt)
+_archived_pred = self.predictions._lookup_pred_archive(_now_dt)
 if _archived_pred is not None:
     _pred_indoor_val = _archived_pred
-elif self._last_predicted_indoor:
-    _pred_indoor_val = self._last_predicted_indoor[0].get("temp")  # warmup fallback
+elif self.predictions.last_predicted_indoor:
+    _pred_indoor_val = self.predictions.last_predicted_indoor[0].get("temp")  # warmup fallback
 ```
 
-- `_lookup_pred_archive()` looks up `_pred_archive[_pred_archive_key(now_dt)]` — the prediction for this 30-min slot that was written ~4 hours ago.
-- Falls back to `_last_predicted_indoor[0]["temp"]` (the current-tick ODE[0] value) only during the warmup period (first 4 hours after HA restart, before the archive has been populated 4 hours ahead).
+- `_lookup_pred_archive()` looks up `pred_archive[_pred_archive_key(now_dt)]` — the prediction for this 30-min slot that was written ~4 hours ago.
+- Falls back to `last_predicted_indoor[0]["temp"]` (the current-tick ODE[0] value) only during the warmup period (first 4 hours after HA restart, before the archive has been populated 4 hours ahead).
 - Written as `None` if both archive and cache are empty, or if `_pred_outdoor_val` is `None`.
 - Log line emitted at every tick: `chart_log pred_indoor=X indoor=Y delta=+Z.Z (archive|ode-warmup|none)`.
 
@@ -616,12 +616,12 @@ Added in Issue #139. Resolves the structural convergence problem where re-seedin
 
 **Architecture:**
 
-`self._pred_archive: dict[int, float]` — maps epoch_30min → predicted_temp.
+`self.predictions.pred_archive: dict[int, float]` — maps epoch_30min → predicted_temp.
 
-- **Key:** Unix epoch timestamp rounded to the nearest **30 minutes** (via `_pred_archive_key(dt)`) — O(1) lookup.
+- **Key:** Unix epoch timestamp rounded to the nearest **30 minutes** (via `PredictionsLive._pred_archive_key(dt)`) — O(1) lookup.
 - **Value:** predicted indoor temp for that 30-min slot, from the **first** ODE run that covered it.
-- **Write:** at each 30-min tick, after computing `_last_predicted_indoor`, the coordinator iterates its entries for times up to `now + PRED_ARCHIVE_HORIZON_HOURS` (default: 4h) and calls `setdefault` — **first write wins, never overwritten**.
-- **Read:** when writing chart_log at time T, `_select_pred_indoor(T)` calls `_lookup_pred_archive(T)` (source `archive`); falls back to `_last_predicted_indoor[0]` only on cache miss (warmup period, source `ode-warmup`); otherwise `(None, "none")`. It does not look at the current indoor reading.
+- **Write:** at each 30-min tick, after computing `last_predicted_indoor`, `PredictionsLive.async_archive()` iterates its entries for times up to `now + PRED_ARCHIVE_HORIZON_HOURS` (default: 4h) and calls `setdefault` — **first write wins, never overwritten**.
+- **Read:** when writing chart_log at time T, `select_pred_indoor(T)` calls `_lookup_pred_archive(T)` (source `archive`); falls back to `last_predicted_indoor[0]` only on cache miss (warmup period, source `ode-warmup`); otherwise `(None, "none")`. It does not look at the current indoor reading.
 - **Expiry:** entries where `key < epoch(now − 7 days)` are purged at each tick. Bounded at ≤ 336 entries at 30-min resolution (7 days × 48 ticks/day).
 - **Persistence:** saved with the state file and restored on any restart, including one that comes back on a later day (Issue #1359); entries older than the 7-day expiry are pruned on restore, and the archive is dropped on a temperature-unit change (Issue #1360). With no usable state file the archive starts empty and the warmup after the restart is 4 hours.
 - **Log source tag:** `(archive)` = archive hit; `(ode-warmup)` = warmup fallback active; `(none)` = both archive and cache empty.
@@ -634,23 +634,25 @@ At T=6:00am, ODE seeded from `actual(6am)=68°F`, outdoor forecast rising to 85�
 ```
 archive[7am]=68.9, archive[7:30am]=69.5, archive[8am]=70.1, ..., archive[10am]=74.2  ← written, locked
 ```
-At T=10:00am tick: `_pred_archive[epoch(10am)]` = **74.2°F** (from 6am ODE, 4h earlier). `indoor_temp` = 72.8°F. Log: `chart_log pred_indoor=74.2 indoor=72.8 delta=+1.4 (archive)` — meaningful divergence.
+At T=10:00am tick: `pred_archive[epoch(10am)]` = **74.2°F** (from 6am ODE, 4h earlier). `indoor_temp` = 72.8°F. Log: `chart_log pred_indoor=74.2 indoor=72.8 delta=+1.4 (archive)` — meaningful divergence.
 
 **Why not `_ode_single_step`? (regression history)**
 
-Prior to Issue #137, `pred_indoor` was a single-step Euler approximation (`_ode_single_step`), which applied only the `k_passive` term over a half-hour window. This produced `pred_indoor ≈ actual_indoor` with delta ~0.38°F. The function was removed in Issue #137. Issue #137 introduced the full-ODE cache (`_last_predicted_indoor`), which diverged meaningfully during HVAC transitions — but the re-seeding problem remained. Issue #139 introduced the first-write-wins archive, making `pred_indoor` reflect a genuine advance prediction. The warmup fallback to `_last_predicted_indoor[0]` is now a temporary state, not the primary path.
+Prior to Issue #137, `pred_indoor` was a single-step Euler approximation (`_ode_single_step`), which applied only the `k_passive` term over a half-hour window. This produced `pred_indoor ≈ actual_indoor` with delta ~0.38°F. The function was removed in Issue #137. Issue #137 introduced the full-ODE cache (`last_predicted_indoor`), which diverged meaningfully during HVAC transitions — but the re-seeding problem remained. Issue #139 introduced the first-write-wins archive, making `pred_indoor` reflect a genuine advance prediction. The warmup fallback to `last_predicted_indoor[0]` is now a temporary state, not the primary path.
 
 ### Thermal Model Refresh
 
-Added in Issues #137/#138. On every 30-min coordinator cycle, the coordinator's `_thermal_model` (the only copy since Issue #1443; the engine reads it through its thermal-model accessor) is refreshed before the chart log append:
+Added in Issues #137/#138. On every 30-min coordinator cycle, the zone's `predictions.thermal_model` (the only copy since Issue #1443; the engine reads it through its thermal-model accessor) is refreshed before the chart log append:
 
 ```python
-self._thermal_model = self._learning.get_thermal_model(outdoor_temp_f=outdoor_temp_f, solar_factor=solar_factor)
+self.predictions.thermal_model = self._learning.get_thermal_model(
+    outdoor_temp_f=outdoor_temp_f, solar_factor=solar_factor
+)
 ```
 
 - `get_thermal_model()` is pure computation — no I/O, no disk access. Calling it 48×/day is negligible cost.
-- Before this fix: an HA restart left `_thermal_model = {}`, which made the physics gate falsy (`k_passive` absent), and the predicted curve fell back to ramp interpolation producing delta=0.0 for up to 18+ hours (until the next manual restart or observation commit).
-- After this fix: any `_thermal_model = {}` state is repaired on the next 30-min cycle.
+- Before this fix: an HA restart left `thermal_model = {}`, which made the physics gate falsy (`k_passive` absent), and the predicted curve fell back to ramp interpolation producing delta=0.0 for up to 18+ hours (until the next manual restart or observation commit).
+- After this fix: any `thermal_model = {}` state is repaired on the next 30-min cycle.
 - Log line emitted on each refresh: `"thermal model refreshed (30-min cycle): confidence=X"`. Use this to confirm the physics gate is open.
 
 ### Regression Decision Tree
@@ -678,13 +680,13 @@ pred_indoor ≈ actual (delta ≈ 0)?
 
 **Root causes:**
 
-A. **`(ode-warmup)` in log** — HA restarted < 4h ago; archive warming up. Uses `_last_predicted_indoor[0]` fallback until the archive is populated 4h ahead. Auto-resolves within 4h. Not a bug.
+A. **`(ode-warmup)` in log** — HA restarted < 4h ago; archive warming up. Uses `last_predicted_indoor[0]` fallback until the archive is populated 4h ahead. Auto-resolves within 4h. Not a bug.
 
 B. **`(archive)` in log but delta ≈ 0 during temperature transitions** — outdoor forecast accuracy issue. The advance prediction (made 4h ago) matched the actual trajectory closely because outdoor conditions tracked the forecast. Rare during pronounced heating/cooling cycles. Not a bug.
 
 C. **Fresh install / no observations** — `confidence=none` in refresh log. No thermal data collected yet. Resolves after 1–2 days of `k_passive` observations.
 
-D. **`(none)` in log — ODE cache empty** — `_last_predicted_indoor` was empty when the chart_log entry was written and the archive had no entry for this slot. Root cause: thermal model empty, physics gate falsy, or indoor temp unavailable at tick time. Check `_build_predicted_indoor_future` log for "using fallback". The #137 thermal model refresh cycle should restore `confidence` within 30 min after restart.
+D. **`(none)` in log — ODE cache empty** — `last_predicted_indoor` was empty when the chart_log entry was written and the archive had no entry for this slot. Root cause: thermal model empty, physics gate falsy, or indoor temp unavailable at tick time. Check `_build_predicted_indoor_future` log for "using fallback". The #137 thermal model refresh cycle should restore `confidence` within 30 min after restart.
 
 E. **Archive populated but `pred_indoor = indoor` exactly** — potential bug. Check that `_pred_archive_key()` is rounding to the correct 30-min boundary. Check that archive epoch keys match the chart_log entry timestamps.
 

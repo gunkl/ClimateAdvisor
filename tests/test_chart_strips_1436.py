@@ -576,7 +576,7 @@ _READ_PATHS = (
 )
 _PLANNING_STEPS = {
     "_async_update_data_impl",
-    "_apply_confirmed_occupancy_change",
+    "occupancy.apply_confirmed_change",
     "_async_thermal_sample_tick",
     "timeline.tick",
     "_async_plan_day_for_briefing",
@@ -590,11 +590,10 @@ def _call_graph():
 
     package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
-    # The coordinator's methods, and the timeline, chart and status parts' own as ``timeline.<name>`` and so on; the
-    # target band and the debug state likewise. The
-    # timeline part's calls back into the zone go through its host; none of those members plans (they are readings and
-    # the ventilation answer). What the chart and status parts ask their host for is followed into the
-    # coordinator (``host.<name>``).
+    # The coordinator's methods, and those of the timeline, chart, status, occupancy, target band and debug parts as
+    # ``timeline.<name>`` and so on. The timeline part's calls back into the zone go through its host; none of those
+    # members plans (they are readings and the ventilation answer). What the other parts ask their host for is followed
+    # into the coordinator (``host.<name>``).
     for file, owner, prefix in (
         ("coordinator.py", "ClimateAdvisorCoordinator", ""),
         ("timeline_live.py", "TimelineLive", "timeline."),
@@ -607,6 +606,8 @@ def _call_graph():
         ("target_band_live.py", "TargetBandHost", "host."),
         ("debug_live.py", "DebugLive", "debug."),
         ("debug_live.py", "DebugHost", "host."),
+        ("occupancy_live.py", "OccupancyLive", "occupancy."),
+        ("occupancy_live.py", "OccupancyHost", "host."),
         ("zone_part.py", "ZoneHost", "host."),
     ):
         src = (package / file).read_text(encoding="utf-8")
@@ -624,7 +625,7 @@ def _call_graph():
                         for of, attr in reads
                         if of in (f"self.{own}", f"self._c.{own}", f"self.host.{own}")
                     }
-                if prefix in ("chart.", "status.", "target_band.", "debug."):
+                if prefix in ("chart.", "status.", "target_band.", "debug.", "occupancy."):
                     calls |= {"timeline." + attr for of, attr in reads if of == "self.host.timeline"}
                     calls |= {"host." + attr for of, attr in reads if of == "self.host"}
                 if prefix == "host.":
@@ -658,8 +659,10 @@ def test_read_path_never_reaches_a_plan_build(path):
 def test_only_the_planning_steps_build_the_plan():
     graph = _call_graph()
     builders = {m for m in graph if m not in _BUILDERS and graph[m] & {"timeline.run"}}
-    # the 5-minute thermal tick reaches the build through timeline.tick
-    assert builders == _PLANNING_STEPS - {"_async_thermal_sample_tick"}, builders
+    # the 5-minute thermal tick reaches the build through timeline.tick, a change of who is home through its host
+    through = {"_async_thermal_sample_tick", "occupancy.apply_confirmed_change"}
+    assert builders == _PLANNING_STEPS - through | {"host.replan_day"}, builders
+    assert {m for m in graph if "host.replan_day" in graph[m]} == {"occupancy.apply_confirmed_change"}
     assert "timeline.tick" in graph["_async_thermal_sample_tick"]
 
 

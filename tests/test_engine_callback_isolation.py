@@ -152,8 +152,8 @@ class TestCoordinatorRefactorIsBehaviorPreserving:
 
         assert ae.role == "production"
         assert ae._revisit_callback == coordinator.async_request_refresh
-        assert ae._sensor_check_callback == coordinator._any_sensor_open
-        assert ae._sensor_hold_callback == coordinator._any_sensor_holding_open
+        assert ae._sensor_check_callback == coordinator.openings.any_open
+        assert ae._sensor_hold_callback == coordinator.openings.any_holding_open
         # build_headless_coordinator() intentionally overrides _emit_event_callback
         # post-construction (see its own docstring) to redirect into the flat
         # scenario event_log instead of coordinator._emit_event — so this one
@@ -163,4 +163,4 @@ class TestCoordinatorRefactorIsBehaviorPreserving:
         assert ae._get_fan_physical_state_callback == coordinator.fan.physical_state
         assert ae._is_recent_fan_command_callback == coordinator.fan.is_recent_command
         assert ae._reclassify_callback == coordinator.fan.on_release_reclassify
-        assert ae._sensor_debounce_pending_callback() == bool(coordinator._door_open_timers)
+        assert ae._sensor_debounce_pending_callback() == bool(coordinator.openings.open_timers)

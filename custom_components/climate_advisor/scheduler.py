@@ -40,7 +40,7 @@ command for free. This module therefore only ever needs to decide when to *start
 pre-conditioning — there is no ``COASTING`` state to model.
 
 **Midnight/day-of-week resolution.** ``compute_target_band_schedule()``
-(``coordinator.py``) already solves midnight wraparound for a single wake/sleep pair via
+(``target_band.py``) already solves midnight wraparound for a single wake/sleep pair via
 an ``h_n = h + 24 if (night_owl and h < wake_h) else h`` numeric shift — but that idiom
 alone is insufficient once day-of-week is added: shifting the hour by +24 silently
 attributes the post-midnight portion to *whatever calendar day "now" is*, which is wrong

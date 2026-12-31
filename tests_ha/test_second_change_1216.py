@@ -9,7 +9,7 @@ It was dropped two ways, both pinned here (both failed on main before the fix):
 
 1. Watchdog: the coordinator's mode-to-mode path (Fix D, "New mode change during active override grace") clears the
    first override but keeps its grace running for the new change, which is only PENDING confirmation
-   (``_override_confirm_pending``) for the confirm period. The next coordinator update's ``_check_orphaned_grace()``
+   (``_override_confirm_pending``) for the confirm period. The next coordinator update's ``check_orphaned_grace()``
    sees ``_grace_active and _grace_protects_override`` with no override flag, logs ERROR "Stuck grace detected",
    cancels the grace and resolves the FSM as GRACE_TIMER_EXPIRED, which drops the pending change.
 2. Mirror: the second change made close to the end of the first grace -- the first grace expires before the confirm

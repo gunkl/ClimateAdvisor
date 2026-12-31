@@ -143,7 +143,7 @@ async def test_a_setpoint_change_while_the_thermostat_is_off_is_not_an_override(
     assert house.thermostat.mode == "off", "precondition: Climate Advisor's own Off"
     assert not engine._manual_override_active and not engine._override_confirm_pending, "precondition: no override"
     events = _record_events(house)
-    caplog.set_level(logging.DEBUG, logger="custom_components.climate_advisor.coordinator")
+    caplog.set_level(logging.DEBUG, logger="custom_components.climate_advisor.manual_changes_live")
     await house.occupant_sets_thermostat(setpoint_f=74.0)
     await _steps(house, _CONFIRM_S + 60)
     assert not [t for t, _ in events if t in ("override_detected", "override_confirmed", "grace_started")], events

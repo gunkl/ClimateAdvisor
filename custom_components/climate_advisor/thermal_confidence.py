@@ -2,7 +2,7 @@
 
 The single implementation of how the learning engine grades its thermal parameters from the
 observation counts in ``thermal_model_cache``, and of the rule ``_build_predicted_indoor_future``
-uses to pick the physics ODE over the fallback ramp. Shared by ``learning.py``, ``coordinator.py``
+uses to pick the physics ODE over the fallback ramp. Shared by ``learning.py``, ``indoor_prediction.py``
 and the diagnostic tools (``tools/engine_status.py``, ``tools/learning_db.py --model``), which
 used to read never-refreshed stored ``confidence_k_*`` fields and reported physics as ineligible
 while the engine was using it.

@@ -32,6 +32,7 @@ from .const import (
     is_unavailable_state,
 )
 from .forecast_archive import ForecastArchive
+from .outdoor_curve import _build_extended_hourly_forecast
 from .temperature import to_fahrenheit, unit_key_from_attr
 from .zone_part import ZoneHost, ZonePart
 
@@ -66,8 +67,6 @@ class WeatherHost(ZoneHost):
         self, hourly: list[dict] | None, daily: list[dict] | None, now: datetime, unit: str
     ) -> list[dict]:
         """``hourly`` plus the hours the chart builds from the daily highs and lows."""
-        from .coordinator import _build_extended_hourly_forecast
-
         return _build_extended_hourly_forecast(hourly, daily, now, unit)
 
 

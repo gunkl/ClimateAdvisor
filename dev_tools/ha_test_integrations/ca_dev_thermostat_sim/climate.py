@@ -5,7 +5,7 @@ Dev-only, never shipped — see dev_tools/ha_test_integrations/README.md.
 Reuses the real Climate Advisor ODE step function (_simulate_indoor_physics)
 so this simulator can never drift from production thermal-model behavior
 (DRY rule, CLAUDE.md). That function lives in
-custom_components/climate_advisor/coordinator.py as a pure, module-level
+custom_components/climate_advisor/indoor_prediction.py as a pure, module-level
 function with no instance-state dependency, so it can be imported directly.
 While the compressor runs, this simulator asks that step for full capacity
 (an unbounded drive target, Issue #1387), and its own deadband state machine
@@ -178,7 +178,7 @@ def _decide_compressor_state(
 try:
     # The real Climate Advisor ODE step — imported, not reimplemented, so this
     # simulator tracks production physics automatically. See module docstring.
-    from custom_components.climate_advisor.coordinator import _simulate_indoor_physics
+    from custom_components.climate_advisor.indoor_prediction import _simulate_indoor_physics
 except ImportError as err:  # pragma: no cover - exercised only without climate_advisor installed
     _simulate_indoor_physics = None
     _IMPORT_ERROR = err
@@ -196,7 +196,7 @@ async def async_setup_entry(
         _LOGGER.error(
             "CA Dev Thermostat Sim requires the climate_advisor integration to be "
             "installed alongside it (imports _simulate_indoor_physics from its "
-            "coordinator.py). Import failed: %s",
+            "indoor_prediction.py). Import failed: %s",
             _IMPORT_ERROR,
         )
         raise ConfigEntryNotReady(

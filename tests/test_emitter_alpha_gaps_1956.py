@@ -79,7 +79,7 @@ def _cycle_coordinator(echo):
         overcool_adjustment_echo=echo, _fan_active=False, _fan_override_active=False, _natural_vent_active=False
     )
     coord._last_outdoor_temp = 30.0
-    coord._any_sensor_open = lambda: False
+    coord.openings.any_open = lambda: False
     coord.cycles.indoor_f = lambda: 67.8
     coord.readings.primary_indoor_entity = lambda: ENTITY
     closed: list[dict] = []

@@ -27,7 +27,8 @@
   - `custom_components/climate_advisor/scheduler.py` — schedule storage shape, resolution, banking-phase decision (the whole module)
   - `custom_components/climate_advisor/thermal_lead_time.py` — shared lead-time-from-rate helper (the whole module)
   - `custom_components/climate_advisor/time_of_use_live.py` — the live side, `coordinator.tou` ([zone parts](zone-parts-spec.md)): `resolve()`, `async_apply_bank()`, `bank_window()`, the period's timers and Activity events, the enable-entity and hours listeners, the Status values
-  - `custom_components/climate_advisor/target_band.py` / `coordinator.py` — the `compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter, the `status.automation_status()` TOU branch, `current_hold()`
+  - `custom_components/climate_advisor/target_band.py` / `indoor_prediction.py` — the `compute_target_band_schedule()`/`_build_predicted_indoor_future()` `tou_precondition_window` parameter
+  - `custom_components/climate_advisor/coordinator.py` — the `status.automation_status()` TOU branch, `current_hold()`
   - `custom_components/climate_advisor/automation.py` — `apply_tou_precondition()` (L7502), `_set_temperature_for_mode()`'s `target_override` parameter (L3100)
   - `custom_components/climate_advisor/config_flow.py` — `async_step_scheduler()` (L1518), `async_step_scheduler_edit()` (L1543)
   - `custom_components/climate_advisor/nat_vent_gate.py` — `resolve_comfort_cool()` (the cool-side counterpart to the pre-existing `resolve_comfort_heat()`), reused (not reimplemented) by `scheduler.py`

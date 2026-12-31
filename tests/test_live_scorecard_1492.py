@@ -285,9 +285,9 @@ def test_v3_archive_persists_in_its_own_entry_scoped_file(tmp_path: Path) -> Non
 def test_coordinator_records_v3_curve_into_its_archive(tmp_path: Path) -> None:
     """The production recording method, on a partly built coordinator: 1/4/12/24 h written, saved at most hourly."""
     coord = ClimateAdvisorCoordinator.__new__(ClimateAdvisorCoordinator)
-    coord._v3_archive = V3Archive(tmp_path, entry_id="z")
-    coord._v3_last_archive_save = None
-    coord._last_predicted_indoor = _v3_curve(_NOW)
+    coord.predictions.v3_archive = V3Archive(tmp_path, entry_id="z")
+    coord.predictions._last_archive_save = None
+    coord.predictions.last_predicted_indoor = _v3_curve(_NOW)
     saves: list[str] = []
 
     async def _executor_job(fn, *a):
@@ -295,36 +295,36 @@ def test_coordinator_records_v3_curve_into_its_archive(tmp_path: Path) -> None:
         return fn(*a)
 
     coord._executor_job = _executor_job
-    asyncio.run(coord._record_v3_archive(_NOW))
+    asyncio.run(coord.predictions._record_v3_archive(_NOW))
     for lead in ("1h", "4h", "12h", "24h"):
-        assert coord._v3_archive.series("_ca", lead, 0, float("inf")), lead
+        assert coord.predictions.v3_archive.series("_ca", lead, 0, float("inf")), lead
     assert saves == ["save"] and resolve_entry_scoped_path(tmp_path, V3_ARCHIVE_FILE, "z").exists()
-    coord._last_predicted_indoor = _v3_curve(_NOW + timedelta(minutes=30))
-    asyncio.run(coord._record_v3_archive(_NOW + timedelta(minutes=30)))
+    coord.predictions.last_predicted_indoor = _v3_curve(_NOW + timedelta(minutes=30))
+    asyncio.run(coord.predictions._record_v3_archive(_NOW + timedelta(minutes=30)))
     assert saves == ["save"]  # within the hour: kept in memory
-    coord._last_predicted_indoor = []  # v3 not running: nothing recorded, nothing raised
-    asyncio.run(coord._record_v3_archive(_NOW + timedelta(hours=1)))
+    coord.predictions.last_predicted_indoor = []  # v3 not running: nothing recorded, nothing raised
+    asyncio.run(coord.predictions._record_v3_archive(_NOW + timedelta(hours=1)))
 
 
 def test_the_cycle_records_v3_right_after_building_its_curve() -> None:
-    """Wiring: the 30-minute cycle that fills v3's 4 h ``_pred_archive`` also calls the look-ahead recorder."""
+    """Wiring: the 30-minute cycle that fills v3's 4 h ``pred_archive`` also calls the look-ahead recorder."""
     import ast  # noqa: PLC0415
 
-    src = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor" / "coordinator.py"
+    src = Path(__file__).resolve().parents[1] / "custom_components" / "climate_advisor" / "predictions_live.py"
     tree = ast.parse(src.read_text(encoding="utf-8"))
     hits = []
     for fn in ast.walk(tree):
         if not isinstance(fn, ast.AsyncFunctionDef | ast.FunctionDef):
             continue
         names = {n.attr for n in ast.walk(fn) if isinstance(n, ast.Attribute)}
-        if "_last_predicted_indoor" in names and "_pred_archive" in names and "setdefault" in names:
+        if "last_predicted_indoor" in names and "pred_archive" in names and "setdefault" in names:
             hits.append((fn.name, "_record_v3_archive" in names))
     assert hits and all(called for _, called in hits), hits
 
 
 def test_v3_engine_past_reads_the_new_archive(tmp_path: Path) -> None:
     arch = _v3(tmp_path, days=1.0)
-    src = SimpleNamespace(_pred_archive={}, _v3_archive=arch)
+    src = SimpleNamespace(predictions=SimpleNamespace(pred_archive={}, v3_archive=arch))
     v3 = ENGINES["v3"]
     assert v3.past(src, "_ca", "12h", 0, float("inf"))
     assert v3.past(src, "sensor.other", "12h", 0, float("inf")) == {}

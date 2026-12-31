@@ -401,19 +401,22 @@ def test_change_tracking_is_only_reached_from_the_event_loop():
         "add_day_type_row",
         "add_override_row",
     }
-    writers = {w: _callers(fns, w) for w in ctx_callers}
+    # The parts write two of them through their host: ``add_chart_row`` and ``add_override_row``, checked below.
+    assert _callers(_class_functions("zone_part.py", "ZoneHost"), "add_occupancy_row") == {"add_chart_row"}
+    writers = {w: _callers(fns, w) for w in ctx_callers - {"add_occupancy_row", "add_override_row"}}
     for writer, callers in writers.items():
         assert callers, f"nothing writes {writer}"
         for name in callers:
             assert isinstance(fns[name], ast.AsyncFunctionDef), f"{name} must be a coroutine on the event loop"
-    for name in part_files():  # a part writes the row through ``host.add_chart_row``
+    for name in part_files():  # a part writes the row through its host
         for fn in ast.walk(ast.parse((PKG / name).read_text(encoding="utf-8"))):
             if isinstance(fn, ast.FunctionDef):
-                assert "add_chart_row(" not in ast.unparse(fn), f"{name}: {fn.name} must be a coroutine"
+                for writer in ("add_chart_row(", "host.add_override_row("):
+                    assert writer not in ast.unparse(fn), f"{name}: {fn.name} must be a coroutine"
     for module in ("coordinator.py", "chart_live.py"):
         for line in (PKG / module).read_text(encoding="utf-8").splitlines():
             if "executor_job(" in line:
-                for name in ("row_context", "humidity(", "self.humidity", *writers):
+                for name in ("row_context", "humidity(", "self.humidity", *ctx_callers):
                     assert name not in line
 
 

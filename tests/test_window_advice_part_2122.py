@@ -41,9 +41,8 @@ def zone() -> SimpleNamespace:
         _occupancy_mode="home",
         _startup_coalesce_active=False,
         weather=SimpleNamespace(hourly=[], points=list),
-        control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}],
-        _any_sensor_open=lambda: True,
-        _any_sensor_open_and_settled=lambda: True,
+        predictions=SimpleNamespace(control_predicted_indoor=lambda: [{"ts": NOW.isoformat(), "temp": 76.0}]),
+        openings=SimpleNamespace(any_open=lambda: True, any_open_and_settled=lambda: True),
         outdoor_air=SimpleNamespace(humid_blocks=lambda _now=None: None),
         _thermostat_hvac_mode=lambda: "cool",
         sources=SimpleNamespace(router=None),
@@ -63,7 +62,7 @@ def scan(zone, monkeypatch) -> list:
     calls: list = []
     monkeypatch.setattr(wal, "find_temperature_crossing", lambda _i, _o, fn, after: calls.append((fn, after)))
     monkeypatch.setattr("custom_components.climate_advisor.zone_part.decide_sync", lambda _c, fn, *a, **k: fn(*a, **k))
-    monkeypatch.setattr("custom_components.climate_advisor.coordinator._build_future_forecast_outdoor", lambda *_a: [])
+    monkeypatch.setattr("custom_components.climate_advisor.zone_part._build_future_forecast_outdoor", lambda *_a: [])
     return calls
 
 
@@ -151,7 +150,7 @@ def test_the_bedtime_notice_waits_while_another_close_notice_is_fresh(zone, monk
 
 def test_a_failing_sensor_read_never_breaks_the_five_minute_check(zone):
     zone.outdoor_air.humid_blocks = _broken
-    zone._any_sensor_open_and_settled = _broken
+    zone.openings.any_open_and_settled = _broken
     zone.part.tick()
     assert _nothing_said(zone)
 
@@ -183,6 +182,6 @@ def test_without_a_plan_the_engine_gets_no_cutoff(zone):
     assert zone.part.plan is None and zone.part.cutoff is None and zone.part.cutoff_already_reached is False
     zone.part._plan = {"nat_vent_cutoff": CROSSING, "nat_vent_cutoff_already_reached": True}
     assert zone.part.cutoff == CROSSING and zone.part.cutoff_already_reached is True
-    zone.control_predicted_indoor = lambda: []
+    zone.predictions.control_predicted_indoor = lambda: []
     zone.part.compute_plan()
     assert zone.part.plan is None, "no predicted temperatures: an old plan is not kept"

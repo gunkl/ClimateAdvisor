@@ -118,7 +118,7 @@ class BriefingHost(ZoneHost):
 
     def decision_rates(self, learned: dict[str, Any]) -> dict[str, Any] | None:
         """``learned`` as the prediction engine in charge lets decisions read it."""
-        return self._c.control_thermal_model(learned)
+        return self._c.predictions.control_thermal_model(learned)
 
     def note_suggestions_sent(self) -> None:
         """Today's record remembers which suggestions the briefing carries."""

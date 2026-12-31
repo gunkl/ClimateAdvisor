@@ -137,9 +137,9 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     coord.readings.indoor_temp = MagicMock(return_value=resolved_indoor)
     coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
-    coord._last_predicted_indoor = None
-    coord._any_sensor_open = MagicMock(return_value=False)
-    coord._cancel_all_debounce_timers = MagicMock()
+    coord.predictions.last_predicted_indoor = None
+    coord.openings.any_open = MagicMock(return_value=False)
+    coord.openings.cancel_delays = MagicMock()
     coord.chart.log = MagicMock()
     coord._startup_coalesce_active = False
 
@@ -147,8 +147,6 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     coord._async_run_temp_reactive_checks = types.MethodType(
         ClimateAdvisorCoordinator._async_run_temp_reactive_checks, coord
     )
-    coord._is_recent_hvac_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_hvac_command, coord)
-    coord._is_recent_temp_command = types.MethodType(ClimateAdvisorCoordinator._is_recent_temp_command, coord)
     return coord
 
 

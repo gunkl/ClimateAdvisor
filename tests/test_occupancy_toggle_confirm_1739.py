@@ -22,7 +22,7 @@ from custom_components.climate_advisor.const import (
 )
 from tests.test_occupancy import _make_coordinator, _make_occupancy_event, _make_state
 
-_LOGGER_NAME = "custom_components.climate_advisor.coordinator"
+_LOGGER_NAME = "custom_components.climate_advisor.occupancy_live"
 _VAC = "input_boolean.vacation"
 _HOME = "input_boolean.home_mode"
 
@@ -69,12 +69,12 @@ def _setup(states: dict[str, str], *, mode: str, config: dict[str, str]) -> tupl
 
 def _event(coord: Any, clock: _Clock, entity: str) -> None:
     with patch("custom_components.climate_advisor.coordinator.async_call_later", side_effect=clock):
-        asyncio.run(coord._async_occupancy_toggle_changed(_make_occupancy_event(entity)))
+        asyncio.run(coord.occupancy._async_occupancy_toggle_changed(_make_occupancy_event(entity)))
 
 
 def _vacation_house() -> tuple[Any, _Clock, dict[str, Any]]:
     coord, clock, live = _setup({_VAC: "on"}, mode=OCCUPANCY_VACATION, config={CONF_VACATION_TOGGLE: _VAC})
-    coord._compute_occupancy_mode()  # a real "on" reading was seen (as at startup)
+    coord.occupancy.mode_from_toggles()  # a real "on" reading was seen (as at startup)
     return coord, clock, live
 
 
@@ -86,7 +86,7 @@ def test_unavailable_vacation_toggle_keeps_vacation_and_sends_no_welcome():
     live[_VAC] = _make_state("unavailable")
     coord.hass.states.get = live.get
     _event(coord, clock, _VAC)
-    assert coord._compute_occupancy_mode() == OCCUPANCY_VACATION
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_VACATION
     assert clock.live() == []  # nothing even armed
     assert coord._occupancy_mode == OCCUPANCY_VACATION
     coord.automation_engine.handle_occupancy_home.assert_not_called()
@@ -116,15 +116,15 @@ def test_unavailable_then_back_on_changes_nothing():
 
 def test_toggle_that_never_reported_and_nothing_restored_counts_as_off():
     coord, _clock, _live = _setup({_VAC: "unavailable"}, mode=OCCUPANCY_HOME, config={CONF_VACATION_TOGGLE: _VAC})
-    assert coord._is_toggle_on(_VAC, False) is False
-    assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+    assert coord.occupancy._toggle_on(_VAC, False) is False
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
 
 def test_last_known_value_is_the_effective_one_after_invert():
     coord, _clock, live = _setup({_VAC: "off"}, mode=OCCUPANCY_HOME, config={})
-    assert coord._is_toggle_on(_VAC, True) is True  # inverted off = on
+    assert coord.occupancy._toggle_on(_VAC, True) is True  # inverted off = on
     live[_VAC] = _make_state("unavailable")
-    assert coord._is_toggle_on(_VAC, True) is True
+    assert coord.occupancy._toggle_on(_VAC, True) is True
 
 
 # ── 2. the 60 s confirmation ───────────────────────────────────────────────
@@ -165,14 +165,14 @@ def test_change_held_for_the_window_acts_exactly_as_before():
 
 def test_away_timer_starts_only_after_confirmation():
     coord, clock, live = _setup({_HOME: "on"}, mode=OCCUPANCY_HOME, config={CONF_HOME_TOGGLE: _HOME})
-    coord._compute_occupancy_mode()
+    coord.occupancy.mode_from_toggles()
     live[_HOME] = _make_state("off")
     _event(coord, clock, _HOME)
-    assert coord._occupancy_away_timer_cancel is None
+    assert coord.occupancy.away_timer is None
     with patch("custom_components.climate_advisor.coordinator.async_call_later", side_effect=clock):
         clock.fire_confirmation(coord)
     assert coord._occupancy_mode == OCCUPANCY_AWAY
-    assert coord._occupancy_away_timer_cancel is not None  # the 15-minute timer, started after the 60 s
+    assert coord.occupancy.away_timer is not None  # the 15-minute timer, started after the 60 s
     coord.automation_engine.handle_occupancy_away.assert_not_called()
 
 
@@ -182,7 +182,7 @@ def test_second_change_within_the_window_re_arms_the_confirmation():
         mode=OCCUPANCY_VACATION,
         config={CONF_VACATION_TOGGLE: _VAC, CONF_HOME_TOGGLE: _HOME},
     )
-    coord._compute_occupancy_mode()
+    coord.occupancy.mode_from_toggles()
     live[_VAC] = _make_state("off")
     _event(coord, clock, _VAC)
     first = clock.live()[0]
@@ -237,7 +237,7 @@ def test_pending_confirmation_cancelled_on_shutdown_and_a_late_fire_is_refused(t
     with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=datetime(2026, 1, 1, 12, 0)):
         asyncio.run(coord.async_shutdown())
     assert timer["cancelled"] is True
-    assert coord._occupancy_toggle_confirm_cancel is None
+    assert coord.occupancy._confirm_cancel is None
     # even a leaked timer cannot move the mode: the zone-scoped wrapper refuses after shutdown
     tasks: list[Any] = []
     coord.hass.async_create_task = tasks.append
@@ -254,7 +254,7 @@ def test_pending_confirmation_cancelled_when_home_assistant_stops():
     coord.hass.async_create_task = MagicMock(side_effect=lambda c: c.close())
     coord._async_homeassistant_stop(MagicMock())
     assert timer["cancelled"] is True
-    assert coord._occupancy_toggle_confirm_cancel is None
+    assert coord.occupancy._confirm_cancel is None
 
 
 # ── 4. startup ─────────────────────────────────────────────────────────────
@@ -262,27 +262,27 @@ def test_pending_confirmation_cancelled_when_home_assistant_stops():
 
 def test_startup_unavailable_vacation_toggle_with_restored_vacation_stays_vacation():
     coord, _clock, _live = _setup({_VAC: "unavailable"}, mode=OCCUPANCY_VACATION, config={CONF_VACATION_TOGGLE: _VAC})
-    coord._occupancy_mode_restored = True
-    coord._seed_unresolved_toggles_from_restored_mode()
-    assert coord._compute_occupancy_mode() == OCCUPANCY_VACATION
+    coord.occupancy.mode_restored = True
+    coord.occupancy._seed_from_restored_mode()
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_VACATION
 
 
 def test_startup_unavailable_vacation_toggle_with_nothing_restored_uses_old_behaviour():
     coord, _clock, _live = _setup({_VAC: "unavailable"}, mode=OCCUPANCY_HOME, config={CONF_VACATION_TOGGLE: _VAC})
-    coord._occupancy_mode_restored = False
-    coord._seed_unresolved_toggles_from_restored_mode()
-    assert coord._compute_occupancy_mode() == OCCUPANCY_HOME  # off
+    coord.occupancy.mode_restored = False
+    coord.occupancy._seed_from_restored_mode()
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME  # off
 
 
 def test_startup_seed_does_not_override_a_toggle_that_reports():
     coord, _clock, _live = _setup({_VAC: "off"}, mode=OCCUPANCY_VACATION, config={CONF_VACATION_TOGGLE: _VAC})
-    coord._occupancy_mode_restored = True
-    coord._seed_unresolved_toggles_from_restored_mode()
-    assert coord._compute_occupancy_mode() == OCCUPANCY_HOME  # the live reading wins, as before (#1354)
+    coord.occupancy.mode_restored = True
+    coord.occupancy._seed_from_restored_mode()
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME  # the live reading wins, as before (#1354)
 
 
 def test_startup_restored_away_with_unavailable_home_toggle_stays_away():
     coord, _clock, _live = _setup({_HOME: "unavailable"}, mode=OCCUPANCY_AWAY, config={CONF_HOME_TOGGLE: _HOME})
-    coord._occupancy_mode_restored = True
-    coord._seed_unresolved_toggles_from_restored_mode()
-    assert coord._compute_occupancy_mode() == OCCUPANCY_AWAY
+    coord.occupancy.mode_restored = True
+    coord.occupancy._seed_from_restored_mode()
+    assert coord.occupancy.mode_from_toggles() == OCCUPANCY_AWAY

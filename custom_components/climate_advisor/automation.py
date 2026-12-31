@@ -3571,7 +3571,7 @@ class AutomationEngine:
         self._grace_duration_seconds: int | None = 0  # None after a restart's clean slate (restore_state)
         # Issue #530: whether the CURRENTLY active grace exists to protect a real override
         # (see _GRACE_TRIGGERS_PROTECTING_OVERRIDE) — set fresh by _start_grace_period() on
-        # every start, read by coordinator._check_orphaned_grace().
+        # every start, read by manual_changes.check_orphaned_grace().
         self._grace_protects_override: bool = False
 
         # Comfort-band event dedup (Issue #444): tracks the last-announced band so
@@ -13985,7 +13985,7 @@ class AutomationEngine:
 
         Args:
             current_temp: Current indoor temperature in F.
-            predicted_indoor: Caller-sourced (the coordinator's ``_last_predicted_indoor``),
+            predicted_indoor: Caller-sourced (the zone's ``predictions.last_predicted_indoor``),
                 passed straight through to ``apply_classification()``.
         """
         classification = self._current_classification
@@ -15348,7 +15348,7 @@ class AutomationEngine:
                 "dashboard_resume") — logged/emitted for observability, and, as of Issue
                 #530, also determines whether this grace protects a real override:
                 membership in ``_GRACE_TRIGGERS_PROTECTING_OVERRIDE`` sets
-                ``self._grace_protects_override``, which ``coordinator._check_orphaned_grace()``
+                ``self._grace_protects_override``, which ``manual_changes.check_orphaned_grace()``
                 reads to decide whether an override-less grace is a bug (a real override
                 grace whose flag vanished without going through ``cancel_override()``) or
                 expected (fan-off cooldown, window-close resume, etc. never set an override
@@ -15767,7 +15767,7 @@ class AutomationEngine:
         GRACE_TIMER_EXPIRED/OVERRIDE_CANCELLED/OVERRIDE_SUPERSEDED call sites, which call
         ``_cancel_grace_timers_action()`` directly and route the flag-clear through
         ``_resolve_override_grace_fsm_state()`` instead — see ``_on_grace_expired()``,
-        ``coordinator._check_orphaned_grace()``.
+        ``manual_changes.check_orphaned_grace()``.
         """
         self._cancel_grace_timers_action()
         self._legacy_clear_grace_flags()
@@ -18063,8 +18063,8 @@ class AutomationEngine:
             and self._grace_protects_override
             and not self._manual_change_protected()
         ):
-            # Clearing the fan override now would leave its grace "orphaned": _check_orphaned_grace() would
-            # force-cancel it and, through the override/grace FSM, drop a pending thermostat confirmation too.
+            # Clearing the fan override now would leave its grace "orphaned": manual_changes.check_orphaned_grace()
+            # would force-cancel it and, through the override/grace FSM, drop a pending thermostat confirmation too.
             # The grace expires on its own and ends the fan override with it. Issue #1204: the rule-2 (mutex) caller,
             # _after_whf_safety_stop(), then ends the override itself and ends the grace on purpose.
             _LOGGER.debug(
@@ -20209,7 +20209,7 @@ class AutomationEngine:
         real grace-start action (``_start_grace_period_action()``), separated by
         genuine ``await`` points (``_set_hvac_mode()``/``_set_temperature_for_mode()``)
         that yield control back to the event loop. During that window, a concurrently
-        scheduled task (e.g. ``coordinator._check_orphaned_grace()``) could observe
+        scheduled task (e.g. ``manual_changes.check_orphaned_grace()``) could observe
         ``_grace_active=True`` with no real timer scheduled and no override
         protecting it — a phantom grace period this method's write created and only
         the subsequent real action call (which unconditionally cancels any prior
@@ -20610,7 +20610,7 @@ class AutomationEngine:
 
         ``origin_state`` defaults to a live read of ``self.override_grace_lifecycle_state``
         — correct for every site except ``_on_grace_expired()``'s branches and
-        ``_check_orphaned_grace()``, both of which must capture state *before* the real
+        ``manual_changes.check_orphaned_grace()``, both of which must capture state *before* the real
         cancel action clears the flags being transitioned, and pass it explicitly here.
 
         Issue #717: also the single emit point for GRACE_STARTED/ENDED, via a
@@ -22366,7 +22366,7 @@ class AutomationEngine:
             _rf_timer_hours_before_clear = self._fan_remote_timer_hours
             self.clear_manual_override(reason=f"occupancy_{mode}")
             # Leaving home drops the override; the grace that protected it has nothing left to protect. End it now
-            # instead of leaving it for coordinator._check_orphaned_grace() to reap with an ERROR.
+            # instead of leaving it for manual_changes.check_orphaned_grace() to reap with an ERROR.
             self._end_grace_left_protecting_nothing(
                 f"occupancy_{mode}", remote_timer_hours=_rf_timer_hours_before_clear
             )
@@ -22576,7 +22576,7 @@ class AutomationEngine:
 
         EVENT LOOP ONLY: it WRITES the pending marker and reads ``hass.states``. Never call it
         from an executor thread (``get_chart_data()``); the coordinator caches the answer once per
-        cycle in ``_occupancy_restore_held_cache`` for that path.
+        cycle in ``occupancy.restore_held`` for that path.
         """
         if not self._occupancy_restore_deferred_pending:
             return None
@@ -26935,7 +26935,7 @@ class AutomationEngine:
         Scoped to `fan_off` only: it is the only grace trigger that never sets
         `_manual_override_active`/`_fan_override_active` (confirmed via `_GRACE_TRIGGERS_
         PROTECTING_OVERRIDE`), so restoring it cannot collide with
-        `coordinator._check_orphaned_grace()`, which force-cancels any `_grace_protects_override`
+        `manual_changes.check_orphaned_grace()`, which force-cancels any `_grace_protects_override`
         grace with no override flag behind it, every update cycle, un-gated by startup coalescing.
         `fan_manual_override` is covered separately (Issue #1045): `_stash_fan_manual_override_rearm()`
         records its persisted end time and the startup reconcile re-arms override + grace together.
@@ -27014,7 +27014,7 @@ class AutomationEngine:
         # of these 3 flags across every real override/grace call site — a direct
         # assignment here would be a second, ungoverned writer, bypassing it. Closest
         # semantic match is GRACE_TIMER_EXPIRED (grace ending with nothing left to
-        # protect) — same reasoning coordinator._check_orphaned_grace() already uses for
+        # protect) — same reasoning manual_changes.check_orphaned_grace() already uses for
         # this event kind.
         # origin_state is passed explicitly (unlike most real call sites, which default to
         # a live read) because there is no real prior FSM-tracked transition to read here —
@@ -27093,7 +27093,7 @@ class AutomationEngine:
         window was treated as just opened and the house could be paused or vented while they were heating it.
         Like ``_stash_fan_manual_override_rearm`` (#1045) this is a stash: the override is protected by an
         ``override_confirmed`` grace, so re-arming the grace alone would be cancelled by
-        ``coordinator._check_orphaned_grace()``. ``rearm_manual_override_after_restart()`` re-arms override AND grace
+        ``manual_changes.check_orphaned_grace()``. ``rearm_manual_override_after_restart()`` re-arms override AND grace
         together at the start of ``_do_startup_coalesce`` when a window is open, the thermostat still shows the
         saved mode and the grace has time left. A cool change takes the same path (owner: symmetric).
         """
@@ -27189,7 +27189,7 @@ class AutomationEngine:
         `_clear_fan_flags_and_start_grace()`), so re-arming just the grace timer here — with no
         companion override-flag restoration — cannot leave `_grace_active=True` with
         `_grace_protects_override=True` and no override flag behind it, which
-        `coordinator._check_orphaned_grace()` would force-cancel within one update cycle (it runs
+        `manual_changes.check_orphaned_grace()` would force-cancel within one update cycle (it runs
         every regular cycle with no startup-coalescing gate). The other manual-sourced grace
         triggers are deliberately NOT restored here:
         - `fan_manual_override`/`override_confirmed` are override-protecting
@@ -27276,7 +27276,7 @@ class AutomationEngine:
 
         Deliberately a stash, not a restore: ``fan_manual_override`` is override-protecting
         (``_GRACE_TRIGGERS_PROTECTING_OVERRIDE``), so applying only its grace here would be
-        force-cancelled by ``coordinator._check_orphaned_grace()`` (no override flag behind
+        force-cancelled by ``manual_changes.check_orphaned_grace()`` (no override flag behind
         it). ``_reconcile_fan_on_startup_locked()`` consumes the stash and re-arms override
         AND grace together via ``handle_fan_manual_override()`` once it has confirmed the fan
         is still physically running and the sealed-house guard (#882) passes.

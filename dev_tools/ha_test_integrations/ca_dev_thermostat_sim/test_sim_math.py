@@ -5,22 +5,21 @@ NOT a pytest test — plain script, run directly: `python test_sim_math.py`.
 Why this isn't a real import test
 ----------------------------------
 The plan for this dev tool was to import `_simulate_indoor_physics` directly
-from `custom_components/climate_advisor/coordinator.py` and run it against a
+from `custom_components/climate_advisor/indoor_prediction.py` and run it against a
 few known input/output pairs. That import was checked in this environment
 and does NOT work standalone:
 
     $ python -c "import homeassistant"
     ModuleNotFoundError: No module named 'homeassistant'
 
-`coordinator.py` imports `homeassistant.*` at module level (EVENT_CALL_SERVICE,
-HomeAssistant, entity_registry, async_track_time_interval, DataUpdateCoordinator,
-dt_util, etc. — see the top of the file), so merely importing the module to reach
+`indoor_prediction.py` imports `homeassistant.util.dt` at module level (and its
+package imports more of `homeassistant.*`), so merely importing the module to reach
 the one pure function inside it requires a working `homeassistant` package. No
 such package is installed in this repo/venv, and none is expected to be (this
 repo is the integration source, not an HA runtime).
 
 So instead, this script hand-derives `_simulate_indoor_physics`'s formula from
-its source (coordinator.py:9313-9363, read in full — not just the signature)
+its source (then coordinator.py:9313-9363, read in full — not just the signature)
 and re-implements it here ONLY for verification purposes — this file is never
 imported by climate.py or any shipped code, so it does not violate the DRY
 requirement that the real simulator entity call the production function.
@@ -58,7 +57,7 @@ climate.py actually calls.
 
 If a `homeassistant` package is ever installed in this venv, replace this
 script's `_reference_simulate_indoor_physics` with a real
-`from custom_components.climate_advisor.coordinator import _simulate_indoor_physics`
+`from custom_components.climate_advisor.indoor_prediction import _simulate_indoor_physics`
 import and delete the hand-transcribed copy — the whole point of this file is
 to fall back to hand-verification only when the real import is impossible.
 """
@@ -81,7 +80,7 @@ def _reference_simulate_indoor_physics(
     hvac_mode: str | None = None,
     clamp_bound: float | None = None,
 ) -> float:
-    """Hand-transcribed copy of coordinator.py's _simulate_indoor_physics, for
+    """Hand-transcribed copy of indoor_prediction.py's _simulate_indoor_physics, for
     verification only.
 
     climate.py does NOT use this function — it imports the real one. See the
@@ -284,7 +283,7 @@ def main() -> None:
 
     print()
     print("All hand-verified cases pass. This confirms the formula transcribed")
-    print("from coordinator.py's _simulate_indoor_physics is internally consistent,")
+    print("from indoor_prediction.py's _simulate_indoor_physics is internally consistent,")
     print("but it does NOT confirm the transcription itself is byte-for-byte")
     print("identical to the real function — that requires a real import, which")
     print("needs a `homeassistant` package not present in this environment. Verify")

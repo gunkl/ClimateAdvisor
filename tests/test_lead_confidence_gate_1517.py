@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import chart_data, window_advice_live
+from custom_components.climate_advisor import chart_data, window_advice_live, zone_part
 from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor.classification_fsm import (
     ClassificationFsmEvent,
@@ -220,21 +220,21 @@ class TestCoordinatorPassesTheDecisionsConfidence:
     def test_plan_gets_the_grade_the_decisions_see(self):
         stub = MagicMock()
         stub._current_classification = MagicMock(day_type="hot", window_opportunity_morning_start=None)
-        stub.control_predicted_indoor.return_value = [{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}]
-        stub.control_house_stepper.return_value = None
-        stub.control_thermal_model.return_value = {
+        stub.predictions.control_predicted_indoor.return_value = [{"ts": "2026-07-13T14:00:00+00:00", "temp": 75.0}]
+        stub.predictions.control_house_stepper.return_value = None
+        stub.predictions.control_thermal_model.return_value = {
             "k_active_cool": -3.2,
             "k_passive": -0.05,
             "confidence_k_passive": "low",
         }
-        stub._thermal_model = {}
+        stub.predictions.thermal_model = {}
         stub.weather.hourly = []
         stub.config = {"comfort_cool": 76, "comfort_heat": 68}
         part = window_advice_live.WindowAdviceLive(stub)
         part._stabilize_cutoff_reason = lambda plan: plan
         with (
             patch.object(window_advice_live, "compute_nat_vent_plan", return_value={}) as plan,
-            patch.object(coord_mod, "_build_future_forecast_outdoor", return_value=[]),
+            patch.object(zone_part, "_build_future_forecast_outdoor", return_value=[]),
         ):
             part.compute_plan()
         assert plan.call_args.kwargs["confidence_k_passive"] == "low"

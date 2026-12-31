@@ -132,10 +132,10 @@ def test_the_briefing_says_the_delay():
 
 def test_a_saved_delay_reaches_the_running_zone_and_leaves_a_running_wait_alone():
     coord, _hass, scheduler = _one(away_delay_minutes=15)
-    waiting = coord._occupancy_away_timer_cancel = MagicMock()
+    waiting = coord.occupancy.away_timer = MagicMock()
     entry = SimpleNamespace(runtime_data=coord, data={**coord.config, "away_delay_minutes": 5})
     with scheduler.installed():
         asyncio.run(_async_apply_schedule_times(coord.hass, entry))
     assert away_delay_minutes(coord.config) == 5
     waiting.assert_not_called()
-    assert coord._occupancy_away_timer_cancel is waiting
+    assert coord.occupancy.away_timer is waiting

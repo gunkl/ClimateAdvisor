@@ -28,7 +28,7 @@ async def test_v3_off_rows_are_judged_against_no_change_only(
     _install(monkeypatch)
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
-    assert not coordinator.engine_running("v3")  # default: v4 main, no comparison engine
+    assert not coordinator.predictions.engine_running("v3")  # default: v4 main, no comparison engine
     now = dt_util.now()
     # 5 days of 30-minute rows, heating 06-08 every day (heating days), no v3 prediction (pred_indoor) logged
     for k in range(5 * 48, 0, -1):

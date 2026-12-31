@@ -24,7 +24,7 @@ from .const import (
     OCCUPANCY_VACATION,
 )
 from .engine_inputs import TouPeak
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, sleep_plan
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, _parse_time, schedule_time, sleep_plan
 from .setpoint_combinations import clamp_to_safety, vacation_edges
 from .temperature_settings import setting_f as temperature_setting_f
 
@@ -96,8 +96,6 @@ def compute_target_band_schedule(
     that trigger: no earlier hour gets the dip. ``pre_cool_held`` (``(since, wake, ceiling)``) is the pre-cool the
     thermostat holds now, drawn for the rest of tonight whatever the next night will do.
     """
-    from .coordinator import _parse_time  # noqa: PLC0415 - the forecast functions there use it too
-
     setback_heat = float(config.get("setback_heat", DEFAULT_SETBACK_HEAT))
     setback_cool = float(config.get("setback_cool", DEFAULT_SETBACK_COOL))
     sleep_heat = temperature_setting_f(config, "sleep_heat")

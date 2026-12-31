@@ -25,6 +25,7 @@ from custom_components.climate_advisor.debug_live import DebugLive
 from custom_components.climate_advisor.observations_live import (
     REJECTION_LOG_CAP,  # noqa: E402
 )
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.thermostat_profile_live import ThermostatProfileLive
 
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
@@ -98,9 +99,10 @@ class TestDecisionRates:
     _V4 = {"k_passive": -0.034, "k_active_heat": 4.52, "k_active_cool": -5.0, "confidence": "low"}
 
     def _rows(self, monkeypatch, *, primary: str, ready: bool) -> dict:
-        coord = SimpleNamespace(config={"primary_engine": primary, "temp_unit": "fahrenheit"}, _thermal_model=self._V3)
+        coord = SimpleNamespace(config={"primary_engine": primary, "temp_unit": "fahrenheit"})
         coord.sources = SimpleNamespace(router=None)  # one thermostat
-        coord.control_thermal_model = lambda base: ClimateAdvisorCoordinator.control_thermal_model(coord, base)
+        coord.predictions = PredictionsLive(coord)
+        coord.predictions.thermal_model = self._V3
         # Issue #1512: debug.decision_rates also appends the cycle model's rows (real method, no learning on the stub)
         coord.cycles = CycleRecordingLive(coord)
         coord.thermostat = ThermostatProfileLive(coord)
@@ -208,14 +210,16 @@ class TestDebugState:
         assert c["trend_thresholds"] == {"moderate": 5, "significant": 10}
 
     def test_door_sensor_uses_the_ha_friendly_name(self):
-        coord, get = self._state(_resolved_sensors=["binary_sensor.group_contact"])
-        coord._is_sensor_open = lambda sid: True
+        coord, get = self._state()
+        coord.openings.sensors = ["binary_sensor.group_contact"]
+        coord.openings.is_open = lambda sid: True
         coord.hass.states.get = lambda sid: SimpleNamespace(attributes={"friendly_name": "Patio doors"})
         assert get()["door_window_sensors"]["binary_sensor.group_contact"]["friendly_name"] == "Patio doors"
 
     def test_door_sensor_without_a_state_words_the_entity_id(self):
-        coord, get = self._state(_resolved_sensors=["binary_sensor.group_contact"])
-        coord._is_sensor_open = lambda sid: False
+        coord, get = self._state()
+        coord.openings.sensors = ["binary_sensor.group_contact"]
+        coord.openings.is_open = lambda sid: False
         coord.hass.states.get = lambda sid: None
         assert get()["door_window_sensors"]["binary_sensor.group_contact"]["friendly_name"] == "Group Contact"
 

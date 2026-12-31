@@ -381,7 +381,7 @@ class TestCoordinatorSuppliesTheStepper:
             now = datetime(2026, 1, 5, 15, 30)
             with (
                 patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=now),
-                patch("custom_components.climate_advisor.coordinator.prediction_engines.control_stepper") as cs,
+                patch("custom_components.climate_advisor.prediction_engines.control_stepper") as cs,
                 patch(f"custom_components.climate_advisor.time_of_use_live.{name}") as resolver,
             ):
                 cs.return_value = sentinel
@@ -395,7 +395,7 @@ class TestCoordinatorSuppliesTheStepper:
 
         coord = _build_coordinator("home")
         coord.config = {**coord.config, "primary_engine": "v3"}
-        assert coord.control_house_stepper() is None
+        assert coord.predictions.control_house_stepper() is None
 
     def test_engine_reads_the_installed_provider(self):
         engine = object.__new__(AutomationEngine)

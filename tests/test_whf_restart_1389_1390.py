@@ -73,7 +73,7 @@ def _coordinator(*, ha_starting: bool, readable_s_ago: float | None):
     """A real coordinator's real sensor reading over one dark group (dark since the shutdown, 67 s ago)."""
     coord = object.__new__(coordinator_module.ClimateAdvisorCoordinator)
     coord.config = {CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf", "climate_entity": "climate.t"}
-    coord._resolved_sensors = [GROUP]
+    coord.openings.sensors = [GROUP]
     coord.whf_safety._started_at = _NOW - timedelta(seconds=60)
     coord.whf_safety._ha_starting = ha_starting
     readable_at = _NOW - timedelta(seconds=readable_s_ago) if readable_s_ago is not None else None
@@ -82,7 +82,7 @@ def _coordinator(*, ha_starting: bool, readable_s_ago: float | None):
     group.state, group.last_changed = "unavailable", _NOW - timedelta(seconds=67)
     coord.hass = MagicMock()
     coord.hass.states.get = lambda eid: group if eid == GROUP else None
-    coord._state_is_open = lambda st: False
+    coord.openings.state_is_open = lambda st: False
     return coord
 
 
@@ -130,7 +130,7 @@ def _whf_coordinator():
     }
     co, fh, sch, ev = build_headless_coordinator(config=cfg, climate_state="off", skip_startup_coalesce=True)
     co.fan_remote.running_timer = lambda: None
-    co._resolved_sensors = [GROUP]
+    co.openings.sensors = [GROUP]
     fh.states.set(GROUP, FakeState(state="on", attributes={}))
     fh.states.set("fan.whf", FakeState(state="on", attributes={}))
     fh.states.set(

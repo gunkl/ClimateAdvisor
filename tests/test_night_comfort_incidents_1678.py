@@ -60,7 +60,10 @@ _ACTION = {"heat": "heating", "cool": "cooling"}
 
 def _with_zone1_swings(n: Night) -> Night:
     """Install Zone 1's measured/rounded swings where the engine (loop) and the coordinator (detectors) read them."""
-    n.co._thermal_model = {**(getattr(n.co, "_thermal_model", None) or {}), **_ZONE1}  # what the engine reads
+    n.co.predictions.thermal_model = {
+        **(n.co.predictions.thermal_model or {}),
+        **_ZONE1,
+    }  # what the engine reads
     real = n.co.learning.get_thermal_model
 
     def _model(*a, **k):

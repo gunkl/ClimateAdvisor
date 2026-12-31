@@ -101,15 +101,15 @@ class DebugHost(ZoneHost):
     @property
     def door_window_sensors(self) -> list[str]:
         """The monitored door and window sensors, groups resolved."""
-        return self._c._resolved_sensors
+        return self._c.openings.sensors
 
     @property
     def door_window_delays(self) -> Mapping[str, Any]:
         """The sensors that opened and wait for their delay."""
-        return self._c._door_open_timers
+        return self._c.openings.open_timers
 
     def sensor_open(self, entity: str) -> bool:
-        return self._c._is_sensor_open(entity)
+        return self._c.openings.is_open(entity)
 
     @property
     def entity_values(self) -> dict[str, Any]:
@@ -121,16 +121,16 @@ class DebugHost(ZoneHost):
     @property
     def control_mode(self) -> str | None:
         """What runs the decisions: an engine's id, or "defaults" while the primary has no usable fit."""
-        return getattr(self._c, "_control_mode", None)
+        return self._c.predictions.control_mode
 
     @property
     def own_control_path(self) -> bool:
         """The decisions read a curve of the primary engine's own."""
-        return getattr(self._c, "_control_path", None) is not None
+        return self._c.predictions.control_path is not None
 
     def rates_in_use(self) -> dict[str, Any] | None:
         """The learned rates as the decisions read them."""
-        return self._c.control_thermal_model(dict(self._c._thermal_model or {}))
+        return self._c.predictions.control_thermal_model(dict(self._c.predictions.thermal_model or {}))
 
     def primary_ready(self) -> bool:
         """The primary engine has a usable fit."""

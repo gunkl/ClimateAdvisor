@@ -13,32 +13,32 @@ from tests.test_settled_open_per_sensor_1227 import DOOR, WINDOW, _coordinator
 
 def test_a_settled_window_counts_while_another_door_is_inside_its_delay():
     coord = _coordinator({WINDOW: ("on", 7200), DOOR: ("on", 60)}, timers=(DOOR,))
-    assert coord._sensor_debounce_pending() is True  # the old house-wide gate hid window A
-    assert coord._any_sensor_open_and_settled() is True
+    assert coord.openings.delay_pending() is True  # the old house-wide gate hid window A
+    assert coord.openings.any_open_and_settled() is True
 
 
 def test_a_door_inside_its_delay_alone_does_not_count():
     coord = _coordinator({WINDOW: ("off", 7200), DOOR: ("on", 60)}, timers=(DOOR,))
-    assert coord._any_sensor_open_and_settled() is False
+    assert coord.openings.any_open_and_settled() is False
 
 
 def test_a_just_opened_door_before_its_timer_registers_does_not_count():
     """#623 race: last_changed alone marks it as still inside its delay."""
     coord = _coordinator({DOOR: ("on", 5)})
-    assert coord._any_sensor_open_and_settled() is False
+    assert coord.openings.any_open_and_settled() is False
 
 
 def test_a_dark_window_whose_last_reading_was_open_never_counts():
     """#1181: dark holds a pause (holding read) but never starts anything (this read)."""
     coord = _coordinator({WINDOW: ("unavailable", 7200), DOOR: ("on", 60)}, timers=(DOOR,))
-    coord._sensor_last_readings = lambda: {WINDOW: "open"}
-    assert coord._any_sensor_settled_open() is True  # holding-based: must NOT be used for the start gate
-    assert coord._any_sensor_open_and_settled() is False
+    coord.openings.last_readings = {WINDOW: "open"}
+    assert coord.openings.any_settled_open() is True  # holding-based: must NOT be used for the start gate
+    assert coord.openings.any_open_and_settled() is False
 
 
 def test_everything_closed_does_not_count():
     coord = _coordinator({WINDOW: ("off", 900), DOOR: ("off", 30)})
-    assert coord._any_sensor_open_and_settled() is False
+    assert coord.openings.any_open_and_settled() is False
 
 
 def test_engine_reads_the_coordinator_callback_and_falls_back_house_wide_without_one():

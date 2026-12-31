@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from tests.helpers.multi_patch import patch_zone_clock
 from tests.test_comfort_settling_guard import (
     _AUTOMATION,
     _apply,
@@ -30,7 +31,6 @@ from tests.test_comfort_settling_guard import (
 from tests.test_heat_cool_override import (
     _NOW_BASE,
     _PATCH_CALLBACK,
-    _PATCH_DT_UTIL,
     _make_coordinator_stub,
     _make_event,
 )
@@ -47,7 +47,7 @@ def _reconnect_event(current_temperature: float | None = 66.0):
 def _run_listener(coord, event) -> None:
     mock_dt = MagicMock()
     mock_dt.now.return_value = _NOW_BASE
-    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
+    with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch_zone_clock(mock_dt):
         asyncio.run(coord._async_thermostat_changed(event))
 
 

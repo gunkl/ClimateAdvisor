@@ -5,7 +5,7 @@ Dev-only, never shipped — see dev_tools/ha_test_integrations/README.md.
 Reuses the real Climate Advisor Schedule dataclass and is_schedule_active_at()
 function (custom_components/climate_advisor/scheduler.py) rather than
 reimplementing day-of-week/time-window matching — same DRY precedent climate.py
-already sets by importing _simulate_indoor_physics from coordinator.py. This
+already sets by importing _simulate_indoor_physics from indoor_prediction.py. This
 module is read-only reuse of a pure, stateless formula: Schedule is a frozen
 dataclass and is_schedule_active_at() takes a schedule + timestamp and returns a
 bool with no side effects, no hass access, and no read of any TOU runtime state

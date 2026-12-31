@@ -41,6 +41,7 @@ from .automation import (
     TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
     HvacCommandResult,
+    OccupancyBankWrite,
     TouBankHold,
     resolve_active_band,
 )
@@ -271,7 +272,7 @@ class TimeOfUseLive(ZonePart):
         ``now``, else None. Owns = the phase is ``PRECONDITIONING`` with a heat/cool target, ``now`` is inside
         ``[precondition_start, schedule_start)``, and the bank gates pass (``AutomationEngine.tou_bank_gates_pass()``:
         no unconfirmed or confirmed manual change, door/window pause, nat-vent or whole-house fan, settled-open sensor,
-        blower session). Read-only. The occupancy-change bank write (``_occupancy_bank_write``) and the display
+        blower session). Read-only. The occupancy-change bank write (``occupancy_bank_write``) and the display
         resolver (``bank_hold`` -> ``current_hold``) both read it; display reads control, never the reverse."""
         res = self._phase
         if (
@@ -943,6 +944,36 @@ class TimeOfUseLive(ZonePart):
                 return resolution.schedule_start, resolution.mode
         self._bank_sticky = None
         return None, None
+
+    async def occupancy_bank_write(self) -> OccupancyBankWrite | None:
+        """Write the new occupancy's time-of-use bank target in place of its band (Issue #1409); the write, or None.
+
+        Occupant view: leaving during a home pre-cool used to write the Away band (cool 80, AC off) and then the Away
+        bank (cool 77) five minutes later, which can stop and restart the AC; coming home during an Away pre-heat
+        wrote heat 68 then heat 76. Now the bank for the new occupancy is written once. Uses the bank's own gates:
+        nothing is claimed during start-up coalescing, outside the bank window, or when an override, door/window pause,
+        nat-vent or whole-house fan would defer the bank (``bank_in_force``: ``tou_bank_gates_pass``); the bank
+        write itself re-checks them (``async_apply_bank``). A write counts only when the thermostat accepted it
+        (EXECUTED or UNCONFIRMED, the test ``async_apply_bank`` uses for the bank it remembers); a failed or
+        rejected write returns None so the caller still writes the band, instead of leaving the old occupancy's bank
+        on until the bank check.
+        """
+        ae = self.host.engine
+        if ae is None or self.host.classification is None or self.host.settling:
+            return None
+        self.resolve()  # the resolution for the NEW occupancy
+        res = self.bank_in_force(dt_util.now())  # control source: the bank's own window and gates
+        if res is None:
+            return None
+        before = ae._hvac_write_record
+        await self.async_apply_bank()
+        record = ae._hvac_write_record
+        if record is before or getattr(record, "result", None) not in (
+            HvacCommandResult.EXECUTED,
+            HvacCommandResult.UNCONFIRMED,
+        ):
+            return None
+        return OccupancyBankWrite(target_f=float(res.target), mode=str(res.mode), result=record.result)
 
     # ---- the bank at home ends on time ----
 

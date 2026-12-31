@@ -20,7 +20,7 @@ Four groups, matching the plan's "Tests" section:
    day, generalized so it would catch a *future* forgotten field, not just
    today's known 7.
 2. ``TestRegressionGuardAutomationPathsUnaffected`` — the scope-boundary table
-   made executable: ``self._last_predicted_indoor``,
+   made executable: ``predictions.last_predicted_indoor``,
    ``target_band.schedule`` (via ``_resolve_target_band_schedule()``),
    ``window_advice.plan`` (via ``compute_plan()``), and
    the nat-vent gate's forecast input (``coordinator.py`` ~line 9494) are
@@ -38,6 +38,8 @@ import sys
 import types
 from datetime import date, datetime, time, timedelta
 from unittest.mock import MagicMock, patch
+
+from custom_components.climate_advisor import chart_live, indoor_prediction, outdoor_curve
 
 # ── HA module stubs (must happen before importing climate_advisor) ──────────
 if "homeassistant" not in sys.modules:
@@ -70,7 +72,7 @@ def _classification(**overrides):
         # Deliberately low: keeps resolve_pre_cool_modifier() returning None
         # (no warming trend via setback_modifier=0.0, and tomorrow_high well
         # under any configured threshold_hot) so target_band.build()
-        # never reaches _compute_pre_cool_trigger_time()'s wake_time-dependent
+        # never reaches pre_cool.trigger_time()'s wake_time-dependent
         # branch — keeps this fixture's required attribute set small.
         "tomorrow_high": 70.0,
         "tomorrow_low": 60.0,
@@ -147,14 +149,14 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     coord.weather.hourly = _real_48h_forecast()
     coord.weather.daily = daily_forecast_full
     coord.tou._phase = None
-    coord._pre_cool_trigger_dt = None
-    coord._pre_cool_target = None
-    coord._last_predicted_indoor = []
+    coord.pre_cool.starts_at = None
+    coord.pre_cool.target = None
+    coord.predictions.last_predicted_indoor = []
     coord.readings.indoor_temp = MagicMock(return_value=70.0)
     coord._thermal_factors = None
 
     ae = MagicMock()
-    coord._thermal_model = None
+    coord.predictions.thermal_model = None
     ae._manual_override_active = False
     ae._manual_override_mode = None
     ae._natural_vent_active = False
@@ -175,9 +177,6 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
 
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
-    )
-    coord._compute_pre_cool_trigger_time = types.MethodType(
-        ClimateAdvisorCoordinator._compute_pre_cool_trigger_time, coord
     )
     return coord
 
@@ -302,7 +301,7 @@ class TestDayModesWiringAffectsRegimeValue:
         # Reverted wiring: _compute_day_hvac_modes() called with the un-extended
         # self.weather.hourly (48h real only), exactly as the Verification
         # agent's mutation test did.
-        real_compute_day_hvac_modes = coord_mod._compute_day_hvac_modes
+        real_compute_day_hvac_modes = indoor_prediction._compute_day_hvac_modes
         coord2 = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
 
         def _reverted(hourly_forecast, now, classification=None):
@@ -312,7 +311,7 @@ class TestDayModesWiringAffectsRegimeValue:
         with (
             now_p2,
             as_local_p2,
-            patch.object(coord_mod, "_compute_day_hvac_modes", side_effect=_reverted),
+            patch.object(chart_live, "_compute_day_hvac_modes", side_effect=_reverted),
         ):
             result_reverted = coord2.chart.get_chart_data("7d")
         reverted_modes = _hvac_modes_for_date(result_reverted, target_date)
@@ -336,7 +335,7 @@ class TestDayModesWiringAffectsRegimeValue:
 
 class TestRegressionGuardAutomationPathsUnaffected:
     """The plan's scope-boundary table claims the extended forecast is
-    chart-only: self._last_predicted_indoor, target_band.schedule (via
+    chart-only: predictions.last_predicted_indoor, target_band.schedule (via
     _resolve_target_band_schedule()), window_advice.plan (via
     compute_plan()), and the nat-vent gate's forecast
     input (coordinator.py ~line 9494) must never see it. This makes that
@@ -362,7 +361,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
     def test_nat_vent_plan_cache_unaffected_by_daily_forecast_full(self):
         coord_mod = _get_coordinator_module()
-        # compute_plan() requires a non-empty _last_predicted_indoor
+        # compute_plan() requires a non-empty last_predicted_indoor
         # to do anything other than short-circuit to None — give it a minimal real-shaped
         # curve so the comparison actually exercises compute_nat_vent_plan().
         predicted_indoor = [
@@ -371,9 +370,9 @@ class TestRegressionGuardAutomationPathsUnaffected:
         ]
 
         coord_without = _make_full_chart_coord(daily_forecast_full=None)
-        coord_without._last_predicted_indoor = predicted_indoor
+        coord_without.predictions.last_predicted_indoor = predicted_indoor
         coord_with = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
-        coord_with._last_predicted_indoor = predicted_indoor
+        coord_with.predictions.last_predicted_indoor = predicted_indoor
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
@@ -389,7 +388,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
         )
 
     def test_last_predicted_indoor_source_untouched_by_daily_forecast_full(self):
-        """self._last_predicted_indoor is populated by the main 30-min cycle /
+        """predictions.last_predicted_indoor is populated by the main 30-min cycle /
         briefing pipeline via _build_predicted_indoor_future(self.weather.hourly, ...)
         — never self.weather.daily or an extended list. Proven directly:
         calling _build_predicted_indoor_future() with the same real hourly forecast
@@ -403,7 +402,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            result_a = coord_mod._build_predicted_indoor_future(
+            result_a = indoor_prediction._build_predicted_indoor_future(
                 hourly,
                 config,
                 _NOW,
@@ -414,7 +413,7 @@ class TestRegressionGuardAutomationPathsUnaffected:
             )
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            result_b = coord_mod._build_predicted_indoor_future(
+            result_b = indoor_prediction._build_predicted_indoor_future(
                 hourly,
                 config,
                 _NOW,
@@ -444,10 +443,10 @@ class TestRegressionGuardAutomationPathsUnaffected:
 
         now_p1, as_local_p1 = _patched_dt_util(coord_mod)
         with now_p1, as_local_p1:
-            curve_without = coord_mod._build_future_forecast_outdoor(coord_without.weather.hourly, classification)
+            curve_without = outdoor_curve._build_future_forecast_outdoor(coord_without.weather.hourly, classification)
         now_p2, as_local_p2 = _patched_dt_util(coord_mod)
         with now_p2, as_local_p2:
-            curve_with = coord_mod._build_future_forecast_outdoor(coord_with.weather.hourly, classification)
+            curve_with = outdoor_curve._build_future_forecast_outdoor(coord_with.weather.hourly, classification)
 
         assert curve_without == curve_with
 

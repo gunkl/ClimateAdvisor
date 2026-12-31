@@ -193,12 +193,12 @@ def _make_coordinator(
 
 
 class TestOccupancyModeComputation:
-    """Test the priority-based _compute_occupancy_mode() logic."""
+    """Test the priority-based occupancy.mode_from_toggles() logic."""
 
     def test_no_toggles_defaults_to_home(self):
         """No toggles configured → mode is 'home'."""
         coord = _make_coordinator()
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
     def test_home_toggle_on_is_home(self):
         """Home toggle ON → mode is 'home'."""
@@ -206,7 +206,7 @@ class TestOccupancyModeComputation:
             config_overrides={CONF_HOME_TOGGLE: "input_boolean.home_mode"},
             state_map={"input_boolean.home_mode": "on"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
     def test_home_toggle_off_is_away(self):
         """Home toggle OFF → mode is 'away'."""
@@ -214,7 +214,7 @@ class TestOccupancyModeComputation:
             config_overrides={CONF_HOME_TOGGLE: "input_boolean.home_mode"},
             state_map={"input_boolean.home_mode": "off"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_AWAY
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_AWAY
 
     def test_home_toggle_inverted_on_is_away(self):
         """Home toggle inverted: ON → mode is 'away'."""
@@ -225,7 +225,7 @@ class TestOccupancyModeComputation:
             },
             state_map={"input_boolean.home_mode": "on"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_AWAY
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_AWAY
 
     def test_home_toggle_inverted_off_is_home(self):
         """Home toggle inverted: OFF → mode is 'home'."""
@@ -236,7 +236,7 @@ class TestOccupancyModeComputation:
             },
             state_map={"input_boolean.home_mode": "off"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
     def test_vacation_on_is_vacation(self):
         """Vacation toggle ON → mode is 'vacation'."""
@@ -244,7 +244,7 @@ class TestOccupancyModeComputation:
             config_overrides={CONF_VACATION_TOGGLE: "input_boolean.vacation"},
             state_map={"input_boolean.vacation": "on"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_VACATION
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_VACATION
 
     def test_vacation_inverted_on_is_not_vacation(self):
         """Vacation toggle inverted: ON → NOT vacation (toggle means 'not on vacation')."""
@@ -256,7 +256,7 @@ class TestOccupancyModeComputation:
             state_map={"input_boolean.vacation": "on"},
         )
         # Inverted ON = effectively OFF → no vacation → default home
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
     def test_guest_on_is_guest(self):
         """Guest toggle ON → mode is 'guest'."""
@@ -264,7 +264,7 @@ class TestOccupancyModeComputation:
             config_overrides={CONF_GUEST_TOGGLE: "input_boolean.guest"},
             state_map={"input_boolean.guest": "on"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_GUEST
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_GUEST
 
     def test_guest_inverted_off_is_guest(self):
         """Guest toggle inverted: OFF → mode is 'guest' (inverted logic)."""
@@ -275,7 +275,7 @@ class TestOccupancyModeComputation:
             },
             state_map={"input_boolean.guest": "off"},
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_GUEST
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_GUEST
 
     def test_guest_overrides_vacation(self):
         """Both vacation and guest ON → guest wins (highest priority)."""
@@ -289,7 +289,7 @@ class TestOccupancyModeComputation:
                 "input_boolean.guest": "on",
             },
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_GUEST
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_GUEST
 
     def test_guest_overrides_away(self):
         """Home toggle OFF + guest ON → guest wins."""
@@ -303,7 +303,7 @@ class TestOccupancyModeComputation:
                 "input_boolean.guest": "on",
             },
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_GUEST
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_GUEST
 
     def test_vacation_overrides_away(self):
         """Home toggle OFF + vacation ON → vacation wins over away."""
@@ -317,7 +317,7 @@ class TestOccupancyModeComputation:
                 "input_boolean.vacation": "on",
             },
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_VACATION
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_VACATION
 
     def test_all_three_configured_guest_wins(self):
         """All three ON → guest wins (highest priority)."""
@@ -333,7 +333,7 @@ class TestOccupancyModeComputation:
                 "input_boolean.guest": "on",
             },
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_GUEST
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_GUEST
 
     def test_toggle_unavailable_treated_as_off(self):
         """Entity in 'unavailable' state → treated as OFF."""
@@ -342,7 +342,7 @@ class TestOccupancyModeComputation:
             state_map={"input_boolean.vacation": "unavailable"},
         )
         # Unavailable = OFF → no vacation → default home
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
     def test_toggle_unknown_treated_as_off(self):
         """Entity in 'unknown' state → treated as OFF."""
@@ -351,7 +351,7 @@ class TestOccupancyModeComputation:
             state_map={"input_boolean.home_mode": "unknown"},
         )
         # Unknown = OFF → home toggle OFF → away
-        assert coord._compute_occupancy_mode() == OCCUPANCY_AWAY
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_AWAY
 
     def test_toggle_entity_not_found_treated_as_off(self):
         """Entity not in HA states → treated as OFF."""
@@ -359,7 +359,7 @@ class TestOccupancyModeComputation:
             config_overrides={CONF_VACATION_TOGGLE: "input_boolean.nonexistent"},
             # state_map does not include this entity
         )
-        assert coord._compute_occupancy_mode() == OCCUPANCY_HOME
+        assert coord.occupancy.mode_from_toggles() == OCCUPANCY_HOME
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -480,7 +480,7 @@ class TestOccupancyStatePersistence:
         from datetime import datetime
 
         coord = _make_coordinator()
-        coord._occupancy_away_since = datetime(2026, 3, 19, 14, 30, 0)
+        coord.occupancy.away_since = datetime(2026, 3, 19, 14, 30, 0)
         state = coord._build_state_dict()
         assert state["occupancy_away_since"] is not None
         assert "2026-03-19" in state["occupancy_away_since"]
@@ -488,7 +488,7 @@ class TestOccupancyStatePersistence:
     def test_occupancy_away_since_none_when_not_away(self):
         """_build_state_dict() has null occupancy_away_since when home."""
         coord = _make_coordinator()
-        coord._occupancy_away_since = None
+        coord.occupancy.away_since = None
         state = coord._build_state_dict()
         assert state["occupancy_away_since"] is None
 
@@ -769,38 +769,38 @@ class TestOccupancySensor:
 
 
 class TestIsToggleOn:
-    """Test the _is_toggle_on helper with various states."""
+    """Test the occupancy._toggle_on helper with various states."""
 
     def test_on_state_no_invert(self):
         """ON state, no invert → True."""
         coord = _make_coordinator(state_map={"input_boolean.test": "on"})
-        assert coord._is_toggle_on("input_boolean.test", False) is True
+        assert coord.occupancy._toggle_on("input_boolean.test", False) is True
 
     def test_off_state_no_invert(self):
         """OFF state, no invert → False."""
         coord = _make_coordinator(state_map={"input_boolean.test": "off"})
-        assert coord._is_toggle_on("input_boolean.test", False) is False
+        assert coord.occupancy._toggle_on("input_boolean.test", False) is False
 
     def test_on_state_inverted(self):
         """ON state, inverted → False."""
         coord = _make_coordinator(state_map={"input_boolean.test": "on"})
-        assert coord._is_toggle_on("input_boolean.test", True) is False
+        assert coord.occupancy._toggle_on("input_boolean.test", True) is False
 
     def test_off_state_inverted(self):
         """OFF state, inverted → True."""
         coord = _make_coordinator(state_map={"input_boolean.test": "off"})
-        assert coord._is_toggle_on("input_boolean.test", True) is True
+        assert coord.occupancy._toggle_on("input_boolean.test", True) is True
 
     def test_unavailable_returns_false(self):
         """Unavailable entity → False regardless of invert."""
         coord = _make_coordinator(state_map={"input_boolean.test": "unavailable"})
-        assert coord._is_toggle_on("input_boolean.test", False) is False
-        assert coord._is_toggle_on("input_boolean.test", True) is False
+        assert coord.occupancy._toggle_on("input_boolean.test", False) is False
+        assert coord.occupancy._toggle_on("input_boolean.test", True) is False
 
     def test_nonexistent_entity_returns_false(self):
         """Entity not in HA → False."""
         coord = _make_coordinator()
-        assert coord._is_toggle_on("input_boolean.ghost", False) is False
+        assert coord.occupancy._toggle_on("input_boolean.ghost", False) is False
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -898,10 +898,10 @@ def _toggle_and_confirm(coord: Any, event: Any) -> None:
     through its own patched ``async_call_later`` so the test's own capture of the 15-minute away timer is untouched.
     """
     with patch("custom_components.climate_advisor.coordinator.async_call_later", return_value=MagicMock()) as armed:
-        asyncio.run(coord._async_occupancy_toggle_changed(event))
+        asyncio.run(coord.occupancy._async_occupancy_toggle_changed(event))
     if armed.called:  # the mode would change: the window passed with the toggles unchanged
-        coord._occupancy_toggle_confirm_cancel = None
-        asyncio.run(coord._apply_confirmed_occupancy_change(event.data["entity_id"]))
+        coord.occupancy._confirm_cancel = None
+        asyncio.run(coord.occupancy.apply_confirmed_change(event.data["entity_id"]))
 
 
 class TestOccupancyAwayDelay:
@@ -970,7 +970,7 @@ class TestOccupancyAwayDelay:
             _toggle_and_confirm(coord, _make_occupancy_event())
 
         # Verify the cancel handle was stored
-        assert coord._occupancy_away_timer_cancel is cancel_mock
+        assert coord.occupancy.away_timer is cancel_mock
 
         # Step 2: return home before timer fires — update state map so mode resolves to home
         coord.hass.states.get = lambda eid: _make_state("on") if eid == "input_boolean.home_mode" else None
@@ -1177,7 +1177,7 @@ class TestOccupancyAwayDelay:
         ):
             _toggle_and_confirm(coord, _make_occupancy_event())
 
-        assert coord._occupancy_away_timer_cancel is cancel_mock
+        assert coord.occupancy.away_timer is cancel_mock
 
         # Simulate automation_engine.cleanup to avoid AttributeError on shutdown
         coord.automation_engine.cleanup = MagicMock()
@@ -1212,7 +1212,7 @@ class TestOccupancyAwayDelay:
         coord._occupancy_mode = OCCUPANCY_HOME
 
         # Before any away timer: field should be None (not pending)
-        assert coord._occupancy_away_timer_cancel is None
+        assert coord.occupancy.away_timer is None
 
         # Start the away timer
         cancel_handle = MagicMock()
@@ -1230,4 +1230,4 @@ class TestOccupancyAwayDelay:
             _toggle_and_confirm(coord, _make_occupancy_event())
 
         # After timer starts: field should be set (pending)
-        assert coord._occupancy_away_timer_cancel is cancel_handle
+        assert coord.occupancy.away_timer is cancel_handle

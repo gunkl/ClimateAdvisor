@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
 
-from custom_components.climate_advisor.coordinator import _parse_forecast_entries
 from custom_components.climate_advisor.forecast_source import interpolate_outdoor
+from custom_components.climate_advisor.forecast_source import parse_hourly as _parse_forecast_entries
 
 
 def _entry(dt: datetime, temp: float) -> dict:

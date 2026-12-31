@@ -68,7 +68,7 @@ def _zone(config: dict, *, modes=("off", "heat", "cool")):
         start_time=NOW,
         skip_startup_coalesce=True,
     )
-    coord._thermal_model = dict(_LEARNED)
+    coord.predictions.thermal_model = dict(_LEARNED)
     coord.learning.get_thermal_model = MagicMock(return_value=dict(_LEARNED))
     return coord, scheduler, events
 
@@ -108,7 +108,9 @@ def test_briefing_and_chart_quote_what_bedtime_arms(side, sleep, learning, old_s
         armed = next(data for name, data, *_ in events if name == "bedtime_setback")
         text, _short = coord.briefing.build_text(day, suggestions=[])
         chart = coord.target_band.build(
-            NOW, coord.control_thermal_model(coord._thermal_model), [{"datetime": TWO_AM.isoformat()}]
+            NOW,
+            coord.predictions.control_thermal_model(coord.predictions.thermal_model),
+            [{"datetime": TWO_AM.isoformat()}],
         )[0]
     held = (armed["floor"], armed["ceiling"])
     assert held == _ARMED[sleep]

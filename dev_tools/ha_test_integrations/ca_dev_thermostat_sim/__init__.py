@@ -6,7 +6,7 @@ See dev_tools/ha_test_integrations/README.md for install/usage instructions
 and issue #809 for background.
 
 This integration reuses the real Climate Advisor ODE step function
-(_simulate_indoor_physics from custom_components/climate_advisor/coordinator.py)
+(_simulate_indoor_physics from custom_components/climate_advisor/indoor_prediction.py)
 rather than reimplementing the thermal math, so the simulator can never drift
 from production physics. It therefore requires climate_advisor to be
 installed alongside it on the same Home Assistant instance.

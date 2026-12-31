@@ -70,8 +70,10 @@ from .humidity_sources import (
     indoor_role_for,
     resolve_humidity,
 )
+from .indoor_prediction import _build_predicted_indoor_future, _compute_day_hvac_modes
 from .indoor_temp import IndoorTempReading, read_indoor_sensors_f
 from .learning_exclusion import row_field
+from .outdoor_curve import _build_extended_hourly_forecast, _build_future_forecast_outdoor
 from .prediction_accuracy import RANGES as CHART_RANGE_DAYS
 from .prediction_accuracy import ca_swap_epochs
 from .remote_offset import RemoteOffsetState
@@ -84,7 +86,6 @@ from .temperature import display_temp
 from .time_utils import aware_le, aware_tz
 from .timeline_surfaces import planned_windows_open, strip_spans
 from .v4_live import ForecastHost
-from .ventilation import VentilationForecast
 from .zone_part import ZonePart
 
 if TYPE_CHECKING:
@@ -125,7 +126,7 @@ class ChartHost(ForecastHost):
 
     def monitored_sensors(self) -> list[str]:
         """The door and window sensors in the settings."""
-        return self._c._resolve_monitored_sensors()
+        return self._c.openings.configured_sensors()
 
     def main_zone_now(self) -> tuple[float | None, str, float | None] | None:
         """The main zone's reading, what its thermostat does and its heating output; None for an unlinked zone."""
@@ -217,44 +218,32 @@ class ChartHost(ForecastHost):
 
     def control_model(self, model: dict[str, Any] | None) -> dict[str, Any] | None:
         """``model`` with the rates that the decisions use."""
-        return self._c.control_thermal_model(model)
+        return self._c.predictions.control_thermal_model(model)
 
     @property
     def control_path(self) -> list[dict[str, Any]] | None:
         """The primary engine's indoor forecast that the decisions read, None while the first model (v3) decides."""
-        return getattr(self._c, "_control_path", None)
+        return self._c.predictions.control_path
 
     def predicted_indoor_for(self, now: datetime) -> tuple[float | None, str]:
         """What was predicted for this half hour, and where the value comes from."""
-        return self._c._select_pred_indoor(now)
+        return self._c.predictions.select_pred_indoor(now)
 
     def extended_forecast(self, now: datetime, unit: str) -> list[dict[str, Any]]:
         """The hourly forecast, continued with hours made from the daily highs and lows. For display only."""
-        from .coordinator import _build_extended_hourly_forecast
-
         return _build_extended_hourly_forecast(self.weather.hourly, self.weather.daily, now, unit)
 
     def outdoor_ahead(self, forecast: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """The outdoor line ahead; today's high and low stand in for an empty forecast."""
-        from .coordinator import _build_future_forecast_outdoor
-
         return _build_future_forecast_outdoor(forecast, classification=self._c._current_classification)
 
     def day_modes_in(self, forecast: list[dict[str, Any]], now: datetime) -> dict[date, str]:
         """Heat, cool or off for each day of ``forecast``."""
-        from .coordinator import _compute_day_hvac_modes
-
         return _compute_day_hvac_modes(forecast, now, self._c._current_classification)
 
     def predict_indoor(self, forecast: list[dict[str, Any]], now: datetime, **inputs: Any) -> list[dict[str, Any]]:
         """The first model's (v3) indoor line over ``forecast``."""
-        from .coordinator import _build_predicted_indoor_future
-
         return _build_predicted_indoor_future(forecast, self._c.config, now, **inputs)
-
-    def ventilation_forecast(self, now: datetime) -> VentilationForecast | None:
-        """When the ventilator is expected to run."""
-        return self._c._ventilation_forecast(now)
 
 
 class ChartLive(ZonePart):

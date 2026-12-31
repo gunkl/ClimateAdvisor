@@ -436,7 +436,7 @@ def _ready(coord, scheduler, fitted: dict[str, Any], *, primary: str = "emitter"
 
 def _refresh(coord, scheduler) -> None:
     with scheduler.installed():
-        run_coro(coord._refresh_control_prediction())
+        run_coro(coord.predictions.refresh_control_prediction())
 
 
 def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_path(
@@ -445,20 +445,26 @@ def test_an_emitter_primary_with_a_fit_feeds_the_decisions_its_own_path(
 ) -> None:
     coord, _hass, scheduler = _build()
     _ready(coord, scheduler, fitted)
-    coord._last_predicted_indoor = [{"ts": scheduler.now().isoformat(), "temp": 12.3}]  # v3's curve must not leak
+    coord.predictions.last_predicted_indoor = [
+        {"ts": scheduler.now().isoformat(), "temp": 12.3}
+    ]  # v3's curve must not leak
     with caplog.at_level(logging.INFO):
         _refresh(coord, scheduler)
-    path = coord.control_predicted_indoor()
-    assert path and path is coord._control_path and all(set(e) == {"ts", "temp"} for e in path)
+    path = coord.predictions.control_predicted_indoor()
+    assert path and path is coord.predictions.control_path and all(set(e) == {"ts", "temp"} for e in path)
     assert all(50.0 < e["temp"] < 90.0 for e in path)
     with scheduler.installed():
-        grid = coord._control_grid()
+        grid = coord.predictions._control_grid()
     assert {e["ts"] for e in path} <= {g.isoformat() for g in grid}
     assert coord.emitter.control_future is not None and coord.v4.control_future is None, "v4 did not run"
-    model = coord.control_thermal_model({"confidence": "none"})
+    model = coord.predictions.control_thermal_model({"confidence": "none"})
     assert model["confidence"] in ("low", "medium") and model["k_active_heat"] > 0
     assert "Decisions now use prediction engine emitter (was: startup)" in caplog.text
-    assert coord.primary_engine_id() == "emitter" and coord.engine_running("emitter") and not coord.engine_running("v4")
+    assert (
+        coord.predictions.primary_engine_id() == "emitter"
+        and coord.predictions.engine_running("emitter")
+        and not coord.predictions.engine_running("v4")
+    )
     assert path[-1]["temp"] < path[0]["temp"]
 
 
@@ -481,7 +487,7 @@ def test_the_decisions_path_is_the_no_thermostat_baseline_that_can_leave_the_ban
     monkeypatch.setattr(emitter_shadow, "run_cycle", spy)
     _refresh(coord, scheduler)
     assert seen["baseline"] is True, "the control cycle must request the no-thermostat baseline"
-    path = coord.control_predicted_indoor()
+    path = coord.predictions.control_predicted_indoor()
     assert path
     low = 68.0  # the band's lower edge in _bands()
     assert min(e["temp"] for e in path) < low - 2.0, "with nothing heating the house falls well below the band edge"
@@ -504,8 +510,11 @@ def test_an_emitter_primary_still_learning_runs_the_defaults_and_never_borrows_v
         for _ in range(3):
             _refresh(coord, scheduler)
     assert coord.emitter.control_future is None and coord.v4.control_future is None
-    assert coord._control_path is not None, "the schedule estimate"
-    assert coord.control_thermal_model(dict(base_v3 := {"k_passive": -0.2, "k_active_heat": 2.0}))["k_passive"] is None
+    assert coord.predictions.control_path is not None, "the schedule estimate"
+    assert (
+        coord.predictions.control_thermal_model(dict(base_v3 := {"k_passive": -0.2, "k_active_heat": 2.0}))["k_passive"]
+        is None
+    )
     assert base_v3["k_passive"] == -0.2
     assert len([r for r in caplog.records if "has no usable fit yet" in r.getMessage()]) == 1
     state = pe.engine_state(coord, coord.config)
@@ -514,7 +523,7 @@ def test_an_emitter_primary_still_learning_runs_the_defaults_and_never_borrows_v
     coord.emitter.store.model = fitted["model"]
     _refresh(coord, scheduler)
     assert coord.emitter.control_future is not None
-    assert coord.control_thermal_model({})["k_active_heat"] > 0
+    assert coord.predictions.control_thermal_model({})["k_active_heat"] > 0
 
 
 def test_switching_to_forced_air_falls_back_to_v4_and_switching_back_restores_the_emitter(
@@ -534,16 +543,20 @@ def test_switching_to_forced_air_falls_back_to_v4_and_switching_back_restores_th
     with caplog.at_level(logging.WARNING):
         _refresh(coord, scheduler)
         _refresh(coord, scheduler)
-    assert coord.primary_engine_id() == "v4" and coord.engine_running("v4") and not coord.engine_running("emitter")
+    assert (
+        coord.predictions.primary_engine_id() == "v4"
+        and coord.predictions.engine_running("v4")
+        and not coord.predictions.engine_running("emitter")
+    )
     assert coord.v4.control_future is not None and coord.emitter.control_future is None
     assert coord.config["primary_engine"] == "emitter"
-    assert coord.control_thermal_model({})["k_passive"] == pytest.approx(-0.08)
+    assert coord.predictions.control_thermal_model({})["k_passive"] == pytest.approx(-0.08)
     assert len([r for r in caplog.records if "not available" in r.getMessage()]) == 1, "logged once"
     assert [e["id"] for e in pe.engine_state(coord, coord.config)["engines"]] == ["v3", "v4"]
     # and back
     coord.config["heating_system"] = "underfloor"
     _refresh(coord, scheduler)
-    assert coord.primary_engine_id() == "emitter" and coord.emitter.control_future is not None
+    assert coord.predictions.primary_engine_id() == "emitter" and coord.emitter.control_future is not None
 
 
 def test_a_failed_pre_decision_prediction_falls_back_to_the_schedule_estimate(
@@ -559,7 +572,7 @@ def test_a_failed_pre_decision_prediction_falls_back_to_the_schedule_estimate(
     monkeypatch.setattr(emitter_shadow, "run_cycle", boom)
     _refresh(coord, scheduler)
     assert coord.emitter.control_future is None
-    assert coord._control_path is not None
+    assert coord.predictions.control_path is not None
 
 
 def test_the_pre_decision_prediction_writes_no_emitter_state(fitted: dict[str, Any]) -> None:  # noqa: F811
@@ -648,7 +661,7 @@ def test_as_a_shadow_only_it_keeps_the_24_hour_plain_forecast_and_the_shadow_lab
     assert len(seen["inputs"]) <= 96
     summary = coord.emitter.model_summary()
     assert summary is not None and summary["label"].endswith("(shadow)") and summary["primary"] is False
-    assert not coord.engine_running("emitter")
+    assert not coord.predictions.engine_running("emitter")
     with scheduler.installed():
         block = coord.emitter.chart_series(
             now=scheduler.now(), start=0.0, end=1.0, range_str="24h", unit="fahrenheit", historical=False, raw_log=[]

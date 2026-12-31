@@ -194,10 +194,10 @@ def _make_update_data_coord(
     coord.ai_client = None
 
     # Sensor resolution
-    coord._resolved_sensors = []
-    coord._resolve_monitored_sensors = MagicMock(return_value=[])
-    coord._unsubscribe_door_window_listeners = MagicMock()
-    coord._subscribe_door_window_listeners = MagicMock()
+    coord.openings.sensors = []
+    coord.openings.configured_sensors = MagicMock(return_value=[])
+    coord.openings._unsubscribe = MagicMock()
+    coord.openings._subscribe = MagicMock()
     coord.fan_remote._speed_sensor_id = None  # Issue #524: read by fan_remote.status_fields()
 
     # Forecast — use a real ForecastSnapshot so classify_day() runs cleanly.
@@ -262,7 +262,7 @@ def _make_update_data_coord(
     coord.status.automation_status = MagicMock(return_value="active")
     coord.fan.status = MagicMock(return_value="off")
     coord.status.contact_status = MagicMock(return_value="closed")
-    coord._any_sensor_open = MagicMock(return_value=False)
+    coord.openings.any_open = MagicMock(return_value=False)
     coord.briefing._full = ""
     coord.briefing._short = ""
     coord.readings.indoor_temp = MagicMock(return_value=indoor_temp)
@@ -275,8 +275,8 @@ def _make_update_data_coord(
     coord.chart.log = MagicMock()
     coord.comfort_score._last_check = None
     coord._check_comfort_violations = MagicMock()
-    coord._last_predicted_indoor = []
-    coord._pred_archive = {}
+    coord.predictions.last_predicted_indoor = []
+    coord.predictions.pred_archive = {}
 
     # Thermal event pipeline (v3)
     coord.observations._pending = {}
@@ -287,9 +287,9 @@ def _make_update_data_coord(
 
     coord.history_fits._solar_phase_backfill = False  # Issue #310: periodic refit guard
     coord.history_fits._last_solar_phase_fit_date = None  # Issue #310
-    coord._pre_cool_trigger_scheduled = False
-    coord._pre_cool_trigger_cancel = None
-    coord._pre_cool_status = None
+    coord.pre_cool.scheduled = False
+    coord.pre_cool._cancel = None
+    coord.pre_cool.status = None
     coord._event_log = []
     coord.data = None  # Required by watch.detect_incidents (called from _async_update_data)
     coord._startup_coalesce_active = False  # Bug 1 (Issue #321)
@@ -325,7 +325,7 @@ def _make_chart_data_coord(
     coord.weather.hourly = MagicMock()
 
     ae = MagicMock()
-    coord._thermal_model = None
+    coord.predictions.thermal_model = None
     coord.automation_engine = ae
     # Issue #1054: the coordinator delegates band resolution to the engine; a MagicMock engine
     # would hand back MagicMock edges, so give it a concrete flat band from the coordinator config.
@@ -463,7 +463,10 @@ class TestGetChartDataUsesChartLog:
             outdoor_history=[],
             chart_log_entries_by_range={"7d": _RAW_7D_ENTRIES},
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.indoor_prediction.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.outdoor_curve.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 4, 9, 14, 0, 0)
             # Issue #906: get_chart_data() now threads a synthesized extended-forecast
             # list (via _build_extended_hourly_forecast()) through _build_predicted_indoor_future()/
@@ -485,7 +488,10 @@ class TestGetChartDataUsesChartLog:
             outdoor_history=[],
             chart_log_entries_by_range={"7d": _RAW_7D_ENTRIES},
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.indoor_prediction.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.outdoor_curve.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 4, 9, 14, 0, 0)
             # Issue #906: get_chart_data() now threads a synthesized extended-forecast
             # list (via _build_extended_hourly_forecast()) through _build_predicted_indoor_future()/
@@ -507,7 +513,10 @@ class TestGetChartDataUsesChartLog:
             outdoor_history=[],
             chart_log_entries_by_range={"1y": _DAILY_1Y_ENTRIES},
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.indoor_prediction.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.outdoor_curve.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 4, 9, 14, 0, 0)
             # Issue #906: get_chart_data() now threads a synthesized extended-forecast
             # list (via _build_extended_hourly_forecast()) through _build_predicted_indoor_future()/
@@ -549,7 +558,10 @@ class TestGetChartDataUsesChartLog:
             outdoor_history=[],
             chart_log_entries_by_range={"7d": entries_with_none},
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.indoor_prediction.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.outdoor_curve.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 4, 9, 14, 0, 0)
             # Issue #906: get_chart_data() now threads a synthesized extended-forecast
             # list (via _build_extended_hourly_forecast()) through _build_predicted_indoor_future()/
@@ -578,7 +590,10 @@ class TestGetChartDataUsesChartLog:
             outdoor_history=in_memory_outdoor,
             chart_log_entries_by_range={"24h": []},
         )
-        with patch("custom_components.climate_advisor.coordinator.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.indoor_prediction.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.outdoor_curve.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = datetime(2026, 4, 9, 14, 0, 0)
             # Issue #906: get_chart_data() now threads a synthesized extended-forecast
             # list (via _build_extended_hourly_forecast()) through _build_predicted_indoor_future()/
@@ -662,7 +677,7 @@ class TestChartLogAppendIndoorNone:
 
         now = frozen_now(datetime(2026, 4, 9, 14, 7, 0, tzinfo=UTC))
         coord = _make_update_data_coord(indoor_temp=indoor_temp)
-        coord._pred_archive[coord._pred_archive_key(now)] = 70.5
+        coord.predictions.pred_archive[coord.predictions._pred_archive_key(now)] = 70.5
         with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor"):
             asyncio.run(coord._async_update_data())
         polls = [c for c in coord.chart.log.append.call_args_list if c.kwargs.get("event") is None]

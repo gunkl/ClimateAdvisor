@@ -22,13 +22,16 @@ if "homeassistant" not in sys.modules:
 
     _install_ha_stubs()
 
-from custom_components.climate_advisor import v4_shadow  # noqa: E402
+from custom_components.climate_advisor import (
+    chart_live,
+    v4_shadow,  # noqa: E402
+)
 from custom_components.climate_advisor.const import V4_BACKTEST_FILE  # noqa: E402
+from custom_components.climate_advisor.predictions_live import PredictionsLive
 from custom_components.climate_advisor.storage_paths import resolve_entry_scoped_path  # noqa: E402
 from custom_components.climate_advisor.v4_archive import V4Archive, slot_key  # noqa: E402
 from tests.test_forecast_chart_integration import (  # noqa: E402
     _NOW,
-    _get_coordinator_class,
     _get_coordinator_module,
     _make_full_chart_coord,
     _patched_dt_util,
@@ -81,7 +84,6 @@ def _rows(n: int = 8) -> list[dict]:
 
 
 def _coord(tmp_path: Path, *, unit="fahrenheit", rows=None, backtest=None, model=None, archive=None, last_future=None):
-    cls = _get_coordinator_class()
     coord = _make_full_chart_coord(daily_forecast_full=None, temp_unit=unit)
     coord.chart.log.get_entries = MagicMock(return_value=rows if rows is not None else _rows())
     coord.hass = MagicMock()
@@ -99,13 +101,7 @@ def _coord(tmp_path: Path, *, unit="fahrenheit", rows=None, backtest=None, model
     coord.v4._last_fit = {}
     coord.v4._last_cycle = {}
     coord.v4.last_future = last_future
-    for name in (
-        "primary_engine_id",
-        "shadow_engine_id",
-        "engine_running",
-        "prediction_engines_payload",
-    ):
-        setattr(coord, name, types.MethodType(getattr(cls, name), coord))
+    coord.predictions = PredictionsLive(coord)
     if backtest is not None:
         resolve_entry_scoped_path(tmp_path, V4_BACKTEST_FILE, ENTRY).write_text(json.dumps(backtest), encoding="utf-8")
     return coord
@@ -241,7 +237,6 @@ class TestV4Block:
         assert eng["primary_state"] == "ready" and eng["fallback"] is False and eng["text"] == ""
 
     def test_schedule_estimate_is_supplied_only_while_the_primary_is_learning(self, tmp_path, monkeypatch):
-        mod = _get_coordinator_module()
         calls = []
 
         def fake_build(forecast, config, now, **kw):
@@ -249,7 +244,7 @@ class TestV4Block:
             return [{"ts": (now + timedelta(hours=1)).isoformat(), "temp": 69.0}]
 
         coord = _coord(tmp_path, model=None, archive=_archive_with(tmp_path), last_future=None)
-        monkeypatch.setattr(mod, "_build_predicted_indoor_future", fake_build)
+        monkeypatch.setattr(chart_live, "_build_predicted_indoor_future", fake_build)
         out = _chart(coord)
         # the extra call has NO thermal model: the engine-agnostic schedule path, never another engine
         assert (

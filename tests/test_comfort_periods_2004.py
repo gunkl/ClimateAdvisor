@@ -400,7 +400,7 @@ SAVED_READS = {
     "coordinator.py:__init__": "startup log line",
     "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
     "briefing_live.py:build_text": "the briefing's summary; its steps show the periods",
-    "coordinator.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
+    "indoor_prediction.py:_build_predicted_indoor_future": "only the fallback for unset sleep temperatures",
     "coordinator.py:_classify_kwargs": "the day type is about the whole day",
     "coordinator.py:async_restore_state": "the day type again, after a restart",
     "window_advice_live.py:compute_plan": "the base temperatures; each hour reads its own",
@@ -410,6 +410,15 @@ SAVED_READS = {
     "scheduler.py:schedule_limit_warnings": "a warning about the saved settings",
     "timeline_live.py:_snapshot": "the fallback cooling limit; the plan reads comfort_cool_at and band_at",
 }
+
+_SAVED_READ_MODULES = (
+    "automation.py",
+    *zone_files(),
+    "chart_data.py",
+    "scheduler.py",
+    "indoor_prediction.py",
+    "target_band.py",
+)
 
 
 def _saved_reads(module: str) -> set[str]:
@@ -433,7 +442,7 @@ def _saved_reads(module: str) -> set[str]:
 
 
 def test_every_reader_of_the_saved_comfort_setting_is_a_decision():
-    found = set().union(*(_saved_reads(m) for m in ("automation.py", *zone_files(), "chart_data.py", "scheduler.py")))
+    found = set().union(*(_saved_reads(m) for m in _SAVED_READ_MODULES))
     assert found == set(SAVED_READS), sorted(found ^ set(SAVED_READS))
 
 

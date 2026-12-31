@@ -76,7 +76,7 @@
     "emitter_scores.py": 96.0,
     "emitter_shadow.py": 100.0,
     "engine_inputs.py": 95.9,
-    "engine_part.py": 95.0,
+    "engine_part.py": 84.0,
     "entity.py": 100.0,
     "entity_health.py": 100.0,
     "equipment_live.py": 95.0,

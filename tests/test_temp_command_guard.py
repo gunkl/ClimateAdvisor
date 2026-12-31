@@ -315,7 +315,10 @@ class TestTempCommandTimeIsSet:
         ae._set_temperature = types.MethodType(AutomationEngine._set_temperature, ae)
 
         cmd_now = datetime(2026, 6, 7, 12, 0, 0)
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = cmd_now
             asyncio.run(ae._set_temperature(72.0, reason="away setback"))
 

@@ -988,7 +988,7 @@ class TestFanStateTracking:
         from datetime import timedelta
         from unittest.mock import patch
 
-        import custom_components.climate_advisor.automation as auto_mod
+        from custom_components.climate_advisor import fan_owner
 
         engine = _make_automation_engine()
         engine.fan_owner.active = True
@@ -997,10 +997,10 @@ class TestFanStateTracking:
         ten_min_before = mock_now - timedelta(minutes=10)
         engine.fan_owner.on_since = ten_min_before.isoformat()
 
-        # Patch dt_util directly on the automation module
+        # Patch dt_util directly on the fan's module
         mock_dt = MagicMock()
         mock_dt.now = MagicMock(return_value=mock_now)
-        with patch.object(auto_mod, "dt_util", mock_dt):
+        with patch.object(fan_owner, "dt_util", mock_dt):
             runtime = engine.fan_owner.get_fan_runtime_minutes()
         assert 9.0 <= runtime <= 11.0
 

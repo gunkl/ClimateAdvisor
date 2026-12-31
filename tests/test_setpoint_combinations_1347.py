@@ -348,10 +348,10 @@ class TestVacationReachesTheThermostat:
         assert 59.0 not in written  # not the old away - 3
 
     def test_chart_band(self):
-        from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+        from custom_components.climate_advisor.target_band import compute_target_band_schedule
 
         now = datetime(2026, 1, 5, 12, 0, tzinfo=UTC)
-        rows = _compute_target_band_schedule(
+        rows = compute_target_band_schedule(
             [now], {**self._CONFIG, "vacation_heat": 55.0, "vacation_cool": 88.0}, "vacation", now
         )
         assert (rows[0]["lower"], rows[0]["upper"]) == (55.0, 88.0)

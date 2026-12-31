@@ -170,7 +170,7 @@ def _house_hass(states_cls: Any, loaded: Any) -> Any:
         data=data,
         _automation_enabled=True,
         automation_engine=engine,
-        current_hold_payload=lambda: None,
+        target_band=types.SimpleNamespace(current_hold_payload=lambda: None),
         blower_balance_view=_blower_view,
     )
     rooms = [{**room, **ROOM_STEERING.get(room["id"], {})} for room in house.ROOMS]

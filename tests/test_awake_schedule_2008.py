@@ -16,9 +16,9 @@ from custom_components.climate_advisor import night_replay, v4_shadow
 from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor import schedule_times as st
 from custom_components.climate_advisor.automation import _in_sleep_window, pre_cool_waking_date
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
 from custom_components.climate_advisor.invariant_watchdog import PromiseConfig
 from custom_components.climate_advisor.prediction_accuracy import _sleep_boundaries
+from custom_components.climate_advisor.target_band import compute_target_band_schedule
 
 TZ = ZoneInfo("America/Los_Angeles")
 ENTITY = "schedule.awake"
@@ -196,7 +196,7 @@ def test_watchdog_judges_that_dates_night():
 def test_chart_band_opens_at_each_days_wake_up():
     config = _config(comfort_heat=70, comfort_cool=76, sleep_heat=64, sleep_cool=80)
     hours = [_at(26, "07:00"), _at(26, "07:15"), _at(26, "09:15"), _at(26, "21:45"), _at(26, "22:45"), _at(27, "03:00")]
-    band = _compute_target_band_schedule(
+    band = compute_target_band_schedule(
         hours, config, "home", _at(25, "12:00"), pre_cool_trigger_h=2.5, pre_cool_target=75.0
     )
     assert [b["lower"] for b in band] == [64, 64, 70, 70, 64, 64]
@@ -206,9 +206,9 @@ def test_chart_band_opens_at_each_days_wake_up():
 def test_chart_band_with_an_empty_schedule_matches_the_fixed_times():
     config = {"wake_time": "06:30", "sleep_time": "22:30", "comfort_heat": 70, "comfort_cool": 76, "sleep_heat": 64}
     hours = [_at(21, "00:00") + timedelta(minutes=30 * i) for i in range(96)]
-    fixed = _compute_target_band_schedule(hours, config, "home", _at(21, "12:00"))
+    fixed = compute_target_band_schedule(hours, config, "home", _at(21, "12:00"))
     empty = {**config, aw.AWAKE_WEEK_KEY: _days(*[""] * 7)}
-    assert _compute_target_band_schedule(hours, empty, "home", _at(21, "12:00")) == fixed
+    assert compute_target_band_schedule(hours, empty, "home", _at(21, "12:00")) == fixed
 
 
 # ---- the running zone ----
@@ -440,7 +440,7 @@ def test_a_comfort_period_shows_on_the_chart_inside_that_days_own_hours():
     plan = st.sleep_plan(config)
     live_ = LivePeriods((period,), lambda: now, lambda t: not plan.in_sleep(t), on={"switch.party": True})
     hours = [_at(25, "14:00"), _at(25, "23:30"), _at(26, "14:00")]
-    band = _compute_target_band_schedule(hours, {**config, LIVE_KEY: live_}, "home", now)
+    band = compute_target_band_schedule(hours, {**config, LIVE_KEY: live_}, "home", now)
     assert [(b["lower"], b["upper"]) for b in band] == [(73, 78), (64, 80), (70, 76)]
 
 

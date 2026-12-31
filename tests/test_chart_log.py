@@ -707,7 +707,7 @@ class TestTargetBandFields:
 
     These persist the immutable per-cycle "what was the system's actual target at
     this timestamp" values (resolved once per cycle by the coordinator's
-    ``_target_band_lower_upper_now()``) — chart_log itself just stores/aggregates
+    ``target_band.edges_now()``) — chart_log itself just stores/aggregates
     whatever it's handed, mirroring the existing pred_outdoor/pred_indoor/setpoint
     fields exactly.
     """

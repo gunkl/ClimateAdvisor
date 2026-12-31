@@ -12,7 +12,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor.awake_schedule import AWAKE_WEEK_KEY
-from custom_components.climate_advisor.coordinator import _compute_target_band_schedule
+from custom_components.climate_advisor.target_band import compute_target_band_schedule
 from tools.sim_harness import surfaces
 
 HOT, MILD = 90.0, 78.0
@@ -120,7 +120,7 @@ def test_sleep_temperature_outside_the_setback_limits_without_a_pre_cool(unit, m
 
 
 def _upper(at: datetime, config: dict | None = None, **pre_cool) -> float:
-    return _compute_target_band_schedule([at], config or CONFIG, "home", MIDNIGHT, **pre_cool)[0]["upper"]
+    return compute_target_band_schedule([at], config or CONFIG, "home", MIDNIGHT, **pre_cool)[0]["upper"]
 
 
 # The same nights from an awake schedule: one 06:30-22:30 block a day, in seconds.

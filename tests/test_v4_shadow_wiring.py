@@ -69,7 +69,7 @@ def _seed_cycle_inputs(coord, scheduler, *, indoor: float = 70.0) -> None:
     """What a cycle leaves behind just before the v4 hook: a chart row, the hourly forecast and the band schedule."""
     now = scheduler.now()
     coord.weather.hourly = _hourly(now)
-    coord._target_band_schedule = _bands(now)
+    coord.target_band.schedule = _bands(now)
     coord.chart.log.append(
         hvac="idle",
         fan=False,
@@ -718,7 +718,7 @@ def test_debug_summary_shows_confidence_fit_time_span_and_training_mae(fake: Fak
     assert summary["fitted_at"] == "2026-01-15T03:15:00+00:00" and summary["span_days"] == 14.0
     assert summary["mae_by_lead"] == {"1h": 0.3, "4h": 0.8, "12h": 1.4}
     assert summary["unit"] == "°F" and summary["engine_available"] is True
-    state = coord.get_debug_state()
+    state = coord.debug.state()
     assert state["v4_model"]["confidence"] == "ok"
 
 

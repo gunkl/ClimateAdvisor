@@ -641,7 +641,7 @@ class TestCatalogAndCodeAgree:
 # -- payload rows carry the wire siblings of messages other lanes attach -----------------------------------------
 class TestPayloadRowSiblings:
     def test_rows_without_messages_get_none(self) -> None:
-        from custom_components.climate_advisor.coordinator import _entity_health_rows, _invariant_rows
+        from custom_components.climate_advisor.status_live import _entity_health_rows, _invariant_rows
 
         v = SimpleNamespace(name="ac_whf", detail="both on")
         assert _invariant_rows([v]) == [{"invariant": "ac_whf", "detail": "both on", "detail_msg": None}]
@@ -652,7 +652,7 @@ class TestPayloadRowSiblings:
         assert row["friendly_name_msg"] is None and row["detail_msg"] is None and row["detail"] == "d"
 
     def test_rows_with_messages_carry_the_wire_form(self) -> None:
-        from custom_components.climate_advisor.coordinator import _entity_health_rows, _invariant_rows
+        from custom_components.climate_advisor.status_live import _entity_health_rows, _invariant_rows
 
         msg = i18n.Msg("status.clock", t=i18n.Time(NOW))
         v = SimpleNamespace(name="n", detail="d", detail_msg=msg)

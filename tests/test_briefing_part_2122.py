@@ -162,7 +162,7 @@ def test_the_briefing_goes_out_without_humidity_when_it_cannot_be_read(zone, mon
     def broken(*_a, **_k):
         raise RuntimeError("no sensor")
 
-    monkeypatch.setattr(coord, "humidity_display", broken)
+    monkeypatch.setattr(coord.outdoor_air, "humidity_display", broken)
     run_coro(coord.briefing.send(clock.now()))
     assert len(_messages(hass)) == 2 and "HVAC Mode" in coord.briefing.short
 

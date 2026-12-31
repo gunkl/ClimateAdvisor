@@ -151,14 +151,14 @@ class TestHelpers:
     def test_current_hold_payload_survives_a_failing_coordinator(self):
         """A failing hold summary never breaks the Status body: the field is just empty."""
         coord = MagicMock()
-        coord.current_hold_payload.side_effect = RuntimeError("boom")
+        coord.target_band.current_hold_payload.side_effect = RuntimeError("boom")
         assert api._current_hold_payload(coord) is None
 
     def test_current_hold_payload_ignores_a_non_dict(self):
         coord = MagicMock()
-        coord.current_hold_payload.return_value = "not a dict"
+        coord.target_band.current_hold_payload.return_value = "not a dict"
         assert api._current_hold_payload(coord) is None
-        coord.current_hold_payload.return_value = {"kind": "door"}
+        coord.target_band.current_hold_payload.return_value = {"kind": "door"}
         assert api._current_hold_payload(coord) == {"kind": "door"}
 
     def test_away_off_warnings_survive_a_failing_coordinator(self):
@@ -296,7 +296,7 @@ class TestEnginesView:
         coord = _coordinator(config={"temp_unit": "celsius"})
         coord.learning.get_engine_status.return_value = {"engines": []}
         del coord.v4
-        del coord.decision_rates_summary
+        del coord.debug
         del coord.emitter
         del coord.sun
 

@@ -33,7 +33,7 @@ def _frozen_now(monkeypatch):
 def _scored(chart: tuple[float, float] = (77.0, 80.0), **kw):
     """A bank coordinator whose cached chart band at NOW is ``chart`` (the #786 shape for the default Away pre-cool)."""
     coord = _coordinator(**kw)
-    coord._target_band_schedule = [
+    coord.target_band.schedule = [
         {"ts": (NOW - timedelta(minutes=30)).isoformat(), "lower": chart[0], "upper": chart[1]}
     ]
     return coord
@@ -73,7 +73,7 @@ class TestBankBands:
     def test_the_hold_equals_what_every_surface_quotes(self) -> None:
         """Control side and display side agree on the hold (the display resolver reads the same control source)."""
         coord = _scored()
-        hold = coord.current_hold(NOW)
+        hold = coord.target_band.current_hold(NOW)
         assert coord._comfort_score_bank_bands(NOW)[0] == (hold.band.floor, hold.band.ceiling)
 
 

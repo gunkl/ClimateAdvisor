@@ -3,7 +3,7 @@
 Issue #374 (v0.4.47) fixed the fan's actual cycling target in
 automation.py::nat_vent_temperature_check() to use sleep_heat + hysteresis during the
 sleep window instead of the daytime comfort-band midpoint. That fix never touched
-coordinator.py::get_debug_state(), which independently (and incorrectly) always
+coordinator.py::debug.state(), which independently (and incorrectly) always
 computed the daytime midpoint for the nat_vent_target/on_threshold/off_threshold
 fields exposed to the dashboard — so during the sleep window the dashboard showed a
 target (e.g. 71°F) that did not match what the fan was actually doing (e.g. 66°F).
@@ -36,7 +36,7 @@ def _get_coordinator_class():
 
 
 def _make_nat_vent_coord_stub(*, config: dict) -> object:
-    """Build a minimal coordinator stub sufficient to call the real get_debug_state()."""
+    """Build a minimal coordinator stub sufficient to call the real debug.state()."""
     ClimateAdvisorCoordinator = _get_coordinator_class()
     coord = object.__new__(ClimateAdvisorCoordinator)
     coord.hass = MagicMock()
@@ -47,12 +47,12 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
     coord._current_classification = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord.fan_remote._speed_sensor_id = None  # Issue #519: resolved lazily by get_debug_state()
+    coord.fan_remote._speed_sensor_id = None  # Issue #519: resolved lazily by debug.state()
     coord._occupancy_away_timer_cancel = None
     coord._startup_coalesce_active = False
     coord._startup_coalesce_expiry = None
     coord.observations.pipeline_summary = MagicMock(return_value={})
-    # Issue #912: get_debug_state() now also calls day_record.thermostat_fan_only_runtime_today(),
+    # Issue #912: debug.state() now also calls day_record.thermostat_fan_only_runtime_today(),
     # which reads these via getattr()/direct access — object.__new__() skips __init__, so
     # this partial-instantiation stub must set them explicitly.
     coord.day_record.record = None
@@ -79,7 +79,7 @@ def _make_nat_vent_coord_stub(*, config: dict) -> object:
 
 
 class TestNatVentDashboardTargetSleepWindow:
-    """get_debug_state() must match automation.py's sleep-vs-daytime nat-vent target."""
+    """debug.state() must match automation.py's sleep-vs-daytime nat-vent target."""
 
     def test_daytime_target_is_comfort_midpoint(self):
         """Outside the sleep window, target stays the comfort-band midpoint (regression guard)."""
@@ -94,7 +94,7 @@ class TestNatVentDashboardTargetSleepWindow:
 
         # 14:00 — outside the 22:00-07:00 sleep window
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):
-            state = coord.get_debug_state()
+            state = coord.debug.state()
 
         assert state["nat_vent_target"] == 71.0  # (68 + 74) / 2
         assert state["nat_vent_on_threshold"] == 72.0
@@ -117,7 +117,7 @@ class TestNatVentDashboardTargetSleepWindow:
 
         # 02:00 — inside the overnight sleep window
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            state = coord.get_debug_state()
+            state = coord.debug.state()
 
         assert state["nat_vent_target"] == 66.0  # sleep_heat(65) + hysteresis(1)
         assert state["nat_vent_target"] != 71.0
@@ -137,7 +137,7 @@ class TestNatVentDashboardTargetSleepWindow:
         coord.automation_engine._natural_vent_active = False
 
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            state = coord.get_debug_state()
+            state = coord.debug.state()
 
         assert state["nat_vent_target"] is None
         assert state["nat_vent_on_threshold"] is None
@@ -145,11 +145,11 @@ class TestNatVentDashboardTargetSleepWindow:
 
 
 class TestComputeNatVentCyclingBand:
-    """Issue #402 follow-up: compute_nat_vent_cycling_band() is the extracted single
+    """Issue #402 follow-up: target_band.nat_vent_cycling_band() is the extracted single
 
-    source of truth get_debug_state() now delegates to — this class locks in that the
+    source of truth debug.state() now delegates to — this class locks in that the
     extraction is behavior-preserving and covers the method directly (rather than only
-    indirectly through get_debug_state()), since it's now also called from api.py's main
+    indirectly through debug.state()), since it's now also called from api.py's main
     status endpoint to power the Natural Vent status card's cycling-band display.
     """
 
@@ -165,32 +165,32 @@ class TestComputeNatVentCyclingBand:
     def test_daytime_band(self):
         coord = _make_nat_vent_coord_stub(config=self._config())
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):
-            band = coord.compute_nat_vent_cycling_band()
+            band = coord.target_band.nat_vent_cycling_band()
         assert band == {"nat_vent_target": 71.0, "nat_vent_on_threshold": 72.0, "nat_vent_off_threshold": 70.0}
 
     def test_sleep_window_band(self):
         coord = _make_nat_vent_coord_stub(config=self._config())
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            band = coord.compute_nat_vent_cycling_band()
+            band = coord.target_band.nat_vent_cycling_band()
         assert band == {"nat_vent_target": 66.0, "nat_vent_on_threshold": 67.0, "nat_vent_off_threshold": 65.0}
 
     def test_none_when_inactive(self):
         coord = _make_nat_vent_coord_stub(config=self._config())
         coord.automation_engine._natural_vent_active = False
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            band = coord.compute_nat_vent_cycling_band()
+            band = coord.target_band.nat_vent_cycling_band()
         assert band == {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}
 
     def test_get_debug_state_and_direct_call_agree(self):
-        """get_debug_state() must delegate to compute_nat_vent_cycling_band(), not
+        """debug.state() must delegate to target_band.nat_vent_cycling_band(), not
 
         reimplement it separately — regression guard against the extraction drifting
         back into two copies.
         """
         coord = _make_nat_vent_coord_stub(config=self._config())
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 2, 0, 0)):
-            band = coord.compute_nat_vent_cycling_band()
-            state = coord.get_debug_state()
+            band = coord.target_band.nat_vent_cycling_band()
+            state = coord.debug.state()
         assert state["nat_vent_target"] == band["nat_vent_target"]
         assert state["nat_vent_on_threshold"] == band["nat_vent_on_threshold"]
         assert state["nat_vent_off_threshold"] == band["nat_vent_off_threshold"]
@@ -200,7 +200,7 @@ class TestComputeAutomationStatusNatVentTarget:
     """Issue #415: automation_status()'s nat-vent branch must never embed a
 
     numeric target. It is cached for up to update_interval (30 min) while api.py
-    recomputes compute_nat_vent_cycling_band() live on every dashboard poll for the
+    recomputes target_band.nat_vent_cycling_band() live on every dashboard poll for the
     cycling-band line — so a number embedded here can silently drift from the live
     band across a sleep-window boundary (e.g. cached "71°F" vs. live "64°F–66°F").
     This repeated the "fix one duplicate implementation, miss the sibling" pattern
@@ -253,7 +253,7 @@ class TestComputeAutomationStatusNatVentTarget:
         """Regression guard for the recurring bug: simulate a coordinator whose
 
         automation_status was cached during the daytime (stale, up to 30 min old)
-        while compute_nat_vent_cycling_band() is queried live during the sleep
+        while target_band.nat_vent_cycling_band() is queried live during the sleep
         window (as api.py does on every poll). Since automation_status embeds no
         number, the two can never visibly disagree, no matter how stale the cache is.
         """
@@ -265,7 +265,7 @@ class TestComputeAutomationStatusNatVentTarget:
 
         # api.py queries the live band 2 minutes later, now inside the sleep window.
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 22, 1, 0)):
-            live_band = coord.compute_nat_vent_cycling_band()
+            live_band = coord.target_band.nat_vent_cycling_band()
 
         assert cached_status == "nat-vent"
         assert f"{live_band['nat_vent_target']:.0f}" not in cached_status
@@ -286,11 +286,11 @@ class TestComputeAutomationStatusNatVentTarget:
 
 
 class TestGetDebugStateSharesFanRemoteHelper:
-    """get_debug_state() must delegate to fan_remote.status_fields() (Issue #524),
-    the same "extract once, call from both places" fix compute_nat_vent_cycling_band()
+    """debug.state() must delegate to fan_remote.status_fields() (Issue #524),
+    the same "extract once, call from both places" fix target_band.nat_vent_cycling_band()
     already established for this exact class of bug (#400/#402). Reuses this file's
     coordinator stub since it's the only existing fixture able to run the real
-    get_debug_state() end-to-end without constructing the full update pipeline."""
+    debug.state() end-to-end without constructing the full update pipeline."""
 
     def test_debug_state_surfaces_live_speed_and_timer_fields(self):
         coord = _make_nat_vent_coord_stub(
@@ -301,7 +301,7 @@ class TestGetDebugStateSharesFanRemoteHelper:
         coord.automation_engine._grace_end_time = "2026-07-02T16:00:00"
 
         with patch(_PATCH_DT_NOW, return_value=datetime(2026, 7, 2, 14, 0, 0)):
-            state = coord.get_debug_state()
+            state = coord.debug.state()
 
         # No fan_remote_entity configured in this stub -- live read degrades to None,
         # falling back to the engine's last press-derived value (the auto-detect + fallback

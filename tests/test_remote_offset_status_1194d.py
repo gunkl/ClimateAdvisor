@@ -466,7 +466,7 @@ def _status_for(env, *, thermostat_setpoint, unit="fahrenheit"):
     coord.automation_enabled = True
     coord._occupancy_mode = "home"
     coord.current_classification = _make_classification()
-    coord.compute_nat_vent_cycling_band.return_value = {
+    coord.target_band.nat_vent_cycling_band.return_value = {
         "nat_vent_target": None,
         "nat_vent_on_threshold": None,
         "nat_vent_off_threshold": None,

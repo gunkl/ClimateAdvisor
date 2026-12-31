@@ -27,7 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 def zone_can_heat(coordinator: Any) -> bool:
     """False only when the zone's thermostat says it cannot heat; a thermostat that says nothing yet (starting up,
     unavailable) counts as able to, so an outage never takes the sensor away."""
-    service = coordinator.zone_service()
+    service = coordinator.equipment.service()
     if not isinstance(service, zc.ZoneService) or service.reason(zc.FAMILY_HEAT) != zc.REASON_EQUIPMENT:
         return True
     return coordinator.v4.thermostat_modes_unknown() is True
@@ -50,7 +50,7 @@ def _model(coordinator: Any) -> tuple[Mapping[str, Any] | None, str | None]:
 
 
 def _answer(coordinator: Any, now: datetime, last: int | None) -> hd.HeatingDemand:
-    service = coordinator.zone_service()
+    service = coordinator.equipment.service()
     if not service.serves(zc.FAMILY_HEAT) and not service.released(zc.FAMILY_HEAT):
         return hd.HeatingDemand(0, hd.REASON_HEATING_OFF)
     state, why = _model(coordinator)

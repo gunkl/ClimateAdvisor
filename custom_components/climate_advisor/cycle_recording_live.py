@@ -117,7 +117,7 @@ class CycleRecordingLive(ZonePart):
     def _primary_is_v3(self) -> bool:
         """True when v3 is the primary engine: the cycle model's fit is then what the decisions' rates hold.
 
-        Read from the engine setting the way ``decision_rates_summary`` does (Issue #1512 finding 8: the old identity
+        Read from the engine setting the way ``debug.decision_rates`` does (Issue #1512 finding 8: the old identity
         probe of ``control_thermal_model`` depended on an undocumented object-identity detail). A failure reads as not
         v3, so the decisions' rates are never overwritten on doubt."""
         try:

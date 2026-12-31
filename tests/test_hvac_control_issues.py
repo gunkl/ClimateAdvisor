@@ -208,7 +208,7 @@ class TestStatusPathWiring:
         assert "hvac_control_issues" not in body
 
     def test_coordinator_data_exposes_key(self):
-        src = (_PKG / "coordinator.py").read_text(encoding="utf-8")
+        src = (_PKG / "status_live.py").read_text(encoding="utf-8")
         assert '"hvac_control_issues": hvac_control_issues' in src
 
     def test_frontend_reads_exact_key_with_single_renderer(self):

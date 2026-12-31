@@ -13,6 +13,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
+from custom_components.climate_advisor.comfort_periods import windows_ahead
 from custom_components.climate_advisor.llm import _describe
 
 pytestmark = pytest.mark.house
@@ -55,7 +56,7 @@ async def test_the_period_starts_and_ends_with_its_schedule(make_house, units, s
         for e in er.async_entries_for_config_entry(er.async_get(hass), house.ca_entry.entry_id)
         if e.unique_id == f"{house.ca_entry.entry_id}_comfort_heat"
     )
-    ahead = house.coordinator.comfort_period_windows(dt_util.now(), timedelta(hours=1))
+    ahead = windows_ahead(house.coordinator.config, dt_util.now(), timedelta(hours=1))
     assert [(a.strftime("%H:%M:%S"), b.strftime("%H:%M:%S"), n) for a, b, n in ahead] == [
         (at(12), at(24), "Home office")
     ]

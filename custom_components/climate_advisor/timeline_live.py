@@ -26,7 +26,7 @@ from . import i18n, prediction_engines, self_measure, v4_shadow
 from . import ventilation as vent_input  # Issue #1914
 from .automation import _in_sleep_window, band_resolver_for, sleep_sensor_counts
 from .classifier import DayClassification, ForecastSnapshot, classify_day
-from .comfort_periods import comfort_setting
+from .comfort_periods import comfort_setting, windows_ahead
 from .const import (
     CONF_FAN_MODE,
     CONF_NAT_VENT_HYSTERESIS_F,
@@ -52,7 +52,14 @@ from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, slee
 from .swing import measured_swing_f
 from .temperature import display_temp, to_fahrenheit
 from .time_utils import seconds_since
-from .timeline_surfaces import CardLive, apply_direction_veto, operations_lines, strip_spans, timeline_api_payload
+from .timeline_surfaces import (
+    CardLive,
+    apply_direction_veto,
+    operations_lines,
+    strip_spans,
+    timeline_api_payload,
+    timeline_windows,
+)
 from .v4_live import ForecastHost
 from .zone_part import ZonePart
 
@@ -88,7 +95,7 @@ class TimelineHost(ForecastHost):
     @property
     def target_band(self) -> list[dict[str, Any]] | None:
         """The hourly target band of this cycle, None before the first one."""
-        return self._c._target_band_schedule
+        return self._c.target_band.schedule
 
     @property
     def pre_cool_target(self) -> float | None:
@@ -99,19 +106,12 @@ class TimelineHost(ForecastHost):
         """The zone's settings that a day is classified with."""
         return self._c._classify_kwargs(seed_hysteresis=seed_hysteresis)
 
-    def tomorrow_plan(self) -> dict[str, Any] | None:
-        """Tomorrow's day type, mode and window period."""
-        return self._c._tomorrow_classification_plan()
-
     def band_at_period_start(self, c: DayClassification, at: datetime, expansion_f: float) -> ComfortBand:
         """The temperatures in force when a high-cost period starts."""
-        return self._c._band_at_period_start(c, at, expansion_f)
-
-    def comfort_period_windows(self, now: datetime, ahead: timedelta) -> tuple[tuple[datetime, datetime, str], ...]:
-        return self._c.comfort_period_windows(now, ahead)
+        return self._c.target_band.band_at_period_start(c, at, expansion_f)
 
     def current_hold_payload(self) -> dict[str, Any] | None:
-        return self._c.current_hold_payload()
+        return self._c.target_band.current_hold_payload()
 
     # ---- the forecasts of the house ----
 
@@ -145,13 +145,13 @@ class TimelineHost(ForecastHost):
 
     def card_live(self) -> CardLive | None:
         """The live readings that the Next Action card applies on top of the plan."""
-        return self._c._card_live()
+        return self._c.signals.card_live()
 
     # ---- who follows the plan ----
 
     def push_windows_recommendation(self) -> None:
         """The Windows recommended entities read their answer again."""
-        self._c._push_windows_recommendation()
+        self._c.signals.push()
 
     def plan_ventilation(self, snap: TimelineSnapshot) -> None:
         """Outdoor-air ventilation is planned again from the same snapshot."""
@@ -368,7 +368,7 @@ class TimelineLive(ZonePart):
         }
         plan_days: list[dict[str, Any]] = [today_plan]
         try:
-            tm = self.host.tomorrow_plan()
+            tm = self.tomorrow_classified()
         except Exception:  # noqa: BLE001 - tomorrow's plan is optional context, never a reason to lose today's timeline
             tm = None
         if tm is not None:
@@ -475,7 +475,7 @@ class TimelineLive(ZonePart):
                 for p in self.host.tou.peak_windows(now, timedelta(hours=48))
                 if p.start is not None and p.end is not None
             ),
-            comfort_periods=self.host.comfort_period_windows(now, timedelta(hours=48)),  # Issue #2004
+            comfort_periods=windows_ahead(self.host.config, now, timedelta(hours=48)),  # Issue #2004
             early_starts=self.host.early.planned_steps(),
             arrival=self.host.arrival.times(),
             ceiling_breach=ceiling_breach if isinstance(ceiling_breach, datetime) else None,
@@ -513,7 +513,7 @@ class TimelineLive(ZonePart):
 
         Occupant view: a warm spell on Thursday shows Thursday's own window period, in v4's week-long line and in the
         plan's outlook, not a week of closed windows. Each day is classified from its own daily forecast high and low
-        exactly the way tomorrow's is (``_tomorrow_classification_plan``: that day's high/low in the "today" position,
+        exactly the way tomorrow's is (``tomorrow_classified``: that day's high/low in the "today" position,
         trend stable, no hysteresis seed). A day the daily forecast does not cover, or that has no high or no low, is
         ``None`` (no plan: windows closed). Each plan has the keys of a timeline ``plan_days`` entry. No decision reads
         it: v4's display line and the plan's outlook only.
@@ -800,6 +800,73 @@ class TimelineLive(ZonePart):
         except Exception:  # noqa: BLE001 - a read-only view answers "not ready", never a 500
             _LOGGER.debug("night_strategy_payload failed", exc_info=True)
             return None, "error"
+
+    # ---- tomorrow, as one day ----
+
+    def tomorrow_plan(self) -> dict | None:
+        """Tomorrow's plan for the Analysis "Tomorrow (plan)" column (Issue #1230 R3b: read from the timeline).
+
+        Day type, trend, mode, pre-condition and the expected range are the classification facts the timeline was built
+        from (``detail.days``); the window times are the timeline's own window steps for tomorrow, so the column shows
+        exactly the periods the plan holds (none when the plan rejected them). Without a timeline the previous
+        classification-only projection answers.
+        """
+        base = self.tomorrow_classified()
+        if base is None:
+            return None
+        tl = self.shown()
+        if tl is None:
+            return base
+        tomorrow = (dt_util.now() + timedelta(days=1)).date()
+        day = next((d for d in getattr(tl, "days", ()) if d.get("date") == tomorrow), None)
+        periods = [(a, b) for a, b in timeline_windows(tl, tomorrow).periods if a is not None]
+        out = dict(base)
+        if day is not None:
+            for key in ("day_type", "trend_direction", "hvac_mode", "pre_condition", "expected_high", "expected_low"):
+                if key in day:
+                    out[key] = day[key]
+        out["windows_recommended"] = bool(periods)
+        out["window_open_time"] = periods[0][0].time().isoformat() if periods else None
+        out["window_close_time"] = periods[-1][1].time().isoformat() if periods else None
+        return out
+
+    def tomorrow_classified(self) -> dict | None:
+        """Return a projected plan for tomorrow based on current classification (the timeline's input)."""
+        c = self.host.classification
+        if not c:
+            return None
+
+        tomorrow_str = (dt_util.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+
+        # Classify tomorrow by swapping tomorrow's temps into "today" position.
+        # Trend will show as "stable" since we lack the day-after-tomorrow forecast.
+        tomorrow_forecast = ForecastSnapshot(
+            today_high=c.tomorrow_high,
+            today_low=c.tomorrow_low,
+            tomorrow_high=c.tomorrow_high,
+            tomorrow_low=c.tomorrow_low,
+            current_outdoor_temp=c.today_low,
+            low_is_estimated=c.tomorrow_low_is_estimated,
+            tomorrow_low_is_estimated=c.tomorrow_low_is_estimated,
+        )
+        tomorrow_class = classify_day(tomorrow_forecast, **self.host.classify_kwargs(seed_hysteresis=False))
+
+        return {
+            "date": tomorrow_str,
+            "day_type": tomorrow_class.day_type,
+            "trend_direction": tomorrow_class.trend_direction,
+            "hvac_mode": tomorrow_class.hvac_mode,
+            "windows_recommended": tomorrow_class.windows_recommended,
+            "window_open_time": (
+                tomorrow_class.window_open_time.isoformat() if tomorrow_class.window_open_time else None
+            ),
+            "window_close_time": (
+                tomorrow_class.window_close_time.isoformat() if tomorrow_class.window_close_time else None
+            ),
+            "pre_condition": tomorrow_class.pre_condition,
+            "expected_high": c.tomorrow_high,
+            "expected_low": c.tomorrow_low,
+        }
 
     def debug(self) -> dict[str, Any]:
         """The timeline for the debug payload: steps, path, runs, window candidates, the last run's cost."""

@@ -88,7 +88,7 @@ async def test_real_heating_cycles_are_fitted_applied_and_survive_a_restart_gap(
     assert model["confidence"] == fit["grade"] and model["heating_rate_f_per_hour"] == round(fit["q"], 2)
     assert coord.learning.get_thermal_model()["k_passive"] == cache["k_passive"]  # untouched by the cycle fit
     assert "cycle_fit_heat" in coord.observations.learning_health()
-    assert any(r["source"] == "cycle" for r in coord.decision_rates_summary())
+    assert any(r["source"] == "cycle" for r in coord.debug.decision_rates())
     before = len(stored)
 
     # a restart in the middle of a run: no off edge, the cycle keeps its clean part with cut="restart"

@@ -23,7 +23,7 @@ import pytest
 from custom_components.climate_advisor import room_steering_live as live
 from custom_components.climate_advisor.api import ClimateAdvisorRoomsView
 from custom_components.climate_advisor.room_steering import GroupReading, RoomSteeringView
-from tests.test_rooms_api_1353 import _coord, _request
+from tests.test_rooms_api_1353 import _coord, _request, stand_in_inputs  # noqa: F401 - an autouse fixture
 
 ROOT = Path(__file__).resolve().parent.parent
 FRONTEND = ROOT / "custom_components" / "climate_advisor" / "frontend"

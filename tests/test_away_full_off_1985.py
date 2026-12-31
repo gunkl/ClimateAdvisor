@@ -238,7 +238,7 @@ def test_the_chart_has_no_band_while_everything_is_off(unit):
         now = dt_util.now()
         assert coord.chart.display_band(now, None, _hours(coord)) == []
         assert coord.chart.row_context()["band_off"] is True
-        assert coord._build_target_band_for(now, None, _hours(coord))  # what the forecast and the score read stays
+        assert coord.target_band.build(now, None, _hours(coord))  # what the forecast and the score read stays
 
 
 def test_the_chart_keeps_the_band_of_the_thermostat_that_still_works():

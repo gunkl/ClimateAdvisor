@@ -28,7 +28,7 @@ async def test_a_linked_zone_that_is_not_exposed_is_not_named(make_house, monkey
         gone, kept = (room, main) if hide == "room" else (main, room)
         said = i18n.Msg("status.hold.linked_first", zone=gone.title, family="heat")
         coord = llm.zone_registry.get_coordinator(hass, kept.entry_id)
-        monkeypatch.setattr(coord, "_linked_note", lambda: (said.key, dict(said.params)))
+        monkeypatch.setattr(coord.target_band, "linked_note", lambda: (said.key, dict(said.params)))
         coord.data = {**coord.data, "automation_status": i18n.render_en(said)}
         climate = {room.entry_id: room.data["climate_entity"], main.entry_id: CLIMATE_ENTITY}
         async_expose_entity(hass, "conversation", climate[kept.entry_id], True)

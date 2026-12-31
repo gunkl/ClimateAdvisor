@@ -899,7 +899,7 @@ class TestSurfaces:
 class TestStructure:
     @pytest.mark.parametrize(("engine", "expected"), [("v3", True), ("v4", False), ("bogus", False)])
     def test_primary_is_read_from_the_engine_setting(self, tmp_path, engine, expected):
-        """Finding 8: read as decision_rates_summary does (prediction_engines.primary_id). The old test required an
+        """Finding 8: read as debug.decision_rates does (prediction_engines.primary_id). The old test required an
         identity probe of control_thermal_model, an undocumented detail that a harmless refactor of the control feed
         (returning a copy) would silently turn into "never v3" and stop the v3 decisions from learning."""
         r = _Rig(tmp_path, config={"primary_engine": engine})

@@ -306,7 +306,7 @@ async def test_a_zone_that_is_not_running_and_install_wide_notices(make_house) -
     engine._grace_active = True
     engine._grace_end_time = dt_util.now() + timedelta(minutes=30)
     house.coordinator.data["entity_health_issues"] = [{"entity_id": "x"}]
-    house.coordinator.current_hold_payload = lambda: {"text": "Held at 66°F until 9:00 PM."}
+    house.coordinator.target_band.current_hold_payload = lambda: {"text": "Held at 66°F until 9:00 PM."}
     zone = (await _call(hass, tools[DESCRIBE], zone=house.ca_entry.title)).data["zones"][0]
     assert any("by hand" in h for h in zone["holds"]) and any(" until " in h for h in zone["holds"])
     assert "Held at 66°F until 9:00 PM." in zone["holds"] and "check the setup" in zone["note"]
@@ -314,7 +314,7 @@ async def test_a_zone_that_is_not_running_and_install_wide_notices(make_house) -
     def _broken():
         raise RuntimeError("boom")
 
-    house.coordinator.current_hold_payload = _broken
+    house.coordinator.target_band.current_hold_payload = _broken
     zone = (await _call(hass, tools[DESCRIBE], zone=house.ca_entry.title)).data["zones"][0]
     assert "Held at" not in json.dumps(zone)
 

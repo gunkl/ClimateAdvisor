@@ -32,7 +32,7 @@ def _make_coordinator(config: dict) -> MagicMock:
     coordinator.briefing = BriefingLive(coordinator)
     coordinator.briefing._sent_today = True
     coordinator.briefing._full = "Good morning! It's a mild day."
-    coordinator.get_debug_state.return_value = {"hvac_mode": "heat"}
+    coordinator.debug.state.return_value = {"hvac_mode": "heat"}
     coordinator.learning.get_compliance_summary.return_value = {"score": 0.9}
     return coordinator
 
@@ -397,7 +397,7 @@ class TestThermostatSnapshotInPayload:
     def test_automation_enabled_debug_state_still_present(self):
         entry = _make_entry("entry_a", "Bedroom")
         coord = self._coordinator_with_thermostat()
-        coord.get_debug_state.return_value = {"automation_enabled": True, "hvac_mode": "heat"}
+        coord.debug.state.return_value = {"automation_enabled": True, "hvac_mode": "heat"}
         hass = self._hass_for(coord, entry)
 
         payload = asyncio.run(async_get_diagnostics_payload(hass, entry))
@@ -419,7 +419,7 @@ class TestThermostatSnapshotInPayload:
 class TestDebugTabKeysInTheDownload:
     """Issue #1399: the Debug tab has no catch-all group, so the diagnostics download is where every debug field lives.
 
-    Every key of the real get_debug_state() (read from the coordinator source) must come through the HA download's
+    Every key of the real debug.state() (read from the debug part's source) must come through the HA download's
     ``debug_state`` unredacted, including the keys the Debug tab lists as download-only."""
 
     def test_every_debug_state_key_and_every_download_only_key_reaches_the_download(self):
@@ -430,7 +430,7 @@ class TestDebugTabKeysInTheDownload:
         assert download_only <= keys
         entry = _make_entry("entry_a", "House")
         coord = _make_coordinator({})
-        coord.get_debug_state.return_value = {k: f"value-of-{k}" for k in keys}
+        coord.debug.state.return_value = {k: f"value-of-{k}" for k in keys}
         payload = asyncio.run(async_get_diagnostics_payload(_make_hass({"entry_a": coord}, [entry]), entry))
         for key in keys | download_only:
             assert payload["debug_state"].get(key) == f"value-of-{key}", f"{key} missing or redacted in the download"
@@ -443,7 +443,7 @@ class TestZoneCapabilitySection:
         from custom_components.climate_advisor.diagnostics import _zone_capability
 
         coordinator = MagicMock()
-        coordinator.zone_capability_snapshot.return_value = {"heat": {"available": True}}
+        coordinator.equipment.capability_snapshot.return_value = {"heat": {"available": True}}
         assert _zone_capability(coordinator) == {"heat": {"available": True}}
 
     def test_no_snapshot_method_gives_none(self):
@@ -456,14 +456,14 @@ class TestZoneCapabilitySection:
         from custom_components.climate_advisor.diagnostics import _zone_capability
 
         coordinator = MagicMock()
-        coordinator.zone_capability_snapshot.side_effect = RuntimeError("boom")
+        coordinator.equipment.capability_snapshot.side_effect = RuntimeError("boom")
         assert _zone_capability(coordinator) is None
 
     def test_a_non_dict_snapshot_gives_none(self):
         from custom_components.climate_advisor.diagnostics import _zone_capability
 
         coordinator = MagicMock()
-        coordinator.zone_capability_snapshot.return_value = ["not", "a", "dict"]
+        coordinator.equipment.capability_snapshot.return_value = ["not", "a", "dict"]
         assert _zone_capability(coordinator) is None
 
 
@@ -521,7 +521,7 @@ class TestNamesInTheOtherParts:
     def test_every_part_uses_the_same_stand_ins(self):
         entry, other = _make_entry("entry_a", "House"), _make_entry("entry_b", "Zoe's room")
         coord = _make_coordinator(dict(self.CONFIG))
-        coord.get_debug_state.return_value = {
+        coord.debug.state.return_value = {
             "steps": [
                 {"text": "Emma naps starts at 13:00", "facts": {"name": "Emma naps", "in": ["schedule.emma_nap"]}}
             ],

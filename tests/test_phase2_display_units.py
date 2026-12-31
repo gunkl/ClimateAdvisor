@@ -78,6 +78,8 @@ from datetime import datetime  # noqa: E402
 from unittest.mock import patch  # noqa: E402
 
 from custom_components.climate_advisor.const import ATTR_EFFECTIVE_TARGET_TEMP  # noqa: E402
+from custom_components.climate_advisor.debug_live import DebugLive  # noqa: E402
+from custom_components.climate_advisor.status_live import StatusLive  # noqa: E402
 from tests.test_hvac_session_detection import _get_coordinator_class, _make_update_data_coord  # noqa: E402
 
 
@@ -104,7 +106,7 @@ class TestEffectiveTargetTempUnits:
         assert result[ATTR_EFFECTIVE_TARGET_TEMP] == 72.0
 
     def test_update_data_never_feeds_a_raw_attribute_into_the_effective_target(self):
-        src = inspect.getsource(_get_coordinator_class()._build_cycle_data)
+        src = inspect.getsource(StatusLive.cycle_values)
         assert "target_temp=thermostat.target_temp_f" in src
         assert "target_temp=thermostat.target_temp," not in src
 
@@ -135,7 +137,7 @@ class TestPreConditionDelta:
             pre_condition=True,
             pre_condition_target=delta_f,
         )
-        return _get_coordinator_class().get_debug_state(fake)["classification"]
+        return DebugLive(fake).state()["classification"]
 
     def test_celsius_pre_heat_amount_is_scaled_not_offset(self):
         """3 degF of pre-heat is 1.7 degC; the absolute conversion gave -16.1."""

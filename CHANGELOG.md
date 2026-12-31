@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.28] — 2026-12-31
+
+### Internal
+- **#2153: The rest of status has files of its own.** The target band, what the zone can heat and cool, the "recommended" signals and the debug state were part of `coordinator.py`, which is 1,589 lines shorter. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.27] — 2026-12-31
 
 ### Fixed

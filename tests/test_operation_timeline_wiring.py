@@ -52,7 +52,7 @@ def test_a_run_fills_the_debug_payload_with_the_contract_dict_and_the_cost() -> 
     coord, _hass, scheduler = _build()
     with scheduler.installed():
         coord.timeline.run("cycle")
-        debug = coord.get_debug_state()["operation_timeline"]
+        debug = coord.debug.state()["operation_timeline"]
     assert debug["shadow"] is False and debug["schema_version"] == 1 and debug["steps"]
     assert json.loads(json.dumps(debug))["zone"] == coord._entry_id
     assert debug["last_run"]["regenerated"] is True and debug["last_run"]["ms"] < 1000

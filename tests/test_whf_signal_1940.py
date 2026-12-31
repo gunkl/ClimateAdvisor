@@ -477,7 +477,7 @@ def _coordinator(fan_mode: str = FAN_MODE_WHOLE_HOUSE):
 
 
 def test_coordinator_asks_the_engine_with_its_facts(monkeypatch) -> None:
-    from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor import zone_part
 
     calls: list = []
 
@@ -485,9 +485,9 @@ def test_coordinator_asks_the_engine_with_its_facts(monkeypatch) -> None:
         calls.append((coordinator, method, kwargs))
         return _facts()
 
-    monkeypatch.setattr(coord_mod, "decide_sync", _decide_sync)
+    monkeypatch.setattr(zone_part, "decide_sync", _decide_sync)
     c = _coordinator()
-    signal = c.whole_house_fan_recommendation()
+    signal = c.signals.whole_house_fan_recommendation()
     assert signal is not None and signal.on is True
     ((who, method, kwargs),) = calls
     assert who is c and method == c.automation_engine.whole_house_fan_signal_facts
@@ -499,11 +499,11 @@ def test_coordinator_asks_the_engine_with_its_facts(monkeypatch) -> None:
 
 
 def test_coordinator_gives_none_without_the_mode_or_on_failure(monkeypatch) -> None:
-    from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor import zone_part
 
-    assert _coordinator(FAN_MODE_HVAC).whole_house_fan_recommendation() is None
-    monkeypatch.setattr(coord_mod, "decide_sync", MagicMock(side_effect=RuntimeError("boom")))
-    assert _coordinator().whole_house_fan_recommendation() is None
+    assert _coordinator(FAN_MODE_HVAC).signals.whole_house_fan_recommendation() is None
+    monkeypatch.setattr(zone_part, "decide_sync", MagicMock(side_effect=RuntimeError("boom")))
+    assert _coordinator().signals.whole_house_fan_recommendation() is None
 
 
 # ---------------------------------------------------------------------------
@@ -548,20 +548,22 @@ def test_the_entity_state_attributes_and_writes_only_on_change(monkeypatch, capl
     (ent,) = _setup({CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE}, [], monkeypatch)
     ent.hass = MagicMock()
     coord = ent.coordinator
-    coord.whole_house_fan_recommendation.return_value = WhfSignal(True, "free_cooling", None, False)
+    coord.signals.whole_house_fan_recommendation.return_value = WhfSignal(True, "free_cooling", None, False)
     asyncio.run(ent.async_added_to_hass())
-    coord.async_add_windows_recommendation_listener.assert_called_once_with(ent._refresh)
+    coord.signals.async_add_listener.assert_called_once_with(ent._refresh)
     assert ent.available is True and ent.is_on is True
     assert ent.extra_state_attributes == {"reason": "free_cooling", "detail": None, "fan_running": False}
     ent.async_write_ha_state = MagicMock()
     ent._refresh()
     assert not ent.async_write_ha_state.called, "unchanged answer: no write"
-    coord.whole_house_fan_recommendation.return_value = WhfSignal(False, "house_cool_enough", "cycling_idle", True)
+    coord.signals.whole_house_fan_recommendation.return_value = WhfSignal(
+        False, "house_cool_enough", "cycling_idle", True
+    )
     with caplog.at_level("INFO", logger=binary_sensor_platform.__name__):
         ent._refresh()
     assert ent.async_write_ha_state.called and ent.is_on is False
     assert "Whole-house fan recommended: off reason=house_cool_enough" in caplog.text
-    coord.whole_house_fan_recommendation.return_value = None
+    coord.signals.whole_house_fan_recommendation.return_value = None
     ent._recompute()
     assert ent.available is False and ent.is_on is None and ent.extra_state_attributes == {}
 
@@ -569,11 +571,11 @@ def test_the_entity_state_attributes_and_writes_only_on_change(monkeypatch, capl
 def test_the_entity_reads_the_signal_on_first_use_and_does_not_log_a_flip_to_unknown(monkeypatch, caplog) -> None:
     (ent,) = _setup({CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE}, [], monkeypatch)
     coord = ent.coordinator
-    coord.whole_house_fan_recommendation.return_value = WhfSignal(True, "window_cooling", None, True)
+    coord.signals.whole_house_fan_recommendation.return_value = WhfSignal(True, "window_cooling", None, True)
     assert ent.is_on is True, "read on first use, before the entity is added"
-    assert coord.whole_house_fan_recommendation.call_count == 1
+    assert coord.signals.whole_house_fan_recommendation.call_count == 1
     ent._written = ent._shown()
-    coord.whole_house_fan_recommendation.return_value = None
+    coord.signals.whole_house_fan_recommendation.return_value = None
     ent.async_write_ha_state = MagicMock()
     with caplog.at_level("INFO", logger=binary_sensor_platform.__name__):
         ent._refresh()

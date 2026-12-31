@@ -133,7 +133,7 @@ class TestRunRejectionCodesClassified:
 
     def test_cycle_rows_from_the_decision_summary_are_listed(self):
         coord = _make_coordinator({})
-        coord.decision_rates_summary.return_value = [
+        coord.debug.decision_rates.return_value = [
             {
                 "key": "cycle_heat",
                 "source": "cycle",
@@ -153,7 +153,7 @@ class TestRunRejectionCodesClassified:
         """The rows carry q in the display unit already but the coast as a degF delta: the coast is converted."""
         coord = _make_coordinator({})
         coord.config = {"temp_unit": "celsius"}
-        coord.decision_rates_summary.return_value = [
+        coord.debug.decision_rates.return_value = [
             {
                 "key": "cycle_heat",
                 "source": "cycle",

@@ -167,6 +167,16 @@ def live_periods(config: Mapping[str, Any] | None) -> LivePeriods | None:
     return live if isinstance(live, LivePeriods) else None
 
 
+def windows_ahead(
+    config: Mapping[str, Any], now: datetime, ahead: timedelta
+) -> tuple[tuple[datetime, datetime, str], ...]:
+    """The comfort periods drawn in a schedule helper from ``now`` on, as (start, end, name) (Issue #2004)."""
+    live = live_periods(config)
+    if live is None:
+        return ()
+    return tuple((a, b, p.name or p.entity) for a, b, p in live.windows(now, now + ahead))
+
+
 def active_period(config: Mapping[str, Any] | None, at: datetime | None = None) -> ComfortPeriod | None:
     """The comfort period in force now, or at ``at``; None without one."""
     live = live_periods(config)

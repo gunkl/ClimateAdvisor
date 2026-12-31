@@ -222,14 +222,14 @@ def test_p8_catches_a_deliberately_wrong_chart(monkeypatch: pytest.MonkeyPatch) 
     scenario.setdefault("config", {}).update(
         {"sleep_time": "22:30", "wake_time": "06:30", "sleep_heat": 64.0, "sleep_cool": 72.0}
     )
-    from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor.target_band_live import TargetBandLive
 
-    real = coord_mod.ClimateAdvisorCoordinator._build_target_band_for
+    real = TargetBandLive.build
 
     def shifted(self, *a, **kw):
         return [{**e, "lower": e["lower"] - 5.0, "upper": e["upper"] + 5.0} for e in real(self, *a, **kw)]
 
-    monkeypatch.setattr(coord_mod.ClimateAdvisorCoordinator, "_build_target_band_for", shifted)
+    monkeypatch.setattr(TargetBandLive, "build", shifted)
     run = S.run_scenario_surfaces(scenario, "p8_negative_control")
     assert any(d.surface == "chart_band" for d in run.divergences)
 

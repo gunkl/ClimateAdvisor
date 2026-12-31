@@ -237,7 +237,7 @@ class TestRefreshWeatherServiceOutdoorTemp:
 
 class TestChartMachineryNonRegressionGuardrail:
     """Issue #511 must not touch _pred_archive, chart_log, _build_predicted_indoor_future,
-    or _compute_target_band_schedule — the outdoor-temp refresh path is a fully separate
+    or compute_target_band_schedule — the outdoor-temp refresh path is a fully separate
     code path from chart-prediction machinery (verified during design; this test guards
     against future accidental coupling)."""
 
@@ -256,7 +256,7 @@ class TestChartMachineryNonRegressionGuardrail:
         mod = importlib.import_module("custom_components.climate_advisor.coordinator")
         with (
             patch.object(mod, "_build_predicted_indoor_future") as mock_ode,
-            patch.object(mod, "_compute_target_band_schedule") as mock_band,
+            patch.object(mod, "compute_target_band_schedule") as mock_band,
         ):
             coord.readings.refresh_outdoor_temp()
             mock_ode.assert_not_called()

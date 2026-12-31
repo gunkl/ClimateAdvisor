@@ -12,7 +12,7 @@ import pytest
 from custom_components.climate_advisor import room_balance
 from custom_components.climate_advisor.api import API_VIEWS, ClimateAdvisorRoomsView
 from custom_components.climate_advisor.const import API_ROOMS
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.room_steering_live import room_balance_inputs
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
 NOW = datetime(2026, 12, 3, 12, 0, tzinfo=UTC)
@@ -45,6 +45,15 @@ def _request(coordinators: dict, query: dict | None = None):
     req.method, req.path, req.remote = "GET", API_ROOMS, "127.0.0.1"
     req.query = req.rel_url.query = query or {}
     return req
+
+
+@pytest.fixture(autouse=True)
+def stand_in_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The endpoint's readings come from the stand-in zone (``room_balance_inputs`` reads a real one)."""
+    monkeypatch.setattr(
+        "custom_components.climate_advisor.api.room_steering_live.room_balance_inputs",
+        lambda c: c.room_balance_inputs() if isinstance(c, MagicMock) else room_balance_inputs(c),
+    )
 
 
 def _coord(rows=None, rooms=ROOMS, config=None):
@@ -140,11 +149,11 @@ def test_coordinator_inputs_read_the_tracker_and_the_config() -> None:
         },
         chart=SimpleNamespace(log=log, history=log, hvac_action=lambda: ""),
     )
-    out = ClimateAdvisorCoordinator.room_balance_inputs(fake)  # type: ignore[arg-type]
+    out = room_balance_inputs(fake)  # type: ignore[arg-type]
     assert out["main_entity"] == "sensor.hall" and out["unit"] == "celsius"
     # r2 has no reading yet; #1587 step 2: the room's own target, in use and its minutes outside it today
     assert out["live"] == {"r1": room_balance.LiveRoom("satisfied", 70.5, 68.0, 74.0, False, 12)}
     assert out["zone_hvac_action"] is None
     assert out["window_fn"] is log.rows_between and out["raw_fn"] is log.raw_entries
     fake.room_tracker = None  # unloaded or no rooms
-    assert ClimateAdvisorCoordinator.room_balance_inputs(fake)["live"] == {}  # type: ignore[arg-type]
+    assert room_balance_inputs(fake)["live"] == {}  # type: ignore[arg-type]

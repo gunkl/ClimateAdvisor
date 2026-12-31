@@ -27,7 +27,7 @@ import pytest
 
 from custom_components.climate_advisor import chart_log as chart_log_mod
 from custom_components.climate_advisor import room_balance as rb
-from custom_components.climate_advisor import room_tracker
+from custom_components.climate_advisor import room_steering_live, room_tracker
 from custom_components.climate_advisor.api import ClimateAdvisorRoomsView, async_rooms_payload
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.chart_live import ChartLive
@@ -37,7 +37,6 @@ from custom_components.climate_advisor.const import (
     ROOM_BALANCE_MAX_GAP_MINUTES,
     ROOM_BALANCE_MIN_HOURS,
 )
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.remote_offset import RemoteLoopState
 from custom_components.climate_advisor.room_demand import STATE_HEAT_NEEDED
 from custom_components.climate_advisor.room_tracker import RoomDemandTracker
@@ -523,6 +522,7 @@ def test_steering_now_remote_away_and_main() -> None:
 def test_the_endpoint_builds_steering_now_from_the_engine_on_the_loop(monkeypatch: pytest.MonkeyPatch) -> None:
     from tests.test_rooms_api_1353 import _coord, _request
 
+    monkeypatch.setattr(room_steering_live, "room_balance_inputs", lambda c: c.room_balance_inputs())
     monkeypatch.setattr("custom_components.climate_advisor.zone_registry.ir.async_create_issue", MagicMock())
     monkeypatch.setattr("custom_components.climate_advisor.api.zone_registry.list_zones", lambda _h: [])
 
@@ -672,8 +672,8 @@ def test_get_rooms_returns_exactly_the_rooms_body_and_rejects_an_unknown_zone(mo
     coordinator = zones["zone_0"]["coordinator"]
     entry_id = zones["zone_0"]["entry"].entry_id
     frozen = datetime(2026, 12, 17, 12, 0, tzinfo=UTC)
-    real = ClimateAdvisorCoordinator.room_balance_inputs
-    monkeypatch.setattr(type(coordinator), "room_balance_inputs", lambda self: {**real(self), "now": frozen})
+    real = room_steering_live.room_balance_inputs
+    monkeypatch.setattr(room_steering_live, "room_balance_inputs", lambda c: {**real(c), "now": frozen})
     body = run_coro(
         fake_hass.services.async_call(DOMAIN, "get_rooms", {"entry_id": entry_id}, blocking=True, return_response=True)
     )

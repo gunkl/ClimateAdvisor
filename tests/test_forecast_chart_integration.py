@@ -5,7 +5,7 @@ Craftsman-1 built the two new pure functions (``_synthesize_hourly_day()``,
 ``_build_extended_hourly_forecast()``) and their own unit tests in
 ``tests/test_forecast_extension.py``. Craftsman-2 wired them into
 ``get_chart_data()`` (the ``_extended_forecast`` local feeding
-``predicted_indoor``/``forecast_outdoor``/``_build_target_band_for()``'s
+``predicted_indoor``/``forecast_outdoor``/``target_band.build()``'s
 ``hourly_forecast_override``/``_compute_day_hvac_modes()``), added
 ``self.weather.daily`` caching in ``async_snapshot()``.
 
@@ -21,7 +21,7 @@ Four groups, matching the plan's "Tests" section:
    today's known 7.
 2. ``TestRegressionGuardAutomationPathsUnaffected`` — the scope-boundary table
    made executable: ``self._last_predicted_indoor``,
-   ``self._target_band_schedule`` (via ``_resolve_target_band_schedule()``),
+   ``target_band.schedule`` (via ``_resolve_target_band_schedule()``),
    ``window_advice.plan`` (via ``compute_plan()``), and
    the nat-vent gate's forecast input (``coordinator.py`` ~line 9494) are
    byte-identical whether or not ``self.weather.daily`` is populated.
@@ -69,7 +69,7 @@ def _classification(**overrides):
         "today_low": 62.0,
         # Deliberately low: keeps resolve_pre_cool_modifier() returning None
         # (no warming trend via setback_modifier=0.0, and tomorrow_high well
-        # under any configured threshold_hot) so _build_target_band_for()
+        # under any configured threshold_hot) so target_band.build()
         # never reaches _compute_pre_cool_trigger_time()'s wake_time-dependent
         # branch — keeps this fixture's required attribute set small.
         "tomorrow_high": 70.0,
@@ -173,7 +173,6 @@ def _make_full_chart_coord(*, daily_forecast_full: list[dict] | None, temp_unit:
     chart_log.get_entries = MagicMock(return_value=[])
     coord.chart.log = chart_log
 
-    coord._build_target_band_for = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)
     coord._resolve_target_band_schedule = types.MethodType(
         ClimateAdvisorCoordinator._resolve_target_band_schedule, coord
     )
@@ -337,7 +336,7 @@ class TestDayModesWiringAffectsRegimeValue:
 
 class TestRegressionGuardAutomationPathsUnaffected:
     """The plan's scope-boundary table claims the extended forecast is
-    chart-only: self._last_predicted_indoor, self._target_band_schedule (via
+    chart-only: self._last_predicted_indoor, target_band.schedule (via
     _resolve_target_band_schedule()), window_advice.plan (via
     compute_plan()), and the nat-vent gate's forecast
     input (coordinator.py ~line 9494) must never see it. This makes that
@@ -355,9 +354,9 @@ class TestRegressionGuardAutomationPathsUnaffected:
         with now_p2, as_local_p2:
             coord_with._resolve_target_band_schedule()
 
-        assert coord_without._target_band_schedule == coord_with._target_band_schedule, (
+        assert coord_without.target_band.schedule == coord_with.target_band.schedule, (
             "_resolve_target_band_schedule()'s cache must be byte-identical regardless of "
-            "self.weather.daily — it must keep calling _build_target_band_for() with no "
+            "self.weather.daily — it must keep calling target_band.build() with no "
             "hourly_forecast_override, per the plan's scope-boundary table"
         )
 

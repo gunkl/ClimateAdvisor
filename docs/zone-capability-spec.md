@@ -82,7 +82,7 @@ The occupant's own thermostat changes are never reversed because of a lockout; m
 
 - `hvac_lockout_engaged` / `hvac_lockout_released`: `{family, reason, outdoor_f, threshold_f, season}` from `_announce_zone_policy()` (on each outdoor reading and at the start of every `apply_classification()`, which also announces the season after a restart). The safety release adds rows from `_announce_zone_safety()` with `{family, reason, safety: true, depth_f, outdoor_f}`. One row per genuine change; dedup `(family, reason[, "safety"])` within 600 s. A family the equipment cannot run is tracked but not announced. Catalogued in [activity-report-table.md](activity-report-table.md).
 - Status: `zone_lockout_status` (API, with `_msg`), one line on the Status card while a policy lock is active: `status.zone_lockout.{cool,heat}_outdoor` ("Cooling off: outdoor {outdoor} (below {threshold})", user's unit) or `..._season`.
-- Diagnostics: `zone_capability` section (`zone_capability_snapshot()`: effective availability and reasons per family, season, thresholds, engaged flags, last outdoor). `thermostat_snapshot` and the thermostat profile keep the equipment capabilities.
+- Diagnostics: `zone_capability` section (`equipment.capability_snapshot()`: effective availability and reasons per family, season, thresholds, engaged flags, last outdoor). `thermostat_snapshot` and the thermostat profile keep the equipment capabilities.
 
 ## 9. Variables
 
@@ -101,9 +101,9 @@ The occupant's own thermostat changes are never reversed because of a lockout; m
 **One source, two views.** `AutomationEngine.zone_service()` -> `zc.service_from(self._zone_capability())` (recorded state; never moves the safety release). `ZoneService(heat, cool, heat_reason, cool_reason, defended_heat, defended_cool)`:
 - **served** (`serves`, `heat` / `cool`) = `bank_allowed(family)`: PLANNING and PROMISING (plan, briefing, chart band, banks, Next Automation). A safety release is never planned or promised.
 - **defended** (`defends`) = `zone.family(f).available`, the safety release included: JUDGING (incidents, Comfort Score, the stall alert, P7, the AI cross-validation line). A release that runs and still fails to hold the edge is a real failure (review finding, owner decision 1 narrowed to planning). `released(f)` = defended but not served: the plan's and the chart's CURRENT hour show that side running; later hours stay unserved.
-- **day-level** (`coordinator.day_zone_service()`): the briefing, the day mode it shows and the daily record's `hvac_mode_recommended` project an OUTDOOR lockout over the rest of today's hourly forecast (`step_cool_lockout` / `step_heat_lockout`, same hysteresis); a lockout the forecast releases today counts as served for the day (a desert summer: locked at a 57 °F dawn, released by the 98 °F afternoon). Equipment and the season are not projected.
+- **day-level** (`coordinator.equipment.day_service()`): the briefing, the day mode it shows and the daily record's `hvac_mode_recommended` project an OUTDOOR lockout over the rest of today's hourly forecast (`step_cool_lockout` / `step_heat_lockout`, same hysteresis); a lockout the forecast releases today counts as served for the day (a desert summer: locked at a 57 °F dawn, released by the 98 °F afternoon). Equipment and the season are not projected.
 
- `shown_mode(mode)`: both served -> unchanged; one -> that family (the single-family leaf arms it whatever the day says); none -> off. The coordinator reads it as `coordinator.zone_service()` (both families when there is no engine or it cannot answer). No display surface reads `_get_thermostat_capabilities()` (that stays the equipment input for diagnostics and the thermostat profile).
+ `shown_mode(mode)`: both served -> unchanged; one -> that family (the single-family leaf arms it whatever the day says); none -> off. The coordinator reads it as `coordinator.equipment.service()` (both families when there is no engine or it cannot answer). No display surface reads `_get_thermostat_capabilities()` (that stays the equipment input for diagnostics and the thermostat profile).
 
 | Surface | Where | Rule |
 |---|---|---|

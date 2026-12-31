@@ -10,15 +10,15 @@ the range you quote equal the range the engine is armed with right now?".
 DOCTRINE (design section 8): the READERS call the real production functions on the live FakeHass
 coordinator session; this module never re-derives a band.
 
-* armed reference ........ ``coordinator.current_hold().band`` (what the thermostat gets: the schedule band
+* armed reference ........ ``coordinator.target_band.current_hold().band`` (what the thermostat gets: the schedule band
   ``engine._resolved_comfort_band(classification)``, or a time-of-use bank's band while the bank owns it, #1404)
 * chart band ............. ``coordinator.chart.display_band(...)`` (what the chart draws) +
-  ``_target_band_lower_upper_now()``
+  ``target_band.edges_now()``
 * Status API ............. the real ``ClimateAdvisorStatusView.get()`` (``ca_target_heat/cool``)
 * briefing ............... the real ``coordinator.briefing.build_text()`` HVAC Mode row
 * Next Action ............ the real ``coordinator.status.next_action()``, boundary-probed
 * ODE ceiling guard ...... ``engine._ceiling_threshold(comfort_cool)``
-* nat-vent target ........ ``coordinator._nat_vent_target_now()`` (must sit inside the armed band)
+* nat-vent target ........ ``coordinator.target_band.nat_vent_target_now()`` (must sit inside the armed band)
 * thermostat hold ........ the live thermostat setpoint vs the active-family armed edge
 * cards / fans ........... ``status.automation_status`` / ``status.next_automation_action`` /
   ``fan.status`` / ``fan.whf_status`` / ``fan.hvac_status`` must answer, and the
@@ -291,7 +291,7 @@ def read_armed(session: Any) -> Armed | None:
     if c is None:
         return None
     coord = getattr(session, "coordinator", None)
-    hold = coord.current_hold() if coord is not None and hasattr(coord, "current_hold") else None
+    hold = coord.target_band.current_hold() if coord is not None and hasattr(coord, "target_band") else None
     band = hold.band if hold is not None else session.engine._resolved_comfort_band(c)
     return Armed(floor=float(band.floor), ceiling=float(band.ceiling), active=str(band.active))
 
@@ -321,16 +321,16 @@ def read_chart_band(session: Any) -> Shown | None:
     # Issue #1404: the band the chart DRAWS (the display band: a time-of-use bank hour shows the target the
     # thermostat is told), the same function get_chart_data() draws from.
     chart = getattr(coord, "chart", None)  # trees before the chart part: the coordinator has it
-    builder = chart.display_band if chart else getattr(coord, "_chart_display_band", coord._build_target_band_for)
+    builder = chart.display_band if chart else getattr(coord, "_chart_display_band", coord.target_band.build)
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
     model = coord._thermal_model if hasattr(engine, "inputs") else engine._thermal_model
     sched = builder(now, model, hourly_forecast_override=hourly)
-    previous = getattr(coord, "_target_band_schedule", None)
-    coord._target_band_schedule = sched
+    previous = coord.target_band.schedule
+    coord.target_band.schedule = sched
     try:
-        lower, upper = coord._target_band_lower_upper_now()
+        lower, upper = coord.target_band.edges_now()
     finally:
-        coord._target_band_schedule = previous
+        coord.target_band.schedule = previous
     if lower is None or upper is None:
         return None
     # steady-stretch gate: the bucket in force and both neighbours carry the same band
@@ -461,7 +461,7 @@ def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
 
 
 def read_nat_vent_target(session: Any) -> Shown | None:
-    target = session.coordinator._nat_vent_target_now()
+    target = session.coordinator.target_band.nat_vent_target_now()
     return None if target is None else Shown("nat_vent_target", float(target), None, kind="inside")
 
 

@@ -28,7 +28,7 @@ a morning and an evening period can differ. A schedule may now carry ``preheat_m
 for byte). They only ever LIMIT the bank (``cap_bank_target()``); the bank never goes past the comfort-band edge. The
 same record carries what happens DURING the period (#1984 part B): ``during_period`` Normal (default), Lower or
 (part C) Off, and its ``lower_by_f`` amount (a °F difference, default 4 °F, used only by Lower). ``peak_at()`` reads
-them for the instant asked; the band itself is lowered by ``automation.apply_tou_peak()`` (Lower), never past the
+them for the instant asked; the band itself is lowered by ``comfort_band.apply_tou_peak()`` (Lower), never past the
 lowest safe temperature, or held at the safety limit by ``safety_hold`` (Off).
 
 **Coast phase needs no code here (or anywhere) — confirmed, not assumed** (Issue #786
@@ -62,7 +62,6 @@ from enum import Enum
 from typing import Any
 
 from . import i18n
-from .automation import _in_sleep_window
 from .comfort_periods import comfort_setting
 from .const import (
     DEFAULT_COMFORT_COOL,
@@ -79,6 +78,7 @@ from .const import (
 from .engine_inputs import DURING_LOWER, DURING_NORMAL, DURING_OFF, TOU_PEAK_NONE, TouPeak
 from .nat_vent_gate import resolve_comfort_cool, resolve_comfort_heat
 from .own_write_echo import resolve_step
+from .schedule_times import _in_sleep_window
 from .setpoint_combinations import clamp_to_safety, safety_limits, vacation_edges
 from .temperature import from_fahrenheit, to_fahrenheit
 from .thermal_lead_time import compute_lead_minutes_from_rate

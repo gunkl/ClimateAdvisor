@@ -21,7 +21,6 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n, linked_zones, linked_zones_live, zone_registry
 from . import linked_group as lg
-from .automation import _call_later, _in_sleep_window
 from .comfort_periods import active_period
 from .const import (
     CONF_HEATING_SYSTEM,
@@ -35,7 +34,9 @@ from .const import (
 )
 from .engine_inputs import decide_sync
 from .safety_hold import HOLD_LINKED, SafetyHold
+from .schedule_times import _in_sleep_window
 from .setpoint_combinations import safety_limits
+from .shutdown_guard import _call_later
 from .source_switch_back import switch_back_delay_s
 from .time_utils import seconds_since
 

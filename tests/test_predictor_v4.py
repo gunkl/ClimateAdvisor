@@ -795,7 +795,7 @@ class TestPrimaryMappingAndNodes:
 
 class TestCaLine:
     def test_in_sleep_window_matches_the_automation_helper(self):
-        from custom_components.climate_advisor.automation import _in_sleep_window
+        from custom_components.climate_advisor.schedule_times import _in_sleep_window
 
         for st, wk in (("22:30", "07:00"), ("01:00", "07:00"), ("07:00", "07:00"), ("", "07:00"), ("xx", "07:00")):
             for hour in range(24):

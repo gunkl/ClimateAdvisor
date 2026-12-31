@@ -24,6 +24,7 @@ import pytest
 
 from custom_components.climate_advisor import ai_skills_context as ctx
 from custom_components.climate_advisor import i18n
+from tests.helpers.part_files import engine_files
 
 _PKG = Path(i18n.__file__).parent
 
@@ -229,7 +230,7 @@ def test_english_is_byte_identical_to_the_code_text():
 
 
 def test_select_comfort_band_reason_words():
-    from custom_components.climate_advisor.automation import select_comfort_band
+    from custom_components.climate_advisor.comfort_band import select_comfort_band
     from tests.test_api import _make_classification
 
     c = _make_classification(day_type="hot", hvac_mode="cool")
@@ -261,7 +262,7 @@ def test_settling_guard_reason_family_word():
     assert "cooling" not in de and i18n.render(i18n.Code("common.hvac_action.cooling"), "de") in de
 
 
-# (key, param, helper) for every automation.py ``_R`` reason this fix wraps.
+# (key, param, helper) for every ``_R`` reason of the engine this fix wraps.
 _AUTOMATION_WRAPPED = [
     ("reason_band_select", "ctx", "band_w"),
     ("reason_band_select", "day_type", "day_w"),
@@ -287,9 +288,9 @@ _AUTOMATION_WRAPPED = [
 
 
 def test_every_listed_automation_reason_wraps_its_code():
-    tree = ast.parse((_PKG / "automation.py").read_text(encoding="utf-8"))
     found: dict[tuple[str, str], list[str]] = {}
-    for n in ast.walk(tree):
+    trees = [ast.parse((_PKG / name).read_text(encoding="utf-8")) for name in engine_files()]
+    for n in (node for tree in trees for node in ast.walk(tree)):
         if not (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_R" and n.args):
             continue
         a0 = n.args[0]

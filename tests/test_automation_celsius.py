@@ -278,7 +278,7 @@ class TestSetpointValidation:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=fake_call_later,
             ),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
@@ -326,7 +326,7 @@ class TestSetpointValidation:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=fake_call_later,
             ),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
@@ -433,7 +433,7 @@ class TestSetpointRetry:
 
         # Run _set_temperature so validation is scheduled (10s), then fire it to trigger retry
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -447,7 +447,7 @@ class TestSetpointRetry:
         captured_call_later.clear()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             # Fire the validation callback — mismatch detected, should schedule 900s retry
@@ -479,7 +479,7 @@ class TestSetpointRetry:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -489,7 +489,7 @@ class TestSetpointRetry:
         captured_call_later.clear()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             self._fire_validation_cb(engine, validation_cb, captured_call_later)
@@ -545,7 +545,7 @@ class TestSetpointRetry:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -555,7 +555,7 @@ class TestSetpointRetry:
         captured_call_later.clear()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             self._fire_validation_cb(engine, validation_cb, captured_call_later)
@@ -661,7 +661,7 @@ class TestSetpointNudgeStreak:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(commanded, reason="test", mode=mode))
@@ -690,7 +690,7 @@ class TestSetpointNudgeStreak:
         engine.hass.states.get = MagicMock(return_value=wrong_state)
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(commanded, reason="test", mode=mode))
@@ -707,7 +707,7 @@ class TestSetpointNudgeStreak:
         engine.hass.async_create_task = MagicMock(side_effect=lambda coro: retry_coros.append(coro))
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             retry_lambda(None)
@@ -809,7 +809,7 @@ class TestSetpointNudgeStreak:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -836,7 +836,7 @@ class TestSetpointNudgeStreak:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=fake_call_later_nested,
             ),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
@@ -883,7 +883,7 @@ class TestSetpointNudgeStreak:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(74.0, reason="test", mode="cool"))
@@ -946,7 +946,7 @@ class TestSetpointRetryActionLoadBearing:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -968,7 +968,7 @@ class TestSetpointRetryActionLoadBearing:
         engine.hass.async_create_task = MagicMock(side_effect=lambda coro: retry_coros.append(coro))
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
             patch(
                 "custom_components.climate_advisor.automation.decide_setpoint_retry_action",
@@ -1004,7 +1004,7 @@ class TestSetpointRetryActionLoadBearing:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.0, reason="test", mode="cool"))
@@ -1031,7 +1031,7 @@ class TestSetpointRetryActionLoadBearing:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=fake_call_later_nested,
             ),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
@@ -1133,7 +1133,7 @@ class TestSetpointRetryCelsius:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.2, reason="test", mode="cool"))
@@ -1146,7 +1146,7 @@ class TestSetpointRetryCelsius:
         captured_call_later.clear()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             self._fire_validation_cb(engine, validation_cb, captured_call_later)
@@ -1197,7 +1197,7 @@ class TestSetpointRetryCelsius:
             return MagicMock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.2, reason="test", mode="cool"))
@@ -1212,7 +1212,7 @@ class TestSetpointRetryCelsius:
 
         # Second rejection cycle — streak becomes 2, retry callback will nudge.
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(75.2, reason="test", mode="cool"))
@@ -1236,7 +1236,7 @@ class TestSetpointRetryCelsius:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=fake_call_later_nested,
             ),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
@@ -1264,7 +1264,7 @@ class TestSetpointRetryCelsius:
         engine.hass.services.async_call.reset_mock()
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later", side_effect=fake_call_later),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=fake_call_later),
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         ):
             real_target_cb(None)

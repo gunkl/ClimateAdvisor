@@ -68,3 +68,18 @@ def split_msg_fields(data: dict) -> dict:
             out[f"{field_name}_key"] = wire["key"]
             out[f"{field_name}_params"] = wire["params"]
     return out
+
+
+def _R(key: str, **params: Any) -> MsgText:
+    """A catalog message of the ``activity`` area as a record ``reason`` (English text plus the message, #1341)."""
+    return MsgText(i18n.Msg(f"activity.{key}", **params))
+
+
+def _yn_flag(flag: Any) -> str:
+    """``select`` argument for an optional clause."""
+    return "yes" if flag else "no"
+
+
+def _nest(value: Any) -> Any:
+    """A reason as a message parameter: its ``Msg`` when it carries one, else the plain text."""
+    return msg_of(value) or str(value)

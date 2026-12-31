@@ -19,16 +19,20 @@ from unittest.mock import MagicMock
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor.automation import (
+from custom_components.climate_advisor.comfort_band import (
     BAND_CONTEXT_AWAY,
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_SLEEP,
-    BAND_CONTEXT_TOU_BANK,
     BAND_CONTEXT_TOU_EXPANSION,
     BAND_CONTEXT_VACATION,
     BAND_CONTEXTS,
-    DISPLAY_BAND_CONTEXTS,
     ComfortBand,
+)
+from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.current_hold import (
+    BAND_CONTEXT_TOU_BANK,
+    DISPLAY_BAND_CONTEXTS,
     CurrentHold,
     TouBankHold,
     active_thresholds_for,
@@ -37,10 +41,8 @@ from custom_components.climate_advisor.automation import (
     hold_sentence,
     tou_bank_band,
 )
-from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.scheduler import TOUPhase, TOUPhaseResolution
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so the instants are wall-clock times in the household's
@@ -333,7 +335,7 @@ def test_only_display_functions_read_the_hold() -> None:
     """Decision paths (apply_classification, the bank writes, restores, adoption, offset cap, incidents) never call the
     display resolver, so what the thermostat is told cannot depend on it."""
     offenders: list[str] = []
-    for path in (*(PKG / name for name in zone_files()), PKG / "automation.py", PKG / "api.py", PKG / "briefing.py"):
+    for path in (*(PKG / name for name in (*engine_files(), *zone_files())), PKG / "api.py", PKG / "briefing.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):

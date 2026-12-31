@@ -24,6 +24,7 @@ from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
+_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
 _BOTH = ["off", "heat", "cool"]
 
@@ -181,7 +182,7 @@ class TestEveryWriterArmsTheLock:
     def test_user_mode_change_locks_a_following_non_breach_switch(self):
         engine = _make_engine(indoor=73.0, mode="cool")
         clock = _Clock(_T0)
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine._test_state.state = "heat"  # the occupant switched the thermostat to heat
             engine.handle_manual_override(old_mode="cool", new_mode="heat", classification_mode="cool")
             assert ("heat", "user") in _reasons(engine)
@@ -193,7 +194,7 @@ class TestEveryWriterArmsTheLock:
     def test_setpoint_only_override_is_not_a_mode_change(self):
         engine = _make_engine(indoor=70.0, mode="cool")
         clock = _Clock(_T0)
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine.handle_manual_override(source="setpoint", old_mode="cool", new_mode="cool")
         assert engine.comfort_mode_changes == []
 

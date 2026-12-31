@@ -15,13 +15,9 @@ import asyncio
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    ComfortBand,
-    _in_sleep_window,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand, select_comfort_band
 from custom_components.climate_advisor.const import (
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
     DAY_TYPE_COLD,
@@ -33,6 +29,7 @@ from custom_components.climate_advisor.const import (
     OCCUPANCY_HOME,
     OCCUPANCY_VACATION,
 )
+from custom_components.climate_advisor.schedule_times import _in_sleep_window
 
 # ---------------------------------------------------------------------------
 # Config and classification helpers

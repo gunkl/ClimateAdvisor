@@ -44,19 +44,16 @@ from datetime import time
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    compute_pre_cool_target,
-    resolve_pre_cool_modifier,
-    select_comfort_band,
-)
 from custom_components.climate_advisor.briefing import generate_briefing
 from custom_components.climate_advisor.classifier import ForecastSnapshot, classify_day
+from custom_components.climate_advisor.comfort_band import select_comfort_band
 from custom_components.climate_advisor.const import (
     ECONOMIZER_TEMP_DELTA,
     FAN_MODE_DISABLED,
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.pre_cool import compute_pre_cool_target, resolve_pre_cool_modifier
 
 # (comfort_heat, comfort_cool, setback_heat, setback_cool). The two sets are chosen so that
 # comfort_heat - 2 is not itself a legitimate quoted value in either (68 -> 66, 70 -> 68).

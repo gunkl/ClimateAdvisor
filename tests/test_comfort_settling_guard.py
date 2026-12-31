@@ -43,6 +43,7 @@ from custom_components.climate_advisor.comfort_family_fsm import transition as f
 from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
+_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
 _BOTH = ["off", "heat", "cool"]
 _FLOOR, _CEIL = 68.0, 74.0
@@ -470,7 +471,7 @@ class TestR3:
 
         # (c) the occupant's own mode change counts
         engine3 = _make_engine(indoor=70.0, mode="heat")
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine3._test_state.state = "cool"
             engine3.handle_manual_override(old_mode="heat", new_mode="cool", classification_mode="heat")
         assert ("cool", "user") in [(c["to_mode"], c["reason"]) for c in engine3.comfort_mode_changes]
@@ -530,7 +531,7 @@ class TestR4:
                 clock.advance(minutes=1)
                 with engine._mode_change_context(reason):
                     _run(engine._set_hvac_mode(mode, reason=reason))
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             clock.advance(minutes=1)
             engine._test_state.state = "cool"
             engine.handle_manual_override(old_mode="heat", new_mode="cool", classification_mode="heat")
@@ -571,7 +572,7 @@ class TestR5UserActions:
         c = _classification(day)
         engine._current_classification = c
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine._test_state.state = direction  # the occupant's change
             engine.handle_manual_override(old_mode=start, new_mode=direction, classification_mode=c.hvac_mode)
             engine._confirm_override(direction)
@@ -614,7 +615,7 @@ class TestR5UserActions:
         """A setpoint-only override (mode unchanged) confirmed and expired through the real grace path."""
         engine = _make_engine(indoor=70.0, mode="cool")
         engine._current_classification = _classification("mild")
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine.handle_manual_override(source="setpoint", old_mode="cool", new_mode="cool")
             engine._confirm_override("cool", "setpoint")
             assert engine._manual_override_active

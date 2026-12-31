@@ -17,7 +17,6 @@ from homeassistant.util import dt as dt_util
 from . import ventilation as vent_input  # Issue #1914
 from . import window_span
 from . import zone_capability as zc
-from .automation import compute_pre_cool_target, resolve_pre_cool_modifier_for_night
 from .comfort_family_decision import (
     COMFORT_MIN_ARMING_MARGIN_F,
     ComfortFamilyInputs,
@@ -40,6 +39,7 @@ from .const import (
     THRESHOLD_WARM,
 )
 from .outdoor_curve import _synthesize_hourly_day
+from .pre_cool import compute_pre_cool_target, resolve_pre_cool_modifier_for_night
 from .schedule_times import CONF_WAKE_TIME, schedule_time
 from .target_band import compute_target_band_schedule
 from .thermal_confidence import physics_eligibility

@@ -19,13 +19,12 @@ from homeassistant.util import dt as dt_util
 from . import i18n
 from .automation import (
     NAT_VENT_START_PREDICTION,
-    _in_sleep_window,
-    awake_comfort_edges,
     claim_close_windows_notice,
     close_windows_advice_deferred,
     close_windows_notice_refusal,
 )
 from .bedtime_window_advice import BedtimeWindowAdvice, BedtimeWindowInputs, decide_bedtime_window_advice
+from .comfort_band import awake_comfort_edges
 from .comfort_periods import comfort_setting, saved_config
 from .confirmed_transition import is_confirmed, resolve_candidate_since
 from .const import (
@@ -43,7 +42,7 @@ from .humidity_facts import fmt_dp_log
 from .nat_vent_gate import VENT_MODE_WINDOW, nat_vent_cooling_need, resolve_vent_rate
 from .nat_vent_lifecycle import NatVentLifecycleState
 from .nat_vent_plan import ComfortEdges, compute_nat_vent_plan
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, next_schedule_event
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, _in_sleep_window, next_schedule_event
 from .temperature import find_temperature_crossing, outdoor_direction_ok
 from .time_utils import seconds_since
 from .zone_part import ZonePart

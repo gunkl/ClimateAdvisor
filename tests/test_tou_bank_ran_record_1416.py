@@ -19,8 +19,8 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_comfort_settling_guard import (
     _AUTOMATION,
     _T0,

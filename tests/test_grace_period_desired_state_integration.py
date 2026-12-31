@@ -18,7 +18,7 @@ def test_forcing_grace_disabled_prevents_a_real_grace_start():
     engine = _make_automation_engine({CONF_AUTOMATION_GRACE_PERIOD: 300})
 
     with (
-        patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later,
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later,
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda f: f),
         patch("custom_components.climate_advisor.automation.decide_grace_start", return_value=None),
     ):
@@ -39,7 +39,7 @@ def test_start_grace_period_stores_trigger_for_status_card():
     engine = _make_automation_engine({CONF_AUTOMATION_GRACE_PERIOD: 300})
 
     with (
-        patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later,
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later,
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda f: f),
     ):
         mock_call_later.return_value = MagicMock()

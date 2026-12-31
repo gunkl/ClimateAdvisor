@@ -141,7 +141,7 @@ def holds_until(
     """True when setting ``key`` to ``new`` now would flip the household between awake and asleep.
 
     ``in_window(now, {"sleep_time": ..., "wake_time": ...})`` is the one sleep-window test
-    (``automation._in_sleep_window``). Today's wake-up or bedtime has already happened, so the new value is held
+    (``schedule_times._in_sleep_window``). Today's wake-up or bedtime has already happened, so the new value is held
     for the next one instead (``RELEASED_BY``): applying it now would repeat the event or skip it.
     """
     now_cfg = {k: config.get(k) or DEFAULT_SCHEDULE_TIMES[k] for k in SCHEDULE_TIME_KEYS}
@@ -263,3 +263,41 @@ def restore_held(
         else:
             keep[key] = {"in_use": in_use, "saved": saved, "held_at": held_at.isoformat()}
     return keep, applied
+
+
+def _in_sleep_window(now: datetime, config: dict) -> bool:
+    """Return True if ``now`` falls in the configured sleep window (Issue #249).
+
+    The window runs ``sleep_time`` → ``wake_time``. Usually it wraps midnight (``sleep_time > wake_time``,
+    e.g. 22:30 → 07:00): in-window iff ``now >= sleep_time OR now < wake_time``. A bedtime after midnight
+    (``sleep_time < wake_time``, e.g. 01:00 → 07:00) does not wrap: in-window iff
+    ``sleep_time <= now < wake_time`` (Issue #1376: the wrap formula alone counted the whole day as
+    asleep for such a schedule). Equal times are an empty window. Returns False when either time is unset
+    or malformed — callers treat "unknown" as awake (apply the daytime program), matching the prior
+    inline behavior. With an awake schedule in use (Issue #2008) the night of ``now``'s own date answers.
+    """
+    from datetime import time as dt_time  # noqa: PLC0415
+
+    plan = sleep_plan(config)
+    if plan is not None:
+        return plan.in_sleep(now)
+
+    sleep_time = schedule_time(config, CONF_SLEEP_TIME)
+    wake_time = schedule_time(config, CONF_WAKE_TIME)
+    if not sleep_time or not wake_time:
+        return False
+    try:
+        _sp = str(sleep_time).split(":")
+        sleep_h, sleep_m = int(_sp[0]), int(_sp[1])
+        _wp = str(wake_time).split(":")
+        wake_h, wake_m = int(_wp[0]), int(_wp[1])
+        now_time = now.time().replace(second=0, microsecond=0)
+        sleep_t = dt_time(sleep_h, sleep_m)
+        wake_t = dt_time(wake_h, wake_m)
+    except ValueError, AttributeError:
+        return False
+    if sleep_t == wake_t:
+        return False
+    if sleep_t < wake_t:  # bedtime after midnight: no wrap (Issue #1376)
+        return sleep_t <= now_time < wake_t
+    return now_time >= sleep_t or now_time < wake_t

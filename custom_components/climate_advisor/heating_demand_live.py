@@ -19,7 +19,7 @@ from . import heater_power, real_sun, v4_shadow
 from . import heating_demand as hd
 from . import prediction_engines as pe
 from . import zone_capability as zc
-from .automation import active_thresholds_for
+from .current_hold import active_thresholds_for
 
 _LOGGER = logging.getLogger(__name__)
 

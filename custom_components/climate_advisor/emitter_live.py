@@ -27,7 +27,7 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import emitter_runs, emitter_scores, emitter_shadow, log_capture, prediction_engines, real_sun, v4_shadow
-from .automation import band_resolver_for
+from .comfort_band import band_resolver_for
 from .const import (
     CONF_HEATING_SYSTEM,
     DEFAULT_HEATING_SYSTEM,

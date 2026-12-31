@@ -603,7 +603,7 @@ def test_the_form_asks_twice_and_names_a_blank_safe_temperature_too():
 
 
 def test_every_surface_gives_the_temperature_it_is_set_to_and_where_it_stops():
-    from custom_components.climate_advisor.automation import safety_hold_sentence_msg
+    from custom_components.climate_advisor.current_hold import safety_hold_sentence_msg
 
     config = {"away_strategy_main": RESTART, "vacation_heat": 68.0, "vacation_cool": 76.0}
     coord, hass, scheduler = _one(**config)

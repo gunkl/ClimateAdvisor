@@ -1255,7 +1255,7 @@ def test_a_mode_change_drops_every_sources_offset():
 def test_a_steering_write_to_a_source_not_in_use_is_refused():
     engine, hass, scheduler = _steer_engine()  # Main: the split is not in use for heating
     result = _run(scheduler, engine._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="x"))
-    from custom_components.climate_advisor.automation import HvacCommandResult
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     assert result is HvacCommandResult.FAILED and _sp(hass, SECOND) == []
 

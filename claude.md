@@ -460,8 +460,9 @@ Python 3.14 removed the implicit event loop. Use `asyncio.run()` instead of
 
 #### Mutation Testing (Issue #1972)
 
-`.github/workflows/mutation.yml` runs weekly (mutmut 3, Linux only): `classifier.py` in full, `automation.py` in 74
-fixed slices of at most about 1,000 source lines, 8 a week (every function within 10 weeks, functions changed in the
+`.github/workflows/mutation.yml` runs weekly (mutmut 3, Linux only): `classifier.py` in full, the engine
+(`automation.py` and every file that took code out of it, listed once in `tools/mutation_tests.json` `"modules"` and in
+`setup.cfg`; add a file split off from it to both) in 74 fixed slices of at most about 1,000 source lines, 8 a week (every function within 10 weeks, functions changed in the
 last 7 days first). It shows whether the tests
 would fail if a decision were wrong, which coverage cannot. A surviving mutant is a **missing assertion** (write the
 test, in the occupant's terms, never a mirror of the code) or an **equivalent mutant** (waive it in
@@ -1123,7 +1124,7 @@ The dashboard is `frontend/new_dashboard.html` plus the plain scripts `nd_core.j
 **Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `compute_target_band_schedule()` function in `target_band.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
 
 `compute_target_band_schedule()` full signature: `(hourly_timestamps, config, occupancy_mode, now, thermal_model=None, classification=None, pre_cool_trigger_h=None, pre_cool_target=None, tou_precondition_window=None, restore_hold=False)`. Key behaviors:
-- Sleep temps are the configured `sleep_heat` / `sleep_cool` within the safe temperatures (`temperature_setting_f()`), what the engine arms (`select_comfort_band()`); `thermal_model` is accepted but not read (Issue #2058). The awake edges (incl. the aggressive-savings margin) come from `automation.awake_comfort_edges()`, shared with the engine (Issue #1087).
+- Sleep temps are the configured `sleep_heat` / `sleep_cool` within the safe temperatures (`temperature_setting_f()`), what the engine arms (`select_comfort_band()`); `thermal_model` is accepted but not read (Issue #2058). The awake edges (incl. the aggressive-savings margin) come from `comfort_band.awake_comfort_edges()`, shared with the engine (Issue #1087).
 - Vacation mode applies deep setback to **all** forecast days; away mode applies setback to today only.
 - Night-owl schedules (`sleep_time < wake_time`) are handled via midnight wraparound: `sleep_h += 24`; per-timestamp `h_n = h + 24 if night_owl and h < wake_h else h`.
 - The away/vacation setback edges are the raw config values, identical to the engine's `select_comfort_band()`; the trend `setback_modifier` is NOT applied to them (Issue #1076) — it only moves the pre-cool target.

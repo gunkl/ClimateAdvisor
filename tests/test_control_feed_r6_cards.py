@@ -289,8 +289,8 @@ def test_a_device_reporting_neither_is_trusted_after_our_accepted_bank_write() -
 
 
 def test_apply_tou_schedule_records_an_accepted_bank_write_only() -> None:
-    from custom_components.climate_advisor.automation import HvacCommandResult  # noqa: PLC0415
     from custom_components.climate_advisor.const import OCCUPANCY_HOME  # noqa: PLC0415
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult  # noqa: PLC0415
 
     for result, recorded in ((HvacCommandResult.EXECUTED, True), (HvacCommandResult.FAILED, False), (None, False)):
         c = _coordinator(_BANKING, _NOW)

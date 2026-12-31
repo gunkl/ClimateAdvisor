@@ -33,7 +33,6 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.util import dt as dt_util
 
 from . import room_targets
-from .automation import _in_sleep_window
 from .blower_handoff import BlowerHandoff, OffStep
 from .blower_learning import (
     AFTER_RUN_WINDOW_S,
@@ -77,6 +76,7 @@ from .engine_inputs import decide, decide_sync
 from .fan_mode_resolver import is_thermostat_fan_physically_active, resolve_fan_mode_command
 from .room_tracker import read_room_temps_f
 from .rooms import stored_rooms
+from .schedule_times import _in_sleep_window
 from .time_utils import seconds_since
 
 if TYPE_CHECKING:

@@ -16,11 +16,12 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
-from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
 from .const import ENGINE_EMITTER
+from .current_hold import active_thresholds_for
 from .engine_inputs import decide, decide_sync
 from .indoor_prediction import _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
+from .shutdown_guard import _latched, _refuse_if_shut_down
 from .target_band import band_entry_at
 from .time_utils import aware_le
 
@@ -31,10 +32,11 @@ if TYPE_CHECKING:
 
     from . import i18n
     from .arrival_window_live import ArrivalWindowLive
-    from .automation import AutomationEngine, CurrentHold
+    from .automation import AutomationEngine
     from .away_off_live import AwayOffLive
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+    from .current_hold import CurrentHold
     from .cycle_recording_live import CycleRecordingLive
     from .day_record_live import DayRecordLive
     from .early_start_live import EarlyStartLive

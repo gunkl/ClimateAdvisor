@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from .automation import resolve_active_band
+from .comfort_band import resolve_active_band
 from .const import CONF_FAN_MODE, FAN_MODE_WHOLE_HOUSE
 from .timeline_surfaces import CardLive, WindowsRecommendation
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation

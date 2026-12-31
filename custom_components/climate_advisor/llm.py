@@ -44,7 +44,6 @@ from . import (
 from . import assistant_helper as ah
 from . import emitter_limiter as el
 from .arrival_window_live import ArrivalWindowLive
-from .automation import linked_sentence_msg
 from .blower_learning import WOULD_HELP_KEY
 from .comfort_periods import active_period, stored_periods
 from .const import (
@@ -71,6 +70,7 @@ from .const import (
     HEATING_SYSTEM_ROOM_HEATER,
     VALVE_HEATING_SYSTEMS,
 )
+from .current_hold import linked_sentence_msg
 from .fan_mode_resolver import resolve_fan_mode_command
 from .guide_examples import ENTRY_ID, GUIDE_EXAMPLES, ROOM_DEMAND
 from .heating_demand import REASON_HEATING_OFF as HEATING_DEMAND_OFF

@@ -372,7 +372,7 @@ class TestGraceEndTime:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 return_value=MagicMock(),
             ),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
@@ -397,7 +397,7 @@ class TestGraceEndTime:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=_fake_async_call_later,
             ),
             patch(

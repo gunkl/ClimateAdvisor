@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.util import dt as dt_util
 
 from . import i18n
-from .automation import hvac_outcome_label
 from .const import (
     AC_WHF_OVERLAP_TOLERANCE_S,
     COMFORT_DEVIATION_FLOOR_F,
@@ -37,6 +36,7 @@ from .const import (
 )
 from .fan_status import is_ca_fan_running
 from .hvac_action import is_hvac_action_active
+from .hvac_command_result import hvac_outcome_label
 from .incident_payload import build_incident_payload
 from .invariant_watchdog import (
     LEVEL_ALERT,

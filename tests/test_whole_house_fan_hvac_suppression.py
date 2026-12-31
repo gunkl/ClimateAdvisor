@@ -675,7 +675,10 @@ class TestApplyClassificationWhfEarlyReturn:
 
         classification = _make_classification()
 
-        with patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select:
+        with (
+            patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select,
+            patch("custom_components.climate_advisor.comfort_band.select_comfort_band", mock_select),
+        ):
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
 
@@ -692,7 +695,10 @@ class TestApplyClassificationWhfEarlyReturn:
 
         classification = _make_classification()
 
-        with patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select:
+        with (
+            patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select,
+            patch("custom_components.climate_advisor.comfort_band.select_comfort_band", mock_select),
+        ):
             mock_select.return_value = MagicMock(active="ceiling", floor=70.0, ceiling=75.0, reason="test")
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
@@ -710,7 +716,10 @@ class TestApplyClassificationWhfEarlyReturn:
 
         classification = _make_classification()
 
-        with patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select:
+        with (
+            patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select,
+            patch("custom_components.climate_advisor.comfort_band.select_comfort_band", mock_select),
+        ):
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
 
@@ -984,7 +993,10 @@ class TestManualWhfOnSuppressesHvac:
 
         classification = _make_classification()
 
-        with patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select:
+        with (
+            patch("custom_components.climate_advisor.automation.select_comfort_band") as mock_select,
+            patch("custom_components.climate_advisor.comfort_band.select_comfort_band", mock_select),
+        ):
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
 

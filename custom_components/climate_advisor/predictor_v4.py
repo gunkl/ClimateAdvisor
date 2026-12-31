@@ -3155,7 +3155,7 @@ def _carried_words(f: Mapping[str, Any]) -> str:
 def in_sleep_window(local: datetime, sleep_time: str | None, wake_time: str | None) -> bool:
     """True when ``local`` is inside the ``sleep_time`` -> ``wake_time`` ("HH:MM") window.
 
-    Same semantics as ``automation._in_sleep_window`` (this module may not import it: it is hass-free): the window
+    Same semantics as ``schedule_times._in_sleep_window`` (this module may not import it: it is hass-free): the window
     wraps midnight when bedtime is after wake time, does not wrap when bedtime is after midnight, equal or
     malformed times are an empty window. A test pins the two together. With an awake schedule (Issue #2008) both are
     the whole week as one text and the night of ``local``'s own date answers (``schedule_times.sleep_window_times``).

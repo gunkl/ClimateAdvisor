@@ -268,7 +268,7 @@ class TestSetbackModifier:
     def test_chart_band_equals_select_comfort_band(self, occupancy, modifier):
         """Parity guard (invariant, not a regression catcher): chart band equals the engine's real
         band selector for away/vacation, for any trend modifier."""
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
 
         cls = SimpleNamespace(setback_modifier=modifier, hvac_mode="cool", day_type="hot")
         engine_band = select_comfort_band(
@@ -282,7 +282,7 @@ class TestSetbackModifier:
     def test_build_target_band_for_trend_day_matches_select_comfort_band(self, occupancy):
         """Real coordinator entry point (target_band.build) with classification.setback_modifier=3.0:
         fails if a caller re-passes the modifier to compute_target_band_schedule (signature removed)."""
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
         cls = object.__new__(DayClassification)
@@ -618,7 +618,7 @@ class TestAggressiveSavingsWidensAwakeBand:
     @pytest.mark.parametrize("hvac_mode", ["heat", "cool"])
     @pytest.mark.parametrize("aggressive", [True, False])
     def test_awake_chart_edges_equal_what_the_engine_arms(self, hvac_mode, aggressive):
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
 
         config = {**_BASE_CONFIG, "aggressive_savings": aggressive}
         classification = SimpleNamespace(hvac_mode=hvac_mode, day_type="warm")

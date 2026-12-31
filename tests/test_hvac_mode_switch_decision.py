@@ -15,8 +15,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.automation import AutomationEngine, HvacCommandResult
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.desired_state import decide_explicit_mode_switch
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tools.sim_harness.build_engine import build_headless_engine
 from tools.sim_harness.fake_hass import QUIRK_SENSI_LIKE
 
@@ -270,7 +271,10 @@ class TestEngineModeSwitchBeforeWrite:
         # Thermostat is in heat when the write lands, then falls back to off by retry time.
         wrong.state = "heat"
         with (
-            patch.object(automation_module, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                side_effect=lambda h, d, cb: captured.append((d, cb)),
+            ),
             patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))
@@ -328,7 +332,10 @@ class TestPendingRetryRespectsManualControl:
         wrong.attributes = {"hvac_modes": ["off", "heat", "cool"], "temperature": 60.0}  # rejected -> REASSERT
         captured: list = []
         with (
-            patch.object(automation_module, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                side_effect=lambda h, d, cb: captured.append((d, cb)),
+            ),
             patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))

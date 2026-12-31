@@ -24,12 +24,8 @@ if "homeassistant" not in sys.modules:
 from custom_components.climate_advisor import assistant_helper as ah  # noqa: E402
 from custom_components.climate_advisor import comfort_period_runtime as runtime  # noqa: E402
 from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    awake_comfort_edges,
-    band_resolver_for,
-    resolve_active_band,
-)
 from custom_components.climate_advisor.briefing import generate_briefing  # noqa: E402
+from custom_components.climate_advisor.comfort_band import awake_comfort_edges, band_resolver_for, resolve_active_band  # noqa: E402
 from custom_components.climate_advisor.comfort_periods import (  # noqa: E402
     EARLY_KEY,
     LIVE_KEY,
@@ -49,7 +45,7 @@ from custom_components.climate_advisor.operation_timeline import build_timeline 
 from custom_components.climate_advisor.target_band import compute_target_band_schedule  # noqa: E402
 from custom_components.climate_advisor.timeline_surfaces import next_automation_label  # noqa: E402
 from custom_components.climate_advisor.week_schedule import week_from_response  # noqa: E402
-from tests.helpers.part_files import zone_files  # noqa: E402
+from tests.helpers.part_files import engine_files, zone_files  # noqa: E402
 from tests.test_config_flow import FULL_CONFIG, _make_options_flow  # noqa: E402
 from tests.timeline_fixtures import CONFIG, TZ, classification, make_snapshot  # noqa: E402
 
@@ -395,7 +391,7 @@ class TestWatch:
 # Functions of the engine, coordinator and scheduler that read the SAVED comfort setting on purpose. A new reader must
 # use comfort_periods.comfort_setting (the temperature in force), or be added here with the reason.
 SAVED_READS = {
-    "automation.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
+    "comfort_band.py:fallback_edges_without_classification": "only the fallback for unset sleep temperatures",
     "automation.py:handle_bedtime": "the logged setback depth, from the normal temperature",
     "coordinator.py:__init__": "startup log line",
     "window_advice_live.py:bedtime_advice": "overnight advice; no period applies while asleep",
@@ -412,7 +408,7 @@ SAVED_READS = {
 }
 
 _SAVED_READ_MODULES = (
-    "automation.py",
+    *engine_files(),
     *zone_files(),
     "chart_data.py",
     "scheduler.py",

@@ -47,16 +47,7 @@ from . import (
 )
 from .ai_settings_sync import is_ai_configured
 from .arrival_window_live import ArrivalWindowLive
-from .automation import (
-    AutomationEngine,
-    AutomationEngineCallbacks,
-    _in_sleep_window,
-    _latched,
-    _noop_cancel,
-    _refuse_if_shut_down,
-    sleep_sensor_counts,
-    tou_bank_band,
-)
+from .automation import AutomationEngine, AutomationEngineCallbacks
 from .awake_schedule_live import STATE_KEY as AWAKE_STATE_KEY
 from .awake_schedule_live import AwakeScheduleLive
 from .away_off_live import AwayOffLive
@@ -106,6 +97,7 @@ from .const import (
     THERMOSTAT_SOURCE_SECOND,
     VERSION,
 )
+from .current_hold import tou_bank_band
 from .cycle_recording_live import CycleRecordingLive
 from .day_record_live import DayRecordLive
 from .debug_live import DebugLive
@@ -137,6 +129,7 @@ from .hvac_action import (
 )
 from .indoor_temp import (
     main_sensor_remote,
+    sleep_sensor_counts,
 )
 from .learning import (
     SHUTDOWN_KIND_HA_STOP,
@@ -170,6 +163,7 @@ from .schedule_times import (
     DEFAULT_SCHEDULE_TIMES,
     HELD_KEY,
     RELEASED_BY,
+    _in_sleep_window,
     _parse_time,
     apply_schedule_time,
     held_to_state,
@@ -180,6 +174,7 @@ from .schedule_times import (
     time_for_next_event,
 )
 from .sensor_health_live import SensorHealthLive
+from .shutdown_guard import _latched, _noop_cancel, _refuse_if_shut_down
 from .signals_live import SignalsLive
 from .source_learning_live import SourceLearningLive
 from .state import StatePersistence
@@ -219,7 +214,7 @@ def _instance_tag(coordinator: Any) -> str:
 
 
 def _coordinator_label(coordinator: Any) -> str:
-    """Who-label for automation._refuse_if_shut_down's WARNING (Issue #1102)."""
+    """Who-label for shutdown_guard._refuse_if_shut_down's WARNING (Issue #1102)."""
     return f"Climate Advisor coordinator {_instance_tag(coordinator)}"
 
 
@@ -267,7 +262,7 @@ class _ThermostatNow:
 
 
 def _call_later(obj: Any, delay: float, fn: Any) -> Callable[[], None]:
-    """``async_call_later`` unless the coordinator is latched (Issue #1580; mirror of automation._call_later)."""
+    """``async_call_later`` unless the coordinator is latched (Issue #1580; mirror of shutdown_guard._call_later)."""
     if _latched(obj):
         _LOGGER.debug("Timer not armed after shutdown: %s (Issue #1580)", getattr(fn, "__name__", "callback"))
         return _noop_cancel

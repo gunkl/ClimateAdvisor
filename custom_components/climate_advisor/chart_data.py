@@ -14,7 +14,6 @@ from typing import Any, Final
 from homeassistant.util import dt as dt_util
 
 from . import zone_capability as zc
-from .automation import _in_sleep_window
 from .comfort_periods import comfort_setting
 from .const import (
     CONF_FAN_MODE,
@@ -35,6 +34,7 @@ from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent
 from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .nat_vent_plan import nat_vent_ceiling_breach_reached
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
+from .schedule_times import _in_sleep_window
 from .swing import measured_swing_f
 from .temperature import convert_delta, display_delta, display_temp
 from .timeline_surfaces import strip_covers

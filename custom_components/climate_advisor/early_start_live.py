@@ -14,8 +14,8 @@ anything and the set time is when it starts.
 * on a side the zone cannot use now (a lockout, the season, no equipment).
 
 Until then the sleep temperatures (or the comfort temperatures between two periods) hold. The band itself is moved in
-one place, ``automation.select_comfort_band`` through ``comfort_periods.early_edges``, so doors, manual changes and the
-fans keep their precedence and every surface shows what the thermostat is told.
+one place, ``comfort_band.select_comfort_band`` through ``comfort_periods.early_edges``, so doors, manual changes and
+the fans keep their precedence and every surface shows what the thermostat is told.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
 from . import i18n
-from .automation import _in_sleep_window, band_resolver_for
+from .comfort_band import band_resolver_for
 from .comfort_periods import EARLY_KEY, live_periods
 from .const import (
     CONF_AWAKE_START_EARLY,
@@ -53,7 +53,7 @@ from .early_start import (
     fixed_lead_minutes,
     resolve_early_start,
 )
-from .schedule_times import coming_wake_up
+from .schedule_times import _in_sleep_window, coming_wake_up
 from .time_utils import instant_after
 from .zone_part import ZonePart
 

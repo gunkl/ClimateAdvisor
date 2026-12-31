@@ -36,7 +36,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.part_files import part_files, zone_files
+from tests.helpers.part_files import engine_files, part_files, zone_files
 
 _PKG = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -803,6 +803,6 @@ def test_the_registry_and_the_timeline_selection_are_display_inputs_only() -> No
     """``TimelineSnapshot.selected_path`` is read only by ``_choose_path`` (the path the occupant sees)."""
     src = (_PKG / "operation_timeline.py").read_text(encoding="utf-8")
     assert len(re.findall(r"snap\.selected_path\b", src)) == 2 and "def _choose_path" in src
-    for name in ("automation.py", "desired_state.py", "ode_ceiling_guard.py", "nat_vent_plan.py", "swing.py"):
+    for name in (*engine_files(), "desired_state.py", "ode_ceiling_guard.py", "nat_vent_plan.py", "swing.py"):
         text = (_PKG / name).read_text(encoding="utf-8")
         assert "prediction_engines" not in text and "primary_engine" not in text and "selected_path" not in text, name

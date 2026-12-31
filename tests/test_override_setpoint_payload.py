@@ -86,7 +86,7 @@ def _call_handle_manual_override(engine: AutomationEngine, **kwargs) -> list[tup
     with (
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
         patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ),
     ):

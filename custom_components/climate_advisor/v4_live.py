@@ -28,7 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import heater_power, i18n, log_capture, v4_shadow
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
-from .automation import band_resolver_for
+from .comfort_band import band_resolver_for
 from .const import (
     V4_ARCHIVE_SAVE_MIN_INTERVAL_S,
     V4_CONTROL_HORIZON_HOURS,

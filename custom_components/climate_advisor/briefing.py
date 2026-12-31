@@ -23,22 +23,16 @@ from homeassistant.util import dt as dt_util
 from . import i18n
 from . import zone_capability as zc
 from .arrival_window import ARRIVAL_KEY
-from .automation import (
+from .classifier import DayClassification
+from .comfort_band import (
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_EARLY_START,
     BAND_CONTEXT_PREFER_SAVINGS,
     TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
-    _in_sleep_window,
     awake_comfort_edges,
-    compute_pre_cool_target,
-    hold_after_msg,
-    hold_sentence_msg,
-    resolve_pre_cool_modifier,
-    safety_hold_sentence_msg,
     select_comfort_band,
 )
-from .classifier import DayClassification
 from .comfort_periods import LIVE_KEY, ComfortPeriod, LivePeriods, comfort_setting
 from .const import (
     CONF_SAFETY_COOL,
@@ -58,6 +52,7 @@ from .const import (
     OCCUPANCY_SETBACK_MINUTES,
     WINDOWS_NEAR_MISS_F,
 )
+from .current_hold import hold_after_msg, hold_sentence_msg, safety_hold_sentence_msg
 from .nat_vent_plan import (
     close_timing_msg,
     compute_nat_vent_plan,
@@ -68,8 +63,9 @@ from .nat_vent_plan import (
     resolve_window_pair,
     resolve_with_fallback,
 )
+from .pre_cool import compute_pre_cool_target, resolve_pre_cool_modifier
 from .safety_hold import HOLD_LINKED
-from .schedule_times import CONF_SLEEP_TIME, never_sleeps, schedule_time
+from .schedule_times import CONF_SLEEP_TIME, _in_sleep_window, never_sleeps, schedule_time
 from .setpoint_combinations import clamp_to_safety
 from .temperature import FAHRENHEIT, free_cooling_direction_ok, from_fahrenheit
 from .timeline_surfaces import TimelineWindows, operations_msgs, timeline_windows
@@ -261,7 +257,7 @@ class _BriefingFacts:
     # and the live direction veto ("heat" or "warm") on a period that is running, so the row says "closed for now".
     open_at: datetime | None = None
     window_veto: str | None = None
-    # Issue #1404: the time-of-use bank holding the house right now (``automation.CurrentHold`` with a bank), or None.
+    # Issue #1404: the time-of-use bank holding the house right now (``current_hold.CurrentHold`` with a bank), or None.
     current_hold: Any = None
     # Issue #1692: the outdoor dew point while the humid-air guard withholds outdoor air (None: not blocking), so the
     # Windows row says why the windows stay closed.

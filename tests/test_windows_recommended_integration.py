@@ -272,7 +272,7 @@ class TestWindowsRecommendedPauseSuppression:
         mock_now = _make_dt(8, 0)
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt_util,
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
         ):
             mock_dt_util.now.return_value = mock_now
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
@@ -347,7 +347,7 @@ class TestWindowsRecommendedPauseSuppression:
         mock_now = _make_dt(8, 0)  # inside warm-day window (6–10 AM)
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=_capture_call_later,
             ),
             patch(
@@ -429,7 +429,7 @@ class TestWindowsRecommendedPauseSuppression:
         mock_now_hot = _make_dt(8, 0)  # time irrelevant for hot day
         with (
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt_util,
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
         ):
             mock_dt_util.now.return_value = mock_now_hot
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
@@ -514,7 +514,7 @@ class TestWindowsRecommendedPauseSuppression:
                 )
 
             # Part B: pause must fire (suppression not active, HVAC is 'cool')
-            with patch("custom_components.climate_advisor.automation.async_call_later"):
+            with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
                 asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True, "Pause must fire outside the window period when HVAC is active"

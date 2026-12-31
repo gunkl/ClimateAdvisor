@@ -238,7 +238,7 @@ class TestSnapshotIntegration:
             }
         ]
         changes = [dict(change(0), ts=_live_iso(100), reason="selector")]
-        engine = SimpleNamespace(comfort_mode_changes=changes, comfort_holds=holds)
+        engine = SimpleNamespace(comfort_mode_changes=changes, heat_or_cool=SimpleNamespace(comfort_holds=holds))
         snap = build_diagnostic_snapshot(_hass(), _coordinator(engine))
         g = snap["control_quality"]["windows"]["24h"]["settling_guard"]
         assert g["hold_episodes"] == 1
@@ -256,7 +256,9 @@ class TestSnapshotIntegration:
         assert g["mode_writes"]["by_reason"] == {"selector": 1}
 
     def test_broken_hold_data_never_breaks_download(self):
-        engine = SimpleNamespace(comfort_mode_changes=[], comfort_holds=[{"start_ts": 5}, object()])
+        engine = SimpleNamespace(
+            comfort_mode_changes=[], heat_or_cool=SimpleNamespace(comfort_holds=[{"start_ts": 5}, object()])
+        )
         snap = build_diagnostic_snapshot(_hass(), _coordinator(engine))
         assert snap["version"]
         assert snap["control_quality"] is not None

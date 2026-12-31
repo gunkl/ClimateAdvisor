@@ -66,6 +66,8 @@ import ast
 import itertools
 from pathlib import Path
 
+from tests.helpers.part_files import engine_files
+
 _REPO_ROOT = Path(__file__).parent.parent
 _INTEGRATION_DIR = _REPO_ROOT / "custom_components" / "climate_advisor"
 _AUTOMATION_PY = _INTEGRATION_DIR / "automation.py"
@@ -380,6 +382,18 @@ def _automation_engine_methods() -> list[tuple[str, ast.FunctionDef | ast.AsyncF
     return out
 
 
+def _engine_part_methods() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """The methods of every class in an engine part's file (docs/zone-parts-spec.md)."""
+    return [
+        (f"{filename}:{cls.name}.{node.name}", node)
+        for filename in engine_files()[1:]
+        for cls in ast.parse((_INTEGRATION_DIR / filename).read_text(encoding="utf-8")).body
+        if isinstance(cls, ast.ClassDef)
+        for node in cls.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+
+
 def _leaf_module_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
     out = []
     for filename in _LEAF_MODULES:
@@ -396,7 +410,7 @@ def _leaf_module_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunct
 
 
 def _all_scanned_functions() -> list[tuple[str, ast.FunctionDef | ast.AsyncFunctionDef]]:
-    return _automation_engine_methods() + _leaf_module_functions()
+    return _automation_engine_methods() + _engine_part_methods() + _leaf_module_functions()
 
 
 def _find_duplicate_gate_pairs() -> dict[frozenset[str], list[str]]:

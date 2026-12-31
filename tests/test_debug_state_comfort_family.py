@@ -12,12 +12,12 @@ from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 def _debug(family, flag, last_switch=None, raises=False):
     coord = _make_nat_vent_coord_stub(config={})
     ae = coord.automation_engine
-    ae._comfort_mode_family = flag
-    ae._last_comfort_switch = last_switch
+    ae.heat_or_cool._comfort_mode_family = flag
+    ae.heat_or_cool._last_comfort_switch = last_switch
     if raises:
-        ae._current_thermostat_family = MagicMock(side_effect=RuntimeError("boom"))
+        ae.heat_or_cool.current_thermostat_family = MagicMock(side_effect=RuntimeError("boom"))
     else:
-        ae._current_thermostat_family = MagicMock(return_value=family)
+        ae.heat_or_cool.current_thermostat_family = MagicMock(return_value=family)
     return coord.debug.state()
 
 
@@ -69,10 +69,10 @@ class TestComfortFamilyHoldDebug:
     def _state(hold, family=None):
         coord = _make_nat_vent_coord_stub(config={})
         ae = coord.automation_engine
-        ae._comfort_mode_family = None
-        ae._last_comfort_switch = None
-        ae._last_comfort_hold = hold
-        ae._current_thermostat_family = MagicMock(return_value=family)
+        ae.heat_or_cool._comfort_mode_family = None
+        ae.heat_or_cool._last_comfort_switch = None
+        ae.heat_or_cool._last_comfort_hold = hold
+        ae.heat_or_cool.current_thermostat_family = MagicMock(return_value=family)
         return coord.debug.state()
 
     def test_no_hold_is_none(self):
@@ -81,7 +81,7 @@ class TestComfortFamilyHoldDebug:
     def test_unset_attribute_on_partial_engine_is_none(self):
         # An un-configured MagicMock attribute is not a dict -> must not be rendered.
         coord = _make_nat_vent_coord_stub(config={})
-        coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
+        coord.automation_engine.heat_or_cool.current_thermostat_family = MagicMock(return_value=None)
         assert coord.debug.state()["comfort_family_hold"] is None
 
     def test_cooling_hold_text_and_until(self):

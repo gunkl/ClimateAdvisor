@@ -234,10 +234,10 @@ def test_control_model_and_swing_read_the_model_accessor():
     engine.inputs.thermal = {"confidence": "high", "k_passive": -0.3, "swing_cool_f": 1.2}
     assert engine._control_model()["k_passive"] == -0.3
     assert engine._remote_swing_f("cool") == 1.2
-    assert engine._model_confidence_for_log() == "high"
+    assert engine.heat_or_cool._model_confidence_for_log() == "high"
     engine.inputs.thermal = {"confidence": "low", "k_passive": -0.1}
     assert engine._control_model()["k_passive"] == -0.1
-    assert engine._model_confidence_for_log() == "low"
+    assert engine.heat_or_cool._model_confidence_for_log() == "low"
 
 
 def test_control_model_provider_gets_the_owners_model_as_base():
@@ -310,20 +310,20 @@ def test_recorded_outdoor_reading_reaches_the_soft_start_peak():
 # --------------------------------------------------------------------- engine-owned writes go through methods
 def test_note_methods_write_the_engines_own_state():
     engine = _make_engine(indoor=72.0)
-    engine.note_equipment_ran("heat", NOW)
-    engine.note_equipment_ran("cool", NOW + timedelta(minutes=1))
-    assert engine._last_hvac_heating_active == NOW.isoformat()
-    assert engine._last_hvac_cooling_active == (NOW + timedelta(minutes=1)).isoformat()
+    engine.heat_or_cool.note_equipment_ran("heat", NOW)
+    engine.heat_or_cool.note_equipment_ran("cool", NOW + timedelta(minutes=1))
+    assert engine.heat_or_cool._last_hvac_heating_active == NOW.isoformat()
+    assert engine.heat_or_cool._last_hvac_cooling_active == (NOW + timedelta(minutes=1)).isoformat()
 
     later = NOW + timedelta(hours=1)
     engine._fan_active = True
     engine._natural_vent_active = False
-    engine.note_cycle_activity("Heating", later)
-    assert engine._last_hvac_heating_active == later.isoformat()
-    assert engine._last_fan_active == later.isoformat()
-    assert engine._last_natvent_active is None
-    engine.note_cycle_activity("idle", later + timedelta(hours=1))
-    assert engine._last_hvac_heating_active == later.isoformat()  # idle stamps no compressor
+    engine.heat_or_cool.note_cycle_activity("Heating", later)
+    assert engine.heat_or_cool._last_hvac_heating_active == later.isoformat()
+    assert engine.heat_or_cool._last_fan_active == later.isoformat()
+    assert engine.heat_or_cool._last_natvent_active is None
+    engine.heat_or_cool.note_cycle_activity("idle", later + timedelta(hours=1))
+    assert engine.heat_or_cool._last_hvac_heating_active == later.isoformat()  # idle stamps no compressor
 
 
 def test_fan_and_lifecycle_methods():

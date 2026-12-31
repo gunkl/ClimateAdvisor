@@ -70,4 +70,4 @@ def test_control_automation_on_guard_still_fires_and_records_cool():
     assert fired[0]["new_hvac_mode"] == "cool"
     assert fired[0]["old_hvac_mode"] == "off"
     assert fired[0]["new_setpoint_f"] == 74.0
-    assert engine._comfort_mode_family == "cooling"
+    assert engine.heat_or_cool._comfort_mode_family == "cooling"

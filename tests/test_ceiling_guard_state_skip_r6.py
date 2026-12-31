@@ -64,7 +64,7 @@ def test_a_thermostat_cooling_at_or_below_the_ceiling_is_left_alone(setpoint: fl
     assert fired == [], "no 'ceiling_guard_fired' Activity row for a write that was not needed"
     assert _guard_calls(engine) == []
     assert not any(kind == "set_hvac_mode" for kind, _v in _guard_calls(engine)), "no second mode write"
-    assert engine._comfort_mode_family == "cooling"
+    assert engine.heat_or_cool._comfort_mode_family == "cooling"
 
 
 def test_the_sleep_band_72_is_never_raised_to_the_awake_ceiling_74() -> None:

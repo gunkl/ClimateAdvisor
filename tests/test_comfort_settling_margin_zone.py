@@ -127,18 +127,18 @@ class TestReviewerReproductions:
         # heat margin never arms), so this reproduction runs on a mild day.
         engine, clock = _scene(day="mild", mode="cool", indoor=69.0, ran="cool", ran_min=16.0)
         assert _mode(engine) == "cool", "69 is inside the heat margin: previously armed heat"
-        assert engine._last_comfort_hold["zone"] == "margin"
+        assert engine.heat_or_cool._last_comfort_hold["zone"] == "margin"
         clock.advance(minutes=5)
         _apply(engine, clock, "mild", 67.0)
         assert _mode(engine) == "cool"
-        assert engine._last_comfort_hold["zone"] == "breach"
+        assert engine.heat_or_cool._last_comfort_hold["zone"] == "breach"
         assert _mode_writes(engine).count("heat") == 0
 
     def test_cold_day_furnace_ran_then_73_then_75_stays_in_heat(self):
         # Issue #1541: mild day (a cold day's cool margin never arms any more, so there is nothing to hold there).
         engine, clock = _scene(day="mild", mode="heat", indoor=73.0, ran="heat", ran_min=16.0)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold["zone"] == "margin"
+        assert engine.heat_or_cool._last_comfort_hold["zone"] == "margin"
         clock.advance(minutes=5)
         _apply(engine, clock, "mild", 75.0)
         assert _mode(engine) == "heat"
@@ -170,7 +170,7 @@ class TestTouBankEndMargin:
         clock.advance(minutes=3)
         _apply(engine, clock, day, later)
         assert _mode(engine) == direction, f"{occupancy}: later overshoot must still be held"
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
 
 class TestMarginZoneBoundaries:
@@ -189,7 +189,7 @@ class TestMarginZoneBoundaries:
     def test_native_margin_switch_is_immediate(self, day, mode, indoor, ran, expected):
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran=ran, ran_min=5.0)
         assert _mode(engine) == expected
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_mild_holds_on_both_sides_in_the_margin(self):
         e1, _ = _scene(day="mild", mode="cool", indoor=69.5, ran="cool", ran_min=10.0)
@@ -209,7 +209,7 @@ class TestMarginZoneBoundaries:
         clock.advance(minutes=11)  # past the 600 s dwell lock (a margin-zone switch is not a breach)
         _apply(engine, clock, day, indoor)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
 
 # ---------------------------------------------------------------------------
@@ -220,14 +220,14 @@ class TestMarginZoneBoundaries:
 class TestStaleHoldReleased:
     def _held(self):
         engine, clock = _scene(day="hot", mode="cool", indoor=67.0, ran="cool", ran_min=10.0)
-        assert engine._last_comfort_hold is not None
-        assert engine.comfort_holds[-1]["end_ts"] is None
+        assert engine.heat_or_cool._last_comfort_hold is not None
+        assert engine.heat_or_cool.comfort_holds[-1]["end_ts"] is None
         return engine, clock
 
     def _assert_released(self, engine):
-        assert engine._last_comfort_hold is None
-        assert engine.comfort_holds[-1]["end_reason"] == "lapsed"
-        assert engine.comfort_holds[-1]["end_ts"] is not None
+        assert engine.heat_or_cool._last_comfort_hold is None
+        assert engine.heat_or_cool.comfort_holds[-1]["end_reason"] == "lapsed"
+        assert engine.heat_or_cool.comfort_holds[-1]["end_ts"] is not None
 
     def test_tou_precondition_window(self):
         engine, clock = self._held()
@@ -283,15 +283,15 @@ def _wall_clock(instant) -> str:
 class TestDebugLabel:
     def _label(self, hold, unit="fahrenheit"):
         engine = _make_engine(indoor=67.0, mode="cool")
-        engine._last_comfort_hold = hold
+        engine.heat_or_cool._last_comfort_hold = hold
         return comfort_hold_label(engine, _T0, unit)
 
     def test_until_is_the_absolute_stored_time_and_stable_between_evaluations(self):
         engine, clock = _scene(day="hot", mode="cool", indoor=67.0, ran="cool", ran_min=40.0)
-        until1 = engine._last_comfort_hold["until_ts"]
+        until1 = engine.heat_or_cool._last_comfort_hold["until_ts"]
         clock.advance(minutes=10)
         _apply(engine, clock, "hot", 67.0)
-        assert engine._last_comfort_hold["until_ts"] == until1, "ran timestamp + window does not drift"
+        assert engine.heat_or_cool._last_comfort_hold["until_ts"] == until1, "ran timestamp + window does not drift"
         # ran 40 min before t0 + window 120 = t0 + 80 min
         assert until1 == (_T0 + timedelta(minutes=80)).isoformat()
         text = comfort_hold_label(engine, clock.now, "fahrenheit")
@@ -388,7 +388,7 @@ class TestReversalOfUserModeIsRecorded:
 
     def test_ca_cool_after_the_user_heat_is_recorded(self):
         engine, clock = self._scene()
-        engine._last_resolved_family = "cooling"
+        engine.heat_or_cool._last_resolved_family = "cooling"
         n_before = len(engine.comfort_mode_changes)
         clock.advance(minutes=31)  # grace ended
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), engine._mode_change_context("restore"):
@@ -398,7 +398,7 @@ class TestReversalOfUserModeIsRecorded:
         assert changes[-1]["to_mode"] == "cool" and changes[-1]["from_mode"] == "heat"
         rows = _events(engine, "thermostat_mode_set")
         assert rows[-1]["to_mode"] == "cool" and rows[-1]["from_mode"] == "heat"
-        assert engine._last_resolved_family is None, "a non-selector change clears the remembered wish"
+        assert engine.heat_or_cool._last_resolved_family is None, "a non-selector change clears the remembered wish"
 
     def test_a_reaffirm_still_records_nothing(self):
         engine, clock = self._scene()
@@ -518,7 +518,10 @@ class TestUnavailableThermostatRecordsNoFakeChanges:
         engine._current_classification = c
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine.apply_tou_precondition(c, 64.0, "s1"))
-            assert engine.minutes_since_mode_set("cool", clock.now, frozenset({"tou", "user", "ode_guard"})) is None
+            assert (
+                engine.heat_or_cool.minutes_since_mode_set("cool", clock.now, frozenset({"tou", "user", "ode_guard"}))
+                is None
+            )
         assert engine.comfort_mode_changes == []
 
     @pytest.mark.parametrize(("cmd", "real", "expected"), [("cool", "heat", "cool"), ("heat", "cool", "heat")])
@@ -557,15 +560,18 @@ class TestReactiveTickRecordsHolds:
         assert _mode(engine) == mode
         assert len(held_info) == 1, "one INFO per hold, not per reading"
         assert len(_events(engine, "comfort_switch_held")) == 1
-        assert engine._last_comfort_hold is not None and engine._last_comfort_hold["candidate_family"] == family
-        assert len(engine.comfort_holds) == 1 and engine.comfort_holds[0]["end_ts"] is None
+        assert (
+            engine.heat_or_cool._last_comfort_hold is not None
+            and engine.heat_or_cool._last_comfort_hold["candidate_family"] == family
+        )
+        assert len(engine.heat_or_cool.comfort_holds) == 1 and engine.heat_or_cool.comfort_holds[0]["end_ts"] is None
         label = comfort_hold_label(engine, clock.now, "fahrenheit")
         assert label and label.startswith(f"holding {family}")
         # recovery above/below the edge closes the episode as 'recovered' on a reactive tick
         clock.advance(seconds=30)
         _reactive(engine, clock, recover)
-        assert engine._last_comfort_hold is None
-        assert engine.comfort_holds[0]["end_reason"] == "recovered"
+        assert engine.heat_or_cool._last_comfort_hold is None
+        assert engine.heat_or_cool.comfort_holds[0]["end_reason"] == "recovered"
         assert engine.hass.services.async_call.call_count == calls_before, "no extra service calls"
         # control_quality counts it
         from custom_components.climate_advisor.control_quality import build_control_quality
@@ -574,7 +580,7 @@ class TestReactiveTickRecordsHolds:
             now=clock.now,
             mode_changes=engine.comfort_mode_changes,
             chart_entries=[],
-            comfort_holds=engine.comfort_holds,
+            comfort_holds=engine.heat_or_cool.comfort_holds,
         )
         assert cq["windows"]["24h"]["settling_guard"]["hold_episodes"] == 1
 
@@ -584,7 +590,7 @@ class TestReactiveTickRecordsHolds:
             for r in (70.0, 71.0, 72.0):
                 _reactive(engine, clock, r)
         assert not [x for x in caplog.records if "hold" in x.getMessage().lower()]
-        assert engine.comfort_holds == []
+        assert engine.heat_or_cool.comfort_holds == []
 
 
 class TestNegativeRanMinutes:
@@ -596,7 +602,7 @@ class TestNegativeRanMinutes:
         clock = _Clock()
         _apply(engine, clock, "mild", 67.0)
         assert _mode(engine) == "heat", "an unknown ran time never holds"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_leaf_treats_negative_ran_as_unknown(self):
         assert _leaf(indoor=67.0, opposite_ran_min_ago=-5.0, native_family=None).outcome is ComfortFamilyOutcome.SWITCH

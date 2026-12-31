@@ -5,7 +5,7 @@ docstring already tracked.
 Verification (Opus, independent review) found this mechanism provably decorative:
 patching `_family_switch_locked_out()` to always `return False` and rerunning the full
 suite produced zero failures — nothing detected its removal. This file provided real
-coverage: direct unit tests for `_family_switch_locked_out()`/`_arm_comfort_family()`,
+coverage: direct unit tests for `_family_switch_locked_out()`/`arm_comfort_family()`,
 plus a genuine negative-control integration test that reproduced real heat/cool-family
 hunting when the lockout was removed and proved the lockout prevented it — the exact
 "revert-test each fix" standard from CLAUDE.md. Every test in the negative-control
@@ -46,7 +46,7 @@ What moved where (Issue #1066 re-pointed these at the Design D test classes):
   unrepresentable rather than patched around by a reassertion-aware flag.
 
 `TestArmComfortFamily`/`TestArmComfortFamilyOnlyIfChanged` below are UNCHANGED and
-still pass as-is — `_arm_comfort_family()` survives Issue #827, narrowed to a thin
+still pass as-is — `arm_comfort_family()` survives Issue #827, narrowed to a thin
 compatibility writer (Design §2): the FSM's own wiring calls it once per cycle to
 keep `self._comfort_mode_family` populated for `tools/sim_harness/outcomes.py`'s
 `"comfort_family"` assertion type, and the 7 out-of-scope callers (nat-vent/WHF
@@ -120,7 +120,7 @@ def _make_engine(
 
 
 # ---------------------------------------------------------------------------
-# Direct unit tests: _arm_comfort_family()
+# Direct unit tests: arm_comfort_family()
 # ---------------------------------------------------------------------------
 
 
@@ -134,34 +134,34 @@ class TestArmComfortFamily:
 
     def test_first_arm_sets_family_and_entry_time_without_changed_flag(self):
         engine = _make_engine(indoor_temp=70.0)
-        assert engine._comfort_mode_family_changed_this_tick is False
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is False
 
-        engine._arm_comfort_family("cooling", _T0)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0)
 
-        assert engine._comfort_mode_family == "cooling"
-        assert engine._comfort_mode_family_entry_time == _T0
-        assert engine._comfort_mode_family_changed_this_tick is False
+        assert engine.heat_or_cool._comfort_mode_family == "cooling"
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == _T0
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is False
 
     def test_reaffirming_same_family_does_not_set_changed_flag(self):
         engine = _make_engine(indoor_temp=70.0)
-        engine._arm_comfort_family("cooling", _T0)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0)
 
         later = _T0 + timedelta(seconds=30)
-        engine._arm_comfort_family("cooling", later)
+        engine.heat_or_cool.arm_comfort_family("cooling", later)
 
-        assert engine._comfort_mode_family_changed_this_tick is False
-        assert engine._comfort_mode_family_entry_time == later, "reaffirming resets the dwell clock"
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is False
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == later, "reaffirming resets the dwell clock"
 
     def test_switching_family_sets_changed_flag(self):
         engine = _make_engine(indoor_temp=70.0)
-        engine._arm_comfort_family("cooling", _T0)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0)
 
         later = _T0 + timedelta(seconds=700)
-        engine._arm_comfort_family("heating", later)
+        engine.heat_or_cool.arm_comfort_family("heating", later)
 
-        assert engine._comfort_mode_family == "heating"
-        assert engine._comfort_mode_family_changed_this_tick is True
-        assert engine._comfort_mode_family_entry_time == later
+        assert engine.heat_or_cool._comfort_mode_family == "heating"
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is True
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == later
 
 
 # ---------------------------------------------------------------------------
@@ -179,55 +179,55 @@ class TestArmComfortFamilyOnlyIfChanged:
         matching the default path's cold-start behavior."""
         engine = _make_engine(indoor_temp=70.0)
 
-        engine._arm_comfort_family("cooling", _T0, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0, only_if_changed=True)
 
-        assert engine._comfort_mode_family == "cooling"
-        assert engine._comfort_mode_family_entry_time == _T0
+        assert engine.heat_or_cool._comfort_mode_family == "cooling"
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == _T0
 
     def test_reaffirming_same_family_does_not_reset_entry_time(self):
         """The Issue #823 fix: repeated reassertion of the SAME family must be a true
         no-op for the dwell clock, unlike the default path."""
         engine = _make_engine(indoor_temp=70.0)
-        engine._arm_comfort_family("cooling", _T0, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0, only_if_changed=True)
 
         later = _T0 + timedelta(seconds=300)
-        engine._arm_comfort_family("cooling", later, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("cooling", later, only_if_changed=True)
 
-        assert engine._comfort_mode_family_entry_time == _T0, (
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == _T0, (
             "reaffirming the same family with only_if_changed=True must NOT reset the "
             "dwell clock — this is the fix for Issue #823's permanent-lockout bug"
         )
-        assert engine._comfort_mode_family_changed_this_tick is False
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is False
 
     def test_reaffirming_many_times_never_resets_entry_time(self):
         """Simulates a realistic multi-cycle sequence (classification cadence shorter
         than comfort_mode_switch_min_interval_s) — entry_time must stay pinned to the
         very first arm no matter how many times the same family is reaffirmed."""
         engine = _make_engine(indoor_temp=70.0)
-        engine._arm_comfort_family("cooling", _T0, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0, only_if_changed=True)
 
         for i in range(1, 6):
-            engine._arm_comfort_family("cooling", _T0 + timedelta(minutes=5 * i), only_if_changed=True)
+            engine.heat_or_cool.arm_comfort_family("cooling", _T0 + timedelta(minutes=5 * i), only_if_changed=True)
 
-        assert engine._comfort_mode_family_entry_time == _T0
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == _T0
 
     def test_switching_family_still_resets_entry_time_and_sets_changed_flag(self):
         """A genuine transition must still behave exactly like the default path."""
         engine = _make_engine(indoor_temp=70.0)
-        engine._arm_comfort_family("cooling", _T0, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("cooling", _T0, only_if_changed=True)
 
         later = _T0 + timedelta(seconds=700)
-        engine._arm_comfort_family("heating", later, only_if_changed=True)
+        engine.heat_or_cool.arm_comfort_family("heating", later, only_if_changed=True)
 
-        assert engine._comfort_mode_family == "heating"
-        assert engine._comfort_mode_family_changed_this_tick is True
-        assert engine._comfort_mode_family_entry_time == later
+        assert engine.heat_or_cool._comfort_mode_family == "heating"
+        assert engine.heat_or_cool._comfort_mode_family_changed_this_tick is True
+        assert engine.heat_or_cool._comfort_mode_family_entry_time == later
 
 
 # ---------------------------------------------------------------------------
 # TestFamilySwitchLockoutPreventsHunting / TestPermanentLockoutFixIssue823 —
 # RETIRED by Issue #827. Both classes drove the real (now-deleted)
-# _resolve_comfort_family_mode()/_arm_comfort_family(only_if_changed=True) pair
+# _resolve_comfort_family_mode()/arm_comfort_family(only_if_changed=True) pair
 # through hand-built multi-cycle sequences to prove the dwell-timer lockout
 # prevented family hunting and eventually cleared despite a short reassertion
 # cadence. The consolidated FSM makes both guarantees structural rather than

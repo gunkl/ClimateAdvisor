@@ -21,10 +21,22 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+from tests.helpers.part_files import engine_files
+
 REPO = Path(__file__).resolve().parent.parent
 _ENGINE_MODULE = REPO / "custom_components" / "climate_advisor" / "automation.py"
+# The engine's parts, by the name each has on the engine (``x = PartSlot(X)``): a part owns its state
+# as the engine does, so the rules below hold for ``engine.<part>`` too.
+_PART_SLOTS = {
+    node.targets[0].id
+    for node in ast.walk(ast.parse(_ENGINE_MODULE.read_text(encoding="utf-8")))
+    if isinstance(node, ast.Assign)
+    and isinstance(node.targets[0], ast.Name)
+    and isinstance(node.value, ast.Call)
+    and getattr(node.value.func, "id", None) == "PartSlot"
+}
 _BASE_NAMES = {"engine", "automation_engine", "eng", "ae"}
-_ENGINE_ATTRS = {"automation_engine", "engine"}
+_ENGINE_ATTRS = {"automation_engine", "engine", "_engine"}  # ``_engine``: what an engine part's host holds
 _MUTATORS = {
     "append",
     "extend",
@@ -141,7 +153,8 @@ def scan_source(source: str) -> list[tuple[int, str, str]]:
 
     def is_engine(node: ast.AST) -> bool:
         return (isinstance(node, ast.Name) and node.id in aliases) or (
-            isinstance(node, ast.Attribute) and node.attr in _ENGINE_ATTRS
+            isinstance(node, ast.Attribute)
+            and (node.attr in _ENGINE_ATTRS or (node.attr in _PART_SLOTS and is_engine(node.value)))
         )
 
     def engine_private(node: ast.AST) -> ast.Attribute | None:
@@ -236,28 +249,38 @@ engine._i.append(1)
 self.automation_engine._j.update({})
 setattr(engine, "_k", 1)
 delattr(ae, "_l")
+engine.heat_or_cool._n = 1
+self._engine._o = 1
 x = engine._m            # a read: allowed
-engine.note_equipment_ran("heat", now)   # public method: allowed
+engine.heat_or_cool.note_equipment_ran("heat", now)   # public method: allowed
 engine.public = 1        # not private: allowed
 self._own = 1            # not the engine: allowed
 """
     attrs = sorted(attr for _, _, attr in scan_source(src))
-    assert attrs == ["_a", "_b", "_c", "_d", "_e", "_f", "_g", "_h", "_i", "_j", "_k", "_l"]
+    assert attrs == ["_a", "_b", "_c", "_d", "_e", "_f", "_g", "_h", "_i", "_j", "_k", "_l", "_n", "_o"]
 
 
 # --------------------------------------------------------------------------- the facts are passed in (owner decision)
 def _decision_methods() -> set[str]:
-    """Every AutomationEngine method that reaches ``_facts`` (reads a coordinator-owned fact) on some path."""
-    tree = ast.parse(_ENGINE_MODULE.read_text(encoding="utf-8"))
-    cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "AutomationEngine")
+    """Every method of the engine and its parts that reaches ``_facts`` (reads a coordinator-owned fact) on some path.
+
+    By name alone, across the engine, the parts and their hosts: ``self.x``, ``self.host.x``, ``self._engine.x`` and
+    ``self.<part>.x`` all count as a use of ``x``."""
     calls: dict[str, set[str]] = {}
-    for fn in cls.body:
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            calls[fn.name] = {
-                n.attr
-                for n in ast.walk(fn)
-                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self"
-            }
+    for name in engine_files():
+        tree = ast.parse((_ENGINE_MODULE.parent / name).read_text(encoding="utf-8"))
+        for cls in tree.body:
+            if not isinstance(cls, ast.ClassDef) or (name == "automation.py" and cls.name != "AutomationEngine"):
+                continue
+            for fn in cls.body:
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    calls.setdefault(fn.name, set()).update(
+                        n.attr
+                        for n in ast.walk(fn)
+                        if isinstance(n, ast.Attribute)
+                        and ast.unparse(n.value)
+                        in {"self", "self.host", "self._engine", *(f"self.{slot}" for slot in _PART_SLOTS)}
+                    )
     reach = {"_facts"}
     changed = True
     while changed:
@@ -279,9 +302,10 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
     """
     methods = _decision_methods()
     assert {"handle_door_window_open", "check_natural_vent_conditions", "handle_occupancy_away"} <= methods
+    assert "comfort_family_temperature_check" in methods  # through a part and its host
     direct: list[str] = []
     for path in sorted((REPO / "custom_components").rglob("*.py")):
-        if path.resolve() == _ENGINE_MODULE.resolve():
+        if path.parent == _ENGINE_MODULE.parent and path.name in engine_files():
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         aliases = _aliases(tree)
@@ -291,6 +315,8 @@ def test_every_coordinator_decision_call_passes_its_facts_in():
             if node.func.attr not in methods:
                 continue
             owner = node.func.value
+            if isinstance(owner, ast.Attribute) and owner.attr in _PART_SLOTS:
+                owner = owner.value
             if (isinstance(owner, ast.Name) and owner.id in aliases) or (
                 isinstance(owner, ast.Attribute) and owner.attr in _ENGINE_ATTRS
             ):

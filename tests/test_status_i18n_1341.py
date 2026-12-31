@@ -58,7 +58,7 @@ from custom_components.climate_advisor.status_text import (
     render_text,
     wire_of,
 )
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 from tests.test_status_sensors import _compute_automation_status, _make_automation_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so these are wall-clock times in the household's zone
@@ -561,15 +561,17 @@ class TestSmallSinks:
 
     def test_comfort_hold_message(self) -> None:
         ae = SimpleNamespace(
-            _last_comfort_hold={
-                "candidate_family": "cooling",
-                "depth_f": 1.5,
-                "tolerance_f": 1.0,
-                "opposite_ran_min_ago": 20,
-                "window_min": 90,
-                "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
-                "zone": "past",
-            }
+            heat_or_cool=SimpleNamespace(
+                last_comfort_hold={
+                    "candidate_family": "cooling",
+                    "depth_f": 1.5,
+                    "tolerance_f": 1.0,
+                    "opposite_ran_min_ago": 20,
+                    "window_min": 90,
+                    "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
+                    "zone": "past",
+                }
+            )
         )
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
             text = status_live.comfort_hold_label(ae, NOW, "fahrenheit")
@@ -603,7 +605,7 @@ class TestSmallSinks:
 _PKG = __import__("pathlib").Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _SOURCES = (
     *zone_files(),
-    "automation.py",
+    *engine_files(),
     "api.py",
     "dashboard_api.py",
     "remote_offset.py",

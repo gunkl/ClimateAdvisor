@@ -207,10 +207,10 @@ def settling_guard_removed(monkeypatch):
 
     The real code is untouched; only these two readers are replaced for the test's duration.
     """
-    from custom_components.climate_advisor.automation import AutomationEngine
+    from custom_components.climate_advisor.heat_or_cool import HeatOrCool
 
-    monkeypatch.setattr(AutomationEngine, "minutes_since_equipment_ran", lambda self, d, n: None)
-    monkeypatch.setattr(AutomationEngine, "minutes_since_mode_set", lambda self, *a, **k: None)
+    monkeypatch.setattr(HeatOrCool, "minutes_since_equipment_ran", lambda self, d, n: None)
+    monkeypatch.setattr(HeatOrCool, "minutes_since_mode_set", lambda self, *a, **k: None)
 
 
 def test_a_broken_engine_is_found_and_the_finding_shrinks(settling_guard_removed, tmp_path) -> None:

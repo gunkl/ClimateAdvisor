@@ -189,14 +189,16 @@ def test_a_different_write_ends_the_hold(monkeypatch):
 
 
 def test_pre_cool_write_is_a_deliberate_cool_for_the_settling_guard(monkeypatch):
-    from custom_components.climate_advisor.automation import _DELIBERATE_MODE_REASONS
+    from custom_components.climate_advisor.heat_or_cool import _DELIBERATE_MODE_REASONS
 
     engine, _c, box, _target = _pre_cooled_engine(monkeypatch, from_mode="heat")  # a real heat -> cool change
     assert "pre_cool" in _DELIBERATE_MODE_REASONS
     reasons = [row.get("reason") for row in engine._comfort_mode_changes]
     assert "pre_cool" in reasons, reasons
     box[0] = box[0] + timedelta(minutes=30)
-    assert engine.minutes_since_mode_set("cool", box[0], _DELIBERATE_MODE_REASONS) == pytest.approx(30.0, abs=0.5)
+    assert engine.heat_or_cool.minutes_since_mode_set("cool", box[0], _DELIBERATE_MODE_REASONS) == pytest.approx(
+        30.0, abs=0.5
+    )
 
 
 def test_away_band_is_never_replaced(monkeypatch):

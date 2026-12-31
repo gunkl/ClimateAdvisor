@@ -17,7 +17,7 @@ from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_SAFETY_HOLD, BAND_CONTEXTS, select_comfort_band
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION
 from custom_components.climate_advisor.safety_hold import SafetyHold
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 
 pytestmark = pytest.mark.unit_sensitive
 
@@ -133,7 +133,7 @@ def _calls_missing_the_hold(path: Path) -> list[str]:
 
 def test_every_band_read_that_threads_the_tou_widening_threads_the_hold():
     missing = []
-    for name in ("automation.py", *zone_files(), "briefing.py"):
+    for name in (*engine_files(), *zone_files(), "briefing.py"):
         missing += _calls_missing_the_hold(_ROOT / name)
     assert len(seen) >= 6  # the check really walks the band reads
     assert not missing, missing

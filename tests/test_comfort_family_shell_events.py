@@ -16,7 +16,7 @@ shell rather than in the pure code:
 4. **The thermostat is the memory**: the current family is read from the live
    thermostat mode (or a CA command < 30 s old), never from stale bookkeeping.
 
-All driven through the real ``_resolve_comfort_family_via_fsm()`` on a real
+All driven through the real ``resolve_comfort_family_via_fsm()`` on a real
 ``AutomationEngine``, not a reimplementation of its logic (no-mirror-tests doctrine).
 """
 
@@ -91,8 +91,8 @@ def _engine_wanting_a_heat_switch(*, dwell_since: datetime | None) -> tuple[Auto
     but not a breach -- so the leaf wants to switch to heat and ONLY the min-dwell timer can
     block it. ``dwell_since`` controls whether that timer is running."""
     engine = _make_engine(indoor_temp=69.0, current_mode="cool")
-    engine._comfort_mode_family = "cooling"
-    engine._comfort_family_dwell_state = ComfortFamilyDwellState(dwell_since=dwell_since)
+    engine.heat_or_cool._comfort_mode_family = "cooling"
+    engine.heat_or_cool._comfort_family_dwell_state = ComfortFamilyDwellState(dwell_since=dwell_since)
     events: list = []
     engine._emit_event_callback = lambda name, payload: events.append((name, payload))
     return engine, events
@@ -105,7 +105,9 @@ class TestLockedOutEventContract:
         # dwell clock moved 100s ago; min interval defaults to 600s -> blocked.
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=100))
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY
+        )
 
         # The lockout held the thermostat's current family.
         assert resolved == "cool"
@@ -121,7 +123,7 @@ class TestLockedOutEventContract:
         )
 
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=100))
-        engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        engine.heat_or_cool.resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
         _name, payload = events[0]
 
         rendered = _render_comfort_family_switch_locked_out(payload, "F")
@@ -132,7 +134,9 @@ class TestLockedOutEventContract:
         """Negative control: same state, dwell clock long expired -> the switch goes through."""
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=6000))
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY
+        )
 
         assert resolved == "heat"
         assert [name for name, _payload in events] == ["comfort_family_switch"]
@@ -142,7 +146,9 @@ class TestLockedOutEventContract:
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=100))
         engine.hass.states.get.return_value.attributes["current_temperature"] = 66.0
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY
+        )
 
         assert resolved == "heat"
         assert [name for name, _payload in events] == ["comfort_family_switch"]
@@ -155,7 +161,9 @@ class TestComfortFamilySwitchEventContract:
     def test_switch_emits_event_with_renderer_payload(self):
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=6000))
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY
+        )
 
         assert resolved == "heat"
         assert len(events) == 1, f"expected exactly one emitted event, got {events}"
@@ -175,7 +183,7 @@ class TestComfortFamilySwitchEventContract:
         )
 
         engine, events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=6000))
-        engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        engine.heat_or_cool.resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
         _name, payload = events[0]
 
         rendered = _render_comfort_family_switch(payload, "F")
@@ -188,7 +196,9 @@ class TestComfortFamilySwitchEventContract:
         events: list = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY
+        )
 
         assert resolved == "heat"
         assert events == []
@@ -199,18 +209,18 @@ class TestComfortModeFamilyCompatibilityAttribute:
 
     def test_switch_writes_the_compatibility_attribute(self):
         engine, _events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=6000))
-        assert engine._comfort_mode_family == "cooling"
+        assert engine.heat_or_cool._comfort_mode_family == "cooling"
 
-        engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        engine.heat_or_cool.resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
 
-        assert engine._comfort_mode_family == "heating"
+        assert engine.heat_or_cool._comfort_mode_family == "heating"
 
     def test_lockout_leaves_the_compatibility_attribute_untouched(self):
         engine, _events = _engine_wanting_a_heat_switch(dwell_since=_T0 - timedelta(seconds=100))
 
-        engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
+        engine.heat_or_cool.resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type=_DAY)
 
-        assert engine._comfort_mode_family == "cooling"
+        assert engine.heat_or_cool._comfort_mode_family == "cooling"
 
 
 class TestThermostatIsTheMemory:
@@ -219,18 +229,22 @@ class TestThermostatIsTheMemory:
     def test_cool_day_mid_band_with_cool_thermostat_stays_cool(self):
         engine = _make_engine(indoor_temp=73.5, current_mode="cool")
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=70.0, ceiling=74.0, now=_T0, day_type="cool")
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=70.0, ceiling=74.0, now=_T0, day_type="cool"
+        )
 
         assert resolved == "cool"
-        assert engine._comfort_mode_family == "cooling"
+        assert engine.heat_or_cool._comfort_mode_family == "cooling"
 
     def test_stale_cooling_bookkeeping_does_not_override_a_heating_thermostat(self):
-        """One of the out-of-scope `_arm_comfort_family("cooling")` writers left "cooling" behind;
+        """One of the out-of-scope `arm_comfort_family("cooling")` writers left "cooling" behind;
         the thermostat is actually in heat and indoor is mid-band, so heat is kept."""
         engine = _make_engine(indoor_temp=72.0, current_mode="heat")
-        engine._comfort_mode_family = "cooling"
+        engine.heat_or_cool._comfort_mode_family = "cooling"
 
-        resolved = engine._resolve_comfort_family_via_fsm("heat", floor=68.0, ceiling=76.0, now=_T0, day_type="cool")
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "heat", floor=68.0, ceiling=76.0, now=_T0, day_type="cool"
+        )
 
         assert resolved == "heat"
 
@@ -240,7 +254,9 @@ class TestThermostatIsTheMemory:
         engine._last_commanded_hvac_mode = "heat"
         engine._last_commanded_hvac_time = _T0 - timedelta(seconds=5)
 
-        resolved = engine._resolve_comfort_family_via_fsm("cool", floor=68.0, ceiling=76.0, now=_T0, day_type="warm")
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "cool", floor=68.0, ceiling=76.0, now=_T0, day_type="warm"
+        )
 
         assert resolved == "heat"
 
@@ -249,6 +265,8 @@ class TestThermostatIsTheMemory:
         engine._last_commanded_hvac_mode = "heat"
         engine._last_commanded_hvac_time = _T0 - timedelta(seconds=300)
 
-        resolved = engine._resolve_comfort_family_via_fsm("heat", floor=68.0, ceiling=76.0, now=_T0, day_type="warm")
+        resolved = engine.heat_or_cool.resolve_comfort_family_via_fsm(
+            "heat", floor=68.0, ceiling=76.0, now=_T0, day_type="warm"
+        )
 
         assert resolved == "cool"

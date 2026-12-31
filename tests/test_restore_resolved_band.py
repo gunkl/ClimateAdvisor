@@ -122,9 +122,9 @@ def _stamp_ran(engine: AutomationEngine, direction: str, ago_min: float, now: da
     """Record the opposite family's last run through the engine's persisted field the selector reads."""
     iso = (now - timedelta(minutes=ago_min)).isoformat()
     if direction == "heat":
-        engine._last_hvac_heating_active = iso
+        engine.heat_or_cool._last_hvac_heating_active = iso
     else:
-        engine._last_hvac_cooling_active = iso
+        engine.heat_or_cool._last_hvac_cooling_active = iso
 
 
 # ---------------------------------------------------------------------------
@@ -200,14 +200,14 @@ class TestRestoreGoesThroughTheSelectorAndSettlingGuard:
         _stamp_ran(engine, "cool", 40.0, _DAY)
         _restore(engine, "hot", _DAY)
         assert _setpoints(engine)[-1] == ("cool", 74.0), "must keep cooling, not flip to heat"
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
     def test_heat_restore_holds_a_shallow_ceiling_overshoot_after_heating_ran(self):
         engine = _make_engine(indoor=75.0, mode="heat")  # mirror
         _stamp_ran(engine, "heat", 40.0, _DAY)
         _restore(engine, "cold", _DAY)
         assert _setpoints(engine)[-1] == ("heat", 68.0)
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
     def test_deep_breach_restore_still_switches_at_once(self):
         engine = _make_engine(indoor=62.0, mode="cool")  # depth 6 > hot-day tolerance 5
@@ -220,7 +220,7 @@ class TestRestoreGoesThroughTheSelectorAndSettlingGuard:
         _stamp_ran(engine, "cool", 40.0, _NIGHT)
         _restore(engine, "hot", _NIGHT)
         assert _setpoints(engine)[-1] == ("cool", 70.0)
-        assert engine._last_comfort_hold["floor_f"] == 64.0
+        assert engine.heat_or_cool._last_comfort_hold["floor_f"] == 64.0
 
 
 # ---------------------------------------------------------------------------
@@ -357,9 +357,17 @@ class TestOverrideAdoptionOnResolvedBand:
 
     def test_adoption_preview_does_not_mutate_selector_state(self):
         engine, c = _override_engine(day="warm", indoor=73.0, user_mode="cool", setpoint=74.0)
-        before = (engine._last_resolved_family, engine._comfort_hold_signature, list(engine._comfort_holds))
+        before = (
+            engine.heat_or_cool._last_resolved_family,
+            engine.heat_or_cool._comfort_hold_signature,
+            list(engine._comfort_holds),
+        )
         _matches(engine, c)
-        assert (engine._last_resolved_family, engine._comfort_hold_signature, list(engine._comfort_holds)) == before
+        assert (
+            engine.heat_or_cool._last_resolved_family,
+            engine.heat_or_cool._comfort_hold_signature,
+            list(engine._comfort_holds),
+        ) == before
 
 
 def test_recently_commanded_window_is_a_named_constant():
@@ -368,7 +376,11 @@ def test_recently_commanded_window_is_a_named_constant():
     engine = _make_engine(indoor=70.0, mode="off")
     engine._last_commanded_hvac_mode = "cool"
     engine._last_commanded_hvac_time = _DAY
-    inside = engine._current_thermostat_family(_DAY + timedelta(seconds=COMFORT_RECENT_COMMAND_WINDOW_S - 1))
-    outside = engine._current_thermostat_family(_DAY + timedelta(seconds=COMFORT_RECENT_COMMAND_WINDOW_S + 1))
+    inside = engine.heat_or_cool.current_thermostat_family(
+        _DAY + timedelta(seconds=COMFORT_RECENT_COMMAND_WINDOW_S - 1)
+    )
+    outside = engine.heat_or_cool.current_thermostat_family(
+        _DAY + timedelta(seconds=COMFORT_RECENT_COMMAND_WINDOW_S + 1)
+    )
     assert inside is not None and inside.value == "cooling"
     assert outside is None, "past the window the live (Off) state is the memory"

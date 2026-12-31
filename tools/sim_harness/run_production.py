@@ -1514,7 +1514,11 @@ def _handle_temp_update(
         # by the same flags production reads" fidelity as the two above —
         # coordinator._async_thermostat_changed's real dispatch to
         # comfort_family_temperature_check() on every current_temperature change.
-        run_coro(engine.heat_or_cool.comfort_family_temperature_check(new_indoor, predicted_indoor=event.get("predicted_indoor")))
+        run_coro(
+            engine.heat_or_cool.comfort_family_temperature_check(
+                new_indoor, predicted_indoor=event.get("predicted_indoor")
+            )
+        )
 
     # Production: coordinator calls check_natural_vent_conditions() on each update.
     # This is the correct re-evaluation entry point for temperature changes.

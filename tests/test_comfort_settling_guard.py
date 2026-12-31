@@ -182,7 +182,7 @@ def _apply(engine: AutomationEngine, clock: _Clock, day: str, indoor: float | No
 def _reactive(engine: AutomationEngine, clock: _Clock, indoor: float) -> None:
     _set_indoor(engine, indoor)
     with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-        _run(engine.comfort_family_temperature_check(indoor, predicted_indoor=None))
+        _run(engine.heat_or_cool.comfort_family_temperature_check(indoor, predicted_indoor=None))
 
 
 def _scene(
@@ -225,7 +225,7 @@ class TestR1:
     def test_R1_deep_breach_switches_immediately(self, day, mode, indoor, ran, expected):
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran=ran, ran_min=5.0)
         assert _mode(engine) == expected
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_R1_deep_breach_ignores_the_dwell_lock(self):
         engine, clock = _scene(day="hot", mode="cool", indoor=72.0, ran="cool", ran_min=5.0)
@@ -260,7 +260,7 @@ class TestR2:
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran=ran, ran_min=40.0)
         assert _mode(engine) == mode, "the shallow overshoot must not flip the thermostat"
         assert _mode_writes(engine).count("heat" if mode == "cool" else "cool") == 0
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None
         assert hold["current_family"] == ("cooling" if mode == "cool" else "heating")
         assert hold["depth_f"] <= hold["tolerance_f"]
@@ -329,12 +329,12 @@ class TestR2:
         _reactive(engine, clock, 69.5)  # inside the 2 F heat margin, not a breach
         assert _mode(engine) == "cool"
         _apply(engine, clock, "mild", 69.5)  # the full evaluation records the hold
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold is not None and hold["zone"] == "margin" and hold["depth_f"] == 0.0
         _reactive(engine, clock, 67.0)  # now a breach, depth 1 <= 2: still held
         assert _mode(engine) == "cool"
         _apply(engine, clock, "mild", 67.0)
-        assert engine._last_comfort_hold["zone"] == "breach"
+        assert engine.heat_or_cool._last_comfort_hold["zone"] == "breach"
         _reactive(engine, clock, 65.0)  # depth 3 > 2: R1
         assert _mode(engine) == "heat"
 
@@ -343,7 +343,7 @@ class TestR2:
         nothing run there is nothing to hold (the unknown-family hold itself: test_comfort_settling_unknown_family)."""
         engine, _ = _scene(day="mild", mode="off", indoor=67.0, ran=None)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     # --- TOU bank end: real apply_tou_precondition + real selector, every occupancy band -----------------
 
@@ -380,7 +380,7 @@ class TestR2:
         _reactive(engine, clock, overshoot)
         _apply(engine, clock, "hot" if direction == "cool" else "cold", overshoot)
         assert _mode(engine) == direction, f"{occupancy}: the bank overshoot must be held, not flipped"
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
         # ...and a DEEP overshoot (beyond the tolerance) still switches at once
         deep = band.floor - 7.0 if direction == "cool" else band.ceiling + 7.0
         _apply(engine, clock, "hot" if direction == "cool" else "cold", deep)
@@ -411,7 +411,7 @@ class TestNaturalSide:
     def test_R2_natural_side_never_held(self, day, mode, indoor, ran, expected):
         engine, _ = _scene(day=day, mode=mode, indoor=indoor, ran=ran, ran_min=5.0)
         assert _mode(engine) == expected
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_mild_day_has_no_natural_side_both_directions_hold_at_two(self):
         for mode, indoor, ran in (("cool", 66.0, "cool"), ("heat", 76.0, "heat")):
@@ -459,15 +459,15 @@ class TestR3:
         # (a) equipment that ran under ANY commander counts
         engine = _make_engine(indoor=70.0, mode="cool")
         _stamp_ran(engine, "cool", 25.0)
-        assert engine.minutes_since_equipment_ran("cool", _T0) == 25.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("cool", _T0) == 25.0
 
         # (b) a commanded mode change counts through the mode-change clock (no equipment event at all)
         engine2 = _make_engine(indoor=70.0, mode="off")
         clock = _Clock()
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), engine2._mode_change_context("tou"):
             _run(engine2._set_hvac_mode("cool", reason="bank"))
-        assert engine2.minutes_since_equipment_ran("cool", _T0) is None
-        assert engine2.minutes_since_mode_set("cool", _T0 + timedelta(minutes=12)) == 12.0
+        assert engine2.heat_or_cool.minutes_since_equipment_ran("cool", _T0) is None
+        assert engine2.heat_or_cool.minutes_since_mode_set("cool", _T0 + timedelta(minutes=12)) == 12.0
 
         # (c) the occupant's own mode change counts
         engine3 = _make_engine(indoor=70.0, mode="heat")
@@ -475,22 +475,22 @@ class TestR3:
             engine3._test_state.state = "cool"
             engine3.handle_manual_override(old_mode="heat", new_mode="cool", classification_mode="heat")
         assert ("cool", "user") in [(c["to_mode"], c["reason"]) for c in engine3.comfort_mode_changes]
-        assert engine3.minutes_since_mode_set("cool", _T0 + timedelta(minutes=3)) == 3.0
+        assert engine3.heat_or_cool.minutes_since_mode_set("cool", _T0 + timedelta(minutes=3)) == 3.0
 
         # (d) a side running RIGHT NOW is "ran 0 minutes ago", even with a stale stamp
         engine4 = _make_engine(indoor=70.0, mode="cool")
         engine4._test_state.attributes["hvac_action"] = "cooling"
-        engine4._last_hvac_cooling_active = (_T0 - timedelta(minutes=500)).isoformat()
-        assert engine4.minutes_since_equipment_ran("cool", _T0) == 0.0
-        assert engine4.minutes_since_equipment_ran("heat", _T0) is None
+        engine4.heat_or_cool._last_hvac_cooling_active = (_T0 - timedelta(minutes=500)).isoformat()
+        assert engine4.heat_or_cool.minutes_since_equipment_ran("cool", _T0) == 0.0
+        assert engine4.heat_or_cool.minutes_since_equipment_ran("heat", _T0) is None
 
         # (e) restart: both clocks come back through the real serialize/restore path
         _stamp_ran(engine2, "heat", 10.0)
         saved = json.loads(json.dumps(engine2.get_serializable_state()))
         fresh = _make_engine(indoor=70.0, mode="cool")
         fresh.restore_state(saved)
-        assert fresh.minutes_since_equipment_ran("heat", _T0) == 10.0
-        assert fresh.minutes_since_mode_set("cool", _T0 + timedelta(minutes=12)) == 12.0
+        assert fresh.heat_or_cool.minutes_since_equipment_ran("heat", _T0) == 10.0
+        assert fresh.heat_or_cool.minutes_since_mode_set("cool", _T0 + timedelta(minutes=12)) == 12.0
 
     def test_restart_with_a_ten_minute_old_run_still_holds(self):
         engine = _make_engine(indoor=70.0, mode="cool")
@@ -501,7 +501,7 @@ class TestR3:
         fresh.restore_state(saved)
         _apply(fresh, _Clock(), "hot", 67.0)
         assert _mode(fresh) == "cool"
-        assert fresh._last_comfort_hold is not None
+        assert fresh.heat_or_cool._last_comfort_hold is not None
 
     def test_without_the_restored_state_the_same_restart_flips(self):
         fresh = _make_engine(indoor=67.0, mode="cool")
@@ -513,7 +513,7 @@ class TestR3:
         engine._test_state.attributes["hvac_action"] = "cooling"  # compressor still on, no stamp at all
         _apply(engine, _Clock(), "hot", 67.0)
         assert _mode(engine) == "cool"
-        assert engine._last_comfort_hold["opposite_ran_min_ago"] == 0.0
+        assert engine.heat_or_cool._last_comfort_hold["opposite_ran_min_ago"] == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -537,20 +537,20 @@ class TestR4:
             engine.handle_manual_override(old_mode="heat", new_mode="cool", classification_mode="heat")
         recorded = [(c["reason"], c["to_mode"]) for c in engine.comfort_mode_changes]
         assert recorded == [*seq, ("user", "cool")]
-        assert engine._last_mode_change_time() == clock.now
+        assert engine.heat_or_cool.last_mode_change_time() == clock.now
 
         saved = json.loads(json.dumps(engine.get_serializable_state()))
         fresh = _make_engine(indoor=70.0, mode="cool")
         fresh.restore_state(saved)
         assert [(c["reason"], c["to_mode"]) for c in fresh.comfort_mode_changes] == recorded
-        assert fresh._last_mode_change_time() == clock.now
+        assert fresh.heat_or_cool.last_mode_change_time() == clock.now
 
     def test_clock_value_reaches_the_fsm_input(self):
         engine = _make_engine(indoor=70.0, mode="off")
         clock = _Clock()
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), engine._mode_change_context("tou"):
             _run(engine._set_hvac_mode("cool", reason="bank"))
-        inputs, _ = engine._comfort_family_inputs(
+        inputs, _ = engine.heat_or_cool.comfort_family_inputs(
             "cool", floor=_FLOOR, ceiling=_CEIL, now=clock.now, day_type="hot", indoor=70.0
         )
         assert inputs.last_mode_change_at == clock.now
@@ -595,7 +595,7 @@ class TestR5UserActions:
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine._apply_current_scheduled_state())
         assert _mode(engine) == direction
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
         # a DEEPER overshoot (> the mild 2 F tolerance) switches at once
         _set_indoor(engine, deep)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
@@ -631,13 +631,13 @@ class TestR5UserActions:
         clock = _Clock()
         engine = self._setpoint_override_expired(clock)
         _stamp_ran(engine, "cool", 5.0, now=clock.now)
-        assert engine.minutes_since_mode_set("cool", clock.now) is None
-        assert engine.minutes_since_equipment_ran("cool", clock.now) == 5.0
+        assert engine.heat_or_cool.minutes_since_mode_set("cool", clock.now) is None
+        assert engine.heat_or_cool.minutes_since_equipment_ran("cool", clock.now) == 5.0
         _set_indoor(engine, 67.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine._apply_current_scheduled_state())
         assert _mode(engine) == "cool"
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
     def test_setpoint_only_override_without_equipment_run_does_not_hold(self):
         clock = _Clock()
@@ -695,7 +695,7 @@ class TestR6:
         engine = _make_engine(indoor=67.0, mode=mode, hvac_modes=supported)
         _stamp_ran(engine, "cool" if mode == "cool" else "heat", 10.0)
         _apply(engine, _Clock(), "mild", 67.0)
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
         assert _mode(engine) == mode
         assert set(_mode_writes(engine)) <= {mode}
 
@@ -727,7 +727,7 @@ class TestR7:
             }
             _stamp_ran(engine, "cool", 30.0)
             _apply(engine, _Clock(), "hot", 67.0)
-            outcomes.append((_mode(engine), engine._last_comfort_hold is not None))
+            outcomes.append((_mode(engine), engine.heat_or_cool._last_comfort_hold is not None))
         assert outcomes[0] == outcomes[1] == ("cool", True)
 
     def test_leaf_and_inputs_have_no_model_field(self):
@@ -771,7 +771,7 @@ class TestR8:
         # the hold ends (deeper breach) -> a later, fresh hold logs INFO again
         _apply(engine, clock, "hot", 60.0)
         assert _mode(engine) == "heat"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_a_genuine_switch_is_still_logged_and_emitted(self, caplog):
         engine = _make_engine(indoor=62.0, mode="cool")
@@ -784,7 +784,7 @@ class TestR8:
 
     def test_hold_data_is_exposed_for_the_activity_event(self):
         engine, _ = _scene(day="hot", mode="cool", indoor=66.0, ran="cool", ran_min=25.0)
-        hold = engine._last_comfort_hold
+        hold = engine.heat_or_cool._last_comfort_hold
         assert hold["candidate_family"] == "heating"
         assert hold["current_family"] == "cooling"
         assert hold["depth_f"] == pytest.approx(2.0)
@@ -796,8 +796,8 @@ class TestR8:
 
     def test_hold_does_not_arm_or_reset_the_dwell_clock(self):
         engine, clock = _scene(day="hot", mode="cool", indoor=67.0, ran="cool")
-        assert engine._last_comfort_hold is not None
-        dwell = engine._comfort_family_dwell_state
+        assert engine.heat_or_cool._last_comfort_hold is not None
+        dwell = engine.heat_or_cool._comfort_family_dwell_state
         assert dwell is None or dwell.dwell_since is None
         # ...so a later genuine deep switch is not locked
         _reactive(engine, clock, 62.0)
@@ -809,7 +809,7 @@ class TestR8:
         for reading in (67.0, 66.5, 66.0):
             _reactive(engine, clock, reading)
         assert len(engine.hass.services.async_call.call_args_list) == before, "no service call on a held reading"
-        would, result = engine._comfort_family_would_switch(
+        would, result = engine.heat_or_cool._comfort_family_would_switch(
             "cool", floor=_FLOOR, ceiling=_CEIL, now=clock.now, day_type="hot", indoor=67.0
         )
         assert would is False
@@ -857,7 +857,7 @@ class TestR9:
     def test_arming_margin_is_fixed_not_the_deadband(self):
         for day, expected_tol in (("hot", 5.0), ("mild", 2.0)):
             engine = _make_engine(indoor=70.0, mode="cool")
-            inputs, _ = engine._comfort_family_inputs(
+            inputs, _ = engine.heat_or_cool.comfort_family_inputs(
                 "cool", floor=_FLOOR, ceiling=_CEIL, now=_T0, day_type=day, indoor=70.0
             )
             assert inputs.margin_f == COMFORT_MIN_ARMING_MARGIN_F
@@ -884,9 +884,9 @@ class TestR9:
         from custom_components.climate_advisor.comfort_stall_decision import stall_margins
 
         engine = _make_engine(indoor=70.0, mode="cool")
-        assert engine._comfort_deadband_for_day_type("hot") == 5.0
-        assert engine._comfort_deadband_for_day_type("mild") == 2.0
-        assert engine._comfort_deadband_for_day_type(None) == 2.0
+        assert engine.heat_or_cool.comfort_deadband_for_day_type("hot") == 5.0
+        assert engine.heat_or_cool.comfort_deadband_for_day_type("mild") == 2.0
+        assert engine.heat_or_cool.comfort_deadband_for_day_type(None) == 2.0
         # against-grain direction waits deadband + 1 F; the native direction keeps the flat 1 F
         assert stall_margins("cooling", 5.0, 1.0) == (6.0, 1.0)
         assert stall_margins("heating", 5.0, 1.0) == (1.0, 6.0)
@@ -1022,14 +1022,14 @@ class TestWhatCountsAsRan:
     def test_default_or_restore_command_does_not_count_as_ran(self, reason, mode, indoor, expected):
         engine = self._after_command(reason, mode, indoor)
         assert _mode(engine) == expected
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     @pytest.mark.parametrize("reason", ["tou", "ode_guard", "user"])
     @pytest.mark.parametrize(("mode", "indoor"), [("cool", 66.0), ("heat", 76.0)])
     def test_deliberate_command_counts_as_ran(self, reason, mode, indoor):
         engine = self._after_command(reason, mode, indoor)
         assert _mode(engine) == mode
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
     @pytest.mark.parametrize(("mode", "indoor"), [("cool", 66.0), ("heat", 76.0)])
     def test_equipment_that_ran_counts_even_after_a_restore_command(self, mode, indoor):
@@ -1042,7 +1042,7 @@ class TestWhatCountsAsRan:
         clock.advance(minutes=15)
         _apply(engine, clock, "mild", indoor)
         assert _mode(engine) == mode
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
 
     def test_mode_set_reason_filter_is_generic(self):
         engine = _make_engine(indoor=70.0, mode="off")
@@ -1050,5 +1050,5 @@ class TestWhatCountsAsRan:
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), engine._mode_change_context("restore"):
             _run(engine._set_hvac_mode("cool", reason="restore"))
         later = _T0 + timedelta(minutes=5)
-        assert engine.minutes_since_mode_set("cool", later) == 5.0
-        assert engine.minutes_since_mode_set("cool", later, frozenset({"user", "tou"})) is None
+        assert engine.heat_or_cool.minutes_since_mode_set("cool", later) == 5.0
+        assert engine.heat_or_cool.minutes_since_mode_set("cool", later, frozenset({"user", "tou"})) is None

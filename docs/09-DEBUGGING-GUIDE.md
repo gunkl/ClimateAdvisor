@@ -587,7 +587,7 @@ A heating or cooling run exists only when the thermostat reports `hvac_action` `
 that reports only `fan`, or no `hvac_action` at all, records no runtime, no observations and no cycles: that is by
 design (the #93 mode fallback was removed). If this thermostat has NEVER reported heating/cooling, after 3 days in a
 heating/cooling mode Analysis, Debug
-and the AI context say so (`decision_rates_summary` row `source: "notice"`; `hvac_action_report.unreported_s` in
+and the AI context say so (`debug.decision_rates` row `source: "notice"`; `hvac_action_report.unreported_s` in
 the state file). Check the climate entity's attributes in Developer Tools: if `hvac_action` never reads
 `heating`/`cooling`, the integration does not report it.
 

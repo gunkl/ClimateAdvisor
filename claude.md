@@ -218,7 +218,7 @@ The same audit turned up a third surface of the identical defect class: the Debu
 
 Any automation phase that changes the thermostat setpoint (even temporarily) MUST be reflected in the chart's Target Band:
 
-- The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth
+- The `compute_target_band_schedule()` function in `target_band.py` is the single source of truth
 - A setpoint that applies at a specific time window → the band must show the corresponding ceiling/floor change during that window
 - The ODE prediction curve (`_build_predicted_indoor_future()`) must also receive the same setpoint so the predicted indoor curve tracks the actual intended setpoint
 - Never let the chart show a band that conflicts with what the engine is actually doing
@@ -1123,9 +1123,9 @@ The dashboard is `frontend/new_dashboard.html` plus the plain scripts `nd_core.j
 
 **Status chart v2 (Issue #1230 R2):** the chart reads one series catalog (`_buildSeries()`): charts, key, hover readout and table view all use it, so add a line there, never in one place only. v4 lines are gated server-side (`v4.ready`); never draw a v4 value the payload withheld. Choices persist in `localStorage` (`ca_chart_v2:<zone>`) inside try/catch. Static checks: `tests/test_status_chart_v2_page.py`.
 
-**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `_compute_target_band_schedule()` function in `coordinator.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
+**Target Band (Issue #119):** The chart overlay previously called "Comfort Band" is now "Target Band". The `get_chart_data()` API response sends `target_band: [{ts, lower, upper}]` — a time-series array, not static scalars. The frontend renders this as a stepped/interpolated shaded region that changes with time of day and occupancy mode. If modifying chart rendering code, never assume `target_band` is a single pair of values; always iterate the array. The `compute_target_band_schedule()` function in `coordinator.py` is the single source of truth for band logic — do not replicate band calculations in the frontend.
 
-`_compute_target_band_schedule()` full signature: `(hourly_timestamps, config, occupancy_mode, now, thermal_model=None, classification=None, pre_cool_trigger_h=None, pre_cool_target=None, tou_precondition_window=None, restore_hold=False)`. Key behaviors:
+`compute_target_band_schedule()` full signature: `(hourly_timestamps, config, occupancy_mode, now, thermal_model=None, classification=None, pre_cool_trigger_h=None, pre_cool_target=None, tou_precondition_window=None, restore_hold=False)`. Key behaviors:
 - Sleep temps are the configured `sleep_heat` / `sleep_cool` within the safe temperatures (`temperature_setting_f()`), what the engine arms (`select_comfort_band()`); `thermal_model` is accepted but not read (Issue #2058). The awake edges (incl. the aggressive-savings margin) come from `automation.awake_comfort_edges()`, shared with the engine (Issue #1087).
 - Vacation mode applies deep setback to **all** forecast days; away mode applies setback to today only.
 - Night-owl schedules (`sleep_time < wake_time`) are handled via midnight wraparound: `sleep_h += 24`; per-timestamp `h_n = h + 24 if night_owl and h < wake_h else h`.

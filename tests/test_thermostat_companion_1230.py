@@ -129,7 +129,7 @@ def _both_readings(states, entities, *, source, setting, sleep_on, unit="fahrenh
         patch("custom_components.climate_advisor.automation._in_sleep_window", return_value=sleep_on),
         patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=NOW),
     ):
-        return coord.readings.indoor_reading(), engine._get_indoor_reading(), engine._get_indoor_temp_f()
+        return coord.readings.indoor_reading(), engine.steering._get_indoor_reading(), engine._get_indoor_temp_f()
 
 
 def _expected(source, comp, climate_attr, setting, sleep_on):

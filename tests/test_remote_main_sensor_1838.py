@@ -37,6 +37,7 @@ from custom_components.climate_advisor.const import (
 from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.indoor_temp import IndoorTempReading, main_sensor_remote, steering_sensor
 from custom_components.climate_advisor.remote_offset import context_label
+from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 from tests.test_remote_offset_1194a import _classification
 from tools.sim_harness._loop import run_coro
 from tools.sim_harness.build_engine import build_headless_engine
@@ -174,7 +175,7 @@ class Zone:
         return self.run(self.engine._set_temperature(target_f, reason="band", mode="heat"))
 
     def check(self):
-        return self.run(self.engine.remote_offset_check())
+        return self.run(self.engine.steering.remote_offset_check())
 
     def sp(self) -> list[float]:
         return [
@@ -187,16 +188,16 @@ class Zone:
 class TestEngine:
     def test_the_remote_main_sensor_alone_turns_the_loop_on(self):
         z = Zone(config=REMOTE_CFG)
-        assert z.engine._remote_sensor_configured() is True
+        assert z.engine.steering._remote_sensor_configured() is True
         with z.sched.installed():
-            ctx = z.engine._remote_context()
+            ctx = z.engine.steering._remote_context()
         assert ctx is not None and ctx.key == f"{REMOTE_CONTEXT_MAIN}:{ROOM}" and ctx.value_f == 65.0 and ctx.fresh
 
     def test_the_default_setting_leaves_the_loop_off(self):
         z = Zone(config={"indoor_temp_source": "sensor", "indoor_temp_entity": ROOM})
-        assert z.engine._remote_sensor_configured() is False
+        assert z.engine.steering._remote_sensor_configured() is False
         with z.sched.installed():
-            assert z.engine._remote_context() is None
+            assert z.engine.steering._remote_context() is None
         z.write(68.0)
         z.check()
         assert z.sp() == [68.0], "the default setting must keep the plain comfort target"
@@ -206,19 +207,19 @@ class TestEngine:
         z.write(68.0)  # the day's band, stamped in the main context
         z.check()
         assert z.sp() == [68.0, 70.0]
-        assert z.engine._remote_offset_applied_f == pytest.approx(2.0)
+        assert z.engine.steering._remote_offset_applied_f == pytest.approx(2.0)
 
     def test_every_loop_write_goes_through_the_one_steering_function_naming_the_thermostat(self):
         z = Zone(config=REMOTE_CFG)
         z.write(68.0)
         seen: list[tuple[float, str, str]] = []
-        real = z.engine._send_steering_setpoint
+        real = z.engine.steering._send_steering_setpoint
 
         async def spy(target, *, thermostat, mode, reason):
             seen.append((target, thermostat, mode))
             return await real(target, thermostat=thermostat, mode=mode, reason=reason)
 
-        z.engine._send_steering_setpoint = spy
+        z.engine.steering._send_steering_setpoint = spy
         z.check()
         assert seen == [(68.0, ENTITY, "heat")], "the loop's step must name the zone's thermostat"
         assert z.sp() == [68.0, 70.0]
@@ -226,7 +227,7 @@ class TestEngine:
     def test_a_thermostat_the_zone_does_not_command_is_refused(self):
         z = Zone(config=REMOTE_CFG)
         result = z.run(
-            z.engine._send_steering_setpoint(68.0, thermostat="climate.somebody_else", mode="heat", reason="x")
+            z.engine.steering._send_steering_setpoint(68.0, thermostat="climate.somebody_else", mode="heat", reason="x")
         )
         assert result is HvacCommandResult.FAILED and z.sp() == [], "nothing may be sent to another thermostat"
 
@@ -246,7 +247,7 @@ class TestEngine:
             z.check()
         assert remote.sp() == [68.0, 70.0]
         assert own.sp() == [68.0], "a zone whose main sensor is the thermostat's own must not inherit the offset"
-        assert remote.engine._steering_thermostat() == "climate.downstairs"
+        assert remote.engine.steering.steering_thermostat() == "climate.downstairs"
 
     def test_a_restart_mid_offset_starts_from_a_clean_slate(self):
         z = Zone(config=REMOTE_CFG)
@@ -287,8 +288,8 @@ class TestReviewFixes:
         _at_cap(z)
         z.run(z.engine._set_temperature(75.0, reason="band", mode="cool"))
         assert z.sp()[-1] == 75.0, "the morning's +4 F heat offset must not become a 71 F cool setpoint"
-        assert z.engine._remote_offset_f == 0.0 and z.engine._remote_raise_at is None
-        assert z.engine._remote_offset_applied_f == 0.0
+        assert z.engine.steering._remote_offset_f == 0.0 and z.engine.steering._remote_raise_at is None
+        assert z.engine.steering._remote_offset_applied_f == 0.0
 
     def test_a_write_in_the_same_mode_keeps_the_held_offset(self):
         z = Zone(config=REMOTE_CFG)
@@ -300,17 +301,17 @@ class TestReviewFixes:
     def test_commanded_setpoint_for_the_last_target_includes_the_applied_offset(self):
         z = Zone(config=REMOTE_CFG)
         _at_cap(z)
-        assert z.engine.commanded_setpoint_for(68.0, "heat") == pytest.approx(72.0)
-        assert z.engine.commanded_setpoint_for(66.0, "heat") == 66.0, "another target: the target itself"
-        assert z.engine.commanded_setpoint_for(68.0, "cool") == 68.0, "another mode: the target itself"
+        assert z.engine.steering.commanded_setpoint_for(68.0, "heat") == pytest.approx(72.0)
+        assert z.engine.steering.commanded_setpoint_for(66.0, "heat") == 66.0, "another target: the target itself"
+        assert z.engine.steering.commanded_setpoint_for(68.0, "cool") == 68.0, "another mode: the target itself"
 
     # 3. The steering thermostat is the single place the loop's reads and writes go through (#1546 groundwork).
     def test_only_a_write_to_the_steering_thermostat_carries_the_offset(self):
         z = Zone(config=REMOTE_CFG)
         _at_cap(z)
         with z.sched.installed():
-            mine = z.engine._command_adjustments(68.0, "heat", thermostat=ENTITY)
-            other = z.engine._command_adjustments(68.0, "heat", thermostat="climate.second")
+            mine = z.engine.steering.command_adjustments(68.0, "heat", thermostat=ENTITY)
+            other = z.engine.steering.command_adjustments(68.0, "heat", thermostat="climate.second")
         assert mine == (("remote", pytest.approx(4.0)),)
         assert other == (("remote", 0.0),), "a write to another device carries no remote offset"
 
@@ -318,7 +319,7 @@ class TestReviewFixes:
         z = Zone(config=REMOTE_CFG)
         _at_cap(z)
         seen: list[tuple[float, str, str]] = []
-        real = z.engine._send_steering_setpoint
+        real = z.engine.steering._send_steering_setpoint
 
         async def spy(target, *, thermostat, mode, reason, skip_setpoint_sanity_check=False):
             seen.append((target, thermostat, mode))
@@ -330,8 +331,8 @@ class TestReviewFixes:
                 skip_setpoint_sanity_check=skip_setpoint_sanity_check,
             )
 
-        z.engine._send_steering_setpoint = spy
-        z.run(z.engine.release_command_adjustments())
+        z.engine.steering._send_steering_setpoint = spy
+        z.run(z.engine.steering.release_command_adjustments())
         assert seen == [(68.0, ENTITY, "heat")], "automation off: the plain target, through the one steering function"
         assert z.sp()[-1] == 68.0
 
@@ -344,13 +345,17 @@ class TestReviewFixes:
                 state="heat", attributes={"current_temperature": 68.0, "temperature": 68.0, "hvac_action": "heating"}
             ),
         )
-        z.engine._steering_thermostat = lambda: "climate.second"
+        z.engine.steering.steering_thermostat = lambda: "climate.second"
         z.check()
-        assert z.engine._remote_last_reason == "equipment_running", "the run is read from the steering thermostat"
+        assert z.engine.steering._remote_last_reason == "equipment_running", (
+            "the run is read from the steering thermostat"
+        )
         z.hass.states.set("climate.second", FakeState(state="cool", attributes={"temperature": 75.0}))
-        z.engine._remote_last_reason = None
+        z.engine.steering._remote_last_reason = None
         z.check()
-        assert z.engine._remote_last_reason is None, "the mode guard reads the steering thermostat (cool: no decision)"
+        assert z.engine.steering._remote_last_reason is None, (
+            "the mode guard reads the steering thermostat (cool: no decision)"
+        )
 
     # 4. Off -> Heat brings the thermostat back at CA's target + offset: adopted, not an occupant override.
     def test_an_off_heat_toggle_back_at_target_plus_offset_is_adopted(self):
@@ -360,9 +365,13 @@ class TestReviewFixes:
         e._manual_override_active, e._manual_override_mode, e._manual_override_source = True, "heat", "mode"
         with z.sched.installed():
             assert e._override_matches_current_decision(e._current_classification) is True
-            assert e._remote_adopt_setpoint(72.0, 68.0, "heat") == 68.0
-            assert e._remote_adopt_setpoint(74.0, 68.0, "heat") == 74.0, "a value the occupant chose stays theirs"
-            assert e._remote_adopt_setpoint(72.0, 75.0, "cool") == 72.0, "only the mode the offset was commanded in"
+            assert e.steering.remote_adopt_setpoint(72.0, 68.0, "heat") == 68.0
+            assert e.steering.remote_adopt_setpoint(74.0, 68.0, "heat") == 74.0, (
+                "a value the occupant chose stays theirs"
+            )
+            assert e.steering.remote_adopt_setpoint(72.0, 75.0, "cool") == 72.0, (
+                "only the mode the offset was commanded in"
+            )
 
     def test_the_grace_fsm_reads_an_off_heat_toggle_at_target_plus_offset_as_the_target(self):
         z = Zone(config=REMOTE_CFG)
@@ -378,9 +387,9 @@ class TestReviewFixes:
         z = Zone(config=REMOTE_CFG)
         _at_cap(z)
         z.run(z.engine._set_temperature(75.0, reason="band", mode="cool"))
-        assert z.engine._remote_offset_commanded is None
+        assert z.engine.steering._remote_offset_commanded is None
         with z.sched.installed():
-            assert z.engine._remote_adopt_setpoint(72.0, 68.0, "heat") == 72.0
+            assert z.engine.steering.remote_adopt_setpoint(72.0, 68.0, "heat") == 72.0
 
 
 # 7. Settings: the field only for a sensor / helper main source, and the AI context names the setting.
@@ -630,16 +639,21 @@ def test_remote_main_1838_the_loop_itself_stands_down(slug: str, monkeypatch: py
     from tools.sim_harness.run_production import run_production_scenario  # noqa: PLC0415
 
     seen: list[tuple[str, str, str | None, str | None]] = []
-    real = automation.AutomationEngine._remote_offset_check_locked
+    real = SetpointSteering.steering._remote_offset_check_locked
 
     async def probe(self, target, mode):
         await real(self, target, mode)
-        gate, reason = self._remote_offset_gate_and_reason()
+        gate, reason = self.steering._remote_offset_gate_and_reason()
         seen.append(
-            (automation.dt_util.now().strftime("%Y-%m-%dT%H:%M:%S"), gate.value, reason, self._remote_context_key)
+            (
+                automation.dt_util.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                gate.value,
+                reason,
+                self.steering._remote_context_key,
+            )
         )
 
-    monkeypatch.setattr(automation.AutomationEngine, "_remote_offset_check_locked", probe)
+    monkeypatch.setattr(SetpointSteering.steering, "_remote_offset_check_locked", probe)
     scenario = json.loads((PENDING / f"remote_main_1838_{slug}.json").read_text())
     run_production_scenario(scenario, use_coordinator=True)
     for start, end, kind, want in STAND_DOWNS[slug]:

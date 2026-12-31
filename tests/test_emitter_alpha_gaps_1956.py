@@ -35,10 +35,10 @@ class TestLimiterEcho:
         env.write()
         env.check()
         assert env.sp() == [68.0, 67.0]
-        commanded, at = env.engine._overcool_echo
+        commanded, at = env.engine.steering._overcool_echo
         assert commanded == 67.0
-        assert env.engine.overcool_adjustment_echo(67.0, at) is True  # the thermostat reporting the lowering
-        assert env.engine.overcool_adjustment_echo(66.0, at) is False  # any other value is a real change
+        assert env.engine.steering.overcool_adjustment_echo(67.0, at) is True  # the thermostat reporting the lowering
+        assert env.engine.steering.overcool_adjustment_echo(66.0, at) is False  # any other value is a real change
         # the comfort guard releases: the write back to the plain target is an echo too
         env.set_room(67.4, "idle")
         env.advance(300)
@@ -46,19 +46,19 @@ class TestLimiterEcho:
         env.advance(300)
         env.check()
         assert env.sp()[-1] == 68.0
-        commanded, at = env.engine._overcool_echo
-        assert commanded == 68.0 and env.engine.overcool_adjustment_echo(68.0, at) is True
+        commanded, at = env.engine.steering._overcool_echo
+        assert commanded == 68.0 and env.engine.steering.overcool_adjustment_echo(68.0, at) is True
 
     def test_a_writer_resending_the_same_lowered_setpoint_and_a_new_target_renew_nothing(self):
         env = Env()
         env.write()
         env.check()
-        first = env.engine._overcool_echo
+        first = env.engine.steering._overcool_echo
         env.write()  # the 30-minute band re-sends the target: the term is kept, nothing changed
-        assert env.sp()[-1] == 67.0 and env.engine._overcool_echo == first
+        assert env.sp()[-1] == 67.0 and env.engine.steering._overcool_echo == first
         env.write(66.0)  # a new comfort target: a real setpoint change, never an echo
-        assert env.sp()[-1] == 66.0 and env.engine._overcool_echo == first
-        assert env.engine.overcool_adjustment_echo(66.0, first[1]) is False
+        assert env.sp()[-1] == 66.0 and env.engine.steering._overcool_echo == first
+        assert env.engine.steering.overcool_adjustment_echo(66.0, first[1]) is False
 
     @pytest.mark.parametrize("enabled", [False, None])
     def test_alpha_off_sets_no_echo(self, enabled):
@@ -66,7 +66,7 @@ class TestLimiterEcho:
         env.write()
         env.check()
         env.write(66.0)
-        assert env.engine._overcool_echo is None
+        assert env.engine.steering._overcool_echo is None
 
 
 def _cycle_coordinator(echo):
@@ -76,7 +76,10 @@ def _cycle_coordinator(echo):
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
     coord.cycles.recorder = CycleRecorder(True)
     coord.automation_engine = SimpleNamespace(
-        overcool_adjustment_echo=echo, _fan_active=False, _fan_override_active=False, _natural_vent_active=False
+        _fan_active=False,
+        _fan_override_active=False,
+        _natural_vent_active=False,
+        steering=SimpleNamespace(overcool_adjustment_echo=echo),
     )
     coord._last_outdoor_temp = 30.0
     coord.openings.any_open = lambda: False

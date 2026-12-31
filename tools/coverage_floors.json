@@ -187,6 +187,7 @@
     "sensor_health_live.py": 95.0,
     "services.py": 98.9,
     "setpoint_combinations.py": 98.4,
+    "setpoint_steering.py": 95.0,
     "setpoint_verify_decision.py": 100.0,
     "signals_live.py": 95.0,
     "source_learning.py": 99.0,

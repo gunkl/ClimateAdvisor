@@ -250,9 +250,9 @@ def test_whether_the_bank_is_held_is_judged_without_the_engines_help(zone):
     zone.hass.states.get = MagicMock(side_effect=lambda _e: state)
     zone._control_climate_entity = lambda: "climate.t"
     engine = zone.automation_engine
-    engine.commanded_setpoint_for = _broken
+    engine.steering.commanded_setpoint_for = _broken
     assert zone.tou._holds_bank(_bank()) is True
-    engine.commanded_setpoint_for = lambda _t, _m: 69.0  # the sensor loop holds an adjustment of -3
+    engine.steering.commanded_setpoint_for = lambda _t, _m: 69.0  # the sensor loop holds an adjustment of -3
     state.attributes["temperature"] = 69.0
     assert zone.tou._holds_bank(_bank()) is True
     state.attributes["temperature"] = 66.0

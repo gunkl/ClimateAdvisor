@@ -643,7 +643,7 @@ class _Rig:
             _manual_override_active=False,
             _override_confirm_pending=False,
             ca_stop_mark=lambda: self.mark,
-            overcool_adjustment_echo=lambda _sp: False,
+            steering=SimpleNamespace(overcool_adjustment_echo=lambda _sp: False),
         )
         c.openings.any_open = lambda: False
         c.cycles.indoor_f = lambda: self.indoor

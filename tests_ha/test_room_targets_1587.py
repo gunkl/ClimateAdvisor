@@ -168,9 +168,11 @@ async def test_an_occupancy_room_saved_before_keeps_steering_and_writes_both_key
     house = await _house(make_house, rooms=[old])
     engine = house.coordinator.automation_engine
     now = datetime(2026, 1, 15, 14, 0, tzinfo=UTC)
-    assert engine._room_is_active(old, now) is False
+    assert engine.steering._room_is_active(old, now) is False
     house.hass.states.async_set(MOTION, "on", {"device_class": "motion"})
-    assert engine._room_is_active(old, now) is True, "read-time fallback: the occupancy sensor is the In use signal"
+    assert engine.steering._room_is_active(old, now) is True, (
+        "read-time fallback: the occupancy sensor is the In use signal"
+    )
 
     result = await _pick(house, await _open_rooms(house), ROOM_ID)
     assert result["data_schema"].schema and _key(result, "room_in_use").description["suggested_value"] == MOTION
@@ -190,11 +192,11 @@ async def test_an_occupancy_room_saved_before_keeps_steering_and_writes_both_key
     assert room["in_use_entity"] == MOTION
     assert room["occupancy_entity"] == MOTION, "still written: an older release keeps steering after a downgrade"
     assert room["from_a_later_release"] == {"x": 1}, "unknown fields are kept"
-    assert engine._room_is_active(room, now) is True
+    assert engine.steering._room_is_active(room, now) is True
     # A room saved by this release alone (no occupancy_entity) is read through in_use_entity.
     newer = {k: v for k, v in room.items() if k != "occupancy_entity"}
     house.hass.states.async_set(MOTION, "off", {"device_class": "motion"})
-    assert engine._room_is_active(newer, now) is False
+    assert engine.steering._room_is_active(newer, now) is False
 
 
 async def test_room_settings_converts_and_hides_the_blower_without_fan_modes(make_house) -> None:

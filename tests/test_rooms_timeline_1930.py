@@ -29,7 +29,6 @@ from custom_components.climate_advisor import chart_log as chart_log_mod
 from custom_components.climate_advisor import room_balance as rb
 from custom_components.climate_advisor import room_steering_live, room_tracker
 from custom_components.climate_advisor.api import ClimateAdvisorRoomsView, async_rooms_payload
-from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import (
     DOMAIN,
@@ -40,6 +39,7 @@ from custom_components.climate_advisor.const import (
 from custom_components.climate_advisor.remote_offset import RemoteLoopState
 from custom_components.climate_advisor.room_demand import STATE_HEAT_NEEDED
 from custom_components.climate_advisor.room_tracker import RoomDemandTracker
+from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 from tests.test_forecast_chart_integration import (
     _NOW,
     _daily_6day_forecast,
@@ -112,15 +112,17 @@ def _engine(
     config: dict | None = None,
 ) -> Any:
     stub = SimpleNamespace(
-        dry_run=dry_run,
+        host=SimpleNamespace(
+            dry_run=dry_run,
+            hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: SimpleNamespace(state=thermostat))),
+            target_mode=mode,
+            config=config if config is not None else {"rooms": ROOMS, "sleep_indoor_temp_entity": "sensor.bed"},
+        ),
         remote_offset_state=lambda: state,
-        hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: SimpleNamespace(state=thermostat))),
-        _steering_thermostat=lambda: "climate.z",
-        _remote_target_mode=mode,
+        steering_thermostat=lambda: "climate.z",
         room_group_reading=lambda _mode: SimpleNamespace(used_ids=used),
-        config=config if config is not None else {"rooms": ROOMS, "sleep_indoor_temp_entity": "sensor.bed"},
     )
-    stub.steering_who_now = lambda: AutomationEngine.steering_who_now(stub)
+    stub.steering.steering_who_now = lambda: SetpointSteering.steering.steering_who_now(stub)
     return stub
 
 
@@ -152,14 +154,14 @@ def _loop(context: str | None, offset: float | None, state: RemoteLoopState = Re
     ],
 )
 def test_who_steers_now(loop: Any, kwargs: dict, expected: Any) -> None:
-    assert AutomationEngine.steering_who_now(_engine(state=loop, **kwargs)) == expected
+    assert SetpointSteering.steering.steering_who_now(_engine(state=loop, **kwargs)) == expected
 
 
 def test_steer_by_records_the_rooms_and_the_bedroom_but_never_a_remote_main_sensor() -> None:
-    assert AutomationEngine.steer_by_now(_engine(state=_loop("rooms", 2.0))) == {"ids": [LIV], "push_f": 2.0}
-    assert AutomationEngine.steer_by_now(_engine(state=_loop("sleep", 1.0))) == {"ids": [BED], "push_f": 1.0}
-    assert AutomationEngine.steer_by_now(_engine(state=_loop("main", 2.0))) is None
-    assert AutomationEngine.steer_by_now(_engine(state=None)) is None
+    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("rooms", 2.0))) == {"ids": [LIV], "push_f": 2.0}
+    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("sleep", 1.0))) == {"ids": [BED], "push_f": 1.0}
+    assert SetpointSteering.steering.steer_by_now(_engine(state=_loop("main", 2.0))) is None
+    assert SetpointSteering.steering.steer_by_now(_engine(state=None)) is None
 
 
 @pytest.mark.parametrize(
@@ -177,7 +179,7 @@ def test_steer_by_records_the_rooms_and_the_bedroom_but_never_a_remote_main_sens
     ],
 )
 def test_the_coordinator_reads_the_engine_tolerantly(value: Any, expected: Any) -> None:
-    stub = SimpleNamespace(automation_engine=SimpleNamespace(steer_by_now=lambda: value))
+    stub = SimpleNamespace(automation_engine=SimpleNamespace(steering=SimpleNamespace(steer_by_now=lambda: value)))
     assert ChartLive(stub).steer_by() == expected
 
 
@@ -187,7 +189,7 @@ def test_a_failed_or_missing_read_never_breaks_a_chart_row() -> None:
 
     assert ChartLive(SimpleNamespace(automation_engine=None)).steer_by() is None
     assert ChartLive(SimpleNamespace(automation_engine=SimpleNamespace())).steer_by() is None
-    stub = SimpleNamespace(automation_engine=SimpleNamespace(steer_by_now=_boom))
+    stub = SimpleNamespace(automation_engine=SimpleNamespace(steering=SimpleNamespace(steer_by_now=_boom)))
     assert ChartLive(stub).steer_by() is None
 
 
@@ -530,8 +532,8 @@ def test_the_endpoint_builds_steering_now_from_the_engine_on_the_loop(monkeypatc
         coordinator = _coord()
         coordinator.config = {"rooms": ROOMS, "sleep_indoor_temp_entity": "sensor.bed"}
         coordinator._occupancy_mode = "home"
-        coordinator.automation_engine.steering_who_now.return_value = who
-        coordinator.automation_engine.remote_offset_state.return_value = None
+        coordinator.automation_engine.steering.steering_who_now.return_value = who
+        coordinator.automation_engine.steering.remote_offset_state.return_value = None
         return coordinator
 
     coordinator = _zone(("bedroom", (BED,), 1.0))
@@ -572,6 +574,7 @@ class _Engine:
 
     def __init__(self, who: Any = None, loop: Any = None, *, raises: bool = False) -> None:
         self._who, self._loop, self._raises = who, loop, raises
+        self.steering = self
 
     def steering_who_now(self) -> Any:
         if self._raises:

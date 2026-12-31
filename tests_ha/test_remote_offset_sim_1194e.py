@@ -110,7 +110,7 @@ async def test_the_one_minute_timer_steps_the_loop_with_no_new_bedroom_report(ma
     assert _raises(house, first) == [_PLAIN_F + 2.0, _PLAIN_F + 4.0]
     await house.advance(minutes=30)
     assert _raises(house, first) == [_PLAIN_F + 2.0, _PLAIN_F + 4.0], "stepped past the +4 F cap"
-    assert engine._remote_offset_applied_f == pytest.approx(4.0)
+    assert engine.steering._remote_offset_applied_f == pytest.approx(4.0)
 
 
 @pytest.mark.parametrize("fan", _FANS)
@@ -175,9 +175,11 @@ async def test_restart_mid_night_writes_nothing_in_the_startup_window_and_never_
     assert house.thermostat.setpoint_f == _PLAIN_F + 4.0, "precondition: the cap is on the thermostat"
     await house.restart(settle=False)
     engine = house.coordinator.automation_engine
-    assert engine._remote_offset_f == 0.0 and engine._remote_target_f is None or engine._remote_target_f == _PLAIN_F, (
-        "the loop must start from a clean slate after a restart (in-memory state only)"
-    )
+    assert (
+        engine.steering._remote_offset_f == 0.0
+        and engine._remote_target_f is None
+        or engine._remote_target_f == _PLAIN_F
+    ), "the loop must start from a clean slate after a restart (in-memory state only)"
     mark = len(house.calls)
     await house.advance(seconds=200)  # inside the 300 s startup-coalescing window
     assert not _ca_setpoints(house, mark), "the loop wrote inside the startup-coalescing window"

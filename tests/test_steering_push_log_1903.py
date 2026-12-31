@@ -24,8 +24,8 @@ import pytest
 
 from custom_components.climate_advisor import chart_log as chart_log_mod
 from custom_components.climate_advisor import room_steering_live as live
-from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.chart_live import ChartLive
+from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 from tests.test_forecast_chart_integration import (
     _NOW,
     _daily_6day_forecast,
@@ -43,7 +43,7 @@ ROOM = {"id": "a" * 32, "name": "Living", "sensor": "sensor.a", "drives": "heat"
 def _engine(*, rooms: list[dict[str, Any]], state: Any = None, dry_run: bool = False) -> Any:
     return SimpleNamespace(
         _steering_room_list=lambda: rooms,
-        dry_run=dry_run,
+        host=SimpleNamespace(dry_run=dry_run),
         remote_offset_state=lambda: state,
     )
 
@@ -65,25 +65,28 @@ def _state(context: str | None, offset: float | None) -> SimpleNamespace:
     ],
 )
 def test_only_the_rooms_offset_counts(state: Any, expected: float) -> None:
-    value = AutomationEngine.room_steering_offset_in_force_f(_engine(rooms=[ROOM], state=state))
+    value = SetpointSteering.steering.room_steering_offset_in_force_f(_engine(rooms=[ROOM], state=state))
     assert value == expected and isinstance(value, float)
 
 
 def test_no_steering_room_is_none_and_observe_only_is_zero() -> None:
-    assert AutomationEngine.room_steering_offset_in_force_f(_engine(rooms=[], state=_state("rooms", 4.0))) is None
+    assert SetpointSteering.steering.room_steering_offset_in_force_f(_engine(rooms=[], state=_state("rooms", 4.0))) is None
     observe = _engine(rooms=[ROOM], state=_state("rooms", 4.0), dry_run=True)
-    assert AutomationEngine.room_steering_offset_in_force_f(observe) == 0.0, "observe only commands nothing"
+    assert SetpointSteering.steering.room_steering_offset_in_force_f(observe) == 0.0, "observe only commands nothing"
 
 
 # ----------------------------------------------------------------------------------------- the coordinator's read
 @pytest.mark.parametrize(
     ("engine", "expected"),
     [
-        (SimpleNamespace(room_steering_offset_in_force_f=lambda: 4.0), 4.0),
-        (SimpleNamespace(room_steering_offset_in_force_f=lambda: 0), 0.0),
-        (SimpleNamespace(room_steering_offset_in_force_f=lambda: None), None),  # no steering room: no key
-        (SimpleNamespace(room_steering_offset_in_force_f=lambda: float("nan")), None),
-        (SimpleNamespace(room_steering_offset_in_force_f=lambda: True), None),
+        (SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=lambda: 4.0)), 4.0),
+        (SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=lambda: 0)), 0.0),
+        (
+            SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=lambda: None)),
+            None,
+        ),  # no steering room: no key
+        (SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=lambda: float("nan"))), None),
+        (SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=lambda: True)), None),
         (SimpleNamespace(), None),  # an engine without the read (a stub)
         (None, None),
     ],
@@ -96,7 +99,9 @@ def test_a_failed_read_never_breaks_a_chart_row() -> None:
     def _boom() -> float:
         raise RuntimeError("engine gone")
 
-    stub = SimpleNamespace(automation_engine=SimpleNamespace(room_steering_offset_in_force_f=_boom))
+    stub = SimpleNamespace(
+        automation_engine=SimpleNamespace(steering=SimpleNamespace(room_steering_offset_in_force_f=_boom))
+    )
     assert ChartLive(stub).steer_f() is None
 
 

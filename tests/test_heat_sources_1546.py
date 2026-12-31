@@ -1148,7 +1148,7 @@ def _write(engine, scheduler, target: float = 68.0, mode: str = "heat"):
 
 
 def _check(engine, scheduler):
-    return _run(scheduler, engine.remote_offset_check())
+    return _run(scheduler, engine.steering.remote_offset_check())
 
 
 def test_steering_follows_main_selected():
@@ -1156,7 +1156,7 @@ def test_steering_follows_main_selected():
     _write(engine, scheduler)
     _check(engine, scheduler)
     assert _sp(hass, MAIN) == [68.0, 70.0] and _sp(hass, SECOND) == []
-    assert engine._steering_thermostat() == MAIN and engine._steering_thermostats() == (MAIN,)
+    assert engine.steering.steering_thermostat() == MAIN and engine.steering.steering_thermostats() == (MAIN,)
 
 
 def test_steering_follows_second_selected():
@@ -1165,7 +1165,7 @@ def test_steering_follows_second_selected():
     _check(engine, scheduler)
     assert _sp(hass, SECOND) == [68.0, 70.0], "the step must go to the source in use"
     assert _sp(hass, MAIN) == [], "the boiler (off) must get no setpoint"
-    assert engine._steering_thermostat() == SECOND
+    assert engine.steering.steering_thermostat() == SECOND
 
 
 def test_each_source_reads_its_own_main_sensor_location():
@@ -1183,12 +1183,12 @@ def test_a_handover_starts_the_new_source_from_the_plain_target():
     engine, hass, scheduler = _steer_engine()
     _write(engine, scheduler)
     _check(engine, scheduler)
-    assert _sp(hass, MAIN)[-1] == 70.0 and engine._remote_offset_f == pytest.approx(2.0)
+    assert _sp(hass, MAIN)[-1] == 70.0 and engine.steering._remote_offset_f == pytest.approx(2.0)
     engine.config["heat_source"] = "second"
     n = len(hass.action_log)
     _run(scheduler, engine.reroute_heat_sources(why="selector"))
     assert _sp(hass, SECOND, n) == [68.0], "the boiler's +2 must not be carried onto the split"
-    assert engine._remote_offset_f == 0.0 and engine._steering_thermostat() == SECOND
+    assert engine.steering._remote_offset_f == 0.0 and engine.steering.steering_thermostat() == SECOND
     _check(engine, scheduler)
     assert _sp(hass, SECOND, n) == [68.0, 70.0], "the split is then steered from its own first step"
     assert _sp(hass, MAIN, n) == []
@@ -1210,7 +1210,7 @@ def test_both_steers_each_running_source_on_its_own_offset():
     n = len(hass.action_log)
     _write(engine, scheduler)
     assert _sp(hass, MAIN, n) == [70.0] and _sp(hass, SECOND, n) == [70.0]
-    assert engine._steer_slots[SECOND]["_remote_offset_applied_f"] == pytest.approx(2.0)
+    assert engine.steering._steer_slots[SECOND]["_remote_offset_applied_f"] == pytest.approx(2.0)
 
 
 def test_both_with_only_the_split_remote_steers_only_the_split():
@@ -1229,7 +1229,7 @@ def test_both_releases_every_sources_offset_when_automation_is_switched_off():
     _check(engine, scheduler)
     assert _sp(hass, MAIN)[-1] == 70.0 and _sp(hass, SECOND)[-1] == 70.0
     n = len(hass.action_log)
-    _run(scheduler, engine.release_command_adjustments())
+    _run(scheduler, engine.steering.release_command_adjustments())
     assert _sp(hass, MAIN, n) == [68.0] and _sp(hass, SECOND, n) == [68.0]
 
 
@@ -1245,16 +1245,16 @@ def test_a_mode_change_drops_every_sources_offset():
     engine, hass, scheduler = _steer_engine(selection="both", main_modes=SPLIT_MODES)  # both can heat and cool
     _write(engine, scheduler)
     _check(engine, scheduler)
-    assert engine._steer_slots[SECOND]["_remote_offset_f"] == pytest.approx(2.0)
+    assert engine.steering._steer_slots[SECOND]["_remote_offset_f"] == pytest.approx(2.0)
     n = len(hass.action_log)
     _write(engine, scheduler, 75.0, "cool")
-    assert engine._remote_offset_f == 0.0
+    assert engine.steering._remote_offset_f == 0.0
     assert _sp(hass, SECOND, n) == [75.0], "the split's heating offset must not ride a cool write"
 
 
 def test_a_steering_write_to_a_source_not_in_use_is_refused():
     engine, hass, scheduler = _steer_engine()  # Main: the split is not in use for heating
-    result = _run(scheduler, engine._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="x"))
+    result = _run(scheduler, engine.steering._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="x"))
     from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     assert result is HvacCommandResult.FAILED and _sp(hass, SECOND) == []
@@ -1266,10 +1266,13 @@ def test_a_one_thermostat_zone_steers_exactly_as_before():
     engine, hass, scheduler = _steer_engine()
     engine.__dict__.pop("_source_router")
     engine.config["second_main_sensor_location"] = "thermostat"
-    assert engine._steering_thermostats() == (MAIN,) and engine._steering_source_key(SECOND) == THERMOSTAT_SOURCE_MAIN
+    assert (
+        engine.steering.steering_thermostats() == (MAIN,)
+        and engine.steering._steering_source_key(SECOND) == THERMOSTAT_SOURCE_MAIN
+    )
     _write(engine, scheduler)
     _check(engine, scheduler)
-    assert _sp(hass, MAIN) == [68.0, 70.0] and "_steer_slots" not in engine.__dict__
+    assert _sp(hass, MAIN) == [68.0, 70.0] and not engine.steering._steer_slots
 
 
 def test_the_second_thermostats_setting_counts_only_while_one_is_saved():
@@ -1358,12 +1361,12 @@ def test_release_in_both_puts_the_other_source_back_from_the_overcool_lowering()
     )
     hass.states.async_set(MAIN, "cool", {"hvac_modes": SPLIT_MODES, "temperature": 75.0})
     hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "temperature": 75.0})
-    engine._overcool = OvercoolState(phase=PHASE_ACTIVE, magnitude_f=1.5)
-    engine._overcool_gate_and_reason = lambda now: ("open", None)
+    engine.steering._overcool = OvercoolState(phase=PHASE_ACTIVE, magnitude_f=1.5)
+    engine.steering._overcool_gate_and_reason = lambda now: ("open", None)
     _write(engine, scheduler, 75.0, "cool")
     assert _sp(hass, MAIN) == [73.5] and _sp(hass, SECOND) == [73.5]
     n = len(hass.action_log)
-    _run(scheduler, engine.release_command_adjustments())
+    _run(scheduler, engine.steering.release_command_adjustments())
     assert _sp(hass, MAIN, n) == [75.0]
     assert _sp(hass, SECOND, n) == [75.0], "the split was left at the humid-overcool lowering"
 
@@ -1496,7 +1499,7 @@ def test_both_plus_a_fire_no_source_is_ever_above_away():
     # a steering write to the split (Both) with a target from before the fire is held too
     hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "temperature": cap})
     n = len(hass.action_log)
-    _run(scheduler, engine._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="step"))
+    _run(scheduler, engine.steering._send_steering_setpoint(68.0, thermostat=SECOND, mode="heat", reason="step"))
     assert _sp(hass, SECOND, n) == [cap], "a steering write lifted the split above Away"
     # the fire is out: the same target goes through again
     engine.set_fireplace_state(lock=False, circulating=False)
@@ -1517,7 +1520,7 @@ def test_the_second_source_remote_steered_during_a_fire_gets_no_offset():
     scheduler.advance_by(3600)
     _check(engine, scheduler)
     assert _sp(hass, SECOND, n) and max(_sp(hass, SECOND, n)) == cap, "an offset lifted the split during the fire"
-    assert engine._remote_offset_gate_and_reason()[1] == "fireplace"
+    assert engine.steering._remote_offset_gate_and_reason()[1] == "fireplace"
 
 
 def test_both_remote_steered_during_a_fire_closes_the_loop_on_every_source():
@@ -1531,8 +1534,8 @@ def test_both_remote_steered_during_a_fire_closes_the_loop_on_every_source():
     _write(engine, scheduler, cap)
     _check(engine, scheduler)
     assert _sp(hass, MAIN, n) == [cap] and _sp(hass, SECOND, n) == [cap]
-    with engine._steering_slot(SECOND):
-        assert engine._remote_offset_gate_and_reason()[1] == "fireplace"
+    with engine.steering.steering_slot(SECOND):
+        assert engine.steering._remote_offset_gate_and_reason()[1] == "fireplace"
 
 
 def _fire_engine(*, selection: str, main_system: str, second_system: str | None):
@@ -1723,13 +1726,13 @@ def test_a_rejoin_during_a_tou_cool_bank_is_a_bank_write(path):
     incidents: list = []
     engine._emit_engine_incident = lambda kind, data: incidents.append(kind)
     skips: list = []
-    real = engine._overcool_for_write
+    real = engine.steering._overcool_for_write
 
     def spy(mode, *, skip_setpoint_sanity_check=False):
         skips.append(skip_setpoint_sanity_check)
         return real(mode, skip_setpoint_sanity_check=skip_setpoint_sanity_check)
 
-    engine._overcool_for_write = spy
+    engine.steering._overcool_for_write = spy
     _run(scheduler, engine._set_temperature(66.0, reason="bank", mode="cool", skip_setpoint_sanity_check=True))
     hass.states.async_set(SECOND, "off", {"hvac_modes": SPLIT_MODES, "temperature": 70.0})
     skips.clear()
@@ -2061,6 +2064,6 @@ def test_a_rejoin_with_no_target_in_a_mode_the_zone_may_not_use_sends_nothing():
 def test_every_copy_to_another_source_is_held_by_the_fire_cap():
     engine, hass, scheduler = _steer_engine(selection="both", main_loc="thermostat", second_loc="thermostat")
     cap = _fire(engine)
-    with engine._steering_slot(SECOND):
-        assert engine._steer_source_value(SECOND, 70.0, "heat", False) == cap
-        assert engine._steer_source_value(SECOND, 76.0, "cool", False) == 76.0  # cooling is never capped
+    with engine.steering.steering_slot(SECOND):
+        assert engine.steering.steer_source_value(SECOND, 70.0, "heat", False) == cap
+        assert engine.steering.steer_source_value(SECOND, 76.0, "cool", False) == 76.0  # cooling is never capped

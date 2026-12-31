@@ -385,7 +385,7 @@ async def test_steering_follows_the_selected_source_and_starts_again_on_a_handov
     await _pick(house, "main")
     boiler = _setpoints(house, CLIMATE_ENTITY, mark)
     assert boiler and abs(boiler[0] - plain) < 0.01, f"the split's offset was carried onto the boiler: {boiler}"
-    assert engine._steering_thermostat() == CLIMATE_ENTITY
+    assert engine.steering.steering_thermostat() == CLIMATE_ENTITY
     await house.advance(seconds=75)
     steered = _setpoints(house, CLIMATE_ENTITY, mark)[-1]
     assert steered == round(plain + _step_f(house), 2), "the boiler is steered from its own first step"

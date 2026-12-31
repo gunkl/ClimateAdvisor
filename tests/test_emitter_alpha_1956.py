@@ -321,8 +321,8 @@ class TestEngine:
         assert started and started[0]["lowered_by_f"] == 1.0 and started[0]["target"] == 68.0
         assert env.engine.ca_stop_mark()["reason"] == "ca_limiter"
         assert env.engine._pending_setpoint_target == 68.0  # the comfort target never moves
-        assert env.engine.commanded_setpoint_for(68.0, "heat") == 67.0
-        assert env.engine.remote_comfort_target_f() == 68.0  # the P7 deadband excuse judges the target
+        assert env.engine.steering.commanded_setpoint_for(68.0, "heat") == 67.0
+        assert env.engine.steering.remote_comfort_target_f() == 68.0  # the P7 deadband excuse judges the target
         env.write()  # any other writer (the 30-minute band) re-sends the target: the term is kept
         assert env.sp()[-1] == 67.0
         view = env.engine.coast_adjustment_view()
@@ -364,12 +364,14 @@ class TestEngine:
             env.advance(600)
             env.check()
         assert off.sp() == [68.0]
-        assert off.engine._command_adjustments(68.0, "heat") == (("remote", 0.0),)
+        assert off.engine.steering.command_adjustments(68.0, "heat") == (("remote", 0.0),)
         assert off.engine.coast_adjustment_view() is None
         assert not off.events(el.EVENT_STARTED) and off.engine.ca_stop_mark() is None
         assert base.sp() == off.sp() == [68.0]
         assert base.engine.coast_adjustment_view() is None and not base.events(el.EVENT_STARTED)
-        assert base.engine.commanded_setpoint_for(68.0, "heat") == off.engine.commanded_setpoint_for(68.0, "heat")
+        assert base.engine.steering.commanded_setpoint_for(68.0, "heat") == off.engine.steering.commanded_setpoint_for(
+            68.0, "heat"
+        )
 
     def test_forced_air_never_limits(self):
         env = Env(heating_system="forced_air")
@@ -417,7 +419,7 @@ class TestEngine:
         env.write()
         env.check()
         assert env.sp()[-1] == 67.0
-        env.run(env.engine.release_command_adjustments())
+        env.run(env.engine.steering.release_command_adjustments())
         assert env.sp()[-1] == 68.0
         assert env.events(el.EVENT_ENDED)[0]["reason"] == el.END_AUTOMATION_OFF
 

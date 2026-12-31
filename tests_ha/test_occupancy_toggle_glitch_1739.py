@@ -91,19 +91,19 @@ async def test_glitching_vacation_toggle_sends_no_welcome_and_changes_nothing(ma
     rows_mark = len(co.chart.log.raw_entries())
     restores_before = len(_restore_events(house))
     away_minutes = co.day_record.record.occupancy_away_minutes if co.day_record.record else None
-    away_since = co._occupancy_away_since
+    away_since = co.occupancy.away_since
     calls_mark = len(house.calls)
 
     await _glitch(house, kind)
 
     assert co._occupancy_mode == "vacation"
     assert engine._occupancy_mode == "vacation"
-    assert co._occupancy_toggle_confirm_cancel is None, "a confirmation was left armed"
+    assert co.occupancy._confirm_cancel is None, "a confirmation was left armed"
     assert not [k for k in sent if "welcome_home" in k], f"#1739: a welcome was sent on vacation: {sent}"
     assert house.thermostat.setpoint_f == pytest.approx(setpoint, abs=0.01), "the vacation setback moved"
     assert _occupancy_rows(house, rows_mark) == [], "a chart occupancy row for a glitch"
     assert len(_restore_events(house)) == restores_before, "a comfort restore for a glitch"
-    assert co._occupancy_away_since == away_since, "the away clock was reset"
+    assert co.occupancy.away_since == away_since, "the away clock was reset"
     if away_minutes is not None:
         assert co.day_record.record.occupancy_away_minutes == pytest.approx(away_minutes), "away minutes miscounted"
     writes = [c for c in house.calls[calls_mark:] if c.origin.startswith("ca:") and c.domain == "climate"]

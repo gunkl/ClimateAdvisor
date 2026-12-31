@@ -501,7 +501,7 @@ class BlowerBalanceLive:
             asleep = _in_sleep_window(dt_util.as_local(now), dict(self._config()))
         except Exception:  # noqa: BLE001 - no schedule: awake
             asleep = False
-        away_since = getattr(self._co, "_occupancy_away_since", None)
+        away_since = self._co.occupancy.away_since
         inputs = TrialInputs(
             now=now,
             learning_on=settings.learning,

@@ -48,7 +48,7 @@ class TestOccupancyModeChangedEvent:
     def test_departing_to_vacation_records_the_trigger_and_every_toggle(self) -> None:
         n = _house()
         n.fh.states.set(VACATION, FakeState(state="on"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         (row,) = _rows(n)
         assert (row["old_occupancy"], row["new_occupancy"], row["trigger_entity"]) == ("home", "vacation", VACATION)
         assert row["toggle_states"] == {VACATION: "on", HOME: "on"}
@@ -57,9 +57,9 @@ class TestOccupancyModeChangedEvent:
     def test_arriving_home_records_the_mirror(self) -> None:
         n = _house()
         n.fh.states.set(VACATION, FakeState(state="on"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         n.fh.states.set(VACATION, FakeState(state="off"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         arrive = _rows(n)[-1]
         assert (arrive["old_occupancy"], arrive["new_occupancy"], arrive["trigger_entity"]) == (
             "vacation",
@@ -70,7 +70,7 @@ class TestOccupancyModeChangedEvent:
 
     def test_an_unchanged_mode_records_nothing(self) -> None:
         n = _house()
-        n.run(n.co._apply_confirmed_occupancy_change(HOME))
+        n.run(n.co.occupancy.apply_confirmed_change(HOME))
         assert _rows(n) == []
 
     def test_the_room_sensor_switch_is_announced_with_the_change_itself(self) -> None:
@@ -81,9 +81,9 @@ class TestOccupancyModeChangedEvent:
         with n.sch.installed():
             n.co.sensor_health.refresh()  # asleep at home: the bedroom sensor
         n.fh.states.set(VACATION, FakeState(state="on"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         n.fh.states.set(VACATION, FakeState(state="off"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         reasons = [e["reason_key"] for e in n.co._event_log if e.get("type") == "indoor_source_changed"]
         assert reasons[-2:] == [
             "status.indoor_source.reason_away_thermostat_only",
@@ -185,5 +185,5 @@ class TestWelcomeNamesTheZone:
 
         n.ae.handle_occupancy_vacation = spy
         n.fh.states.set(VACATION, FakeState(state="on"))
-        n.run(n.co._apply_confirmed_occupancy_change(VACATION))
+        n.run(n.co.occupancy.apply_confirmed_change(VACATION))
         assert seen == [VACATION] and n.ae.occupancy_trigger_entity is None

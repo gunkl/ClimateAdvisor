@@ -372,7 +372,7 @@ class TestPersistence:
         c.briefing._day_type = None
         c._automation_enabled = True
         c._occupancy_mode = "home"
-        c._occupancy_away_since = None
+        c.occupancy.away_since = None
         c.ai_client = None
         c._pred_archive = {}
         for flag in (

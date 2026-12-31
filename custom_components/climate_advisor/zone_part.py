@@ -190,12 +190,12 @@ class ZoneHost:
     @property
     def away_delay_running(self) -> bool:
         """Everybody just left and the away temperatures are not in force yet."""
-        return self._c._occupancy_away_timer_cancel is not None
+        return self._c.occupancy.away_timer is not None
 
     @property
     def away_delay_ends(self) -> datetime | None:
         """When the delay after leaving is over; None while it does not run."""
-        return getattr(self._c, "_occupancy_away_ends", None)
+        return self._c.occupancy.away_ends
 
     def controlled_thermostat(self) -> str:
         """The thermostat Climate Advisor drives now."""
@@ -518,10 +518,6 @@ class ZoneHost:
         else:
             self._c._notify_in_background(title, message, kind, email=False)
 
-    async def apply_away_choice(self) -> None:
-        """Plan the temperatures and the thermostats again for the "When away" choice in force."""
-        await self._c._async_away_strategy_replan(self._c._occupancy_mode)
-
     def starting_up(self, what: str) -> bool:
         """True (and logged) while the zone settles after a restart: the first write then reads the band itself."""
         return self._c._suppress_during_startup_coalescing(what)
@@ -549,7 +545,8 @@ class ZoneHost:
         await self._c._reapply_classification_after_tou_change()
 
     async def apply_occupancy(self, mode: str) -> None:
-        await self._c._run_occupancy_handler(mode)
+        """The engine does what this occupancy asks for."""
+        await self._c.occupancy.run_handler(mode)
 
     def refresh_cards(self) -> None:
         """Status and the next steps follow now. Nothing is written to the thermostat."""
@@ -559,9 +556,13 @@ class ZoneHost:
         """The zone's entities show their values again; nothing is planned."""
         self._c.async_update_listeners()
 
-    def add_chart_row(self) -> None:
+    def add_chart_row(self, event: str | None = None) -> None:
         """The band changes now: the chart's history gets a row at this minute."""
-        self._c.chart.add_occupancy_row(None)
+        self._c.chart.add_occupancy_row(event)
+
+    def refresh_after_occupancy(self) -> None:
+        """Status follows a change of who is home."""
+        self._c.status.refresh_after_occupancy()
 
     def chart_entry_at(self, band: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
         """The hour of a chart band that is in force at ``now``."""

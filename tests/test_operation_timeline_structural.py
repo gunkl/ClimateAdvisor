@@ -32,7 +32,6 @@ _NAMES = re.compile(
 _WIRING = {
     "__init__": "construct",
     "_async_update_data_impl": "call",
-    "_apply_confirmed_occupancy_change": "call",
     "_async_thermal_sample_tick": "call",
     "_emit_event": "call",
     "get_debug_state": "debug",
@@ -166,6 +165,7 @@ _ONE_READ = {
     ("outdoor_air_live.py", "plan_ventilation"),
     ("outdoor_air_live.py", ""),
     ("status_live.py", "plan"),
+    ("occupancy_live.py", "replan_day"),  # a change of who is home builds the plan again
     ("v4_live.py", "later_day_plans"),
 }
 
@@ -301,6 +301,13 @@ def test_each_wiring_point_is_one_discarded_call_and_nothing_uses_the_result() -
             if isinstance(s.value.func, ast.Attribute) and _is_part(s.value.func.value)  # type: ignore[union-attr]
         ]
         assert len(timeline_hooks) == 1, f"{method_name}: the timeline call must be a bare statement of the method"
+
+
+def test_a_change_of_who_is_home_builds_the_plan_with_one_discarded_call() -> None:
+    tree = _tree(_PKG / "occupancy_live.py")
+    host = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "OccupancyHost")
+    method = next(n for n in host.body if isinstance(n, ast.FunctionDef) and n.name == "replan_day")
+    assert [ast.unparse(s) for s in method.body[1:]] == ["self._c.timeline.run('occupancy')"]
 
 
 def test_the_shadow_methods_write_only_timeline_state_and_never_command_anything() -> None:

@@ -108,14 +108,14 @@ class TestOnlyAnAwayWaits:
 class TestCoordinatorTimerDrivesTheFlag:
     def test_cancelling_the_timer_clears_the_flag(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._occupancy_away_timer_cancel = MagicMock()
+        coord.occupancy.away_timer = MagicMock()
         engine = SimpleNamespace(set_away_setback_pending=MagicMock())
         coord.automation_engine = engine
-        coord._cancel_occupancy_away_timer()
+        coord.occupancy.cancel_away_timer()
         engine.set_away_setback_pending.assert_called_once_with(False)
-        assert coord._occupancy_away_timer_cancel is None
+        assert coord.occupancy.away_timer is None
 
     def test_cancel_without_an_engine_is_safe(self):
         coord = object.__new__(ClimateAdvisorCoordinator)
-        coord._occupancy_away_timer_cancel = None
-        coord._cancel_occupancy_away_timer()  # partially built coordinator: must not raise
+        coord.occupancy.away_timer = None
+        coord.occupancy.cancel_away_timer()  # partially built coordinator: must not raise

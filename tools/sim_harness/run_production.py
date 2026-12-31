@@ -61,7 +61,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
   occupancy_change_with_override
                           → sets _manual_override_active=True then dispatches
   (all occupancy events)  with a coordinator, the handler runs through
-                            coordinator._run_occupancy_handler(mode) (production's entry: the #1409
+                            coordinator.occupancy.run_handler(mode) (production's entry: the #1409
                             _occupancy_bank_write flag + occupancy_change() context; Issues #1409, #1435)
   bedtime                 → run_coro(engine.handle_bedtime()); with a coordinator, nothing when its own
                             daily sleep_time timer is in the event's minute (the clock already fired it;
@@ -195,13 +195,13 @@ async def _occupancy_handler(engine: Any, coordinator: Any, mode: str) -> None:
     """An occupancy event's handler, through the coordinator's occupancy-change entry when there is one.
 
     Issue #1409 (test-infrastructure change): production runs every occupancy CHANGE through
-    ``ClimateAdvisorCoordinator._run_occupancy_handler`` (the toggle and its delayed away timer), which lets an open
+    ``OccupancyLive.run_handler`` (the toggle and its delayed away timer), which lets an open
     time-of-use bank take the change's write. Calling the engine handler directly modelled a path production no longer
     takes. Could it hide a failure? No: the engine handler is the same call; the wrapper only sets the flag production
     sets. Engine-only sessions keep the direct call.
     """
-    if coordinator is not None and hasattr(coordinator, "_run_occupancy_handler"):
-        await coordinator._run_occupancy_handler(mode)
+    if coordinator is not None and hasattr(coordinator, "occupancy"):
+        await coordinator.occupancy.run_handler(mode)
     elif mode == "away":
         await engine.handle_occupancy_away()
     elif mode == "vacation":
@@ -998,7 +998,7 @@ def _dispatch_event(
 
     elif etype == "occupancy_change_with_override":
         # Set override active, then dispatch occupancy.  Issue #1435 (test-infrastructure change, dispatch only): this
-        # branch called the engine handler directly, so with a coordinator it skipped _run_occupancy_handler (the
+        # branch called the engine handler directly, so with a coordinator it skipped occupancy.run_handler (the
         # #1409 _occupancy_bank_write flag and occupancy_change() context) -- a path production never takes, the
         # mirror of the plain occupancy events fixed in #1409.  Could it hide a failure? No: the same engine handler
         # runs; the entry only adds what production adds.  Engine-only sessions keep the direct call.

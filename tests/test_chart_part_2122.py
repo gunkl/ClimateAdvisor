@@ -44,7 +44,7 @@ def zone():
     coord = _make_full_chart_coord(daily_forecast_full=_daily_6day_forecast())
     coord.hass = MagicMock()
     coord._executor_job = AsyncMock(side_effect=lambda fn, *a: fn(*a))
-    coord._occupancy_away_timer_cancel = None
+    coord.occupancy.away_timer = None
     now, as_local = _patched_dt_util(_get_coordinator_module())
     with now, as_local:
         yield coord
@@ -82,7 +82,7 @@ def test_leaving_home_works_when_the_row_cannot_be_written(zone, caplog) -> None
 
 
 def test_a_new_day_type_and_a_manual_change_work_when_the_row_cannot_be_written(zone) -> None:
-    zone._fan_is_running = zone.readings.indoor_temp = _broken
+    zone._fan_is_running = zone.readings.indoor_temp = zone.openings.any_open = _broken
     zone.chart.add_day_type_row(70.0, 80.0)
     zone.chart.add_override_row()
     zone.chart.log.append.assert_not_called()
@@ -120,7 +120,7 @@ def test_the_hold_is_left_out_when_the_drawn_band_cannot_be_worked_out(zone) -> 
 
 def test_the_away_band_is_drawn_when_the_home_band_cannot_be_worked_out(zone) -> None:
     zone._occupancy_mode = OCCUPANCY_AWAY
-    zone._occupancy_away_timer_cancel = lambda: None
+    zone.occupancy.away_timer = lambda: None
     zone._build_target_band_for = _broken
     band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
     assert zone.chart._away_pending_band(_NOW, None, None, band) == band

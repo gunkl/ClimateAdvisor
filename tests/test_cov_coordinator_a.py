@@ -38,6 +38,7 @@ from custom_components.climate_advisor.day_record_live import DayRecordLive  # n
 from custom_components.climate_advisor.history_fits import ventilation_row_states  # noqa: E402
 from custom_components.climate_advisor.learning import DailyRecord, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import run_extremum  # noqa: E402
+from custom_components.climate_advisor.occupancy_live import OccupancyLive
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
 from custom_components.climate_advisor.status_text import CodedText, fan_status_compound  # noqa: E402
 from custom_components.climate_advisor.time_of_use_live import TimeOfUseLive  # noqa: E402
@@ -138,6 +139,7 @@ def _restore_stub(persisted_state, **attrs):
     coord.weather.async_load = AsyncMock()  # Issue #1230: the forecast archive
     coord.briefing = BriefingLive(coord)
     coord.day_record = DayRecordLive(coord)
+    coord.occupancy = OccupancyLive(coord)
     coord.config = {"climate_entity": "climate.thermostat"}
     coord.learning = MagicMock()
     coord.learning._state = LearningState()
@@ -248,7 +250,7 @@ class TestRestoreState:
         assert "Failed to restore today's record" in caplog.text
         assert coord.briefing._nat_vent_cutoff is None
         assert coord.briefing._evening_open_time is None
-        assert coord._occupancy_away_since is None
+        assert coord.occupancy.away_since is None
 
     def test_bad_classification_is_dropped(self, caplog):
         coord = _restore_stub(_same_day_state(classification={"day_type": "warm"}))
@@ -573,7 +575,8 @@ class TestDisplaySurfacesNeverRaise:
 
     def test_chart_away_pending_band_failure_keeps_schedule(self):
         band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
-        coord = _coord(_occupancy_mode="away", _occupancy_away_timer_cancel=MagicMock())
+        coord = _coord(_occupancy_mode="away")
+        coord.occupancy.away_timer = MagicMock()
         coord._build_target_band_for = MagicMock(side_effect=_BOOM)
         assert coord.chart._away_pending_band(_NOW, None, None, band) is band
 

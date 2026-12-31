@@ -81,7 +81,7 @@ def _make_coord_stub():
     coord.automation_engine.cleanup = MagicMock()
 
     coord.day_record.flush_hvac_runtime = MagicMock()
-    coord._cancel_occupancy_away_timer = MagicMock()
+    coord.occupancy.cancel_away_timer = MagicMock()
     coord.openings._unsubscribe = MagicMock()
     coord._async_save_state = AsyncMock()
     coord._flush_prediction_files = AsyncMock()  # Issue #1230 R1: the v4 shadow flush is awaited at unload

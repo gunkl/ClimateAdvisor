@@ -244,7 +244,7 @@ _BARE_TASK_RATCHET = {
     ("openings_live.py", "_do_debounce"): 1,
     ("coordinator.py", "_do_startup_coalesce"): 1,
     ("coordinator.py", "_notify_in_background"): 1,
-    ("coordinator.py", "_occupancy_away_timer_expired"): 1,
+    ("occupancy_live.py", "_occupancy_away_timer_expired"): 1,
     ("fan_live.py", "on_grace_ended"): 1,
     ("coordinator.py", "_on_startup_coalesce_timer"): 1,
     ("coordinator.py", "_schedule_retry"): 1,

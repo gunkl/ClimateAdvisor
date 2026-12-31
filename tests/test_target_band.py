@@ -305,7 +305,7 @@ class TestSetbackModifier:
         coord.config = dict(_BASE_CONFIG)
         coord._current_classification = cls
         coord._occupancy_mode = occupancy
-        coord._occupancy_restore_held_cache = False
+        coord.occupancy.restore_held = False
         coord.weather.hourly = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
         coord.pre_cool.trigger_time = lambda: None
         coord.tou.bank_window = lambda: None

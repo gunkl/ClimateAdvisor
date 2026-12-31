@@ -315,7 +315,7 @@ def read_chart_band(session: Any) -> Shown | None:
     outdoor = getattr(engine, "_last_outdoor_temp", None)
     out_f = float(outdoor) if isinstance(outdoor, (int, float)) else 60.0
     hourly = [{"datetime": (hour0 + timedelta(hours=h)).isoformat(), "temperature": out_f} for h in range(-24, 49)]
-    held = coord._occupancy_restore_held()
+    held = coord.occupancy.refresh_restore_hold()
     if held:
         return None
     # Issue #1404: the band the chart DRAWS (the display band: a time-of-use bank hour shows the target the
@@ -487,7 +487,7 @@ def read_thermostat_hold(session: Any, armed: Armed) -> Shown | None:
         or e._natural_vent_active
         or e._economizer_active
         or getattr(e, "_fan_active", False)
-        or coord._occupancy_restore_held()
+        or coord.occupancy.refresh_restore_hold()
         or getattr(e, "_tou_precondition_until", None) is not None
         or (
             e.inputs.build_facts(_dt_util().now()).tou_av.precondition_target  # Issue #1443: the coordinator's window

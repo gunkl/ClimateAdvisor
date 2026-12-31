@@ -260,7 +260,7 @@ def _make_coordinator(unit: str):
     coord.briefing._day_type = None
     coord._automation_enabled = True
     coord._occupancy_mode = "home"
-    coord._occupancy_away_since = None
+    coord.occupancy.away_since = None
     coord.ai_client = None
     coord._pred_archive = {}
     coord.history_fits._passive_k_backfilled = False
@@ -620,7 +620,7 @@ class TestWeatherUnitMismatch:
         coord._current_classification = None
         coord._automation_enabled = True
         coord._occupancy_mode = "home"
-        coord._occupancy_away_timer_cancel = None
+        coord.occupancy.away_timer = None
         coord._startup_coalesce_active = False
         coord._startup_coalesce_expiry = None
         coord.data = None

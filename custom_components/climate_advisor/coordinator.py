@@ -60,8 +60,6 @@ from .automation import (
     AutomationEngineCallbacks,
     ComfortBand,
     CurrentHold,
-    HvacCommandResult,
-    OccupancyBankWrite,
     _in_sleep_window,
     _latched,
     _noop_cancel,
@@ -132,15 +130,8 @@ from .const import (
     ATTR_TREND_MAGNITUDE,
     ATTR_WHF_STATUS,
     CONF_AI_ENABLED,
-    CONF_AWAY_DELAY_MINUTES,
-    CONF_AWAY_STRATEGY_MAIN,
-    CONF_AWAY_STRATEGY_SECOND,
     CONF_FAN_MODE,
     CONF_FIREPLACE_ROOM_SENSOR,
-    CONF_GUEST_TOGGLE,
-    CONF_GUEST_TOGGLE_INVERT,
-    CONF_HOME_TOGGLE,
-    CONF_HOME_TOGGLE_INVERT,
     CONF_LINKED_HOUSE_HEATING,
     CONF_MANUAL_GRACE_PERIOD,
     CONF_NAT_VENT_HYSTERESIS_F,
@@ -151,12 +142,9 @@ from .const import (
     CONF_THRESHOLD_HOT,
     CONF_THRESHOLD_MILD,
     CONF_THRESHOLD_WARM,
-    CONF_VACATION_TOGGLE,
-    CONF_VACATION_TOGGLE_INVERT,
     DAY_TYPE_HOT,
     DAY_TYPE_MILD,
     DAY_TYPE_WARM,
-    DEFAULT_AWAY_STRATEGY,
     DEFAULT_COMFORT_COOL,
     DEFAULT_COMFORT_HEAT,
     DEFAULT_MANUAL_GRACE_SECONDS,
@@ -179,10 +167,7 @@ from .const import (
     INVESTIGATION_REPORTS_FILE,
     NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,
-    OCCUPANCY_GUEST,
     OCCUPANCY_HOME,
-    OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
-    OCCUPANCY_TOGGLE_KEYS,
     OCCUPANCY_VACATION,
     PRED_ARCHIVE_HORIZON_HOURS,
     REMOTE_OFFSET_CHECK_INTERVAL_S,
@@ -206,7 +191,6 @@ from .const import (
     VERSION,
     WINDOW_OPPORTUNITY_MAX_LOW_F,
     WINDOWS_RECOMMENDED_HYSTERESIS_F,
-    is_unavailable_state,
 )
 from .cycle_recording_live import CycleRecordingLive
 from .day_record_live import DayRecordLive
@@ -257,7 +241,7 @@ from .linked_zones import LINKED_CHOICE_KEYS
 from .manual_changes_live import ManualChangesLive
 from .nat_vent_cycling import NatVentBand, nat_vent_band
 from .observations_live import ObservationsLive
-from .occupancy_priority import OccupancyPriorityInputs, decide_occupancy_priority
+from .occupancy_live import OccupancyLive
 from .openings_live import OpeningsLive
 from .outdoor_air_live import OutdoorAirLive
 from .peak_arrival import PeakArrival
@@ -271,7 +255,7 @@ from .room_targets import ComfortTally, restored_tally, room_comfort_from_state,
 from .room_tracker import RoomDemandTracker
 from .rooms import fire_room, main_indoor_entity, stored_rooms
 from .runtime_today import RuntimeToday
-from .safety_hold import SafetyHold, away_delay_minutes
+from .safety_hold import SafetyHold
 from .schedule_times import (
     CONF_SLEEP_TIME,
     CONF_WAKE_TIME,
@@ -315,7 +299,7 @@ from .temperature_settings import setting_f as temperature_setting_f
 from .thermal_confidence import physics_eligibility
 from .thermostat_profile_live import ThermostatProfileLive
 from .time_of_use_live import TimeOfUseLive
-from .time_utils import instant_after, seconds_since
+from .time_utils import instant_after
 from .timeline_live import TimelineLive
 from .timeline_surfaces import (
     CardLive,
@@ -532,6 +516,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "day_record",
         "status",
         "chart",
+        "occupancy",
         "openings",
         "pre_cool",
         "manual_changes",
@@ -569,6 +554,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     day_record = PartSlot(DayRecordLive)  # Issues #464 / #912: the day's record, and the runs whose minutes it counts
     status = PartSlot(StatusLive)  # Issues #321 / #527: Status, "For you" and the next step, in words
     chart = PartSlot(ChartLive)  # the Status chart: its history rows and what the dashboard draws
+    occupancy = PartSlot(OccupancyLive)  # who is home, and the delay after everyone left
     openings = PartSlot(OpeningsLive)  # doors and windows: what they read, the delay after opening, what follows
     pre_cool = PartSlot(PreCoolLive)  # Issue #258: the overnight pre-cool: its start, its timer, its status
     manual_changes = PartSlot(ManualChangesLive)  # Issues #1216 / #1603: whose change at the thermostat it was
@@ -581,7 +567,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     # object.__new__ stubs work.
     _thermal_model: dict = {}  # learning.get_thermal_model()'s last answer; replaced, never mutated in place
     # Loop-computed once per cycle; read (never recomputed) by the executor-thread chart path.
-    _occupancy_restore_held_cache: bool = False
     # Issue #1102: shut-down latch. Set once, first thing in async_shutdown(); a dead
     # instance (left reachable by a timer or listener after a reload) refuses to act.
     # Class-level default so coordinators built via object.__new__ in tests still work.
@@ -804,17 +789,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
         # Occupancy state machine
         self._occupancy_mode: str = OCCUPANCY_HOME
-        self._occupancy_away_since: datetime | None = None
-        self._unsub_occupancy_listeners: list[Any] = []
-        self._occupancy_away_timer_cancel: Any | None = None
-        self._occupancy_away_ends: datetime | None = None  # Issue #2119: when that timer fires; set and cleared with it
-        # Issue #1739: last real (on/off) effective value per toggle entity, so an unavailable/unknown toggle keeps
-        # it; the 60 s confirmation timer for a toggle change that would move the mode (and the entity that armed it).
-        self._occupancy_toggle_last_known: dict[str, bool] = {}
-        self._occupancy_mode_restored: bool = False  # a same-day occupancy mode was restored from disk
-        self._occupancy_toggle_confirm_cancel: Any | None = None
-        self._occupancy_toggle_confirm_entity: str | None = None
-        self._occupancy_toggle_confirm_mode: str | None = None  # the mode the pending confirmation would move to
 
         # Coordinator health observability (Issue #480): durable record of the most
         # recent _async_update_data() failure, persisted to survive HA restarts and
@@ -1324,32 +1298,14 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self.openings.start_listening()
 
         # Listeners: occupancy toggles
-        self._subscribe_occupancy_listeners()
+        self.occupancy.start_listening()
         # Issue #1565: each TOU schedule's enable entity (a change re-resolves the schedules at once). Started here and
         # not with the other parts: reading the hours waits for Home Assistant, and that must stay before the
         # thermostat listeners below are on.
         self.tou.watch_conditions()
         await self.tou.async_start_hours()  # Issue #891: before the first plan
         await self._comfort_period_watch.async_start()  # Issue #2004: before the first plan
-        _restored_engine_mode = self.automation_engine._occupancy_mode
-        self._seed_unresolved_toggles_from_restored_mode()  # Issue #1739
-        self._occupancy_mode = self._compute_occupancy_mode()
-        # Issue #1984: a change of occupancy while Home Assistant was off counts from now
-        if self._occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):
-            self.tou.left()
-        else:
-            self.tou.arrived(dt_util.now())
-        # Issue #1354: the live toggles win over a restored mode (the engine is single, no shadow engine to sync).
-        # A restore from another day no longer carries the mode, and a same-day one may be stale.
-        self.automation_engine.set_occupancy_mode(self._occupancy_mode)
-        if _restored_engine_mode != self._occupancy_mode:
-            _LOGGER.info(
-                "Occupancy at startup: engine %s -> live toggles %s", _restored_engine_mode, self._occupancy_mode
-            )
-        if self._occupancy_mode not in {OCCUPANCY_HOME, OCCUPANCY_GUEST} and self._occupancy_away_since is None:
-            # Count away minutes from startup. No 15-minute away timer and no handle_occupancy_*() here: the
-            # setback reaches the thermostat through the normal plan application (startup coalesce).
-            self._occupancy_away_since = dt_util.now()
+        self.occupancy.settle_mode()
 
         # Issue #1256: startup counts as a setpoint change for swing sampling (before the listener exists).
         self.swing.stamp_startup(dt_util.now())
@@ -2097,18 +2053,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         with _restored_part("briefing"):
             self.briefing.restore(state.get("briefing_state", {}))
 
-        # Occupancy state (same-day only; async_setup() then lets the live toggles win, Issue #1354) —
-        # sync to engine so guards are active from startup (Issue #85)
-        _saved_mode = state.get("occupancy_mode")
-        self._occupancy_mode = _saved_mode if isinstance(_saved_mode, str) else OCCUPANCY_HOME
-        self._occupancy_mode_restored = "occupancy_mode" in state  # Issue #1739: seeds unavailable toggles at startup
-        self.automation_engine.set_occupancy_mode(self._occupancy_mode)
-        away_since = state.get("occupancy_away_since")
-        if away_since:
-            try:
-                self._occupancy_away_since = datetime.fromisoformat(away_since)
-            except ValueError, TypeError:
-                self._occupancy_away_since = None
+        # Occupancy state: sync to engine so guards are active from startup (Issue #85)
+        self.occupancy.restore_day(state)
 
         _LOGGER.info("State restore complete")
 
@@ -2216,7 +2162,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             THERMAL_LEARNING_STATE_KEY: self.learning_pause.to_state(),  # Issue #1545 (additive key)
             BLOWER_BALANCE_STATE_KEY: self._blower_balance_state_for_save(),  # Issue #1587 step 4 (additive key)
             "occupancy_mode": self._occupancy_mode,
-            "occupancy_away_since": (self._occupancy_away_since.isoformat() if self._occupancy_away_since else None),
+            "occupancy_away_since": (self.occupancy.away_since.isoformat() if self.occupancy.away_since else None),
             "ai_stats": self.ai_client.get_persistent_stats() if self.ai_client else {},
             "pred_archive": {str(k): v for k, v in self._pred_archive.items()},
             "hvac_action_report": self.thermostat.reports_to_state(),
@@ -2382,104 +2328,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             _LOGGER.exception("Failed to load investigation reports from %s", filepath)
             self._investigation_report_history = []
 
-    # ── Occupancy toggle methods ─────────────────────────────────────
-
-    def _is_toggle_on(self, entity_id: str, invert: bool) -> bool:
-        """Check if a toggle entity is effectively ON, respecting invert.
-
-        Issue #1739: toggles shared with HomeKit drop to ``unavailable``/``unknown`` (or the entity is briefly
-        missing) for reasons that have nothing to do with anyone coming or going. Such a state is not a reading:
-        the toggle keeps its last real on/off value. Only a toggle that never reported one (and was not seeded from
-        the restored mode, see ``_seed_unresolved_toggles_from_restored_mode``) counts as OFF.
-        """
-        state = self.hass.states.get(entity_id)
-        if not state or is_unavailable_state(state.state):
-            known = self._occupancy_toggle_last_known.get(entity_id)
-            if state:
-                _LOGGER.warning(
-                    "Occupancy toggle %s is %s — keeping last known value: %s",
-                    entity_id,
-                    state.state,
-                    "none, treating as OFF" if known is None else ("on" if known else "off"),
-                )
-            return bool(known)
-        raw_on = state.state == "on"
-        effective = not raw_on if invert else raw_on
-        self._occupancy_toggle_last_known[entity_id] = effective
-        return effective
-
-    def _seed_unresolved_toggles_from_restored_mode(self) -> None:
-        """Issue #1739: at startup, a toggle with no real reading takes the value the restored mode implies.
-
-        Without it an unavailable vacation toggle at startup computes OFF and a same-day restored vacation mode would
-        flip to home (and send a welcome). Only a same-day restored mode counts (``_occupancy_mode_restored``); with
-        nothing restored the toggle keeps the old behaviour (OFF). The seed lives in the same last-known store, so a
-        toggle that stays unavailable keeps it until it reports. That store is not persisted itself: the same-day
-        restored mode is what the seed is derived from, and a restore from another day carries no mode at all.
-        """
-        if not self._occupancy_mode_restored:
-            return
-        mode = self._occupancy_mode
-        implied = {
-            CONF_GUEST_TOGGLE: mode == OCCUPANCY_GUEST,
-            CONF_VACATION_TOGGLE: mode == OCCUPANCY_VACATION,
-            CONF_HOME_TOGGLE: mode in (OCCUPANCY_HOME, OCCUPANCY_GUEST),
-        }
-        for conf_key, effective_on in implied.items():
-            entity_id = self.config.get(conf_key)
-            if not entity_id or entity_id in self._occupancy_toggle_last_known:
-                continue
-            state = self.hass.states.get(entity_id)
-            if state is not None and not is_unavailable_state(state.state):
-                continue  # it reports a real value: that is read as usual
-            self._occupancy_toggle_last_known[entity_id] = effective_on
-            _LOGGER.info(
-                "Occupancy toggle %s has no reading at startup — assuming %s from the restored %s mode",
-                entity_id,
-                "on" if effective_on else "off",
-                mode,
-            )
-
-    def _compute_occupancy_mode(self) -> str:
-        """Compute effective occupancy mode from toggle entities (priority order).
-
-        Issue #744 (strangler-fig completion Phase 4): resolves each toggle's
-        effective boolean via ``self._is_toggle_on()`` (still the only HA-state
-        touchpoint — reads ``hass.states`` and applies the invert flag), then
-        delegates the guest > vacation > home/away priority decision itself to
-        ``occupancy_priority.decide_occupancy_priority()``, a pure leaf. Not flag-
-        gated — see that module's own docstring for why this extraction needed no
-        A/B shadow proof (it was already effectively pure).
-        """
-        cfg = self.config
-        guest_entity: str | None = cfg.get(CONF_GUEST_TOGGLE)
-        vacation_entity: str | None = cfg.get(CONF_VACATION_TOGGLE)
-        home_entity: str | None = cfg.get(CONF_HOME_TOGGLE)
-        inputs = OccupancyPriorityInputs(
-            guest_configured=bool(guest_entity),
-            guest_on=bool(guest_entity and self._is_toggle_on(guest_entity, cfg.get(CONF_GUEST_TOGGLE_INVERT, False))),
-            vacation_configured=bool(vacation_entity),
-            vacation_on=bool(
-                vacation_entity and self._is_toggle_on(vacation_entity, cfg.get(CONF_VACATION_TOGGLE_INVERT, False))
-            ),
-            home_configured=bool(home_entity),
-            home_on=bool(home_entity and self._is_toggle_on(home_entity, cfg.get(CONF_HOME_TOGGLE_INVERT, False))),
-        )
-        return decide_occupancy_priority(inputs)
-
-    def _subscribe_occupancy_listeners(self) -> None:
-        """Subscribe to state changes for all configured occupancy toggles."""
-        for conf_key in OCCUPANCY_TOGGLE_KEYS:
-            entity_id = self.config.get(conf_key)
-            if entity_id:
-                self._unsub_occupancy_listeners.append(
-                    async_track_state_change_event(
-                        self.hass,
-                        entity_id,
-                        self._zone_scoped(self._async_occupancy_toggle_changed),
-                    )
-                )
-
     def comfort_period_windows(self, now: datetime, ahead: timedelta) -> tuple[tuple[datetime, datetime, str], ...]:
         """The comfort periods drawn in a schedule helper from ``now`` on, as (start, end, name) (Issue #2004)."""
         live = live_periods(self.config)
@@ -2504,16 +2352,16 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             else:
                 self.config.pop(key, None)
         _LOGGER.info("Main zone's settings changed: %s now in use here (zone=%s)", changed, self._zone_log_id())
-        self._cancel_occupancy_toggle_confirm()
-        self._unsubscribe_occupancy_listeners()
-        self._subscribe_occupancy_listeners()
+        self.occupancy.cancel_confirmation()
+        self.occupancy.stop_listening()
+        self.occupancy.start_listening()
         self.tou.watch_conditions()
         self._spawn(self._async_main_zone_settings_changed())
         return True
 
     async def _async_main_zone_settings_changed(self) -> None:
         await self.tou.async_start_hours()  # Issue #891
-        await self._apply_confirmed_occupancy_change("main_zone")
+        await self.occupancy.apply_confirmed_change("main_zone")
         await self.async_request_refresh()
 
     async def _reapply_classification_after_tou_change(self) -> None:
@@ -2532,93 +2380,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             nat_vent_cutoff_already_reached=self.window_advice.cutoff_already_reached,
         )
 
-    def _unsubscribe_occupancy_listeners(self) -> None:
-        """Unsubscribe all occupancy toggle listeners."""
-        for unsub in self._unsub_occupancy_listeners:
-            unsub()
-        self._unsub_occupancy_listeners.clear()
-
-    def _cancel_occupancy_away_timer(self) -> None:
-        """Cancel any pending occupancy away setback timer."""
-        if self._occupancy_away_timer_cancel:
-            self._occupancy_away_timer_cancel()
-            self._occupancy_away_timer_cancel = None
-            self._occupancy_away_ends = None
-            _LOGGER.debug("Occupancy away timer cancelled")
-        _engine = getattr(self, "automation_engine", None)
-        if _engine is not None:
-            _engine.set_away_setback_pending(False)  # Issue #1433: no timer, nothing waits for it
-
-    def _cancel_occupancy_toggle_confirm(self) -> None:
-        """Cancel a pending occupancy toggle confirmation (Issue #1739; getattr: partially built coordinators)."""
-        cancel = getattr(self, "_occupancy_toggle_confirm_cancel", None)
-        if cancel:
-            cancel()
-            _LOGGER.debug("Occupancy toggle confirmation cancelled")
-        self._occupancy_toggle_confirm_cancel = None
-        self._occupancy_toggle_confirm_entity = None
-        self._occupancy_toggle_confirm_mode = None
-
-    async def _async_occupancy_toggle_changed(self, event: Event) -> None:
-        """Handle an occupancy toggle state change (Issue #1739: a change must hold for 60 s before it acts).
-
-        The mode is recomputed now only to decide whether to arm (or re-arm) the confirmation; the move itself, with
-        all of its side effects, happens in ``_apply_confirmed_occupancy_change`` once the toggles still say so.
-        """
-        entity_id = event.data.get("entity_id", "unknown")
-        new_mode = self._compute_occupancy_mode()
-        pending = getattr(self, "_occupancy_toggle_confirm_cancel", None) is not None
-
-        if new_mode == self._occupancy_mode:
-            if pending:
-                armed_by = self._occupancy_toggle_confirm_entity
-                self._cancel_occupancy_toggle_confirm()
-                _LOGGER.info(
-                    "Occupancy toggle change reverted within %ds — mode stays %s (trigger: %s, first change: %s)",
-                    OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
-                    new_mode,
-                    entity_id,
-                    armed_by,
-                )
-            return  # No effective change
-
-        if pending and getattr(self, "_occupancy_toggle_confirm_mode", None) == new_mode:
-            # An event that leaves the pending target unchanged (an attribute update, a toggle dropping to
-            # unavailable and keeping its last value, a toggle the priority ignores) is no new reading: the window
-            # keeps running, so a chatty entity cannot hold off a real change for ever.
-            _LOGGER.debug(
-                "Occupancy toggle event: confirmation of %s -> %s already pending (trigger: %s)",
-                self._occupancy_mode,
-                new_mode,
-                entity_id,
-            )
-            return
-
-        self._cancel_occupancy_toggle_confirm()  # a change to another mode restarts the window
-        _LOGGER.info(
-            "Occupancy toggle change %s -> %s waiting %ds for confirmation (trigger: %s)",
-            self._occupancy_mode,
-            new_mode,
-            OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
-            entity_id,
-        )
-
-        @callback
-        def _occupancy_toggle_confirm_expired(_now: Any) -> None:
-            self._occupancy_toggle_confirm_cancel = None
-            trigger = self._occupancy_toggle_confirm_entity or "unknown"
-            self._occupancy_toggle_confirm_entity = None
-            self._occupancy_toggle_confirm_mode = None
-            self._spawn(self._apply_confirmed_occupancy_change(trigger))
-
-        self._occupancy_toggle_confirm_entity = entity_id
-        self._occupancy_toggle_confirm_mode = new_mode
-        self._occupancy_toggle_confirm_cancel = _call_later(
-            self,
-            OCCUPANCY_TOGGLE_CONFIRM_SECONDS,
-            self._zone_scoped_sync(_occupancy_toggle_confirm_expired),
-        )
-
     def _welcome_zone_name(self) -> str | None:
         """This zone's name for the welcome-home notification, or None with fewer than two zones (Issue #1826).
 
@@ -2634,156 +2395,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         except Exception:  # noqa: BLE001 - a notification's wording must never fail the occupancy change
             return None
         return name if isinstance(name, str) and name else None
-
-    def _occupancy_toggle_snapshot(self) -> dict[str, str]:
-        """``{toggle entity id: its state now}`` for the configured home / vacation / guest toggles (never raises)."""
-        snapshot: dict[str, str] = {}
-        for conf_key in OCCUPANCY_TOGGLE_KEYS:
-            entity_id = self.config.get(conf_key)
-            if not entity_id:
-                continue
-            state = self.hass.states.get(entity_id)
-            snapshot[str(entity_id)] = str(state.state) if state is not None else "missing"
-        return snapshot
-
-    def _emit_occupancy_mode_changed(self, old_mode: str, new_mode: str, trigger_entity: str) -> None:
-        """One ``occupancy_mode_changed`` Activity row per confirmed occupancy change, in BOTH directions (Issue #1826).
-
-        Why: a "Welcome home" that arrives while the occupant is away left only a chart row and INFO logs, so nobody
-        could tell which toggle moved the mode. Carries the entity whose change was confirmed and the state of every
-        configured toggle at that moment. Observational: nothing reads it back, and it never raises into the change.
-        """
-        try:
-            self._emit_event(
-                "occupancy_mode_changed",
-                {
-                    "zone": self._indoor_zone_title(),
-                    "old_occupancy": old_mode,
-                    "new_occupancy": new_mode,
-                    "trigger_entity": trigger_entity,
-                    "toggle_states": self._occupancy_toggle_snapshot(),
-                },
-            )
-        except Exception:  # noqa: BLE001 - an observability row must never abort the occupancy change
-            _LOGGER.debug("occupancy_mode_changed event failed", exc_info=True)
-
-    async def _apply_confirmed_occupancy_change(self, trigger_entity: str) -> None:
-        """Move the occupancy mode if the toggles still differ from it after the confirmation window (Issue #1739)."""
-        new_mode = self._compute_occupancy_mode()
-
-        if new_mode == self._occupancy_mode:
-            _LOGGER.debug("Occupancy toggle confirmation: mode already %s — nothing to do", new_mode)
-            return
-
-        old_mode = self._occupancy_mode
-        _LOGGER.info(
-            "Occupancy mode changed: %s -> %s (trigger: %s)",
-            old_mode,
-            new_mode,
-            trigger_entity,
-        )
-
-        # Track away minutes
-        now = dt_util.now()
-        present_modes = {OCCUPANCY_HOME, OCCUPANCY_GUEST}
-        was_present = old_mode in present_modes
-        is_present = new_mode in present_modes
-        delay_minutes = away_delay_minutes(self.config)
-        setback_at = now + timedelta(minutes=delay_minutes)
-
-        if was_present and not is_present:
-            # Leaving home
-            self._occupancy_away_since = now
-            # Issue #1984: until the away timer sets the house back, an arrival's usual temperatures stay
-            self.tou.left(setback_at)
-        elif not was_present and is_present:
-            # Cancel pending away setback timer
-            self._cancel_occupancy_away_timer()
-            self.tou.arrived(now)  # Issue #1984: before any band is resolved for the new occupancy
-            # Returning home
-            if self._occupancy_away_since and self.day_record.record:
-                elapsed = seconds_since(self._occupancy_away_since, now=now) / 60.0
-                self.day_record.record.occupancy_away_minutes += elapsed
-                _LOGGER.debug(
-                    "Away duration: %.1f minutes added to daily record",
-                    elapsed,
-                )
-            self._occupancy_away_since = None
-
-        self._occupancy_mode = new_mode
-        # Issue #85: sync occupancy mode to engine immediately so guards
-        # take effect even before the delayed away timer fires
-        self.automation_engine.set_occupancy_mode(new_mode)
-        self.arrival.occupancy_changed(old_mode, new_mode)  # Issue #1981
-        self._emit_occupancy_mode_changed(old_mode, new_mode, trigger_entity)  # Issue #1826 (observability)
-        if was_present and not is_present:
-            await self.fireplace.everyone_left()  # Issue #1545: everyone left with the fireplace on
-        # Issue #1826: the bedroom sensor stops (or starts) counting with the occupancy: switch the room's reading
-        # and announce it now, so the next decision (the remote loop's step on a return home) reads the right sensor.
-        try:
-            self.sensor_health.refresh()
-        except Exception:  # noqa: BLE001 - must never skip the occupancy handler, chart row or save
-            _LOGGER.debug("indoor sensor health refresh after occupancy change failed", exc_info=True)
-        # Issue #1230 R3a: an occupancy change regenerates the timeline (shadow; never raises).
-        self.timeline.run("occupancy")
-
-        # Issue #1405: a Home/Guest bank's end timer never fires into another occupancy.
-        self.tou.cancel_home_end()
-
-        # Issue #1826: the welcome-home log line names the toggle whose confirmed change this is
-        self.automation_engine.occupancy_trigger_entity = trigger_entity
-        try:
-            # Call appropriate automation handler
-            if new_mode == OCCUPANCY_VACATION:
-                self._cancel_occupancy_away_timer()
-                await self._run_occupancy_handler(OCCUPANCY_VACATION)
-            elif new_mode == OCCUPANCY_AWAY:
-                delay_seconds = delay_minutes * 60
-                _LOGGER.info(
-                    "Starting %d-minute occupancy away timer before applying setback",
-                    delay_minutes,
-                )
-                self._cancel_occupancy_away_timer()
-
-                async def _apply_away_setback() -> None:
-                    await self._run_occupancy_handler(OCCUPANCY_AWAY)
-                    self.chart.add_occupancy_row("occupancy_setback")  # Issue #1425: the band changes here
-                    self.status.refresh_after_occupancy()
-
-                @callback
-                def _occupancy_away_timer_expired(_now: Any) -> None:
-                    self._occupancy_away_timer_cancel = None
-                    self._occupancy_away_ends = None
-                    self.automation_engine.set_away_setback_pending(False)  # Issue #1433: the setback is due now
-                    _LOGGER.info("Occupancy away timer expired — applying setback")
-                    self.hass.async_create_task(_apply_away_setback())
-
-                self._occupancy_away_timer_cancel = _call_later(
-                    self,
-                    delay_seconds,
-                    self._zone_scoped_sync(_occupancy_away_timer_expired),
-                )
-                self._occupancy_away_ends = setback_at
-                # Issue #1433: until the timer expires no other path (the 30-minute cycle, bedtime, pre-cool, a
-                # time-of-use start) sends the setback; the thermostat stays on the home band the chart draws (#1425).
-                self.automation_engine.set_away_setback_pending(True)
-            elif new_mode in present_modes:
-                self._cancel_occupancy_away_timer()
-                # Issue #899: occupancy left away/vacation — cancel any pending TOU T_start
-                # guard timer rather than leaving it to fire later against a mode it no longer
-                # applies to.
-                self.tou.cancel_away_start()
-                await self._run_occupancy_handler(new_mode)
-        finally:
-            self.automation_engine.occupancy_trigger_entity = None
-
-        # Issue #1425: a chart row at the change itself, so the Away strip and the band start and end when you left
-        # and came home, not at the next 30-minute poll.
-        self.chart.add_occupancy_row("occupancy_change")
-        self.status.refresh_after_occupancy()
-        await self._async_save_state()
-
-    # ── End occupancy methods ──────────────────────────────────────
 
     def _classify_kwargs(self, *, seed_hysteresis: bool = True) -> dict[str, Any]:
         """Keyword arguments every ``classify_day()`` call shares (day-type thresholds, comfort band, hysteresis).
@@ -3983,62 +3594,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         live = getattr(self, "_blower_balance", None)
         return isinstance(live, BlowerBalanceLive) and live.run is not None
 
-    def apply_away_delay(self, data: Mapping[str, Any]) -> None:
-        """The saved delay after leaving (Issue #1985), used the next time everyone leaves; a wait already running keeps
-        its time."""
-        if isinstance(getattr(self, "config", None), dict):
-            self.config[CONF_AWAY_DELAY_MINUTES] = away_delay_minutes(data)
-
-    def apply_away_strategy(self, data: Mapping[str, Any]) -> bool:
-        """Make a changed "When away" choice take effect at once (Issue #1985, no reload); False when unchanged.
-
-        While nobody is home (the away timer expired, or Vacation) the occupancy handler re-plans the band (held at
-        the safety limits or not) and the thermostats are re-routed, so a thermostat now set to Off is turned off once
-        and one set back to Away temperatures takes its job back. Never raises."""
-        config = getattr(self, "config", None)
-        if not isinstance(config, dict):
-            return False
-        changed = False
-        for key in (CONF_AWAY_STRATEGY_MAIN, CONF_AWAY_STRATEGY_SECOND):
-            new = data.get(key)
-            if new == config.get(key):
-                continue
-            changed = True
-            if new is None:
-                config.pop(key, None)
-            else:
-                config[key] = new
-        if not changed:
-            return False
-        occ = getattr(self, "_occupancy_mode", OCCUPANCY_HOME)
-        ae = self.automation_engine
-        in_force = occ == OCCUPANCY_VACATION or (
-            occ == OCCUPANCY_AWAY and not getattr(ae, "_away_setback_pending", False)
-        )
-        _LOGGER.info(
-            "When away changed: main=%s extra=%s (zone=%s, occupancy=%s, re-planned now=%s)",
-            config.get(CONF_AWAY_STRATEGY_MAIN, DEFAULT_AWAY_STRATEGY),
-            config.get(CONF_AWAY_STRATEGY_SECOND, DEFAULT_AWAY_STRATEGY),
-            self._zone_log_id(),
-            occ,
-            in_force,
-        )
-        if in_force:
-            self._spawn(self._async_away_strategy_replan(occ))
-        self.async_update_listeners()
-        return True
-
-    async def _async_away_strategy_replan(self, occupancy_mode: str) -> None:
-        """Re-plan the band and the thermostats for a changed "When away" choice (Issue #1985). Never raises."""
-        try:
-            await self._run_occupancy_handler(occupancy_mode)
-        except Exception:  # noqa: BLE001 - a setting change must never break the update listener
-            _LOGGER.warning("When away: re-plan failed", exc_info=True)
-        if self.sources.router is not None:
-            await self.sources.async_reroute("when away changed")
-        self.chart.add_occupancy_row(None)  # the chart's band starts or ends here
-        self.status.refresh_after_occupancy()
-
     def _indoor_friendly_name(self, entity_id: str | None) -> str:
         """HA ``friendly_name`` of an entity for log/Activity text, falling back to its id."""
         if not entity_id:
@@ -5104,70 +4659,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "after_text_msg": _after_msg.to_wire() if _after_msg is not None else None,
         }
 
-    async def _occupancy_bank_write(self) -> OccupancyBankWrite | None:
-        """Write the new occupancy's time-of-use bank target in place of its band (Issue #1409); the write, or None.
-
-        Occupant view: leaving during a home pre-cool used to write the Away band (cool 80, AC off) and then the Away
-        bank (cool 77) five minutes later, which can stop and restart the AC; coming home during an Away pre-heat
-        wrote heat 68 then heat 76. Now the bank for the new occupancy is written once. Uses the bank's own gates:
-        nothing is claimed during start-up coalescing, outside the bank window, or when an override, door/window pause,
-        nat-vent or whole-house fan would defer the bank (``tou.bank_in_force``: ``tou_bank_gates_pass``); the bank
-        write itself re-checks them (``tou.async_apply_bank``). A write counts only when the thermostat accepted it
-        (EXECUTED or UNCONFIRMED, the test ``tou.async_apply_bank`` uses for the bank it remembers); a failed or
-        rejected write returns None so the caller still writes the band, instead of leaving the old occupancy's bank
-        on until the bank check.
-        """
-        ae = self.automation_engine
-        if ae is None or self._current_classification is None or self._startup_coalesce_active:
-            return None
-        self.tou.resolve()  # the resolution for the NEW occupancy
-        res = self.tou.bank_in_force(dt_util.now())  # control source: the bank's own window and gates
-        if res is None:
-            return None
-        before = ae._hvac_write_record
-        await self.tou.async_apply_bank()
-        record = ae._hvac_write_record
-        if record is before or getattr(record, "result", None) not in (
-            HvacCommandResult.EXECUTED,
-            HvacCommandResult.UNCONFIRMED,
-        ):
-            return None
-        return OccupancyBankWrite(target_f=float(res.target), mode=str(res.mode), result=record.result)
-
-    async def _run_occupancy_handler(self, mode: str) -> None:
-        """Run the engine's occupancy handler for an occupancy CHANGE (Issue #1409): inside an open bank window the
-        handler's band write becomes the new occupancy's bank write. The only entry the occupancy toggle (and its
-        delayed away timer) uses; the harness drives occupancy events through it too."""
-        ae = self.automation_engine
-        handler = {
-            OCCUPANCY_AWAY: ae.handle_occupancy_away,
-            OCCUPANCY_VACATION: ae.handle_occupancy_vacation,
-        }.get(mode, ae.handle_occupancy_home)
-        ae._occupancy_bank_write = self._occupancy_bank_write
-        if mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION):  # Issue #1984: the schedule's own choice is back
-            self.tou.left()
-        else:
-            self.tou.arrived(dt_util.now())
-        # Issue #1985: off with a restart is decided from the room now, before the handler plans with it
-        _step = getattr(ae, "step_away_restart", None)
-        if (
-            callable(_step)
-            and not getattr(self, "_startup_coalesce_active", False)
-            and getattr(self, "_current_classification", None) is not None
-        ):
-            _step()
-        with ae.occupancy_change():  # scoped to this task (a context variable), not engine-wide
-            await handler()
-        # Issue #1984: home again before the setback was ever applied, the restore above has nothing to write; a period
-        # an arrival relaxed still goes to the usual temperatures now. No change of the period's band: nothing is sent.
-        if self.tou.relaxed_peak() is not None:
-            await self.tou.async_check_period(source="arrival")
-        # Issue #1985: a thermostat set to Off while nobody is home (or back from Off) is re-routed now, also when the
-        # handler's write was deferred (a door open, an override pending); no change of holds: nothing is sent.
-        _sync = getattr(ae, "sync_away_off_holds", None)
-        if self.sources.router is not None and callable(_sync) and _sync() is True:
-            await self.sources.async_reroute(f"occupancy {mode}")
-
     async def _async_five_minute_check(self, _now: Any) -> None:
         """What must not wait for the next 30-minute cycle: the early bedtime setback, the overshoot limiter, the zones
         this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught)."""
@@ -5242,7 +4733,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 pre_cool_from=_pc_trigger_time,
                 pre_cool_held=_pc_held,
                 tou_precondition_window=self.tou.bank_window() if with_tou_window else None,
-                restore_hold=self._occupancy_restore_held_cache,
+                restore_hold=self.occupancy.restore_held,
                 tou_peaks=self.tou.peak_windows(now, timedelta(hours=48)) if with_tou_peaks else (),  # Issue #1984
             )
         )
@@ -5251,20 +4742,6 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if ae is None or not isinstance(getattr(ae, "_linked_hold", None), SafetyHold):
             return band
         return linked_band(band, now, ae._linked_hold, ae._linked_hold_ahead, self.config)
-
-    def _occupancy_restore_held(self) -> bool:
-        """True while the engine is holding a deferred arrival-home comfort restore (Issue #1050).
-
-        EVENT LOOP ONLY: the engine accessor reads ``hass.states`` and self-clears its pending
-        marker. ``get_chart_data()`` runs in an executor thread (api.py) and reaches the band
-        builder, so it must never call this -- it reads ``_occupancy_restore_held_cache``, which
-        this method refreshes once per cycle from ``_resolve_target_band_schedule()``.
-        """
-        engine = getattr(self, "automation_engine", None)
-        accessor = getattr(engine, "occupancy_restore_hold_reason", None)
-        held = callable(accessor) and isinstance(accessor(), str)
-        self._occupancy_restore_held_cache = held
-        return held
 
     def _resolve_target_band_schedule(self) -> None:
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on
@@ -5291,7 +4768,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         ``_build_target_band_for()`` directly, since it must reflect the exact moment a
         chart request arrives, not the last 30-min cycle's snapshot.
         """
-        self._occupancy_restore_held()  # refresh the loop-side cache the executor path reads
+        self.occupancy.refresh_restore_hold()  # refresh the loop-side cache the executor path reads
         update_parts(self)  # the band below shows what they plan
         self._target_band_schedule = self._build_target_band_for(
             dt_util.now(),
@@ -6394,7 +5871,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             "economizer_active": ae.economizer_session_active,
             "economizer_phase": ae._economizer_phase,
             "resumed_from_pause": ae._resumed_from_pause,
-            "occupancy_away_timer_pending": self._occupancy_away_timer_cancel is not None,
+            "occupancy_away_timer_pending": self.occupancy.away_timer is not None,
             "unit": unit,
             # Issue #1015: weather-provider unit check (None until the provider reports a unit)
             "unit_mismatch": (self.weather.unit_info or {}).get("unit_mismatch"),
@@ -6504,7 +5981,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         The diagnostics write is not latched and still runs.
         """
         self._ha_stopping = True
-        self._cancel_occupancy_toggle_confirm()  # Issue #1739: a pending occupancy change is not applied while stopping
+        self.occupancy.cancel_confirmation()  # Issue #1739: a pending occupancy change is not applied while stopping
         self._perf_stop()
         engine = getattr(self, "automation_engine", None)
         if engine is not None:
@@ -6612,14 +6089,10 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             self.linked_group.stop()  # Issue #1986
             stop_parts(self)
             self._perf_stop()  # Issue #1730: the loop-lag probe's reference (the last zone cancels it)
-            # Cancel any pending occupancy away setback timer
-            self._cancel_occupancy_away_timer()
-            self._cancel_occupancy_toggle_confirm()  # Issue #1739: no late mode change after unload/reload
 
             # Issue #1102: release the timers/listeners that used to outlive an unload
             # (F3 occupancy listeners, F4 fan-remote burst, F5 pre-cool trigger; F1/F2/F8
             # handles are in _unsub_listeners below).
-            self._unsubscribe_occupancy_listeners()
             self._comfort_period_watch.stop()  # Issue #2004
 
             for unsub in self._unsub_listeners:

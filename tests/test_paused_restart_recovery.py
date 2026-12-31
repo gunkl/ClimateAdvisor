@@ -161,7 +161,7 @@ class TestOtherStateFieldsStillRestored:
         """_economizer_active is a carry-across field and must be restored."""
         engine = _make_engine()
         engine.restore_state({"economizer_active": True})
-        assert engine._economizer_active is True
+        assert engine.window_cooling.running is True
 
     def test_last_action_reason_restored(self):
         """_last_action_reason is restored so briefing shows the last known action."""

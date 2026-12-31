@@ -237,6 +237,7 @@ custom_components.climate_advisor.whf_safety_enforcer
 custom_components.climate_advisor.whf_safety_live
 custom_components.climate_advisor.whf_signal
 custom_components.climate_advisor.window_advice_live
+custom_components.climate_advisor.window_cooling
 custom_components.climate_advisor.window_span
 custom_components.climate_advisor.zone_capability
 custom_components.climate_advisor.zone_part

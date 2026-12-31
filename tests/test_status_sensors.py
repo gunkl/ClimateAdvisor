@@ -1070,8 +1070,8 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
         ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         # Same incident shape as the briefing fix: dynamic close resolves to 18:00,
@@ -1114,8 +1114,8 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
         ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {
@@ -1154,8 +1154,8 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
         ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {

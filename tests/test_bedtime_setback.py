@@ -729,21 +729,21 @@ class TestEconomizerDeferredAtBedtime:
         engine._natural_vent_active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 74.0
         engine._last_indoor_temp = 76.0
 
         engine.fan_owner.deactivate = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
         engine.fan_owner.deactivate.assert_not_called()
-        engine._deactivate_economizer.assert_not_called()
-        assert engine._economizer_active is True
+        engine.window_cooling.end.assert_not_called()
+        assert engine.window_cooling.running is True
 
     def test_economizer_not_deactivated_when_nat_vent_active_no_classification(self):
         """Same gate applies in the `if not c:` early-return branch."""
@@ -752,20 +752,20 @@ class TestEconomizerDeferredAtBedtime:
         engine._natural_vent_active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 74.0
 
         engine.fan_owner.deactivate = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
         engine.fan_owner.deactivate.assert_not_called()
-        engine._deactivate_economizer.assert_not_called()
-        assert engine._economizer_active is True
+        engine.window_cooling.end.assert_not_called()
+        assert engine.window_cooling.running is True
 
     def test_economizer_deactivated_when_nat_vent_not_active(self):
         """Gate fails (no active session): economizer teardown still happens — no
@@ -774,18 +774,18 @@ class TestEconomizerDeferredAtBedtime:
         engine._natural_vent_active = False
         engine.fan_owner.active = False
         engine.fan_owner.override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 65.0
 
         engine.fan_owner.deactivate = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_economizer.assert_called_once()
+        engine.window_cooling.end.assert_called_once()
 
     def test_economizer_deactivated_when_nat_vent_not_active_no_classification(self):
         """Gate fails in the `if not c:` early-return branch: teardown still happens."""
@@ -794,15 +794,15 @@ class TestEconomizerDeferredAtBedtime:
         engine._natural_vent_active = False
         engine.fan_owner.active = False
         engine.fan_owner.override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 65.0
 
         engine.fan_owner.deactivate = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_economizer.assert_called_once()
+        engine.window_cooling.end.assert_called_once()

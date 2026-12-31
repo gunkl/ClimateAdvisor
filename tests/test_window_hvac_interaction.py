@@ -95,8 +95,7 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
     ae._natural_vent_active = False
     ae._nat_vent_soft_start = False
     ae._inputs = StaticEngineInputs()  # Issue #1443: the facts the engine reads (empty forecast/model/peak)
-    ae._economizer_active = False
-    ae._economizer_phase = "inactive"
+    ae.window_cooling.phase = "inactive"
     ae._paused_by_door = False
     ae._paused_with_hvac_already_off = False
     ae._pre_pause_mode = None
@@ -159,17 +158,16 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
     ae._set_temperature = AsyncMock()
     ae.fan_owner.activate = AsyncMock()
     ae.fan_owner.deactivate = AsyncMock()
-    ae._deactivate_economizer = AsyncMock()
+    ae.window_cooling.end = AsyncMock()
     ae._notify = AsyncMock()
     ae._is_within_planned_window_period = MagicMock(return_value=False)
 
+    ae.window_cooling.running = overrides.pop("window_cooling_running", False)
     for k, v in overrides.items():
         setattr(ae, k, v)
 
     # Bind the real methods under test
-    ae.check_window_cooling_opportunity = types.MethodType(
-        _ae_mod.AutomationEngine.check_window_cooling_opportunity, ae
-    )
+    ae.window_cooling.check = types.MethodType(_ae_mod.WindowCooling.check, ae.window_cooling)
     ae.handle_door_window_open = types.MethodType(_ae_mod.AutomationEngine.handle_door_window_open, ae)
     ae._re_pause_for_open_sensor = types.MethodType(_ae_mod.AutomationEngine._re_pause_for_open_sensor, ae)
     ae._start_grace_period = types.MethodType(_ae_mod.AutomationEngine._start_grace_period, ae)
@@ -190,10 +188,10 @@ class TestEconomizerNatVentGuard:
 
     def test_economizer_does_not_activate_when_nat_vent_active(self):
         """Returns False and does NOT call _set_hvac_mode when nat-vent is running."""
-        ae = _make_ae_stub(_natural_vent_active=True, _economizer_active=False)
+        ae = _make_ae_stub(_natural_vent_active=True, window_cooling_running=False)
 
         result = asyncio.run(
-            ae.check_window_cooling_opportunity(
+            ae.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=78.0,
                 windows_physically_open=True,
@@ -209,10 +207,10 @@ class TestEconomizerNatVentGuard:
     def test_economizer_activates_normally_without_nat_vent(self):
         """Issue #264: cool-down activates (fan assist) without overriding the band. The #249 band
         already holds comfort_cool, so the economizer no longer calls _set_hvac_mode('cool')."""
-        ae = _make_ae_stub(_natural_vent_active=False, _economizer_active=False)
+        ae = _make_ae_stub(_natural_vent_active=False, window_cooling_running=False)
 
         result = asyncio.run(
-            ae.check_window_cooling_opportunity(
+            ae.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=78.0,  # indoor > comfort_cool (75) → Phase 1 cool-down
                 windows_physically_open=True,
@@ -221,7 +219,7 @@ class TestEconomizerNatVentGuard:
         )
 
         assert result is True
-        assert ae._economizer_phase == "cool-down"
+        assert ae.window_cooling.phase == "cool-down"
         ae._set_hvac_mode.assert_not_called()  # #264: must not override the band's mode
         ae.fan_owner.activate.assert_called_once()  # assists with the fan instead
 
@@ -232,10 +230,10 @@ class TestEconomizerNatVentGuard:
         fires when day_type is not hot or conditions are not eligible), so
         _deactivate_economizer should NOT be called.
         """
-        ae = _make_ae_stub(_natural_vent_active=True, _economizer_active=True)
+        ae = _make_ae_stub(_natural_vent_active=True, window_cooling_running=True)
 
         asyncio.run(
-            ae.check_window_cooling_opportunity(
+            ae.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=78.0,
                 windows_physically_open=True,
@@ -243,7 +241,7 @@ class TestEconomizerNatVentGuard:
             )
         )
 
-        ae._deactivate_economizer.assert_not_called()
+        ae.window_cooling.end.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

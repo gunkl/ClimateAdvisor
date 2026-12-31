@@ -14,7 +14,7 @@ each cycle, not handler-triggered from many):
   short-circuits below have already been ruled out.
 
 **Session-level short-circuits, modeled here rather than in the gate.** Two
-conditions in production's ``check_window_cooling_opportunity()`` are checked
+conditions in production's ``window_cooling.check()`` are checked
 *before* the eligibility/phase gate ever runs, and they are genuinely
 session-shaped (they read state outside the gate's own inputs), so — mirroring
 where ``nat_vent_fsm.py`` places its own override/grace short-circuit, ahead
@@ -69,7 +69,7 @@ class EconomizerFsmInputs:
                                    yet, matching production's ``if not c or
                                    c.day_type != DAY_TYPE_HOT`` combined guard)
       natural_vent_active       -> self._natural_vent_active
-      outdoor, indoor           -> check_window_cooling_opportunity()'s own
+      outdoor, indoor           -> window_cooling.check()'s own
                                     outdoor_temp/indoor_temp parameters
       comfort_cool, delta,
       windows_physically_open,
@@ -135,7 +135,7 @@ def transition(current_state: EconomizerLifecycleState, event: EconomizerFsmEven
     """The single entry point: given the current state and an event carrying a
     live-inputs snapshot, return the next state (and why).
 
-    Mirrors ``check_window_cooling_opportunity()``'s own top-to-bottom
+    Mirrors ``window_cooling.check()``'s own top-to-bottom
     structure: not-hot-day short-circuit, then nat-vent-active short-circuit,
     then the eligibility/phase gate.
     """

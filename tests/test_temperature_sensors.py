@@ -164,7 +164,7 @@ def _make_update_data_coord(
     ae.fan_owner.get_fan_runtime_minutes = MagicMock(return_value=0.0)
     # apply_classification and check_* are awaited inside _async_update_data
     ae.apply_classification = AsyncMock()
-    ae.check_window_cooling_opportunity = AsyncMock()
+    ae.window_cooling.check = AsyncMock()
     ae.check_natural_vent_conditions = AsyncMock()
     ae.update_outdoor_temp = MagicMock()
     # Issue #591: bind the real dedup helper — some hvac_action combinations here

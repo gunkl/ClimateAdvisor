@@ -312,7 +312,7 @@ class BlowerBalanceLive:
             return "starting up"
         if self.store.off_pending:
             return "the last run's blower-off is not confirmed yet"
-        if ae.fan_owner.active or ae._natural_vent_active or ae.economizer_session_active:
+        if ae.fan_owner.active or ae._natural_vent_active or ae.window_cooling.session_active:
             return "Climate Advisor's fan is running"
         if ae.fan_owner.override_active:
             return "the occupant's fan override"

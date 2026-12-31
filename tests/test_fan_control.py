@@ -822,7 +822,7 @@ class TestFanEconomizerIntegration:
 
         # indoor at/below comfort → maintain phase
         asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=75.0,
                 windows_physically_open=True,
@@ -830,7 +830,7 @@ class TestFanEconomizerIntegration:
             )
         )
 
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
         fan_on_calls = _get_service_calls(engine, "fan", "turn_on")
         assert len(fan_on_calls) == 1
         assert fan_on_calls[0][0][2]["entity_id"] == "fan.attic"
@@ -847,7 +847,7 @@ class TestFanEconomizerIntegration:
         engine._current_classification = _make_hot_classification()
 
         asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -855,7 +855,7 @@ class TestFanEconomizerIntegration:
             )
         )
 
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
         fan_on_calls = _get_service_calls(engine, "fan", "turn_on")
         assert len(fan_on_calls) == 1
 
@@ -868,15 +868,15 @@ class TestFanEconomizerIntegration:
             }
         )
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
         # Fix 1c idempotency guard: fan must already be active for deactivate to be real
         # (mirrors production — the economizer only ever stops a fan it previously started).
         engine.fan_owner.active = True
 
         # Trigger deactivation: outdoor too warm
         asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=80.0,
                 indoor_temp=76.0,
                 windows_physically_open=True,
@@ -884,7 +884,7 @@ class TestFanEconomizerIntegration:
             )
         )
 
-        assert engine._economizer_active is False
+        assert engine.window_cooling.running is False
         fan_off_calls = _get_service_calls(engine, "fan", "turn_off")
         assert len(fan_off_calls) == 1
         assert fan_off_calls[0][0][2]["entity_id"] == "fan.attic"
@@ -895,7 +895,7 @@ class TestFanEconomizerIntegration:
         engine._current_classification = _make_hot_classification()
 
         asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=75.0,
                 windows_physically_open=True,
@@ -903,7 +903,7 @@ class TestFanEconomizerIntegration:
             )
         )
 
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
         # Only HVAC calls (set_hvac_mode) — no fan calls
         fan_calls = [c for c in engine.hass.services.async_call.call_args_list if c[0][0] in ("fan", "switch")]
         assert len(fan_calls) == 0
@@ -1505,13 +1505,13 @@ class TestFanTransitions:
             }
         )
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
 
         asyncio.run(engine.handle_bedtime())
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
     def test_morning_wakeup_deactivates_fan(self):
         """handle_morning_wakeup deactivates fan if still running."""
@@ -1996,7 +1996,7 @@ def _thermostat_off_coord(fan_mode: str = FAN_MODE_HVAC):
     ae.fan_owner.active = True
     ae.fan_owner.override_active = False
     ae._natural_vent_active = False
-    ae.economizer_session_active = False
+    ae.window_cooling.session_active = False
     ae._last_commanded_hvac_mode = None
     ae._last_commanded_hvac_time = None
     ae.recognise_own_mode_echo = MagicMock(return_value=False)
@@ -2032,7 +2032,7 @@ class TestFanStateCleanupOnThermostatOff:
 
     def test_economizer_session_keeps(self):
         coord = _thermostat_off_coord()
-        coord.automation_engine.economizer_session_active = True
+        coord.automation_engine.window_cooling.session_active = True
         _run_thermostat_change(coord, "cool", "off")
         coord.automation_engine.fan_owner.clear_stale_hvac_fan_flag.assert_not_called()
 

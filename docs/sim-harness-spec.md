@@ -500,7 +500,7 @@ The virtual clock `start` must be timezone-aware (`FakeScheduler.__init__` raise
 | `bedtime` | `engine.handle_bedtime()`. With a coordinator: nothing when the coordinator's own daily `sleep_time` timer (default 22:30) is in the event's minute, because the clock already fired it (Issue #1420) |
 | `wakeup` | `engine.handle_morning_wakeup()`. With a coordinator: nothing when its own daily `wake_time` timer (default 06:30) is in the event's minute (Issue #1420) |
 | `pre_cool` | Indoor inject + `engine.handle_pre_cool(indoor_temp, nat_vent_just_closed)`. With a coordinator: inject only, when the coordinator's own pre-cool trigger (`_async_pre_cool_trigger`) fired in the event's minute (Issue #1420) |
-| `economizer_check` | `engine.check_window_cooling_opportunity(...)` |
+| `economizer_check` | `window_cooling.check(...)` |
 | `thermostat_state_changed` | Injects thermostat state + `engine.handle_manual_override(...)` if conditions met |
 | `cancel_override` (coordinator mode) | The dashboard's Cancel Override button: the same two production calls as `api.py`'s `ClimateAdvisorCancelOverrideView.post()`, `decide_sync(coordinator, ae.cancel_override, reason="user_cancel_override")`, then, when it cancelled something, `api._schedule_reclassify_after_cancel()` (its 10 s re-apply runs on the virtual clock: FakeScheduler patches `api.async_call_later`). So a lone grace, a fan-off hold and a fan-only override are cancelled as in production, with production's reason, FSM dispatch, `grace_cancelled` row and fan reconcile. Before Issue #1243 it replayed the pre-#508 path (`clear_manual_override()` + `_cancel_grace_timers()`, only when `_manual_override_active`). The real-HA adapter posts to the real view |
 | `cancel_fan_override` (coordinator mode) | The dashboard's Cancel Fan Override button: the same, with `reason="user_cancel_fan_override"` (`ClimateAdvisorCancelFanOverrideView.post()`, Issue #1243). The real-HA adapter posts to the real view. Pending scenarios `tools/simulations/pending/issue_1243_*.json` (a lone automation grace, the fan-off pause, a fan-only override) are enforced by `tests/test_production_harness.py` and run on real HA in `tests_ha/test_cancel_events_realha_1243.py` |
@@ -610,7 +610,7 @@ Assertions are evaluated by reading three sources:
 |---|---|
 | `result.event_log` | Engine decisions: event types, payloads, timestamps |
 | `result.action_log` | Service calls: domain, service, data, timestamp |
-| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `fan_owner.active`, `fan_owner.override_active`, `_occupancy_mode`, `_override_confirm_pending`, `_economizer_active`, `_current_classification` |
+| `result.engine_state` | Final engine flag snapshot: `_natural_vent_active`, `_manual_override_active`, `_grace_active`, `_paused_by_door`, `fan_owner.active`, `fan_owner.override_active`, `_occupancy_mode`, `_override_confirm_pending`, `window_cooling.running`, `_current_classification` |
 
 ### outcomes — Custom Assertion Types
 

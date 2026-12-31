@@ -50,7 +50,7 @@ _DECISION_METHODS = [
     "apply_classification",
     "check_natural_vent_conditions",
     "fan_thermostat_check",
-    "check_window_cooling_opportunity",
+    "window_cooling.check",
     "_re_pause_for_open_sensor",
     "handle_door_window_open",
     "handle_all_doors_windows_closed",

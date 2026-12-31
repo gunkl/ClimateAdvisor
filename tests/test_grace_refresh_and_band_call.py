@@ -93,8 +93,6 @@ def _minimal_engine() -> AutomationEngine:
             "_last_commanded_hvac_mode": None,
             "_last_commanded_hvac_time": None,
             "_natural_vent_active": False,
-            "_economizer_active": False,
-            "_economizer_phase": "inactive",
             "_last_action_time": None,
             "_last_action_reason": None,
             "_nat_vent_outdoor_exit_time": None,

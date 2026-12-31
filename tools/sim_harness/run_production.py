@@ -1027,7 +1027,7 @@ def _dispatch_event(
         _feed_outdoor_temp(engine, coordinator, outdoor_temp)
         windows_open = bool(event.get("windows_open", False))
         hour = int(event.get("hour", -1))
-        run_coro(engine.check_window_cooling_opportunity(outdoor_temp, indoor_temp, windows_open, hour))
+        run_coro(engine.window_cooling.check(outdoor_temp, indoor_temp, windows_open, hour))
 
     elif etype == "reconcile_fan_on_startup":
         # Step-1 blind-spot closure: no golden previously exercised this real, public

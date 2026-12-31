@@ -278,8 +278,8 @@ class DebugLive(ZonePart):
                 if (last_comfort_switch := getattr(ae, "_last_comfort_switch", None))
                 else None
             ),
-            "economizer_active": ae.economizer_session_active,
-            "economizer_phase": ae._economizer_phase,
+            "economizer_active": ae.window_cooling.session_active,
+            "economizer_phase": ae.window_cooling.phase,
             "resumed_from_pause": ae._resumed_from_pause,
             "occupancy_away_timer_pending": self.host.away_delay_running,
             "unit": unit,

@@ -486,7 +486,7 @@ def read_thermostat_hold(session: Any, armed: Armed) -> Shown | None:
         or e._grace_active
         or e.is_paused_by_door
         or e._natural_vent_active
-        or e._economizer_active
+        or e.window_cooling.running
         or getattr(e.fan_owner, "active", False)
         or coord.occupancy.refresh_restore_hold()
         or getattr(e, "_tou_precondition_until", None) is not None

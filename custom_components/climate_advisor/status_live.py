@@ -924,7 +924,7 @@ class StatusLive(ZonePart):
             f"{outdoor_temp:.1f}" if outdoor_temp is not None else "?",
             windows_physically_open,
             ae._natural_vent_active if ae else "?",
-            ae.economizer_session_active if ae else "?",
+            ae.window_cooling.session_active if ae else "?",
             ae._manual_override_active if ae else "?",
             ae._grace_active if ae else "?",
             ae.is_paused_by_door if ae else "?",
@@ -1224,7 +1224,7 @@ class StatusLive(ZonePart):
                     "hot_open_from",
                     i18n.Msg("status.next_action.hot_open_from", t=clock_time(_evening_open_time)),
                 )
-            if ae is not None and (ae._natural_vent_active or ae.economizer_session_active):
+            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             return _decide("keep_windows_blinds_closed", i18n.Msg("status.next_action.keep_windows_blinds_closed"))
         elif c.day_type == DAY_TYPE_COLD:
@@ -1242,7 +1242,7 @@ class StatusLive(ZonePart):
 
         if cooling_needed:
             indoor_f = cast(float, indoor_temp)  # cooling_needed implies a reading
-            if ae is not None and (ae._natural_vent_active or ae.economizer_session_active):
+            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             if windows_physically_open:
                 if outdoor_temp is not None and not direction_ok:

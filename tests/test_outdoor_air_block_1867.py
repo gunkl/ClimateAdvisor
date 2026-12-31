@@ -213,30 +213,28 @@ class TestEconomizer:
         engine = _engine(fan_mode, air="on")
         engine.fan_owner.activate = AsyncMock()
         with self._start_to(EconomizerLifecycleState.MAINTAIN):
-            active = asyncio.run(engine.check_window_cooling_opportunity(70.0, 76.0, True, 18))
+            active = asyncio.run(engine.window_cooling.check(70.0, 76.0, True, 18))
         assert active is False
         engine.fan_owner.activate.assert_not_called()
-        assert engine.economizer_session_active is False
+        assert engine.window_cooling.session_active is False
 
     def test_starts_when_off(self):
         engine = _engine(air="off")
         engine.fan_owner.activate = AsyncMock(return_value=MagicMock())
-        engine._apply_economizer_fsm_state_after_activation = MagicMock(return_value=True)
+        engine.window_cooling._apply_economizer_fsm_state_after_activation = MagicMock(return_value=True)
         with self._start_to(EconomizerLifecycleState.MAINTAIN):
-            asyncio.run(engine.check_window_cooling_opportunity(70.0, 76.0, True, 18))
+            asyncio.run(engine.window_cooling.check(70.0, 76.0, True, 18))
         engine.fan_owner.activate.assert_called_once()
 
     def test_running_session_is_ended_on_the_next_tick(self):
         engine = _engine(air="on")
-        engine._apply_economizer_fsm_state(EconomizerLifecycleState.MAINTAIN)
-        assert engine.economizer_session_active is True
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling._apply_economizer_fsm_state(EconomizerLifecycleState.MAINTAIN)
+        assert engine.window_cooling.session_active is True
+        engine.window_cooling.end = AsyncMock()
         with self._start_to(EconomizerLifecycleState.MAINTAIN):
-            assert asyncio.run(engine.check_window_cooling_opportunity(70.0, 76.0, True, 18)) is False
-        engine._deactivate_economizer.assert_awaited_once()
-        assert (
-            engine._deactivate_economizer.await_args.kwargs["reason"] == "outdoor air not suitable: ventilation stopped"
-        )
+            assert asyncio.run(engine.window_cooling.check(70.0, 76.0, True, 18)) is False
+        engine.window_cooling.end.assert_awaited_once()
+        assert engine.window_cooling.end.await_args.kwargs["reason"] == "outdoor air not suitable: ventilation stopped"
 
 
 class TestStopForOutdoorAir:
@@ -245,7 +243,7 @@ class TestStopForOutdoorAir:
     def _stoppable(self, fan_mode: str = FAN_MODE_WHOLE_HOUSE):
         engine = _engine(fan_mode, air="on")
         engine._exit_nat_vent = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine.fan_owner.deactivate = AsyncMock()
         return engine
 
@@ -258,9 +256,9 @@ class TestStopForOutdoorAir:
 
     def test_economizer_session_is_ended(self):
         engine = self._stoppable(FAN_MODE_DISABLED)
-        engine._apply_economizer_fsm_state(EconomizerLifecycleState.COOL_DOWN)
+        engine.window_cooling._apply_economizer_fsm_state(EconomizerLifecycleState.COOL_DOWN)
         assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
-        engine._deactivate_economizer.assert_awaited_once()
+        engine.window_cooling.end.assert_awaited_once()
 
     def test_whole_house_fan_cycle_is_stopped(self):
         engine = self._stoppable()

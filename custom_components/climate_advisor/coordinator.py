@@ -2296,7 +2296,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
                 windows_open = self._economizer_windows_open()
                 await decide(
                     self,
-                    self.automation_engine.check_window_cooling_opportunity,
+                    self.automation_engine.window_cooling.check,
                     outdoor,
                     indoor,
                     windows_open,
@@ -2801,7 +2801,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             windows_open = self._economizer_windows_open()
             await decide(
                 self,
-                self.automation_engine.check_window_cooling_opportunity,
+                self.automation_engine.window_cooling.check,
                 forecast.current_outdoor_temp,
                 forecast.current_indoor_temp,
                 windows_open,
@@ -3690,7 +3690,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
             if (
                 _fan_mode in (FAN_MODE_HVAC, FAN_MODE_BOTH)
                 and not ae._natural_vent_active
-                and not ae.economizer_session_active
+                and not ae.window_cooling.session_active
             ):
                 _LOGGER.warning("Thermostat set to off while HVAC fan was marked active — clearing stale fan state")
                 ae.fan_owner.clear_stale_hvac_fan_flag()
@@ -3819,7 +3819,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         )
 
     def _should_run_regular_cycle_window_cooling_check(self) -> bool:
-        """Whether the regular-cycle ``check_window_cooling_opportunity()`` call should fire now.
+        """Whether the regular-cycle ``window_cooling.check()`` call should fire now.
 
         Issue #670: sibling gap to ``_should_run_regular_cycle_nat_vent_check`` above, same
         file, same missing gate, same fix. This check can command real AC and was never

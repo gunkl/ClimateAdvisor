@@ -240,7 +240,7 @@ def _assert_fan_held_off(
         asyncio.run(engine.nat_vent_temperature_check(indoor, outdoor=65.0))
         if economizer:
             engine._test_state.attributes["current_temperature"] = indoor
-            asyncio.run(engine.check_window_cooling_opportunity(65.0, indoor, True, current_hour=18))
+            asyncio.run(engine.window_cooling.check(65.0, indoor, True, current_hour=18))
         home.drain()
         steps += 1
         if engine.fan_owner.active or len(_fan_on_commands(home)) != on_cmds_before:
@@ -1118,7 +1118,7 @@ _ECONOMIZER_CASES = [
 
 def _economizer_tick(home: _Home, outdoor: float, indoor: float) -> bool:
     home.engine._test_state.attributes["current_temperature"] = indoor
-    result = asyncio.run(home.engine.check_window_cooling_opportunity(outdoor, indoor, True, current_hour=18))
+    result = asyncio.run(home.engine.window_cooling.check(outdoor, indoor, True, current_hour=18))
     home.drain()
     return result
 
@@ -1146,8 +1146,8 @@ def test_s1_economizer_stays_inactive_through_the_hold_then_starts_the_fan(
         assert engine.fan_owner.grace_is_fan_off_grace(), "precondition: still inside the hold"
         _economizer_tick(home, outdoor, indoor)
         assert not engine.fan_owner.active and len(_fan_on_commands(home)) == on_cmds_before
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
     assert "ventilation holding" not in caplog.text
     assert "Economizer phase=" not in caplog.text
     refusals = [r for r in caplog.records if "Fan activation refused: occupant's fan-off hold" in r.getMessage()]
@@ -1165,7 +1165,7 @@ def test_s1_economizer_stays_inactive_through_the_hold_then_starts_the_fan(
 
     assert engine.fan_owner.active, "the economizer starts the fan on its next tick once the hold is over"
     assert "fan_activated" in home.event_names()[events_before:]
-    assert engine._economizer_active is True and engine._economizer_phase == phase
+    assert engine.window_cooling.running is True and engine.window_cooling.phase == phase
 
 
 # ---------------------------------------------------------------------------

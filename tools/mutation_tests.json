@@ -15,7 +15,8 @@
       "schedule_times.py",
       "shutdown_guard.py",
       "time_utils.py",
-      "whf_safety_enforcer.py"
+      "whf_safety_enforcer.py",
+      "window_cooling.py"
     ]
   },
   "extra": {

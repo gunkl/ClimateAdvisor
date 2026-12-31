@@ -299,8 +299,8 @@ class TestEligibleSessions:
     def test_economizer_fan_is_alert_only(self, clock):
         rig = _Rig()
         rig.engine.fan_owner.active = True
-        rig.engine._economizer_active = True
-        rig.engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        rig.engine.window_cooling.running = True
+        rig.engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         rig.blind()
         rig.blind_for(clock, 3600)
         assert rig.types("fan_blind_started")[0]["session"] == "economizer"
@@ -388,8 +388,8 @@ class TestRecovery:
         rig.engine.fan_owner.active = False
         _advance(clock, minutes=5)
         rig.engine.fan_owner.active = True
-        rig.engine._economizer_active = True
-        rig.engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        rig.engine.window_cooling.running = True
+        rig.engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         rig.blind()
         started = rig.types("fan_blind_started")
         assert len(started) == 2

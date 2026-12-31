@@ -26,7 +26,7 @@ For temperature formulas and threshold values see [docs/08-COMPUTATION-REFERENCE
 | What decision does the startup coalesce make for a physically running fan, and what triggers the thermostatic fast loop? | Coalesce reads live thermostat `fan_mode`/`hvac_action` and chooses adopt-on (nat-vent eligible), turn-off, or no-fan. The thermostatic loop fires on every indoor or outdoor temp change (two new listeners + backstop timer), not only on 30-min polls. | [§14. Fan Startup Reconciliation and Thermostatic Loop (Issue #327)](07-AUTOMATION-FLOWCHART.md#14-fan-startup-reconciliation-and-thermostatic-loop-issue-327) |
 | Can the `no-fan` reconcile branch strand `fan_owner.pre_fan_hvac_mode` even though it's specifically the fix for that stranding (Issue #405)? | Yes, under one condition fixed by Issue #618: when `_paused_by_door=True` (window still open) at the moment it fires, the old code's `restore_hvac=False` also skipped releasing the snapshot, silently re-stranding it. Fixed by decoupling release from restore — `release_suppression=True` now always fires at this genuine session-end point regardless of whether the mode write is deferred (for a door pause, or because the trigger was a normal `cooling`/`heating`→`fan` blower-phase transition). | [§14 key invariant (D)](07-AUTOMATION-FLOWCHART.md#14-fan-startup-reconciliation-and-thermostatic-loop-issue-327) |
 | Does `_apply_nat_vent_hvac_state()` still arm a comfort band for the blower? | No (Issue #1142 D7). `FAN_MODE_WHOLE_HOUSE`/`DISABLED` → no-op; `FAN_MODE_HVAC` → thermostat Off, blower on, regardless of `aggressive_savings`; the occupant's own thermostat change is never overwritten. | [§12c. Nat-Vent HVAC State — `_apply_nat_vent_hvac_state()`](07-AUTOMATION-FLOWCHART.md#12c-nat-vent-hvac-state--_apply_nat_vent_hvac_state) |
-| Can the economizer or the nat-vent cycler claim a fan command happened when it was actually rate-limited/deferred? | No, as of Issue #936 — both gate on the real `FanCommandResult`: the economizer's `_apply_economizer_fsm_state_after_activation()`/`_deactivate_economizer()` mirror nat-vent's own `_apply_nat_vent_fsm_state_after_activation()` (#935)/`_end_nat_vent_session()` (#931); the nat-vent cycler and away-ceiling-exit events suppress `RATE_LIMITED_DUP` re-emission and annotate `RATE_LIMITED_NEW` with a `fan_mode_change` deferral marker instead of claiming the toggle happened. | [§10 Economizer — Issue #936 gating](07-AUTOMATION-FLOWCHART.md#10-economizer--window-cooling-on-hot-days) · [§12b cycler emission gating](07-AUTOMATION-FLOWCHART.md#12b-continuous-monitoring-check_natural_vent_conditions) |
+| Can the economizer or the nat-vent cycler claim a fan command happened when it was actually rate-limited/deferred? | No, as of Issue #936 — both gate on the real `FanCommandResult`: the economizer's `window_cooling._apply_economizer_fsm_state_after_activation()`/`window_cooling.end()` mirror nat-vent's own `_apply_nat_vent_fsm_state_after_activation()` (#935)/`_end_nat_vent_session()` (#931); the nat-vent cycler and away-ceiling-exit events suppress `RATE_LIMITED_DUP` re-emission and annotate `RATE_LIMITED_NEW` with a `fan_mode_change` deferral marker instead of claiming the toggle happened. | [§10 Economizer — Issue #936 gating](07-AUTOMATION-FLOWCHART.md#10-economizer--window-cooling-on-hot-days) · [§12b cycler emission gating](07-AUTOMATION-FLOWCHART.md#12b-continuous-monitoring-check_natural_vent_conditions) |
 
 ## 1. Main Decision Loop (30-Minute Poll)
 
@@ -430,21 +430,21 @@ stateDiagram-v2
 
 ## 10. Economizer — Window Cooling on Hot Days
 
-`check_window_cooling_opportunity()` in `AutomationEngine` implements a two-phase window cooling strategy.
+`window_cooling.check()` (`window_cooling.py`) implements a two-phase window cooling strategy.
 
 ```mermaid
 graph TD
-    A[check_window_cooling_opportunity called] --> B{day_type == hot?}
+    A[window_cooling.check called] --> B{day_type == hot?}
     B -->|No| C{Was economizer active?}
     C -->|Yes| D[_deactivate_economizer\nRestore normal AC]
     C -->|No| E[Return False]
     D --> E
     B -->|Yes| F{windows_physically_open\nAND outdoor <= comfort_cool + 3\nAND in time window?}
     F -->|No| G{Was economizer active?}
-    G -->|Yes| H[_deactivate_economizer]
+    G -->|Yes| H[window_cooling.end]
     G -->|No| I[Return False]
     H --> I
-    F -->|Yes| J[_economizer_active = True]
+    F -->|Yes| J[window_cooling.running = True]
     J --> K{aggressive_savings\nenabled?}
     K -->|Yes| L[Phase: maintain\nSet HVAC off\nActivate fan\nVentilation only]
     K -->|No| M{indoor_temp > comfort_cool?}
@@ -457,11 +457,11 @@ graph TD
 
 Time window check: morning 6:00–9:00 AM or evening 5:00 PM–midnight.
 
-**FSM-equivalent:** `_check_window_cooling_opportunity_fsm()` is the sole implementation of `check_window_cooling_opportunity()` as of Phase 6 — the diagram above shows the decision shape, still accurate; see [economizer-lifecycle-spec.md](economizer-lifecycle-spec.md) for the FSM transition table.
+**FSM-equivalent:** `window_cooling._check()` is the sole implementation of `window_cooling.check()` as of Phase 6 — the diagram above shows the decision shape, still accurate; see [economizer-lifecycle-spec.md](economizer-lifecycle-spec.md) for the FSM transition table.
 
-**Gated on the fan command's real result, not the pre-await decision (Issue #936):** nodes `J`/`N`/`O` (Set HVAC off / Activate fan) and `_deactivate_economizer` (nodes `D`/`H`) no longer write `_economizer_active`/`_economizer_phase` before or independent of the fan command's outcome:
-- **Activation (`J`/`N`/`O` → `_economizer_active = True`):** `_check_window_cooling_opportunity_fsm()` now `await`s `fan_owner.activate()` first and only applies the decided phase (`MAINTAIN`/`COOL_DOWN`) via `_apply_economizer_fsm_state_after_activation()` if the fan command wasn't rate-limited or overridden mid-await; otherwise it applies `INACTIVE` so the next tick's eligibility check retries activation. Direct mirror of nat-vent's own §12a/§12c activation gating (Issue #935).
-- **Deactivation (`_deactivate_economizer`):** only clears the flags once `fan_owner.deactivate()`'s result confirms the stop command actually ran; a rate-limited result leaves the session flags active for retry on the next tick, while the HVAC-resume step still runs unconditionally. Direct mirror of nat-vent's `_end_nat_vent_session()` gating (Issue #931).
+**Gated on the fan command's real result, not the pre-await decision (Issue #936):** nodes `J`/`N`/`O` (Set HVAC off / Activate fan) and `window_cooling.end` (nodes `D`/`H`) no longer write `window_cooling.running`/`window_cooling.phase` before or independent of the fan command's outcome:
+- **Activation (`J`/`N`/`O` → `window_cooling.running = True`):** `window_cooling._check()` now `await`s `fan_owner.activate()` first and only applies the decided phase (`MAINTAIN`/`COOL_DOWN`) via `window_cooling._apply_economizer_fsm_state_after_activation()` if the fan command wasn't rate-limited or overridden mid-await; otherwise it applies `INACTIVE` so the next tick's eligibility check retries activation. Direct mirror of nat-vent's own §12a/§12c activation gating (Issue #935).
+- **Deactivation (`window_cooling.end`):** only clears the flags once `fan_owner.deactivate()`'s result confirms the stop command actually ran; a rate-limited result leaves the session flags active for retry on the next tick, while the HVAC-resume step still runs unconditionally. Direct mirror of nat-vent's `_end_nat_vent_session()` gating (Issue #931).
 
 Full writeup: [economizer-lifecycle-spec.md § Rate-Limit / Override Symmetry](economizer-lifecycle-spec.md#rate-limit--override-symmetry-issue-936-mirrors-931935).
 

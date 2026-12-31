@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from .nat_vent_fsm import NatVentFsmInputs
     from .override_grace_fsm import OverrideGraceFsmEventKind
     from .whf_safety_enforcer import WhfSafetyEnforcer
+    from .window_cooling import WindowCooling
 
 from .engine_inputs import (
     EngineFacts,
@@ -280,10 +281,6 @@ class FanOwnerHost(EngineHost):
         return self._engine._decision_pass(method_name)
 
     @property
-    def economizer_session_active(self) -> bool:
-        return self._engine.economizer_session_active
-
-    @property
     def emit_event(self) -> Any | None:
         return self._engine._emit_event_callback
 
@@ -303,9 +300,6 @@ class FanOwnerHost(EngineHost):
 
     def end_cancelled_fan_grace(self, trigger: str | None) -> None:
         self._engine.end_cancelled_fan_grace(trigger)
-
-    def end_economizer_session_for_stopped_fan(self, trigger: str, cause: str) -> None:
-        self._engine._end_economizer_session_for_stopped_fan(trigger, cause)
 
     async def exit_nat_vent(self, *, reason: str | i18n.Msg, set_outdoor_exit_time: bool = False) -> FanCommandResult:
         return await self._engine._exit_nat_vent(reason=reason, set_outdoor_exit_time=set_outdoor_exit_time)
@@ -516,6 +510,10 @@ class FanOwnerHost(EngineHost):
     @property
     def whf_safety(self) -> WhfSafetyEnforcer:
         return self._engine.whf_safety
+
+    @property
+    def window_cooling(self) -> WindowCooling:
+        return self._engine.window_cooling
 
 
 class FanOwner(EnginePart):
@@ -828,14 +826,12 @@ class FanOwner(EnginePart):
         """The coordinator's self-heal found the ownership flag with the blower physically off and nothing behind it."""
         self.active = False
         self.on_since = None
-        self.host.end_economizer_session_for_stopped_fan("self_heal", "fan_ownership_self_healed")  # Issue #1705 mirror
+        self.host.window_cooling.end_for_stopped_fan("self_heal", "fan_ownership_self_healed")  # Issue #1705 mirror
 
     def clear_stale_hvac_fan_flag(self) -> None:
         """The thermostat went fully off while an HVAC-fan (not nat-vent) session was still marked active."""
         self.active = False
-        self.host.end_economizer_session_for_stopped_fan(
-            "thermostat_off", "fan_flags_cleared"
-        )  # Issue #1705 (no-op today)
+        self.host.window_cooling.end_for_stopped_fan("thermostat_off", "fan_flags_cleared")  # Issue #1705 (no-op today)
 
     def occupant_blower_override_active(self) -> bool:
         """True while the occupant's own press of the THERMOSTAT blower is the active fan override (Issue #1180).
@@ -1263,7 +1259,7 @@ class FanOwner(EnginePart):
                 # sure the flags reflect reality.
                 self.active = False
                 self.on_since = None
-                self.host.end_economizer_session_for_stopped_fan("timer_boundary_settle", "fan_flags_cleared")  # #1705
+                self.host.window_cooling.end_for_stopped_fan("timer_boundary_settle", "fan_flags_cleared")  # #1705
 
             self.resolve_fan_fsm_state(
                 kind=FanFsmEventKind.TIMER_BOUNDARY_SETTLE,
@@ -1414,7 +1410,7 @@ class FanOwner(EnginePart):
             self.host.forget_nat_vent_session()
         # Issue #1705 (mirror): an economizer session cannot outlive its fan; ended here its next tick re-decides
         # (a start is still refused for the occupant's whole fan-off hold, #1205).
-        self.host.end_economizer_session_for_stopped_fan(trigger_label, "fan_flags_cleared")
+        self.host.window_cooling.end_for_stopped_fan(trigger_label, "fan_flags_cleared")
 
         _LOGGER.info(
             "Fan flags cleared (%s): _fan_active/_fan_on_since cleared, _natural_vent_active %s; %s",
@@ -2037,13 +2033,13 @@ class FanOwner(EnginePart):
         should_deactivate = _cycle_off_transition.cycle_should_deactivate
         wait_sec = _cycle_off_transition.cycle_delay_seconds
 
-        if should_deactivate and (self.host.economizer_session_active or self.host.natural_vent_active):
+        if should_deactivate and (self.host.window_cooling.session_active or self.host.natural_vent_active):
             # Issue #1705 (mirror): window cooling or natural ventilation has taken this blower over during the run.
             # The cycle ends, but the fan is theirs now: stopping it would cut their free cooling.
             self.min_runtime_active = False
             _LOGGER.info(
                 "Min-runtime cycle ended: fan left running, taken over by %s role=%s",
-                "economizer" if self.host.economizer_session_active else "nat-vent",
+                "economizer" if self.host.window_cooling.session_active else "nat-vent",
                 self.host.role,
             )
         elif should_deactivate:
@@ -4769,8 +4765,8 @@ class FanOwner(EnginePart):
         """Deactivate fan based on configured fan_mode.
 
         ``ends_economizer`` (Issue #1705): a stop that went out, or found the fan already off, ends a running
-        economizer session (``_end_economizer_session_for_stopped_fan()``), whoever asked: the economizer acts
-        only on a phase change, so a session left with no fan never restarts it. ``_deactivate_economizer()``
+        economizer session (``window_cooling.end_for_stopped_fan()``), whoever asked: the economizer acts
+        only on a phase change, so a session left with no fan never restarts it. ``window_cooling.end()``
         passes False (it ends its own session). DISABLED / OVERRIDDEN / RATE_LIMITED / DRY_RUN leave it.
 
         Args:
@@ -5026,7 +5022,7 @@ class FanOwner(EnginePart):
                 # above would be stranded the same way once that reading flips: hand it to the gated release.
                 self.host.whf_safety.arm_restore_pending(fan_already_off=False, verify_timer=True)
             if ends_economizer:
-                self.host.end_economizer_session_for_stopped_fan("deactivate_fan", "fan_already_off")  # Issue #1705
+                self.host.window_cooling.end_for_stopped_fan("deactivate_fan", "fan_already_off")  # Issue #1705
             return FanCommandResult.ALREADY_IN_STATE
 
         # Issue #1247: a record long past its applies_at is neither pending nor applied (before the FSM reads it).
@@ -5213,7 +5209,7 @@ class FanOwner(EnginePart):
             self.active = False
             self.on_since = None
             if ends_economizer:
-                self.host.end_economizer_session_for_stopped_fan("deactivate_fan", "fan_stopped")  # Issue #1705
+                self.host.window_cooling.end_for_stopped_fan("deactivate_fan", "fan_stopped")  # Issue #1705
             if _arm_release_after_stop:
                 # Issue #1271: the restore deferred above now belongs to the gated release. Its verify timer (the
                 # sealed-house stop's own) re-asks it if the power reading never changes after this stop.

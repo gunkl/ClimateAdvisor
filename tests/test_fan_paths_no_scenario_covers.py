@@ -52,14 +52,15 @@ def test_the_cycle_waits_while_another_owner_runs_the_fan(monkeypatch):
     assert waited > 0 and home.sent == START
 
 
-@pytest.mark.parametrize("owner", ["_natural_vent_active", "_economizer_active"])
+@pytest.mark.parametrize("owner", ["natural ventilation", "window cooling"])
 def test_a_run_taken_over_by_ventilation_ends_without_a_stop(monkeypatch, owner):
     home = Home(monkeypatch, fan_mode="hvac_fan", fan_min_runtime_per_hour=20)
     own_fan(home.engine)
     home.engine.fan_owner.min_runtime_active = True
-    setattr(home.engine, owner, True)
-    if owner == "_economizer_active":
-        home.engine._economizer_phase = "maintain"
+    if owner == "window cooling":
+        home.engine.window_cooling.running, home.engine.window_cooling.phase = True, "maintain"
+    else:
+        home.engine._natural_vent_active = True
     home.run(home.engine.fan_owner._cycle_off())
     assert home.sent == [] and home.engine.fan_owner.active is True
     assert home.engine.fan_owner.min_runtime_active is False
@@ -609,14 +610,14 @@ def _hot_day(monkeypatch: pytest.MonkeyPatch, **config: object) -> Home:
 
 
 def _look(home: Home, outdoor: float, hour: int = -1) -> bool:
-    return home.run(home.engine.check_window_cooling_opportunity(outdoor, 80.0, True, hour))
+    return home.run(home.engine.window_cooling.check(outdoor, 80.0, True, hour))
 
 
 @pytest.mark.parametrize(("hour", "starts"), [(-1, True), (12, False), (20, True)])
 def test_window_cooling_runs_in_its_hours_or_when_no_hour_is_given(monkeypatch, hour, starts):
     home = _hot_day(monkeypatch)
     assert _look(home, 70.0, hour) is starts
-    assert home.sent == ([BLOWER] if starts else []) and home.engine.economizer_session_active is starts
+    assert home.sent == ([BLOWER] if starts else []) and home.engine.window_cooling.session_active is starts
 
 
 def test_observe_only_keeps_window_cooling_recorded(monkeypatch):
@@ -626,11 +627,11 @@ def test_observe_only_keeps_window_cooling_recorded(monkeypatch):
     home.sent.clear()
     home.engine.dry_run = True
     _look(home, 95.0)
-    assert home.sent == [] and home.engine.economizer_session_active is True
+    assert home.sent == [] and home.engine.window_cooling.session_active is True
     home.engine.dry_run = False
     _look(home, 95.0)
     assert home.sent == [BLOWER] and home.data[-1]["fan_mode"] == "auto"
-    assert home.engine.economizer_session_active is False
+    assert home.engine.window_cooling.session_active is False
 
 
 @pytest.mark.parametrize("occupant_change_pending", [True, False])
@@ -641,7 +642,7 @@ def test_window_cooling_that_ends_never_overwrites_a_pending_change(monkeypatch,
     home.engine._override_confirm_pending = occupant_change_pending
     home.engine._deferred_while_pending = False
     _look(home, 95.0)
-    assert home.engine.economizer_session_active is False
+    assert home.engine.window_cooling.session_active is False
     assert home.engine._set_temperature_for_mode.await_count == (0 if occupant_change_pending else 1)
     assert home.engine._deferred_while_pending is occupant_change_pending
 
@@ -652,4 +653,4 @@ def test_the_self_heal_drops_the_fan_and_its_window_cooling(monkeypatch):
     home.sent.clear()
     home.engine.fan_owner.clear_stale_fan_ownership()
     assert (home.engine.fan_owner.active, home.engine.fan_owner.on_since) == (False, None)
-    assert home.engine.economizer_session_active is False and home.sent == []
+    assert home.engine.window_cooling.session_active is False and home.sent == []

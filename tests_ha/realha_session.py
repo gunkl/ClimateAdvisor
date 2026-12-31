@@ -836,7 +836,7 @@ class RealHASession:
                 self._set_indoor(indoor_temp)
             self._report_outdoor(outdoor_temp)
             await self._drain()
-            await engine.check_window_cooling_opportunity(
+            await engine.window_cooling.check(
                 outdoor_temp, indoor_temp, bool(event.get("windows_open", False)), int(event.get("hour", -1))
             )
             return "direct-callback"

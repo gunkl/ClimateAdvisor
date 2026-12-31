@@ -123,8 +123,8 @@ _FLAG_OWNERS: dict[str, frozenset[str]] = {
     # _check_window_cooling_opportunity_fsm()) but that's a real caller's direct
     # write, not a second _apply_*_fsm_state()-shaped method, so this test's AST
     # scan correctly does not see it.
-    "_economizer_active": frozenset({"_apply_economizer_fsm_state"}),
-    "_economizer_phase": frozenset({"_apply_economizer_fsm_state"}),
+    "running": frozenset({"_apply_economizer_fsm_state"}),
+    "phase": frozenset({"_apply_economizer_fsm_state"}),
 }
 
 

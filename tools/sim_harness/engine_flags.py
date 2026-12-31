@@ -9,6 +9,8 @@ _OWNED_FLAGS = {
     "_fan_active": ("fan_owner", "active"),
     "_fan_override_active": ("fan_owner", "override_active"),
     "_fan_manual_origin_unclosed": ("fan_owner", "fan_manual_origin_unclosed"),
+    "_economizer_active": ("window_cooling", "running"),
+    "_economizer_phase": ("window_cooling", "phase"),
 }
 
 

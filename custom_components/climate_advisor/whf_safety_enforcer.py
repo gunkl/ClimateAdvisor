@@ -104,9 +104,9 @@ class WhfSafetyEnforcerHost(EngineHost):
         return self._engine._natural_vent_active
 
     async def notify(
-        self, message: str | i18n.Msg, title: str | i18n.Msg, notification_type: str, *, observe_only_ok: bool = False
+        self, message: str | i18n.Msg, title: str | i18n.Msg, kind: str, *, observe_only_ok: bool = False
     ) -> None:
-        await self._engine._notify(message, title, notification_type, observe_only_ok=observe_only_ok)
+        await self._engine._notify(message, title, kind, observe_only_ok=observe_only_ok)
 
     @property
     def occupant_hvac_on_at(self) -> datetime | None:

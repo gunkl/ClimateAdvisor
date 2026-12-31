@@ -82,19 +82,59 @@ class TestTwoThermostats:
         _write(engine, scheduler)
         assert _sp(hass, SECOND, n) == [68.0], "the split's old offset must not come back"
 
-    def test_a_step_the_second_thermostat_did_not_get_is_not_repeated_every_minute(self, caplog):
-        engine, hass, scheduler = _steer_engine(selection="both")
-        _write(engine, scheduler)
+    def test_a_new_target_carries_both_offsets_and_is_not_sent_again(self):
+        engine, hass, scheduler = self._both_steered()
+        n = len(hass.action_log)
+        _write(engine, scheduler, 67.0)
+        assert _sp(hass, MAIN, n) == [69.0] and _sp(hass, SECOND, n) == [69.0]
+        n = len(hass.action_log)
+        _check(engine, scheduler)
+        assert hass.action_log[n:] == [], "both hold target and offset: nothing is due"
+
+    def test_the_split_keeps_its_own_offset_when_the_boiler_comes_back(self):
+        """The boiler drops out and returns: it leads again, and the split goes on from the +2 it already has."""
+        engine, hass, scheduler = self._both_steered()
+        boiler = dict(hass.states.get(MAIN).attributes)
+        router = engine.source_router
+
+        def _replan() -> str:
+            with scheduler.installed():
+                return router.refresh("both", engine._source_views(router)).lead
+
+        hass.states.async_set(MAIN, "unavailable", {})
+        assert _replan() == SECOND
+        _wait(scheduler, 1)
+        _reads(hass, scheduler, 68.0)
+        _check(engine, scheduler)
+        hass.states.async_set(MAIN, "heat", boiler)
+        assert _replan() == MAIN
+        _wait(scheduler, 1)
+        n = len(hass.action_log)
+        _check(engine, scheduler)
+        assert _sp(hass, SECOND, n) == [], "a room in band changes nothing"
+        _wait(scheduler, 30)
+        _reads(hass, scheduler, 65.0)
+        _check(engine, scheduler)
+        assert _sp(hass, SECOND, n) == [72.0], "the next step is on top of the +2, not from nothing"
+
+    def _split_offline(self, hass: Any) -> list[float]:
+        """Every setpoint for the split fails from now on; returns the list of what was tried."""
         send = hass.services.async_call
         tried: list[float] = []
 
-        async def _offline(domain: str, service: str, data: dict | None = None, **kwargs: Any) -> Any:
+        async def _call(domain: str, service: str, data: dict | None = None, **kwargs: Any) -> Any:
             if data and data.get("entity_id") == SECOND:
                 tried.append(data["temperature"])
                 raise RuntimeError("offline")
             return await send(domain, service, data, **kwargs)
 
-        hass.services.async_call = _offline
+        hass.services.async_call = _call
+        return tried
+
+    def test_a_step_the_second_thermostat_did_not_get_is_not_repeated_every_minute(self, caplog):
+        engine, hass, scheduler = _steer_engine(selection="both")
+        _write(engine, scheduler)
+        tried = self._split_offline(hass)
         with caplog.at_level(logging.WARNING, logger=STEER_LOG):
             _check(engine, scheduler)
         assert tried == [70.0] and _sp(hass, MAIN) == [68.0, 70.0], "the boiler gets its own step all the same"
@@ -104,6 +144,18 @@ class TestTwoThermostats:
             _reads(hass, scheduler, 65.0)
             _check(engine, scheduler)
         assert tried == [70.0], "a thermostat that is offline was written to again within 15 minutes"
+
+    def test_after_a_failed_step_the_loop_also_waits_for_a_new_reading(self):
+        engine, hass, scheduler = _steer_engine(selection="both")
+        _write(engine, scheduler)
+        tried = self._split_offline(hass)
+        _check(engine, scheduler)
+        _wait(scheduler, 20)
+        _check(engine, scheduler)
+        assert len(tried) == 1, "the sensor said nothing since the failure: nothing new to decide on"
+        _reads(hass, scheduler, 65.0)
+        _check(engine, scheduler)
+        assert len(tried) == 2, "a new reading after the wait: one more try"
 
     @pytest.mark.parametrize(
         ("why", "result"), [("shut_down", HvacCommandResult.FAILED), ("observe_only", HvacCommandResult.DRY_RUN)]
@@ -117,6 +169,16 @@ class TestTwoThermostats:
         n = len(hass.action_log)
         sent = _run(scheduler, _owner(engine)._send_steering_setpoint(66.0, thermostat=SECOND, mode="heat", reason="x"))
         assert sent is result and hass.action_log[n:] == []
+
+    def test_automation_off_takes_the_offset_off_a_second_thermostat_the_boiler_does_not_share(self):
+        """The boiler is steered by nothing here; the split has the offset and must not keep it."""
+        engine, hass, scheduler = _steer_engine(selection="both", main_loc="thermostat")
+        _write(engine, scheduler)
+        _check(engine, scheduler)
+        assert _sp(hass, MAIN) == [68.0] and _sp(hass, SECOND)[-1] == 70.0, "precondition: only the split is steered"
+        n = len(hass.action_log)
+        _run(scheduler, _owner(engine).release_command_adjustments())
+        assert _sp(hass, SECOND, n) == [68.0] and _sp(hass, MAIN, n) == []
 
     def test_automation_off_leaves_a_second_thermostat_on_the_plain_target_alone(self):
         engine, hass, scheduler = _steer_engine(selection="both", second_loc="thermostat")
@@ -139,8 +201,11 @@ class TestTwoThermostats:
 class TestTheLoopStaysStill:
     def test_before_climate_advisor_wrote_any_target(self):
         engine, hass, scheduler = _steer_engine()
-        _check(engine, scheduler)
-        assert hass.action_log == []
+        for _ in range(30):  # longer than the loop waits for a band of its own
+            _reads(hass, scheduler, 65.0)
+            _check(engine, scheduler)
+            _wait(scheduler, 1)
+        assert _sp(hass, MAIN) == []
 
     def test_after_the_zone_was_shut_down(self, caplog):
         engine, hass, scheduler = _steer_engine()
@@ -280,6 +345,11 @@ class TestRooms:
         _check(engine, scheduler)
         assert _sp(hass, MAIN) == [68.0]
         assert _steered_by(engine, scheduler) == {"ids": ["hall"], "push_f": 0.0}
+
+    def test_a_room_without_a_sensor_does_not_steer(self):
+        engine, hass, scheduler = _rooms_zone([_room("study", sensor=""), _room("hall")], {"hall": 68.0})
+        _check(engine, scheduler)
+        assert _sp(hass, MAIN) == [68.0] and _steered_by(engine, scheduler) == {"ids": ["hall"], "push_f": 0.0}
 
     def test_a_room_whose_sensor_went_quiet_does_not_steer(self):
         engine, hass, scheduler = _rooms_zone([_room("study"), _room("hall")], {"study": 62.0, "hall": 68.0})

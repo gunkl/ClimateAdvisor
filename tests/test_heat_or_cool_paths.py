@@ -196,7 +196,7 @@ class TestHoldRecord:
     def test_a_reading_that_flickers_stays_one_hold(self):
         zone = self._held()
         for indoor in (71.0, 66.5, 71.0, 67.0):
-            zone.wait(2)
+            zone.wait(6)  # two re-entries are 12 minutes apart: past the 10-minute filter for repeated events
             zone.reading(indoor)
         (hold,) = zone.holds()
         assert hold["end_ts"] is None and hold["max_depth_f"] == 1.5
@@ -245,6 +245,15 @@ class TestOccupantsChange:
             raise RuntimeError("the outdoor lockout cannot be read")
 
         monkeypatch.setattr(zone.engine, "_effective_capabilities", _broken)
+        assert self._agrees(zone) is False
+
+    def test_no_reading_and_no_thermostat_is_never_called_the_same(self):
+        """Neither the room nor the thermostat says anything: there is no family to agree with."""
+        zone = Zone(mode="cool", ac_ran=False)
+        zone.engine._manual_override_active = True
+        zone.engine._manual_override_mode = "cool"
+        assert self._agrees(zone) is True, "precondition: automation would cool too"
+        zone.hass.states.async_set(THERMOSTAT, "unavailable", {})
         assert self._agrees(zone) is False
 
 

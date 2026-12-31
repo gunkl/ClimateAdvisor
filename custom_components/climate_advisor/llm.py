@@ -593,7 +593,7 @@ def _describe(
             end = getattr(engine, "_grace_end_time", None)
             until = f" until {end.isoformat()}" if isinstance(end, datetime) else ""
             holds.append(f"Climate Advisor is holding off{until} after a recent change (a grace period).")
-    hold_fn = getattr(coordinator, "current_hold_payload", None)
+    hold_fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)
     try:
         hold = hold_fn() if callable(hold_fn) else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
@@ -662,7 +662,7 @@ def _blower_balancing(hass: HomeAssistant, entry: ConfigEntry, coordinator: Any)
 HIGH_COST_PERIODS_MAX = 6  # Issue #2098: enough for two days of several periods, small in the answer
 PLAN_TODAY_MAX_LINES = 12  # the briefing's operations list is short already; a cap keeps an odd day's answer small
 _ENTITY_PREFIX = f"{ah.DOMAIN_PREFIX}entity."
-_WINDOW_REASON_OF_BLOCK = {"humid_air": "humid_outside", "outdoor_air": "outdoor_air"}  # outdoor_air_blocks() codes
+_WINDOW_REASON_OF_BLOCK = {"humid_air": "humid_outside", "outdoor_air": "outdoor_air"}  # outdoor_air.blocks() codes
 _WHO_STEERS = {
     room_balance.WHO_ROOMS: "rooms",
     room_balance.WHO_BEDROOM: "bedroom sensor",
@@ -754,7 +754,7 @@ def _feature_states(
     window = arrival.describe() if isinstance(arrival, ArrivalWindowLive) else None
     if window is not None:
         out["arrival_window"] = {k: v for k, v in window.items() if k != "target_f"}
-    blocks = _read(coordinator, "outdoor_air_blocks")
+    blocks = _read(getattr(coordinator, "outdoor_air", None), "blocks")
     if isinstance(blocks, list) and blocks:
         reason_path = "binary_sensor.windows_recommended.state_attributes.reason.state"
         out["outdoor_air_blocked_by"] = [
@@ -868,9 +868,9 @@ def _ran_today(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | 
 
 
 def _night_temperatures(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | None:
-    """``assistant_helper.night_temperatures`` for the band the thermostat commands use (``coordinator.current_hold``)
+    """``assistant_helper.night_temperatures`` for the band the thermostat commands use (``target_band.current_hold``)
     and whether Climate Advisor is setting it now; None before today's plan exists."""
-    hold = _read(coordinator, "current_hold")
+    hold = _read(getattr(coordinator, "target_band", None), "current_hold")
     if hold is None:
         return None
     writes = _read(getattr(coordinator, "automation_engine", None), "tou_bank_gates_pass") is True
@@ -910,7 +910,8 @@ def _linked(hass: HomeAssistant, entry: ConfigEntry, hidden: Collection[str] = (
         }
         if main.entry_id in hidden:
             del out["main_zone"]
-    note = _read(zone_registry.get_coordinator(hass, entry.entry_id), "_linked_note")
+    zone = zone_registry.get_coordinator(hass, entry.entry_id)
+    note = _read(getattr(zone, "target_band", None), "linked_note")
     if note is not None and note[1].get("zone") not in _names(hass, hidden):
         out["right_now"] = i18n.render_en(linked_sentence_msg(note))
     return out
@@ -1019,7 +1020,7 @@ def _outage(coordinator: Any, config: Mapping[str, Any]) -> dict[str, Any] | Non
 def _tou_bank_limited(coordinator: Any) -> dict[str, Any] | None:
     """Issue #1984: while a time-of-use pre-heat (pre-cool) is held short of the comfort range by its schedule's
     "Pre-heat no higher than" ("Pre-cool no lower than"), the temperature it is limited to (the zone's unit)."""
-    hold_fn = getattr(coordinator, "current_hold_payload", None)
+    hold_fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)
     try:
         hold = hold_fn() if callable(hold_fn) else None
     except Exception:  # noqa: BLE001 - a description never fails on one field
@@ -1135,10 +1136,10 @@ def _radiator_runs(coordinator: Any) -> dict[str, Any] | None:
 
 
 def _whf_recommended(coordinator: Any, texts: Mapping[str, str]) -> dict[str, Any] | None:
-    """The "Whole-house fan recommended" signal (``coordinator.whole_house_fan_recommendation``, Issue #1940): whether
+    """The "Whole-house fan recommended" signal (``signals.whole_house_fan_recommendation``, Issue #1940): whether
     Climate Advisor would run the whole-house fan now, why (the entity's own reason text) and whether the fan runs.
     None for zones without the whole-house fan mode or when it cannot be read."""
-    signal = _read(coordinator, "whole_house_fan_recommendation")
+    signal = _read(getattr(coordinator, "signals", None), "whole_house_fan_recommendation")
     on = getattr(signal, "on", None)
     if not isinstance(on, bool):
         return None
@@ -1222,10 +1223,10 @@ def _ventilator(
     hass: HomeAssistant, coordinator: Any, config: Mapping[str, Any], texts: Mapping[str, str]
 ) -> dict[str, Any]:
     """The ventilator (ERV / HRV): running, in outdoor-air (bypass) mode, and whether outdoor-air ventilation is
-    recommended now (``coordinator.ventilation_recommendation``, the sensor's answer) with why."""
+    recommended now (``signals.ventilation_recommendation``, the sensor's answer) with why."""
     recovery, outdoor_air = ventilation_fractions(hass.states.get, config)
     out: dict[str, Any] = {"running": recovery > 0 or outdoor_air > 0, "outdoor_air_mode": outdoor_air > 0}
-    rec = _read(coordinator, "ventilation_recommendation")
+    rec = _read(getattr(coordinator, "signals", None), "ventilation_recommendation")
     if rec is not None and isinstance(getattr(rec, "on", None), bool):
         out["outdoor_air_recommended"] = rec.on
         path = "binary_sensor.ventilation_recommended.state_attributes.reason.state"

@@ -189,7 +189,7 @@ def _coordinator(modes_unknown=False, **kw):
         readings=SimpleNamespace(indoor_temp=lambda: 70.0),
         _any_sensor_settled_open=lambda: False,
         fireplace=SimpleNamespace(burning=False),
-        zone_service=lambda: zc.FULL_SERVICE,
+        equipment=SimpleNamespace(service=lambda: zc.FULL_SERVICE),
     )
     for k, v in kw.items():
         setattr(c, k, v)
@@ -237,9 +237,11 @@ def test_a_window_or_a_fire_keeps_the_last_number():
 
 def test_heating_locked_out_reads_zero_unless_the_safety_release_runs_it():
     off = zc.ZoneService(heat=False, heat_reason=zc.REASON_SEASON, defended_heat=False)
-    assert _now(_coordinator(zone_service=lambda: off)) == hd.HeatingDemand(0, hd.REASON_HEATING_OFF)
+    assert _now(_coordinator(equipment=SimpleNamespace(service=lambda: off))) == hd.HeatingDemand(
+        0, hd.REASON_HEATING_OFF
+    )
     released = replace(off, defended_heat=True)
-    assert _now(_coordinator(zone_service=lambda: released)).percent == 50
+    assert _now(_coordinator(equipment=SimpleNamespace(service=lambda: released))).percent == 50
 
 
 def test_no_reading_or_a_fault_is_empty():
@@ -251,9 +253,9 @@ def test_only_a_zone_that_can_heat_gets_the_sensor():
     cool_only = zc.ZoneService(heat=False, heat_reason=zc.REASON_EQUIPMENT)
     season = zc.ZoneService(heat=False, heat_reason=zc.REASON_SEASON)
     assert live.zone_can_heat(_coordinator()) is True
-    assert live.zone_can_heat(_coordinator(zone_service=lambda: season)) is True
-    assert live.zone_can_heat(_coordinator(zone_service=lambda: cool_only)) is False
-    silent = _coordinator(zone_service=lambda: cool_only, modes_unknown=True)
+    assert live.zone_can_heat(_coordinator(equipment=SimpleNamespace(service=lambda: season))) is True
+    assert live.zone_can_heat(_coordinator(equipment=SimpleNamespace(service=lambda: cool_only))) is False
+    silent = _coordinator(equipment=SimpleNamespace(service=lambda: cool_only), modes_unknown=True)
     assert live.zone_can_heat(silent) is True  # an unavailable thermostat at startup
 
 

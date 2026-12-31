@@ -73,7 +73,7 @@ def test_a_coordinator_without_the_measurement_still_runs_jobs() -> None:
         return await ClimateAdvisorCoordinator._executor_job(coord, lambda: 5)
 
     assert run_coro(go()) == 5
-    assert coord.performance_debug()["timeline_build"] == coord.timeline.cpu.as_dict()  # never raises
+    assert coord.debug.performance()["timeline_build"] == coord.timeline.cpu.as_dict()  # never raises
 
 
 def test_the_timeline_build_keeps_last_max_and_ewma_of_its_thread_cpu() -> None:
@@ -94,7 +94,7 @@ def test_the_debug_payload_carries_the_performance_section_in_a_json_able_shape(
     coord, _hass, scheduler = _build()
     with scheduler.installed():
         coord.timeline.run("cycle")
-        state = coord.get_debug_state()
+        state = coord.debug.state()
     perf = json.loads(json.dumps(state["performance"]))
     assert set(perf) == {
         "executor_jobs",
@@ -122,7 +122,7 @@ def test_a_failing_snapshot_never_breaks_the_debug_payload(monkeypatch) -> None:
         raise RuntimeError("x")
 
     monkeypatch.setattr(coord._perf, "snapshot", boom)
-    assert coord.get_debug_state()["performance"] == {}
+    assert coord.debug.state()["performance"] == {}
 
 
 # --- lifecycle: start on setup, cancel on unload / HA stop, one probe for all zones -----------------------------------

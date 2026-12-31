@@ -87,10 +87,10 @@ async def test_the_plan_for_today_the_briefing_and_tomorrow_in_english(make_hous
     assert german and german != co.timeline.operations_lines(lang="en"), "the default stays Home Assistant's language"
 
     # what keeps outdoor air out, from the coordinator's own two reads (Humid-Air Guard, "Outdoor air not suitable")
-    assert co.outdoor_air_blocks() == []
+    assert co.outdoor_air.blocks() == []
     co.outdoor_air.humid_blocks = lambda now=None: object()
     co.outdoor_air.blocked = lambda: True
-    assert co.outdoor_air_blocks() == ["humid_air", "outdoor_air"]
+    assert co.outdoor_air.blocks() == ["humid_air", "outdoor_air"]
     zone = await _describe(house)
     assert zone["outdoor_air_blocked_by"] == ["Too humid outside", "Outdoor air not suitable"]
 
@@ -172,18 +172,20 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
             "pending_suggestions": ["Lower the comfort target", "Close the windows earlier"],
         },
         sources=SimpleNamespace(heat_source_setting=lambda: "second"),
-        outdoor_air_blocks=lambda: ["humid_air", "outdoor_air"],
+        outdoor_air=SimpleNamespace(blocks=lambda: ["humid_air", "outdoor_air"]),
         fan=SimpleNamespace(nat_vent_held_by=lambda: "humid_air"),
-        whole_house_fan_recommendation=lambda: WhfSignal(
-            on=False, reason="humid_air", detail="humid_air", fan_running=False
-        ),
-        ventilation_recommendation=lambda: VentilationRecommendation(
-            False, "humid_outside", now + timedelta(hours=2), now + timedelta(hours=4), None, None
+        signals=SimpleNamespace(
+            whole_house_fan_recommendation=lambda: WhfSignal(
+                on=False, reason="humid_air", detail="humid_air", fan_running=False
+            ),
+            ventilation_recommendation=lambda: VentilationRecommendation(
+                False, "humid_outside", now + timedelta(hours=2), now + timedelta(hours=4), None, None
+            ),
         ),
         learning_pause=SimpleNamespace(
             status=lambda: {"switch_on": False, "excluded": True, "reasons": ["paused", "recal"]}
         ),
-        current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()},
+        target_band=SimpleNamespace(current_hold_payload=lambda: {"text": "Kamin an", "text_msg": hold.to_wire()}),
         timeline=SimpleNamespace(operations_lines=lambda lang=None: [f"  • step in {lang}"] * 20),
         briefing=SimpleNamespace(short_en=lambda: "A cold day."),
         runtime_today=SimpleNamespace(hours={KEY_HEATING: 1.504, KEY_COOLING: 0.0, KEY_FAN: 0.25}.get),
@@ -242,9 +244,9 @@ async def test_every_other_feature_only_when_configured_and_within_budget(make_h
     def _boom(*_args: Any, **_kwargs: Any) -> Any:
         raise RuntimeError("boom")
 
-    stub.outdoor_air_blocks = _boom
+    stub.outdoor_air.blocks = _boom
     stub.timeline.operations_lines = _boom
-    stub.whole_house_fan_recommendation = _boom
+    stub.signals.whole_house_fan_recommendation = _boom
     stub.runtime_today.hours = _boom
     zone = llm._describe(hass, entry, texts)
     assert "outdoor_air_blocked_by" not in zone and "plan_today" not in zone and zone["fan_held"]
@@ -290,10 +292,12 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
                 "signal_unavailable": True,
             }
         ),
-        ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None),
+        signals=SimpleNamespace(
+            ventilation_recommendation=lambda: VentilationRecommendation(False, "learning", None, None, None, None)
+        ),
         learning_pause=SimpleNamespace(status=lambda: None),
         timeline=SimpleNamespace(operations_lines=lambda lang=None: ["  • ", ""]),
-        current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}},
+        target_band=SimpleNamespace(current_hold_payload=lambda: {"text": "Held.", "text_msg": {"key": ""}}),
         briefing=SimpleNamespace(short_en=lambda: "  "),
     )
     entry = SimpleNamespace(
@@ -346,8 +350,8 @@ async def test_partial_views_and_failures_leave_only_their_field_out(make_house,
     def _bad_wire(_wire: Any) -> Any:
         raise ValueError("bad wire")
 
-    stub.ventilation_recommendation = lambda: None
-    stub.current_hold_payload = lambda: {"text": "Held.", "text_msg": {"key": "x"}}
+    stub.signals.ventilation_recommendation = lambda: None
+    stub.target_band.current_hold_payload = lambda: {"text": "Held.", "text_msg": {"key": "x"}}
     monkeypatch.setattr(i18n.Msg, "from_wire", staticmethod(_bad_wire))
     zone = llm._describe(hass, entry, {})
     assert zone["holds"] == ["Held."] and zone["ventilator"] == {"running": False, "outdoor_air_mode": False}

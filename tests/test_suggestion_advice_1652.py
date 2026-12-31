@@ -160,13 +160,13 @@ def test_learning_view_items_carry_no_setting_change_fields(tmp_path):
     coord = MagicMock()
     coord.config = {"sensor_debounce_seconds": 600, "setback_heat": 62.0}
     coord.day_record.record = None
-    coord.yesterday_record = None
-    coord.tomorrow_plan = None
+    coord.day_record.yesterday.return_value = None
+    coord.timeline.tomorrow_plan.return_value = None
     coord.learning.generate_suggestions = MagicMock(return_value=["a"])
     coord.learning.get_last_suggestion_keys = MagicMock(return_value=["short_departures"])
     coord.learning.get_last_suggestion_msgs = MagicMock(return_value=[i18n.Msg("learning.suggestion.short_departures")])
     coord.learning.get_compliance_summary = MagicMock(return_value={})
-    coord.analysis_today_live = MagicMock(return_value={})
+    coord.day_record.so_far = MagicMock(return_value={})
     req, _hass = _request({}, coord)
     resp = asyncio.run(ClimateAdvisorLearningView().get(req))
     (item,) = resp.json_data["suggestions"]

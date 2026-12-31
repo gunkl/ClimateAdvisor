@@ -430,7 +430,7 @@ def _ready(coord, scheduler, fitted: dict[str, Any], *, primary: str = "emitter"
     now = scheduler.now()
     coord.config.update({"primary_engine": primary, "shadow_engine": "none", "heating_system": system})
     coord.weather.hourly = _hourly(now, base=55.0)
-    coord._target_band_schedule = _bands(now)
+    coord.target_band.schedule = _bands(now)
     coord.emitter.store.model = fitted["model"] if fitted else None
 
 

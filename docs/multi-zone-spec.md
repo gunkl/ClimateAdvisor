@@ -2063,7 +2063,7 @@ speculatively here.
 ### The gap in the existing mechanism
 
 `dump_diagnostics` (`__init__.py:479-497`, confirmed exact fields: `version`,
-`timestamp`, `debug_state` via `coordinator.get_debug_state()`, chart-data
+`timestamp`, `debug_state` via `coordinator.debug.state()`, chart-data
 point-count summary, `learning_summary` via `get_compliance_summary()`,
 `config` excluding `notify_service`, `briefing_state`) does exactly one thing
 with this payload: `_LOGGER.info(...)`. No file write, no HA notification, no

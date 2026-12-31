@@ -110,7 +110,7 @@ def test_the_planned_windows_are_left_out_when_the_plan_cannot_be_read(zone) -> 
 
 
 def test_the_hold_is_left_out_when_the_drawn_band_cannot_be_worked_out(zone) -> None:
-    zone._target_band_schedule = [{"ts": _NOW.isoformat(), "lower": 68.0, "upper": 76.0}]
+    zone.target_band.schedule = [{"ts": _NOW.isoformat(), "lower": 68.0, "upper": 76.0}]
     zone.chart.display_band = _broken
     assert zone.chart._hold_now() == (None, None)
 
@@ -121,7 +121,7 @@ def test_the_hold_is_left_out_when_the_drawn_band_cannot_be_worked_out(zone) -> 
 def test_the_away_band_is_drawn_when_the_home_band_cannot_be_worked_out(zone) -> None:
     zone._occupancy_mode = OCCUPANCY_AWAY
     zone._occupancy_away_timer_cancel = lambda: None
-    zone._build_target_band_for = _broken
+    zone.target_band.build = _broken
     band = [{"ts": _NOW.isoformat(), "lower": 60.0, "upper": 80.0}]
     assert zone.chart._away_pending_band(_NOW, None, None, band) == band
 

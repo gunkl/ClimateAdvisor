@@ -168,4 +168,4 @@ Every occupant sentence is a catalog message in `frontend/i18n/night/en.json`: o
 
 ## Zone capability (Issue #1544)
 
-`NightInputs.can_heat` / `can_cool` come from the timeline snapshot (`coordinator.zone_service()`: equipment, outdoor lockouts, season), no longer from the thermostat's advertised modes, so a cool lockout tonight means no AC option in the bedroom plan. Test: `tests/test_zone_surfaces_1544.py::TestHeadlessCoordinator::test_night_plan_is_told_the_served_families`.
+`NightInputs.can_heat` / `can_cool` come from the timeline snapshot (`coordinator.equipment.service()`: equipment, outdoor lockouts, season), no longer from the thermostat's advertised modes, so a cool lockout tonight means no AC option in the bedroom plan. Test: `tests/test_zone_surfaces_1544.py::TestHeadlessCoordinator::test_night_plan_is_told_the_served_families`.

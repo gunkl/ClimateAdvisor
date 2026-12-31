@@ -75,7 +75,6 @@ class TestExecutorPathIsReadOnly:
         c.weather.hourly = []
         c.tou.bank_window = lambda: None
         c._occupancy_restore_held_cache = cached
-        c._build_target_band_for = types.MethodType(cls._build_target_band_for, c)
         c._occupancy_restore_held = types.MethodType(cls._occupancy_restore_held, c)
         return c
 
@@ -91,12 +90,11 @@ class TestExecutorPathIsReadOnly:
 
         engine = SimpleNamespace(occupancy_restore_hold_reason=boom, _occupancy_restore_deferred_pending=True)
         c = self._coord(engine, True)
-        band = c._build_target_band_for(NOW, None, self._forecast())
+        band = c.target_band.build(NOW, None, self._forecast())
         assert calls == [] and engine._occupancy_restore_deferred_pending is True
         assert [(b["lower"], b["upper"]) for b in band] == [(60.0, 80.0), (60.0, 80.0), (70.0, 75.0)]
         assert [
-            (b["lower"], b["upper"])
-            for b in self._coord(engine, False)._build_target_band_for(NOW, None, self._forecast())
+            (b["lower"], b["upper"]) for b in self._coord(engine, False).target_band.build(NOW, None, self._forecast())
         ][0] == (70.0, 75.0)
 
     def test_loop_refresh_updates_the_cache_from_the_engine(self):

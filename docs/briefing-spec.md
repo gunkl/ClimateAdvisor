@@ -305,7 +305,7 @@ prevented upstream by the coordinator's early-return, not communicated to the us
 
 **Occupant first:** a heat-only home on a 92 °F day was told "HVAC Mode: Cool at 75°F", "Tonight I'll pre-cool the house" and "I'll handle the AC transition"; the person could close up and leave expecting a cool house. Now it reads "HVAC Mode: Heat at 70°F (no cooling)" and window, blind and ventilation advice.
 
-`generate_briefing(..., zone_service=)` takes the zone service (the coordinator passes `coordinator.day_zone_service()`: an outdoor lockout the rest of today's forecast releases counts as served for the day, so a desert dawn lockout does not turn into "no cooling today"; None = both families, unchanged). When a family is not served:
+`generate_briefing(..., zone_service=)` takes the zone service (the coordinator passes `coordinator.equipment.day_service()`: an outdoor lockout the rest of today's forecast releases counts as served for the day, so a desert dawn lockout does not turn into "no cooling today"; None = both families, unchanged). When a family is not served:
 
 | Surface | Rule |
 |---|---|

@@ -382,7 +382,7 @@ def _entry():
 
 def _entity(answer: WindowsRecommendation | None, *, update_ok: bool = True):
     coordinator = MagicMock()
-    coordinator.windows_recommendation.return_value = answer
+    coordinator.signals.windows_recommendation.return_value = answer
     coordinator.last_update_success = update_ok
     entry = _entry()
     entry.runtime_data = coordinator
@@ -479,7 +479,7 @@ def test_added_to_hass_registers_the_refresh_and_removal_cancels_the_timer(monke
     cancel = MagicMock()
     monkeypatch.setattr(binary_sensor_platform, "async_track_point_in_time", MagicMock(return_value=cancel))
     asyncio.run(ent.async_added_to_hass())
-    coordinator.async_add_windows_recommendation_listener.assert_called_once_with(ent._refresh)
+    coordinator.signals.async_add_listener.assert_called_once_with(ent._refresh)
     assert ent._shown is not None and ent._boundary_cancel is cancel
     asyncio.run(ent.async_will_remove_from_hass())
     assert cancel.called and ent._boundary_cancel is None
@@ -491,25 +491,21 @@ def test_added_to_hass_registers_the_refresh_and_removal_cancels_the_timer(monke
 def _coordinator(timeline, live):
     c = object.__new__(ClimateAdvisorCoordinator)
     c.timeline.shown = lambda live=True: timeline  # type: ignore[method-assign]
-    c._card_live = lambda: live  # type: ignore[method-assign]
+    c.signals.card_live = lambda: live  # type: ignore[method-assign]
     c.data = {"x": 1}
-    c._windows_reco_listeners = []
-    c.windows_recommendation = types.MethodType(ClimateAdvisorCoordinator.windows_recommendation, c)  # type: ignore[method-assign]
-    c._push_windows_recommendation = types.MethodType(ClimateAdvisorCoordinator._push_windows_recommendation, c)  # type: ignore[method-assign]
-    c.async_add_windows_recommendation_listener = types.MethodType(  # type: ignore[method-assign]
-        ClimateAdvisorCoordinator.async_add_windows_recommendation_listener, c
-    )
     return c
 
 
 def test_coordinator_has_no_answer_before_the_first_plan_or_when_readings_fail() -> None:
-    assert _coordinator(None, None).windows_recommendation() is None
+    assert _coordinator(None, None).signals.windows_recommendation() is None
     snap = make_snapshot("mild", now=_DAY.replace(hour=5, minute=15))
     tl = build_timeline(snap)
-    assert _coordinator(tl, None).windows_recommendation() is None  # no classification: nothing to judge against
+    assert (
+        _coordinator(tl, None).signals.windows_recommendation() is None
+    )  # no classification: nothing to judge against
     c = _coordinator(tl, None)
-    c._card_live = MagicMock(side_effect=RuntimeError("boom"))  # type: ignore[method-assign]
-    assert c.windows_recommendation() is None  # never raises
+    c.signals.card_live = MagicMock(side_effect=RuntimeError("boom"))  # type: ignore[method-assign]
+    assert c.signals.windows_recommendation() is None  # never raises
 
 
 def test_coordinator_asks_the_entities_to_refresh_between_cycles_and_an_entity_writes_only_a_change(
@@ -525,21 +521,21 @@ def test_coordinator_asks_the_entities_to_refresh_between_cycles_and_an_entity_w
     ent.hass = MagicMock()
     ent.async_write_ha_state = MagicMock()
     monkeypatch.setattr(binary_sensor_platform, "async_track_point_in_time", MagicMock(return_value=MagicMock()))
-    remove = c.async_add_windows_recommendation_listener(ent._refresh)
-    c._push_windows_recommendation()
+    remove = c.signals.async_add_listener(ent._refresh)
+    c.signals.push()
     assert ent.async_write_ha_state.call_count == 1  # the first answer is shown
-    c._push_windows_recommendation()
+    c.signals.push()
     assert ent.async_write_ha_state.call_count == 1  # unchanged: no write
     clock["now"] = opened + timedelta(minutes=1)
-    c._push_windows_recommendation()
+    c.signals.push()
     assert ent.async_write_ha_state.call_count == 2 and ent.is_on is True  # the period began between cycles
     remove()
     clock["now"] = opened - timedelta(minutes=30)
-    c._push_windows_recommendation()
+    c.signals.push()
     assert ent.async_write_ha_state.call_count == 2  # a removed entity is no longer asked
     bad = MagicMock(side_effect=RuntimeError("boom"))
-    c.async_add_windows_recommendation_listener(bad)
-    c._push_windows_recommendation()  # a failing refresh never raises into the tick
+    c.signals.async_add_listener(bad)
+    c.signals.push()  # a failing refresh never raises into the tick
     assert bad.called
 
 
@@ -565,11 +561,11 @@ def test_the_five_minute_tick_and_the_out_of_cycle_planning_steps_refresh_the_en
     me = MagicMock()
     ClimateAdvisorCoordinator._async_thermal_sample_tick(me, NOW)
     me.timeline.tick.assert_called_once_with()
-    me._push_windows_recommendation.assert_called_once_with()
+    me.signals.push.assert_called_once_with()
     for trigger, pushed in (("occupancy", 1), ("briefing", 1), ("new_day", 1), ("cycle", 0)):
         run = MagicMock()
         TimelineLive(run).run(trigger)
-        assert run._push_windows_recommendation.call_count == pushed, trigger
+        assert run.signals.push.call_count == pushed, trigger
 
 
 def test_the_plan_is_read_once_per_state_write(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -580,7 +576,7 @@ def test_the_plan_is_read_once_per_state_write(monkeypatch: pytest.MonkeyPatch) 
     ent._refresh()
     # what Home Assistant reads in one write: availability, state, attributes, plus the signature and the timer
     _ = (ent.available, ent.is_on, ent.extra_state_attributes, ent._signature())
-    assert coordinator.windows_recommendation.call_count == 1
+    assert coordinator.signals.windows_recommendation.call_count == 1
 
 
 def test_the_timer_is_armed_at_a_held_periods_close_and_the_pick_of_next_step(monkeypatch: pytest.MonkeyPatch) -> None:

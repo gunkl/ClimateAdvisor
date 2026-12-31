@@ -645,7 +645,7 @@ def test_the_debug_view_and_the_planning_log(caplog):
     assert status["second_model"] == "v4" and status["second_learned"] == ["heat"]
     assert status["planning"]["heat"] == {"source": "second", "basis": "in_use", "scale": 1.0}
     assert status["both_needed"] == {"runs": sl.BOTH_MIN_RUNS, "hours": sl.BOTH_MIN_HOURS}
-    assert "heat_source_learning" in coord.get_debug_state()
+    assert "heat_source_learning" in coord.debug.state()
     # Issue #1983: setup may already have logged the planning source (the second thermostat reports after setup, so
     # the main one is held for it meanwhile and planning already follows it); start from a clean log memory
     coord.source_learning._planning_logged.clear()
@@ -853,7 +853,7 @@ def test_the_chart_row_setpoint_is_the_running_sources_and_the_display_hold_read
     lead = coord._control_climate_entity()
     assert lead == MAIN
     coord._automation_enabled = False  # observe-only: the display holds the lead's own mode and setpoint
-    assert coord._observe_only_thermostat() == ("heat", 64.0)
+    assert coord.target_band.observed_thermostat() == ("heat", 64.0)
 
 
 def test_rows_from_a_recording_gap_are_not_attributed_to_the_second_source():

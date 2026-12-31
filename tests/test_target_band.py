@@ -280,10 +280,8 @@ class TestSetbackModifier:
 
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
     def test_build_target_band_for_trend_day_matches_select_comfort_band(self, occupancy):
-        """Real coordinator entry point (_build_target_band_for) with classification.setback_modifier=3.0:
+        """Real coordinator entry point (target_band.build) with classification.setback_modifier=3.0:
         fails if a caller re-passes the modifier to compute_target_band_schedule (signature removed)."""
-        import types
-
         from custom_components.climate_advisor.automation import select_comfort_band
         from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 
@@ -309,8 +307,8 @@ class TestSetbackModifier:
         coord.weather.hourly = [{"datetime": _ts(14).isoformat(), "temperature": 90.0}]
         coord._compute_pre_cool_trigger_time = lambda: None
         coord.tou.bank_window = lambda: None
-        with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
-            band = types.MethodType(ClimateAdvisorCoordinator._build_target_band_for, coord)(_NOW, None)
+        with patch("custom_components.climate_advisor.target_band.dt_util.as_local", side_effect=lambda x: x):
+            band = coord.target_band.build(_NOW, None)
         engine_band = select_comfort_band(
             cls, _BASE_CONFIG, occupancy_mode=occupancy, in_sleep_window=False, aggressive_savings=False
         )

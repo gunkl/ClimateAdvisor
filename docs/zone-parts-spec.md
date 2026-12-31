@@ -138,4 +138,8 @@ coordinator, always suggest the move to the maintainer; fix the bug first if it 
 | What the zone says: Status, "For you" (next action), the next automation step, their reasons, the thermostat's control issues, door and window text | `status` |
 | Sensor readings: the room, the outdoors, the dew point, the thermostat's setpoint and step, the unit checks | `readings` |
 | Whether outdoor air may come in: the Humid-Air Guard and its latches, the "Outdoor air not suitable" entity, the outdoor-air ventilation plan, and what the ventilator is expected to do in the forecast | `outdoor_air` |
-| The last outdoor reading and its history, occupancy, `current_hold` | in the coordinator |
+| What the house is held to, now and in the coming hours: the hold, the band and its hours, the number Status calls the target | `target_band` |
+| Which of heating and cooling the zone serves, and why not | `equipment` |
+| What is recommended to the home's own automations: windows, outdoor-air ventilation, whole-house fan | `signals` |
+| The Debug tab and the diagnostics download | `debug` |
+| The last outdoor reading and its history, occupancy, Activity | in the coordinator |

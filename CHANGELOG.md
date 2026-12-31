@@ -3,6 +3,21 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.28] — 2026-12-31
+
+### Internal
+- **#2153: The rest of status has files of its own.** The target band, what the zone can heat and cool, the "recommended" signals and the debug state were part of `coordinator.py`, which is 1,589 lines shorter. Nothing changes in how your home is heated or cooled.
+
+## [1.1.27] — 2026-12-31
+
+### Fixed
+- **#2155: A Netatmo thermostat that keeps the temperature Climate Advisor sent is no longer mistaken for a change you made by hand.** Climate Advisor used to pause for 15 minutes, send the heat command again (a boost on a Netatmo) and start over. The same goes for other heat-only thermostats that switch to Auto while they hold a temperature. Changes you make yourself still count.
+
+## [1.1.26] — 2026-12-31
+
+### Fixed
+- **#2151: Pre-heating before a high-cost period no longer sends the same temperature to a Netatmo thermostat every 5 minutes.** It is now sent when pre-heating starts and confirmed every 30 minutes, so far fewer requests go to Netatmo. Your usual temperature also comes back as soon as the high-cost period starts, instead of up to 30 minutes later. The same goes for other heat-only thermostats that stay in Auto while they hold a temperature.
+
 ## [1.1.25] — 2026-12-31
 
 ### Internal

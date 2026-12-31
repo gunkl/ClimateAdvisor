@@ -587,11 +587,11 @@ class FanRemoteLive(ZonePart):
 
         Single source of truth for `fan_remote_timer_hours`/`fan_remote_timer_ends`/
         `fan_remote_speed` — extracted so `_async_update_data_impl()` (the real path
-        `coordinator.data` and the dashboard actually read) and `get_debug_state()` (debug
+        `coordinator.data` and the dashboard actually read) and `debug.state()` (debug
         endpoint + diagnostics download only) can't drift apart, following the exact
-        precedent `compute_nat_vent_cycling_band()` set for this same class of bug
+        precedent `target_band.nat_vent_cycling_band()` set for this same class of bug
         (Issue #400/#402: fix one duplicate implementation, miss the sibling). Before this
-        extraction, these fields existed only inside `get_debug_state()` and never reached
+        extraction, these fields existed only inside `debug.state()` and never reached
         `coordinator.data` at all, so the dashboard's WHF card never showed a remote speed
         (Issue #524).
         """

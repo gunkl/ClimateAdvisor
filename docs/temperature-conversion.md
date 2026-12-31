@@ -17,7 +17,7 @@
 | What happens to same-day readings when the user changes the unit? | On the next restore (any day, Issue #1360) the saved `temp_unit` differs from the configured unit, so pending thermal observations, `kept_forecast` and `pred_archive` are discarded, plus outdoor/indoor temp history and `classification` on a same-day restore (they are not restored across days anyway) (WARNING + `unit_changed` event). Chart-log and learning records written under the wrong unit are not repaired. | [Unit change handling](#unit-change-handling-issue-1015) |
 | Does the climate-entity unit check (Issue #968) honour `temp_unit`? | Yes, since 0.7.84 (Issue #1018). `readings.check_climate_unit()` compares the entity's `temperature_unit` attribute (if exposed) with the configured `temp_unit` and logs one ERROR on mismatch; it no longer assumes Fahrenheit. Log-only. | [Climate-entity unit check](#climate-entity-unit-check-issue-968-issue-1018) |
 | Does CA check that its unit matches Home Assistant's unit system and its configured temperature sensors' units? | Yes, since 0.7.85 (Issues #1021, #1020). `readings.check_unit_sources()` logs one WARNING if `temp_unit` differs from HA's system unit (`hass.config.units.temperature_unit`), and one per role (`outdoor_temp`, `indoor_temp`, `sleep_indoor_temp`) if a sensor's `unit_of_measurement` differs. Log-only; debug-state fields `ha_system_unit`, `ha_unit_mismatch`, `sensor_unit_mismatches`. | [Home Assistant unit system and sensor unit checks](#home-assistant-unit-system-and-sensor-unit-checks-issue-1020-issue-1021) |
-| Where are Tomorrow's Plan temperatures converted to the display unit, and how do the Celsius setpoint sliders avoid range errors? | `api.py` `ClimateAdvisorLearningView` converts a copy of `coordinator.tomorrow_plan` (`expected_high`/`expected_low`, internal °F) with `display_temp()`; the frontend only appends the symbol. In `config_flow.py`, `_display_default()` keeps the stored value (rounded to 4 dp) and the Celsius slider bounds cover the full converted °F span, so a plain re-save no longer fails the range check (Issue #1049). | [Scope](#scope) |
+| Where are Tomorrow's Plan temperatures converted to the display unit, and how do the Celsius setpoint sliders avoid range errors? | `api.py` `ClimateAdvisorLearningView` converts a copy of `coordinator.timeline.tomorrow_plan` (`expected_high`/`expected_low`, internal °F) with `display_temp()`; the frontend only appends the symbol. In `config_flow.py`, `_display_default()` keeps the stored value (rounded to 4 dp) and the Celsius slider bounds cover the full converted °F span, so a plain re-save no longer fails the range check (Issue #1049). | [Scope](#scope) |
 
 ## Scope
 
@@ -147,7 +147,7 @@ This means the unit does not automatically follow if the user changes their HA u
 | Boundary | How it converts |
 |---|---|
 | REST/status (`api.py`) | `display_temp` / `display_delta` (absolute vs scale-only); config `display_transform` `temp_abs` / `temp_delta` -- see [rest-api.md](rest-api.md#config-display-transforms) |
-| Chart/debug payloads (`coordinator.chart.get_chart_data()` / `get_debug_state()`) | Local `_conv(v)` = `display_temp(v, unit)`; deltas via `display_delta` (`swing_*` at 2 dp, `trend_magnitude`, `pre_condition_target`, `setback_modifier`) |
+| Chart/debug payloads (`coordinator.chart.get_chart_data()` / `debug.state()`) | Local `_conv(v)` = `display_temp(v, unit)`; deltas via `display_delta` (`swing_*` at 2 dp, `trend_magnitude`, `pre_condition_target`, `setback_modifier`) |
 | Sensor attributes (`sensor.py`) | `comfort_range_low/high` via `display_temp`; `trend_magnitude` via `display_delta` -- both were raw °F before |
 | Engine reason strings and event text (`automation.py`) | `AutomationEngine._temp_unit` with thin `_t(value_f, decimals=1)` / `_td(delta_f, decimals=1)` wrappers over `format_temp` / `format_temp_delta` and shared phrase builders (e.g. `_outdoor_ge_indoor`); band text via `display_temp(..., 0)`. Always pass `decimals=1` for thresholds so reasons keep their pre-#1050 precision |
 | Override records | Producers store `old_setpoint_f` / `new_setpoint_f` as real °F floats (`read_attribute_temp_f` / `read_state_temp_f`, 2 dp) -- never display-unit numbers under an `_f` name; `learning.py` (`LearningEngine(storage_path, entry_id, temp_unit)`) and `ai_skills_context.py` format them with `format_temp` / `format_temp_delta` |
@@ -170,7 +170,7 @@ Config values (comfort, setback, thresholds) are stored canonical °F (`config_f
 Weather unit mismatch: provider_unit=celsius configured_unit=fahrenheit — readings will be misread until corrected
 ```
 
-It fires once per run (`weather._unit_checked` is set only once the attribute is present, so a late-arriving entity is still checked). No entity ids are logged. `get_debug_state()` (and therefore diagnostics) exposes `unit_mismatch` (bool), `provider_unit` and `configured_unit`. There is no dashboard card or Repairs issue for this (deferred).
+It fires once per run (`weather._unit_checked` is set only once the attribute is present, so a late-arriving entity is still checked). No entity ids are logged. `debug.state()` (and therefore diagnostics) exposes `unit_mismatch` (bool), `provider_unit` and `configured_unit`. There is no dashboard card or Repairs issue for this (deferred).
 
 ## Unit change handling (Issue #1015)
 
@@ -211,7 +211,7 @@ Temperature *sensor* entities and Home Assistant's own unit system are checked s
 - **Sensor units (Issue #1020):** one-shot per role, latched per role in `readings._sensor_unit_checked` once the entity is available. Each configured temperature sensor's `unit_of_measurement` is compared with `temp_unit`. Roles: `outdoor_temp` (only when `outdoor_temp_source` is `sensor` or `input_number`), `indoor_temp` (only when `indoor_temp_source` is `sensor` or `input_number`), `sleep_indoor_temp` (whenever configured). WARNING:
   `Temperature sensor unit mismatch: role=<role> sensor_unit=<unit> configured_unit=<unit> — readings from this sensor will be misread until corrected`
   The role label is logged, never the entity id. A sensor with no or an unrecognised `unit_of_measurement` is silent (CA cannot know).
-- **Debug state:** `get_debug_state()` (and therefore diagnostics) exposes `ha_system_unit`, `ha_unit_mismatch` and `sensor_unit_mismatches` (dict of role to the sensor's unit, `{}` when none), next to the existing `unit_mismatch`/`provider_unit`/`configured_unit`.
+- **Debug state:** `debug.state()` (and therefore diagnostics) exposes `ha_system_unit`, `ha_unit_mismatch` and `sensor_unit_mismatches` (dict of role to the sensor's unit, `{}` when none), next to the existing `unit_mismatch`/`provider_unit`/`configured_unit`.
 - Matching setups are unchanged.
 
 ## Hourly forecast is normalised to internal °F at its source (Issue #1015)

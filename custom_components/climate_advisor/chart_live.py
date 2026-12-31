@@ -83,7 +83,7 @@ from .safety_hold import SafetyHold
 from .schedule_times import sleep_window_times
 from .setpoint_combinations import safety_limits
 from .temperature import display_temp
-from .time_utils import aware_tz
+from .time_utils import aware_le, aware_tz
 from .timeline_surfaces import planned_windows_open, strip_spans
 from .v4_live import ForecastHost
 from .zone_part import ZonePart
@@ -170,7 +170,7 @@ class ChartHost(ForecastHost):
 
     def nat_vent_target_now(self) -> float | None:
         """The temperature the ventilation session cools to, None without one."""
-        return self._c._nat_vent_target_now()
+        return self._c.target_band.nat_vent_target_now()
 
     # ---- the band ----
 
@@ -193,7 +193,7 @@ class ChartHost(ForecastHost):
         occupancy_mode: str | None = None,
     ) -> list[dict[str, Any]]:
         """The band schedule over a forecast's hours, as every decision reads it."""
-        return self._c._build_target_band_for(
+        return self._c.target_band.build(
             now,
             thermal_model,
             hourly_forecast_override,
@@ -204,11 +204,11 @@ class ChartHost(ForecastHost):
 
     def planned_safety_hold(self, occupancy_mode: str, at: datetime | None = None) -> SafetyHold | None:
         """The hold at the safe temperatures that is planned for an instant."""
-        return self._c._engine_planned_safety_hold(occupancy_mode, at)
+        return self._c.target_band.planned_safety_hold(occupancy_mode, at)
 
     def band_advisory(self) -> dict[str, str] | None:
         """The edge of the band that the zone's equipment cannot keep now, and why."""
-        return self._c._band_advisory()
+        return self._c.equipment.band_advisory()
 
     # ---- what is expected ----
 
@@ -901,7 +901,7 @@ class ChartLive(ZonePart):
         hour drawn as the hold the thermostat is told (``automation.tou_bank_band``: pre-cool ceiling = target,
         pre-heat floor = target), the same band Status, the briefing and the thresholds quote.
 
-        DISPLAY ONLY. ``_build_target_band_for()`` (``raw_band``) is unchanged and still feeds the prediction curve,
+        DISPLAY ONLY. ``target_band.build()`` (``raw_band``) is unchanged and still feeds the prediction curve,
         chart_log, the comfort score and the v4 plan: its bank hours keep the #786 shape (the bank target on the
         opposite edge), so no decision input moves. The hour bucket holding ``now`` follows ``current_hold()``: a bank
         something defers right now is drawn as the schedule band, the band the thermostat is actually on. On any
@@ -1076,11 +1076,11 @@ class ChartLive(ZonePart):
         """The band the chart DRAWS for the current instant (Issue #1406), internal F, or ``(None, None)``.
 
         Occupant view: during an Away cool bank to 77 F in a 60-80 F band the live chart draws 60-77 (what the
-        thermostat holds), while ``_target_band_lower_upper_now()`` (the band SCHEDULE that chart_log's
+        thermostat holds), while ``target_band.edges_now()`` (the band SCHEDULE that chart_log's
         ``lower``/``upper`` persist for the replay tools, the prediction and the comfort score) keeps 77-80. This is the
         live chart's own function, ``display_band()``, run on this cycle's cached schedule
-        (``_target_band_schedule``) with the same thermal model the cycle built it with, and read at the same bucket
-        (``band_entry_at``) as ``_target_band_lower_upper_now()``, so a row's hold is what the live chart drew for
+        (``target_band.schedule``) with the same thermal model the cycle built it with, and read at the same bucket
+        (``band_entry_at``) as ``target_band.edges_now()``, so a row's hold is what the live chart drew for
         it: the bank as the hold while it owns the thermostat, the schedule band while it is deferred, the
         Away/Vacation period widened. DISPLAY ONLY: no decision reads it. Never raises (a chart row must never fail).
         """
@@ -1281,7 +1281,7 @@ class ChartLive(ZonePart):
 
         # Issue #470/#514: the band (timestamps, pre-cool trigger/target, and the
         # compute_target_band_schedule() call itself) is computed once, HERE, via the
-        # shared _build_target_band_for() helper — the canonical "call site A" — and
+        # shared target_band.build() helper — the canonical "call site A" — and
         # threaded into _build_predicted_indoor_future() below via its band_schedule=
         # parameter, so the displayed band and the ODE prediction curve always agree.
         _hvac_mode = getattr(self.host.classification, "hvac_mode", None) if self.host.classification else None
@@ -1290,7 +1290,7 @@ class ChartLive(ZonePart):
             # actually was at that past time, not today's live band recomputed
             # against today's config/occupancy/classification. Read the immutable
             # per-cycle lower/upper snapshot persisted into chart_log at that time
-            # (Phase 2 steps 6-7) instead of calling _build_target_band_for() with
+            # (Phase 2 steps 6-7) instead of calling target_band.build() with
             # today's `now`. Pre-fix entries (written before this field existed)
             # come back as {"lower": None, "upper": None} via plain dict.get() —
             # same null-safe shape as extract_historical_setpoint() already uses.
@@ -1593,13 +1593,11 @@ class ChartLive(ZonePart):
         # The current hour shows what runs now: a side the safety release is running is drawn running.
         _chart_svc = self.host.zone_service()
         if not (_chart_svc.full and _chart_svc.defends_both):
-            from .coordinator import _aware_le
-
             _now_hour_end = now + timedelta(hours=1)
 
             def _shown_regime(ts: str, r: dict) -> dict:
                 at = dt_util.parse_datetime(ts) if isinstance(ts, str) else None
-                current = at is not None and _aware_le(at, _now_hour_end)
+                current = at is not None and aware_le(at, _now_hour_end)
                 mode = r.get("hvac_mode")
                 ok = _chart_svc.defends(mode) if current else _chart_svc.serves(mode)
                 return r if ok else {**r, "hvac_mode": "off"}

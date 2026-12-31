@@ -107,7 +107,7 @@ def test_briefing_and_chart_quote_what_bedtime_arms(side, sleep, learning, old_s
         run_coro(coord.automation_engine.handle_bedtime())
         armed = next(data for name, data, *_ in events if name == "bedtime_setback")
         text, _short = coord.briefing.build_text(day, suggestions=[])
-        chart = coord._build_target_band_for(
+        chart = coord.target_band.build(
             NOW,
             coord.predictions.control_thermal_model(coord.predictions.thermal_model),
             [{"datetime": TWO_AM.isoformat()}],

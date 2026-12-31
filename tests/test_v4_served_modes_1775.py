@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor import predictor_v4 as p4
 from custom_components.climate_advisor import v4_shadow
 from custom_components.climate_advisor import zone_capability as zc
@@ -102,14 +101,10 @@ class TestPayloadAndRunFit:
 
 def _coord(**kw):
     svc = zc.ZoneService(**kw)
-    return SimpleNamespace(zone_service=lambda: svc)
+    return SimpleNamespace(equipment=SimpleNamespace(service=lambda: svc))
 
 
 class TestCoordinatorModes:
-    @pytest.fixture(autouse=True)
-    def _service(self, monkeypatch):
-        monkeypatch.setattr(coord_mod, "_zone_service_of", lambda c: c.zone_service())
-
     def call(self, coord):
         return V4Live(coord)._equipment_modes()
 
@@ -167,7 +162,7 @@ def _stub(service_kwargs, *, climate_modes=("heat", "cool"), stored_fit=None):
     stub = SimpleNamespace(
         config={"climate_entity": "climate.t"},
         hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: state)),
-        zone_service=lambda: zc.ZoneService(**service_kwargs),
+        equipment=SimpleNamespace(service=lambda: zc.ZoneService(**service_kwargs)),
     )
     stub.v4 = V4Live(stub)
     stub.v4.store = SimpleNamespace(v4_model={"fit": stored_fit} if stored_fit is not None else None)
@@ -175,10 +170,6 @@ def _stub(service_kwargs, *, climate_modes=("heat", "cool"), stored_fit=None):
 
 
 class TestStickyServedModes:
-    @pytest.fixture(autouse=True)
-    def _service(self, monkeypatch):
-        monkeypatch.setattr(coord_mod, "_zone_service_of", lambda c: c.zone_service())
-
     def call(self, stub):
         return stub.v4._equipment_modes()
 

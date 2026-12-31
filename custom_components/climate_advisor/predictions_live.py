@@ -7,7 +7,7 @@ engine has not finished learning your home they behave as on a fresh install.
 
 The pure halves: ``indoor_prediction`` (the first model, v3), ``outdoor_curve`` and ``prediction_engines`` (which
 engine, and what the decisions read from it). The Standard model (``v4``) and the radiator / underfloor model
-(``emitter``) are parts of their own; the band the curves follow is the coordinator's.
+(``emitter``) are parts of their own; the band the curves follow is ``target_band``'s.
 
 Saved: ``pred_archive`` in the zone's state (the coordinator asks for it at its place in the file) and v3's own
 look-ahead file.

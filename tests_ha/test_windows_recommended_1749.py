@@ -75,7 +75,7 @@ def _assert_sensor_agrees(house: Any, *, label: str, seen: dict[str, Any]) -> No
         assert st.state == "unavailable", (label, now, st.state)  # no plan yet: unavailable
         seen["unavailable"] += 1
         return
-    reco = c.windows_recommendation()
+    reco = c.signals.windows_recommendation()
     assert reco is not None, (label, now)
     assert st.state == ("on" if reco.on else "off"), (label, f"{now:%H:%M}", st.state, reco)
     attrs = st.attributes

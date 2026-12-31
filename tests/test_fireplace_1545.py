@@ -373,16 +373,16 @@ def test_fire_holds_heating_at_the_away_temperature_and_the_band_returns_when_it
     assert f.setpoints(0)[-1] == 68.0
     f.set_signal(30, "on")
     assert f.setpoints(30) == [62.0]
-    hold = f.coord.current_hold()
+    hold = f.coord.target_band.current_hold()
     assert hold is not None and hold.fireplace and hold.band.floor == 62.0 and hold.bank is None
-    payload = f.coord.current_hold_payload()
+    payload = f.coord.target_band.current_hold_payload()
     assert payload["kind"] == "fireplace" and payload["heat"] == 62.0 and "fireplace" in payload["text"]
     status = f.coord.status.automation_status()
     assert status.code == "fireplace_hold" and "62" in str(status)
     assert f.events("fireplace_on")
     f.set_signal(90, "off")
     assert f.setpoints(90) == [68.0]
-    assert not f.coord.current_hold().fireplace and f.coord.current_hold_payload() is None
+    assert not f.coord.target_band.current_hold().fireplace and f.coord.target_band.current_hold_payload() is None
     assert f.events("fireplace_off")
 
 
@@ -602,7 +602,7 @@ def test_an_unavailable_signal_keeps_the_lockout_and_tells_the_household(fires):
     f.set_signal(30, "on")
     f.set_signal(40, "unavailable")
     assert f.engine._fireplace_lock is True and "fireplace" in f.coord.learning_pause.exclusion()
-    assert f.coord.current_hold().fireplace
+    assert f.coord.target_band.current_hold().fireplace
     f.go(50)  # the 5-minute tick after the 5-minute grace
     lost = [n for n in f.notices() if "can't read the fireplace signal" in n]
     assert len(lost) == 1 and "still burning" in lost[0]

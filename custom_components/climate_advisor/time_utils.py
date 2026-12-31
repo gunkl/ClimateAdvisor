@@ -87,3 +87,11 @@ def restored_attempt_age(raw: object, *, now: datetime, within_s: float) -> floa
     except TypeError, ValueError:
         return None
     return age_s if 0 <= age_s < within_s else None
+
+
+def aware_le(a: datetime, b: datetime) -> bool:
+    """``a <= b`` for a mix of naive and aware datetimes (a naive one is read as local time)."""
+    try:
+        return a <= b
+    except TypeError:
+        return dt_util.as_local(a) <= dt_util.as_local(b)

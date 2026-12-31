@@ -509,7 +509,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     from custom_components.climate_advisor.automation import active_thresholds_for  # noqa: PLC0415
 
     th = active_thresholds_for(coordinator)
-    payload_fn = getattr(coordinator, "current_hold_payload", None)
+    payload_fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)
     payload = payload_fn() if callable(payload_fn) else None
     classification = coordinator._current_classification
     hvac_row = None
@@ -523,7 +523,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
     hourly = [{"datetime": (hour0 + timedelta(hours=h)).isoformat(), "temperature": 60.0} for h in range(-24, 49)]
     chart = getattr(coordinator, "chart", None)  # trees before the chart part: the coordinator has it
     builder = (
-        chart.display_band if chart else getattr(coordinator, "_chart_display_band", coordinator._build_target_band_for)
+        chart.display_band if chart else getattr(coordinator, "_chart_display_band", coordinator.target_band.build)
     )
     # Issue #1443: the coordinator owns the thermal model (pre-#1443 trees: the engine's copy).
     model = coordinator.predictions.thermal_model if hasattr(engine, "inputs") else engine._thermal_model

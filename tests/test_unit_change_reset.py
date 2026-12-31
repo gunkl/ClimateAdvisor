@@ -635,7 +635,7 @@ class TestWeatherUnitMismatch:
         ae._decision_lock_held_since = None
         coord.automation_engine = ae
         # Collaborators that read unrelated subsystems (not under test)
-        coord.compute_nat_vent_cycling_band = lambda: {
+        coord.target_band.nat_vent_cycling_band = lambda: {
             "nat_vent_target": None,
             "nat_vent_on_threshold": None,
             "nat_vent_off_threshold": None,
@@ -647,7 +647,7 @@ class TestWeatherUnitMismatch:
         }
         coord.day_record.thermostat_fan_only_runtime_today = lambda: 0.0
         coord.observations.pipeline_summary = lambda: {}
-        return types.MethodType(cls.get_debug_state, coord)()
+        return coord.debug.state()
 
     def test_debug_state_reports_mismatch(self):
         state = self._debug_state(

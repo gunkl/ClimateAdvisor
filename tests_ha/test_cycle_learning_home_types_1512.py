@@ -92,11 +92,7 @@ def _no_phantom(house, mode: str) -> list[dict]:
 
 
 def _notice(house, mode: str) -> dict | None:
-    rows = [
-        r
-        for r in house.coordinator.debug.decision_rates()
-        if r.get("source") == "cycle" and r.get("mode") == mode
-    ]
+    rows = [r for r in house.coordinator.debug.decision_rates() if r.get("source") == "cycle" and r.get("mode") == mode]
     return rows[0].get("coarse_sensor") if rows else None
 
 

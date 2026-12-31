@@ -22,7 +22,7 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor import chart_data, target_band
+from custom_components.climate_advisor import chart_data
 
 if "homeassistant" not in sys.modules:
     from conftest import _install_ha_stubs
@@ -30,6 +30,7 @@ if "homeassistant" not in sys.modules:
     _install_ha_stubs()
 
 from custom_components.climate_advisor.const import OCCUPANCY_HOME  # noqa: E402
+from custom_components.climate_advisor.target_band import band_entry_at  # noqa: E402
 from tests.test_current_hold_1404 import HA_TZ, NOW, OPEN, PEAK, _chart_coord, _coordinator  # noqa: E402
 from tests.test_forecast_chart_integration import (  # noqa: E402
     _NOW,
@@ -51,12 +52,12 @@ def _chart_log_mod():
 def _hold_at(coord, at: datetime) -> tuple[tuple, dict]:
     """(lower, upper) the row persists and the hold fields ``chart._row_hold`` adds, at ``at``."""
     mod = _coord_mod()
-    coord._target_band_schedule = coord._build_target_band_for(at, None)
+    coord.target_band.schedule = coord.target_band.build(at, None)
     with (
         patch.object(mod.dt_util, "now", return_value=at),
         patch.object(mod.dt_util, "as_local", side_effect=lambda x: x),
     ):
-        return coord._target_band_lower_upper_now(), coord.chart._row_hold()
+        return coord.target_band.edges_now(), coord.chart._row_hold()
 
 
 @pytest.mark.tz_sensitive  # Issue #1982: rows on the household clock
@@ -70,7 +71,7 @@ class TestRowHold:
     def test_hold_is_the_live_chart_band_for_the_same_instant(self) -> None:
         coord = _chart_coord()
         _band, hold = _hold_at(coord, NOW)
-        live = {e["ts"]: e for e in coord.chart.display_band(NOW, None, raw_band=coord._target_band_schedule)}
+        live = {e["ts"]: e for e in coord.chart.display_band(NOW, None, raw_band=coord.target_band.schedule)}
         drawn = live[NOW.isoformat()]
         assert (hold["hold_lower"], hold["hold_upper"]) == (drawn["lower"], drawn["upper"])
 
@@ -87,7 +88,7 @@ class TestRowHold:
                 out.append({"ts": ts.isoformat(), "lower": 60.0, "upper": upper})
             return out
 
-        coord._build_target_band_for = types.MethodType(build, coord)
+        coord.target_band.build = types.MethodType(build, coord)
         band, hold = _hold_at(coord, NOW)
         assert band == (60.0, 63.0)
         assert hold == {"hold_lower": 63.0, "hold_upper": 80.0}
@@ -132,7 +133,7 @@ class TestRowHold:
     def test_row_context_carries_the_hold(self) -> None:
         coord = _chart_coord()
         mod = _coord_mod()
-        coord._target_band_schedule = coord._build_target_band_for(NOW, None)
+        coord.target_band.schedule = coord.target_band.build(NOW, None)
         with (
             patch.object(mod.dt_util, "now", return_value=NOW),
             patch.object(mod.dt_util, "as_local", side_effect=lambda x: x),
@@ -152,7 +153,7 @@ class TestRowHold:
 
     def test_no_schedule_yet_carries_no_hold(self) -> None:
         coord = _chart_coord()
-        coord._target_band_schedule = None
+        coord.target_band.schedule = None
         assert coord.chart._row_hold() == {}
 
 
@@ -343,12 +344,12 @@ def test_extract_historical_target_band_prefers_a_complete_hold() -> None:
 
 
 def test_band_entry_at_is_the_lower_upper_bucket() -> None:
-    """``_target_band_lower_upper_now()`` and the hold read the same bucket (the refactor kept its rule)."""
+    """``target_band.edges_now()`` and the hold read the same bucket (the refactor kept its rule)."""
     mod = _coord_mod()
     sched = [
         {"ts": datetime(2026, 7, 13, h, 0, tzinfo=UTC).isoformat(), "lower": float(h), "upper": 80.0}
         for h in (13, 14, 15)
     ]
     with patch.object(mod.dt_util, "as_local", side_effect=lambda x: x):
-        assert target_band.band_entry_at(sched, datetime(2026, 7, 13, 14, 59, tzinfo=UTC))["lower"] == 14.0
-        assert target_band.band_entry_at(sched, datetime(2026, 7, 13, 12, 0, tzinfo=UTC))["lower"] == 13.0
+        assert band_entry_at(sched, datetime(2026, 7, 13, 14, 59, tzinfo=UTC))["lower"] == 14.0
+        assert band_entry_at(sched, datetime(2026, 7, 13, 12, 0, tzinfo=UTC))["lower"] == 13.0

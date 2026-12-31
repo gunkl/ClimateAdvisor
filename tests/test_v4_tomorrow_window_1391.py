@@ -85,7 +85,7 @@ def test_plan_and_control_cycles_feed_the_same_tomorrow_window(monkeypatch) -> N
     coord, _hass, scheduler = _build()
     model = v4_model_from_spec({"confidence": "ok", "primary": coord.config["climate_entity"]})
     _ready(coord, scheduler, "v4", model)
-    coord._tomorrow_classification_plan = lambda: {
+    coord.timeline.tomorrow_classified = lambda: {
         "windows_recommended": True,
         "window_open_time": "00:00:00",
         "window_close_time": "23:59:00",
@@ -108,7 +108,7 @@ def test_plan_and_control_cycles_feed_the_same_tomorrow_window(monkeypatch) -> N
     kwargs = coord.v4.prediction_inputs(scheduler.now(), coord.v4.live_row(scheduler.now()), model)
     assert [i.windows_open for i in kwargs["inputs"]] == [i.windows_open for i in inputs]
     # tomorrow unknown -> closed
-    coord._tomorrow_classification_plan = lambda: None
+    coord.timeline.tomorrow_classified = lambda: None
     kwargs = coord.v4.prediction_inputs(scheduler.now(), coord.v4.live_row(scheduler.now()), model)
     assert not any(i.windows_open for i in kwargs["inputs"])
 

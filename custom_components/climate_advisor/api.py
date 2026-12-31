@@ -526,8 +526,8 @@ def _ambiguous_zone_payload(hass: HomeAssistant) -> dict[str, Any]:
 
 
 def _current_hold_payload(coordinator: Any) -> dict | None:
-    """``coordinator.current_hold_payload()`` (Issue #1404), or None when the coordinator has none (a dict only)."""
-    fn = getattr(coordinator, "current_hold_payload", None)
+    """``target_band.current_hold_payload()`` (Issue #1404), or None when the coordinator has none (a dict only)."""
+    fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)
     try:
         out = fn() if callable(fn) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the status body
@@ -757,8 +757,8 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # (only in the Debug tab's automation_state endpoint) — the frontend's "Natural
             # Vent" status-item has been unreachable dead code since it was written, since
             # data.nat_vent_active was always undefined here.
-            _nat_vent_band = coordinator.compute_nat_vent_cycling_band()
-            # Issue #903: compute_nat_vent_cycling_band() returns internal-Fahrenheit values
+            _nat_vent_band = coordinator.target_band.nat_vent_cycling_band()
+            # Issue #903: nat_vent_cycling_band() returns internal-Fahrenheit values
             # (same as _ca_target_heat/_ca_target_cool above) — convert to display units here,
             # matching the indoor_temp_display/outdoor_temp_display pattern, since the frontend
             # renders these directly with the configured unit symbol appended.
@@ -1045,7 +1045,7 @@ class ClimateAdvisorAutomationStateView(HomeAssistantView):
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
 
         with log_capture.zone_scope(coordinator.zone_label):
-            return self.json(coordinator.get_debug_state())
+            return self.json(coordinator.debug.state())
 
 
 def _linked_turns_hint(coordinator: Any) -> int | None:
@@ -1092,9 +1092,9 @@ class ClimateAdvisorLearningView(HomeAssistantView):
 
             unit = coordinator.config.get("temp_unit", "fahrenheit")
 
-            # Issue #1049: coordinator.tomorrow_plan is internal °F; convert a COPY at this
+            # Issue #1049: timeline.tomorrow_plan() is internal °F; convert a COPY at this
             # display boundary (the frontend appends the unit symbol and does no conversion).
-            tomorrow_plan = coordinator.tomorrow_plan
+            tomorrow_plan = coordinator.timeline.tomorrow_plan()
             if tomorrow_plan is not None:
                 tomorrow_plan = {
                     **tomorrow_plan,
@@ -1105,7 +1105,7 @@ class ClimateAdvisorLearningView(HomeAssistantView):
             return self.json(
                 {
                     "today_record": today_record,
-                    "yesterday_record": coordinator.yesterday_record,
+                    "yesterday_record": coordinator.day_record.yesterday(),
                     "tomorrow_plan": tomorrow_plan,
                     "suggestions": suggestions,
                     "compliance": coordinator.learning.get_compliance_summary(),
@@ -1113,9 +1113,7 @@ class ClimateAdvisorLearningView(HomeAssistantView):
                     "comfort_range_high": display_temp(coordinator.config.get("comfort_cool", 75), unit),
                     "unit": unit,
                     # Analysis "Today" column: what holds now (the record latches and fills at end of day)
-                    "today_live": coordinator.analysis_today_live()
-                    if hasattr(coordinator, "analysis_today_live")
-                    else {},
+                    "today_live": coordinator.day_record.so_far(),
                     # Issue #1986: a linked room's device is not learned yet and is tested only while nobody is home
                     "linked_turns_hint": _linked_turns_hint(coordinator),
                     # Estimated cost needs a positive energy rate (Settings > Advanced); None = not set
@@ -1954,7 +1952,7 @@ class ClimateAdvisorEnginesView(HomeAssistantView):
                 if emitter is not None:
                     status["emitter"] = emitter
             # The rates the decisions read now and where each comes from (the rows above are v3's learned values)
-            if hasattr(coordinator, "predictions"):
+            if hasattr(coordinator, "debug"):
                 status["decisions"] = coordinator.debug.decision_rates()
             if hasattr(coordinator, "sun"):  # Issue #2134
                 status["sun"] = coordinator.sun.view()
@@ -2163,7 +2161,7 @@ async def async_rooms_payload(hass: HomeAssistant, coordinator: Any) -> dict[str
     (Issue #1930) both answer with exactly this. Live readings are taken on the loop; the chart log is walked in the
     executor. The caller holds the zone's log scope."""
     # the live readings are taken on the loop; the executor gets those values and the chart log's two readers
-    inputs = coordinator.room_balance_inputs()
+    inputs = room_steering_live.room_balance_inputs(coordinator)
     window_fn = inputs.pop("window_fn")
     raw_fn = inputs.pop("raw_fn")
     # The zone's own setting decides the advice words (valve for radiators / underfloor, register for forced

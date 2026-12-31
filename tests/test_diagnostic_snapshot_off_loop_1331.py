@@ -74,7 +74,7 @@ def _coordinator(threads: _Threads) -> MagicMock:
     coord.chart.log = _ChartLog(threads)
     coord.automation_engine = _Engine(threads)
     coord.watch.stats = _PromiseStats(threads, {"comfort": {"hits": 1, "last_ts": None}})
-    coord.get_debug_state.return_value = {}
+    coord.debug.state.return_value = {}
     coord.learning.get_compliance_summary.return_value = {}
     coord.thermostat.diagnostics.return_value = None
     return coord

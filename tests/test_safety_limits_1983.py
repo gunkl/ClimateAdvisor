@@ -282,7 +282,7 @@ class TestSurfaces:
         coord.config = {**_OK, "safety_heat": 64.0}
         coord.current_classification = _classification("cold", "heat")
         coord._occupancy_mode = OCCUPANCY_AWAY
-        coord.current_hold = MagicMock(return_value=None)
+        coord.target_band.current_hold = MagicMock(return_value=None)
         coord.automation_engine = None
         out = active_thresholds_for(coord, now=datetime(2026, 1, 5, 12, 0, tzinfo=UTC))
         assert out["heat"] == 64.0 and out.get("heat_at_safety") is True

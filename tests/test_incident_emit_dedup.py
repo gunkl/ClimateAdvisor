@@ -17,7 +17,7 @@ def _coordinator():
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord._event_log = []
     coord.automation_engine = None
-    coord._resolve_active_comfort_band = MagicMock(return_value=(68.0, 76.0))
+    coord.target_band.comfort_band_now = MagicMock(return_value=(68.0, 76.0))
 
     def _emit_event(event_type, payload):
         coord._event_log.append({"type": event_type, **payload})

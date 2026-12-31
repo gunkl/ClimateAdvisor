@@ -704,7 +704,7 @@ class TestCATargetSleepAware:
 
 class TestCATargetAndNatVentCelsiusConversion:
     """Issue #903: ca_target_heat/cool and the nat-vent cycling band are internal-Fahrenheit
-    values (from select_comfort_band()/compute_nat_vent_cycling_band(), both internal-°F
+    values (from select_comfort_band()/target_band.nat_vent_cycling_band(), both internal-°F
     per temperature.py's module docstring) and must be converted to the display unit before
     landing in the status payload — the frontend renders them directly with the configured
     unit symbol appended (see index.html), so a Celsius-configured install was showing the
@@ -736,7 +736,7 @@ class TestCATargetAndNatVentCelsiusConversion:
         coord.automation_enabled = True
         coord._occupancy_mode = "home"
         coord.current_classification = _make_classification()
-        coord.compute_nat_vent_cycling_band.return_value = (
+        coord.target_band.nat_vent_cycling_band.return_value = (
             nat_vent_band
             if nat_vent_band is not None
             else {"nat_vent_target": None, "nat_vent_on_threshold": None, "nat_vent_off_threshold": None}
@@ -810,7 +810,7 @@ class TestCATargetAndNatVentCelsiusConversion:
         assert response["nat_vent_target"] != 71.0, "must not send the raw Fahrenheit number labeled Celsius"
 
     def test_nat_vent_band_none_when_no_active_target(self):
-        """compute_nat_vent_cycling_band() returns all-None when there's no active target —
+        """target_band.nat_vent_cycling_band() returns all-None when there's no active target —
         the conversion must not raise or synthesize a value."""
         coord, state = self._make_coordinator(temp_unit="celsius", nat_vent_band=None)
         from datetime import datetime
@@ -924,8 +924,8 @@ class TestStatusViewCelsiusUnit:
         ae.is_paused_by_door = False
         coord.automation_engine = ae
         coord.status.contact_details.return_value = []
-        coord.yesterday_record = None
-        coord.tomorrow_plan = None
+        coord.day_record.yesterday.return_value = None
+        coord.timeline.tomorrow_plan.return_value = None
         return coord
 
     def test_status_celsius_converts_indoor_temp(self):
@@ -1017,8 +1017,8 @@ class TestLearningViewCelsiusUnit:
             "comfort_cool": comfort_cool,
         }
         coord.day_record.record = None
-        coord.yesterday_record = None
-        coord.tomorrow_plan = None
+        coord.day_record.yesterday.return_value = None
+        coord.timeline.tomorrow_plan.return_value = None
         coord.learning = MagicMock()
         coord.learning.generate_suggestions.return_value = []
         coord.learning.get_last_suggestion_keys.return_value = []
@@ -1048,7 +1048,7 @@ class TestLearningViewTomorrowPlanUnits:
 
     def _coord(self, temp_unit, plan):
         coord = TestLearningViewCelsiusUnit()._make_coordinator(temp_unit=temp_unit)
-        coord.tomorrow_plan = plan
+        coord.timeline.tomorrow_plan.return_value = plan
         return coord
 
     def _plan(self):

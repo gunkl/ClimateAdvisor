@@ -61,7 +61,7 @@ async def _vacation_night(make_house):
 async def test_the_vacation_band_is_judged_against_the_thermostat_not_the_bedroom(make_house) -> None:
     house = await _vacation_night(make_house)
     co = house.coordinator
-    assert co._resolve_active_comfort_band() == (60.0, 82.0)
+    assert co.target_band.comfort_band_now() == (60.0, 82.0)
     assert co.readings.indoor_temp() == pytest.approx(59.0)  # not the bedroom's 57.4
     co._event_log[:] = [e for e in co._event_log if e.get("type") != "incident_detected"]
     co.watch.detect_incidents()

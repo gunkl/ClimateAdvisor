@@ -355,7 +355,7 @@ class TOUPhaseResolution:
     ``now`` sits inside ``[precondition_start, schedule_start)``). The other fields are
     populated whenever a qualifying upcoming ``high`` schedule was found within the
     lookahead window, REGARDLESS of ``phase`` — a caller rendering a chart's future band
-    (target_band.py's ``compute_target_band_schedule()``) needs the full window shape for
+    (``target_band.compute_target_band_schedule()``) needs the full window shape for
     timestamps that aren't "now", not just the current instant's act-or-not answer."""
 
     phase: TOUPhase

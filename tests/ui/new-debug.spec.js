@@ -4,7 +4,7 @@ const FIX = require('../fixtures/new_dashboard_api.json');
 // Issue #1399: the new dashboard's Debug tab. No catch-all "Other" group, and no raw JSON in any value: the prediction
 // engine block, the decisions feed (control_feed) and the operation timeline ("Plan") read in words, in the user's
 // unit. The payloads below follow the live shapes (coordinator.v4.model_summary(), prediction_engines.engine_state(),
-// get_debug_state()'s control_feed and timeline_debug()), with the live model {"primary":"_ca","sensors":["_ca"]} and an
+// DebugLive.state()'s control_feed and timeline_debug()), with the live model {"primary":"_ca","sensors":["_ca"]} and an
 // empty archive. The raw objects stay in Download diagnostics.
 
 const at = (h, m, dayOffset) => { const d = new Date(); d.setDate(d.getDate() + (dayOffset || 0)); d.setHours(h, m, 0, 0); return d.toISOString(); };
@@ -56,7 +56,7 @@ async function openDebug(page, opts) {
     unit: celsius ? 'celsius' : 'fahrenheit', v4_model: v4,
     control_feed: opts.controlFeed || { mode: 'v4', path_points: 47, own_path: true },
     operation_timeline: timeline(),
-    // coordinator.performance_debug() (Issue #1730)
+    // coordinator.debug.performance() (Issue #1730)
     performance: {
       timeline_build: { count: 12, last_ms: 9.5, max_ms: 31.2, ewma_ms: 10.4 },
       loop_lag: { running: true, samples: 600, window_s: 600, max_ms: 7.5, p99_ms: 3.1 },

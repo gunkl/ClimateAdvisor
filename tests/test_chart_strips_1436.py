@@ -561,9 +561,9 @@ def test_the_tick_does_not_rebuild_a_current_plan_with_nothing_marked():
 _READ_PATHS = (
     "timeline.payload",  # GET /timeline
     "timeline.night_payload",  # GET /night_strategy
-    "tomorrow_plan",  # GET /learning (Analysis "Tomorrow (plan)")
+    "timeline.tomorrow_plan",  # GET /learning (Analysis "Tomorrow (plan)")
     "chart.get_chart_data",  # GET /chart_data
-    "get_debug_state",  # GET /automation_state, diagnostics
+    "debug.state",  # GET /automation_state, diagnostics
     "timeline.debug",
     "timeline.operations_lines",
     "status.next_action",  # Next Action card (cycle, TOU-bank card refresh)
@@ -572,7 +572,7 @@ _READ_PATHS = (
     "chart.row_context",  # every chart log row
     "chart._windows_planned",
     "timeline.shown",
-    "current_hold_payload",  # GET /status, timeline
+    "target_band.current_hold_payload",  # GET /status, timeline
 )
 _PLANNING_STEPS = {
     "_async_update_data_impl",
@@ -590,7 +590,8 @@ def _call_graph():
 
     package = Path(_coord_mod().__file__).parent
     graph: dict[str, set[str]] = {}
-    # The coordinator's methods, and the timeline, chart and status parts' own as ``timeline.<name>`` and so on. The
+    # The coordinator's methods, and the timeline, chart and status parts' own as ``timeline.<name>`` and so on; the
+    # target band and the debug state likewise. The
     # timeline part's calls back into the zone go through its host; none of those members plans (they are readings and
     # the ventilation answer). What the chart and status parts ask their host for is followed into the
     # coordinator (``host.<name>``).
@@ -602,6 +603,10 @@ def _call_graph():
         ("v4_live.py", "ForecastHost", "host."),
         ("status_live.py", "StatusLive", "status."),
         ("status_live.py", "StatusHost", "host."),
+        ("target_band_live.py", "TargetBandLive", "target_band."),
+        ("target_band_live.py", "TargetBandHost", "host."),
+        ("debug_live.py", "DebugLive", "debug."),
+        ("debug_live.py", "DebugHost", "host."),
         ("zone_part.py", "ZoneHost", "host."),
     ):
         src = (package / file).read_text(encoding="utf-8")
@@ -613,12 +618,18 @@ def _call_graph():
                 calls = {prefix + attr for of, attr in reads if of == "self"}
                 calls |= {"timeline." + attr for of, attr in reads if of in ("self.timeline", "self._c.timeline")}
                 calls |= {"chart." + attr for of, attr in reads if of in ("self.chart", "self._c.chart")}
-                if prefix in ("chart.", "status."):
+                for own in ("status", "target_band", "debug"):
+                    calls |= {
+                        f"{own}.{attr}"
+                        for of, attr in reads
+                        if of in (f"self.{own}", f"self._c.{own}", f"self.host.{own}")
+                    }
+                if prefix in ("chart.", "status.", "target_band.", "debug."):
                     calls |= {"timeline." + attr for of, attr in reads if of == "self.host.timeline"}
                     calls |= {"host." + attr for of, attr in reads if of == "self.host"}
                 if prefix == "host.":
                     calls |= {attr for of, attr in reads if of == "self._c"}
-                graph[prefix + fn.name] = calls
+                graph.setdefault(prefix + fn.name, set()).update(calls)
     return graph
 
 

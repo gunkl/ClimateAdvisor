@@ -346,15 +346,15 @@ class TestBugBHvacModeInData:
     """
 
     def test_hvac_mode_key_present_in_result_dict(self):
-        """The result dict built in _async_update_data must include 'hvac_mode'."""
-        # We test this by reading the coordinator.py source and confirming the key is set,
+        """The result dict of status.cycle_values must include 'hvac_mode'."""
+        # We test this by reading the status_live.py source and confirming the key is set,
         # and by building a minimal result dict replica to verify key presence.
         # (Full coordinator instantiation requires live HA; we use source inspection instead.)
         import ast
         import pathlib
 
-        coordinator_path = pathlib.Path(__file__).parent.parent / "custom_components/climate_advisor/coordinator.py"
-        source = coordinator_path.read_text(encoding="utf-8")
+        status_path = pathlib.Path(__file__).parent.parent / "custom_components/climate_advisor/status_live.py"
+        source = status_path.read_text(encoding="utf-8")
         tree = ast.parse(source)
 
         # Walk the AST looking for the result dict assignment
@@ -368,7 +368,7 @@ class TestBugBHvacModeInData:
                             if isinstance(key, ast.Constant) and key.value == "hvac_mode":
                                 found = True
         assert found, (
-            "The 'result' dict in _async_update_data must include the key 'hvac_mode'. "
+            "The 'result' dict in status.cycle_values must include the key 'hvac_mode'. "
             'Bug B fix: add `"hvac_mode": hvac_mode` between ATTR_HVAC_ACTION and '
             "ATTR_HVAC_RUNTIME_TODAY entries."
         )
@@ -381,8 +381,8 @@ class TestBugBHvacModeInData:
         import ast
         import pathlib
 
-        coordinator_path = pathlib.Path(__file__).parent.parent / "custom_components/climate_advisor/coordinator.py"
-        source = coordinator_path.read_text(encoding="utf-8")
+        status_path = pathlib.Path(__file__).parent.parent / "custom_components/climate_advisor/status_live.py"
+        source = status_path.read_text(encoding="utf-8")
         tree = ast.parse(source)
 
         for node in ast.walk(tree):

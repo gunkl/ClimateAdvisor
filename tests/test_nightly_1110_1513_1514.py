@@ -99,14 +99,14 @@ def _coordinator(config: dict) -> Any:
 
 def test_start_up_logs_each_narrow_band_as_the_cause(caplog) -> None:
     cfg = {"comfort_heat": 68.0, "comfort_cool": 74.0, "setback_heat": 60.0, "setback_cool": 80.0}
-    with caplog.at_level(logging.WARNING, logger="custom_components.climate_advisor.coordinator"):
-        _coordinator(cfg | {"sleep_heat": 67.0, "sleep_cool": 67.0})._log_narrow_setpoint_bands()
+    with caplog.at_level(logging.WARNING, logger="custom_components.climate_advisor.target_band_live"):
+        _coordinator(cfg | {"sleep_heat": 67.0, "sleep_cool": 67.0}).target_band.log_narrow_bands()
     lines = [r.getMessage() for r in caplog.records if "Setpoint band" in r.getMessage()]
     assert len(lines) == 1 and "'sleep' is inverted" in lines[0] and "natural ventilation" in lines[0], lines
 
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="custom_components.climate_advisor.coordinator"):
-        _coordinator(cfg | {"sleep_heat": 64.0, "sleep_cool": 72.0})._log_narrow_setpoint_bands()
+    with caplog.at_level(logging.WARNING, logger="custom_components.climate_advisor.target_band_live"):
+        _coordinator(cfg | {"sleep_heat": 64.0, "sleep_cool": 72.0}).target_band.log_narrow_bands()
     assert not [r for r in caplog.records if "Setpoint band" in r.getMessage()], "a normal setup logs nothing"
 
 

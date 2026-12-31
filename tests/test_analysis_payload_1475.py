@@ -37,8 +37,8 @@ def test_today_live_says_what_holds_now():
     cls = SimpleNamespace(windows_recommended=False, forecast_windows_recommended=True, day_type="mild")
     c = _coord(cls, [(now, 49.0), (now, 58.3), (now, 52.0)], [(now, 66.9), (now, 67.3)])
     win = SimpleNamespace(periods=[(now.replace(hour=11, minute=30), now.replace(hour=16, minute=45)), (None, None)])
-    with patch("custom_components.climate_advisor.coordinator.timeline_windows", return_value=win):
-        out = c.analysis_today_live()
+    with patch("custom_components.climate_advisor.day_record_live.timeline_windows", return_value=win):
+        out = c.day_record.so_far()
     assert out["windows_recommended_now"] is False and out["forecast_windows_recommended"] is True
     assert out["plan_windows"] == [["11:30:00", "16:45:00"]]
     assert (out["observed_high_f"], out["observed_low_f"], out["avg_indoor_f"]) == (58.3, 49.0, 67.1)
@@ -50,7 +50,7 @@ def test_today_live_without_history_or_timeline():
     c._outdoor_temp_history = []
     c._indoor_temp_history = []
     c.timeline.shown = lambda **_: None
-    out = c.analysis_today_live()
+    out = c.day_record.so_far()
     assert out["windows_recommended_now"] is None and out["plan_windows"] == []
     assert out["observed_high_f"] is None and out["avg_indoor_f"] is None
 
@@ -63,4 +63,4 @@ def test_today_live_never_raises():
         raise RuntimeError
 
     c.timeline.shown = boom
-    assert c.analysis_today_live() == {}
+    assert c.day_record.so_far() == {}

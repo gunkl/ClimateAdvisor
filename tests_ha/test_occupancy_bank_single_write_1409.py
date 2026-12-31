@@ -67,7 +67,7 @@ async def test_leaving_mid_bank_writes_the_away_bank_without_the_setback_first(m
     assert writes, "the Away bank was never written"
     assert 80.0 not in writes, f"the Away setback was written before the bank (short-cycle risk): {writes}"
     assert all(w < 80.0 for w in writes) and house.thermostat.setpoint_f < 80.0, writes
-    assert house.coordinator.current_hold().bank is not None  # still banking, now for the empty house
+    assert house.coordinator.target_band.current_hold().bank is not None  # still banking, now for the empty house
 
 
 async def test_coming_home_mid_bank_writes_the_home_bank_without_the_comfort_floor_first(make_house):

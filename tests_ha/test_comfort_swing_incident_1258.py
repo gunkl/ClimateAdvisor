@@ -55,7 +55,7 @@ def _learn_swing(house, heat_f: float) -> None:
 
 async def test_room_inside_the_heat_swing_raises_no_incident(make_house) -> None:
     house = await make_house(**_HOUSE)
-    floor = float(house.coordinator._resolve_active_comfort_band()[0])
+    floor = float(house.coordinator.target_band.comfort_band_now()[0])
     _learn_swing(house, 1.4)
     assert house.hass.states.get(house.coordinator.automation_engine.climate_entity).state == "heat"
     assert await _scan_at(house, floor - 1.0) == []
@@ -63,7 +63,7 @@ async def test_room_inside_the_heat_swing_raises_no_incident(make_house) -> None
 
 async def test_room_beyond_the_heat_swing_raises_the_incident_with_its_tolerance(make_house) -> None:
     house = await make_house(**_HOUSE)
-    floor = float(house.coordinator._resolve_active_comfort_band()[0])
+    floor = float(house.coordinator.target_band.comfort_band_now()[0])
     _learn_swing(house, 1.4)
     inc = await _scan_at(house, floor - 1.7)
     assert [e["incident_class"] for e in inc] == ["comfort_undertemp"]
@@ -75,7 +75,7 @@ async def test_room_beyond_the_heat_swing_raises_the_incident_with_its_tolerance
 
 async def test_cold_room_with_the_thermostat_off_still_raises_the_incident(make_house) -> None:
     house = await make_house(**_HOUSE)
-    floor = float(house.coordinator._resolve_active_comfort_band()[0])
+    floor = float(house.coordinator.target_band.comfort_band_now()[0])
     _learn_swing(house, 1.4)
     entity = house.coordinator.automation_engine.climate_entity
     await house.hass.services.async_call(  # the occupant switches the thermostat Off

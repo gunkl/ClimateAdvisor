@@ -131,6 +131,6 @@ class TestDashboardLine:
 
     def test_coordinator_data_dict_exposes_the_summary(self):
         src = (
-            Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "coordinator.py"
+            Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor" / "status_live.py"
         ).read_text(encoding="utf-8")
-        assert '"promise_summary": self.watch.summary()' in src
+        assert '"promise_summary": self.host.watch.summary()' in src

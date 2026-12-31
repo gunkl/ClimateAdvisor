@@ -57,7 +57,7 @@ def _refresh_minutes(start: datetime, indoor: float, *, hourly: bool = True, **c
     before = coord.day_record.record.comfort_violations_minutes if coord.day_record.record else 0.0
     with scheduler.installed():
         run_coro(coord._async_update_data())
-        band = coord._target_band_lower_upper_now()
+        band = coord.target_band.edges_now()
         # Tasks the refresh spawned via hass.async_create_task (thermostat listener, background
         # notify) sit in the scheduler queue; drain them so no coroutine is garbage-collected
         # unawaited in a later test (Issue #1126).

@@ -22,6 +22,7 @@ from .engine_inputs import decide, decide_sync
 from .indoor_prediction import _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
 from .target_band import band_entry_at
+from .time_utils import aware_le
 
 if TYPE_CHECKING:
     import asyncio
@@ -89,6 +90,11 @@ class ZoneHost:
         return self._c.automation_engine
 
     @property
+    def running_engine(self) -> AutomationEngine | None:
+        """The engine; None while the zone is not built yet."""
+        return getattr(self._c, "automation_engine", None)
+
+    @property
     def label(self) -> str | None:
         """What marks this zone's log lines (``log_capture.zone_scope``)."""
         return self._c.zone_label
@@ -107,7 +113,7 @@ class ZoneHost:
 
     @property
     def classification(self) -> DayClassification | None:
-        return self._c._current_classification
+        return getattr(self._c, "_current_classification", None)
 
     @property
     def entry_id(self) -> str:
@@ -206,7 +212,7 @@ class ZoneHost:
 
     def current_hold(self, now: datetime | None = None) -> CurrentHold | None:
         """What the house is held to now. For display only."""
-        return self._c.current_hold(now)
+        return self._c.target_band.current_hold(now)
 
     def thresholds(self) -> dict[str, Any]:
         """The Heat and Cool Threshold in force."""
@@ -228,9 +234,7 @@ class ZoneHost:
 
     def forecast_temps(self, start: datetime, end: datetime) -> list[float]:
         """The hourly forecast's outdoor temperatures from ``start`` to ``end``, both included."""
-        from .coordinator import _aware_le
-
-        return [t for d, t in self.weather.points() if _aware_le(start, d) and _aware_le(d, end)]
+        return [t for d, t in self.weather.points() if aware_le(start, d) and aware_le(d, end)]
 
     def check_planned_window_end(self) -> None:
         """The planned window time may have ended: a window left open then pauses the thermostat."""
@@ -238,15 +242,11 @@ class ZoneHost:
 
     def zone_service(self) -> ZoneService:
         """Which of heating and cooling the zone can run and defends now."""
-        from .coordinator import _zone_service_of
-
-        return _zone_service_of(self._c)
+        return self._c.equipment.service()
 
     def day_zone_service(self) -> ZoneService:
         """Which of heating and cooling the zone serves today."""
-        from .coordinator import ClimateAdvisorCoordinator
-
-        return ClimateAdvisorCoordinator.day_zone_service(self._c)
+        return self._c.equipment.day_service()
 
     # ---- the zone's thermostats (docs/zone-parts-spec.md) ----
 
@@ -352,11 +352,11 @@ class ZoneHost:
         return self._c.whf_safety
 
     def hold_at(self) -> Callable[[datetime, str], SafetyHold | None]:
-        return self._c._hold_at()
+        return self._c.target_band.hold_at()
 
     def safety_hold_now(self, now: datetime) -> SafetyHold | None:
         """The hold at the safe temperatures in force now ("When away: Off", or a linked zone's turn)."""
-        return self._c._engine_safety_hold_now(now)
+        return self._c.target_band.safety_hold_now(now)
 
     def predicted_indoor(self) -> list[dict[str, Any]] | None:
         """The predicted indoor curve every decision of this cycle reads."""

@@ -214,7 +214,7 @@ def _coordinator(config: dict | None = None, bypass_state: str | None = "off"):
     c.config = {CONF_VENTILATION_OUTDOOR_AIR_ENTITY: _BYPASS} if config is None else config
     c.hass = MagicMock()
     c.hass.states.get.return_value = None if bypass_state is None else types.SimpleNamespace(state=bypass_state)
-    c._card_live = lambda: _live()  # type: ignore[method-assign]
+    c.signals.card_live = lambda: _live()  # type: ignore[method-assign]
     return c
 
 
@@ -226,7 +226,7 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     monkeypatch.setattr(coord_mod.dt_util, "now", lambda: snap.now)
     none = _coordinator(config={})
     none.outdoor_air.plan_ventilation(snap)
-    assert none.outdoor_air._ventilation_plan is None and none.ventilation_recommendation() is None
+    assert none.outdoor_air._ventilation_plan is None and none.signals.ventilation_recommendation() is None
     assert none.outdoor_air.planned_ventilation_hours() == []
     c = _coordinator(bypass_state="on")
     c.outdoor_air.plan_ventilation(snap)
@@ -237,11 +237,11 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
     planned = c.outdoor_air.planned_ventilation_hours()
     # the recommendation's periods, plus the hour now because outdoor-air mode is on (it carries on this hour)
     assert all(span in planned for span in plan_spans) and len(planned) == len(plan_spans) + 1
-    assert c.ventilation_recommendation() is not None
+    assert c.signals.ventilation_recommendation() is not None
     # an older plan (the planning steps stopped) says nothing rather than guess; only the live hour is left
     later = snap.now + timedelta(hours=4)
     monkeypatch.setattr(coord_mod.dt_util, "now", lambda: later)
-    assert c.ventilation_recommendation() is None
+    assert c.signals.ventilation_recommendation() is None
     # the live hour is the household's whole hour (Home Assistant's zone, Issue #1982): 21:30 in Los Angeles is
     # 11:00 in Kolkata, whose hours start at :30 past a Los Angeles hour
     live_hour = dt_util.as_local(later).replace(minute=0, second=0, microsecond=0)
@@ -262,7 +262,7 @@ def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_pla
         and not c.outdoor_air._ventilation_plan.running
     )
     assert c.outdoor_air.planned_ventilation_hours() == []
-    assert c.ventilation_recommendation().reason == "learning"  # type: ignore[union-attr]
+    assert c.signals.ventilation_recommendation().reason == "learning"  # type: ignore[union-attr]
     kept = c.outdoor_air._ventilation_plan
     monkeypatch.setattr(outdoor_air_live, "evaluate_ventilation", MagicMock(side_effect=RuntimeError("boom")))
     c.outdoor_air.plan_ventilation(snap)  # never raises
@@ -308,7 +308,7 @@ def test_the_entity_exists_only_with_the_outdoor_air_ventilation_setting(monkeyp
 def test_the_entity_state_and_attributes(monkeypatch) -> None:
     (ent,) = _setup({CONF_VENTILATION_OUTDOOR_AIR_ENTITY: _BYPASS}, [], monkeypatch)
     at = datetime(2026, 11, 4, 18, 0, tzinfo=TZ)
-    ent.coordinator.ventilation_recommendation.return_value = VentilationRecommendation(
+    ent.coordinator.signals.ventilation_recommendation.return_value = VentilationRecommendation(
         True, "cooler_outside", at + timedelta(hours=24), at + timedelta(hours=2), 0.0, 21.6
     )
     assert ent.available is True and ent.is_on is True
@@ -320,13 +320,13 @@ def test_the_entity_state_and_attributes(monkeypatch) -> None:
         "cooling_minutes_saved": 22,
     }
     ent._recompute()
-    ent.coordinator.ventilation_recommendation.return_value = VentilationRecommendation(
+    ent.coordinator.signals.ventilation_recommendation.return_value = VentilationRecommendation(
         False, "learning", None, None, None, None
     )
     ent._recompute()
     assert ent.is_on is False and ent.extra_state_attributes["reason"] == "learning"
     assert ent.extra_state_attributes["cooling_minutes_saved"] is None
-    ent.coordinator.ventilation_recommendation.return_value = None
+    ent.coordinator.signals.ventilation_recommendation.return_value = None
     ent._recompute()
     assert ent.available is False and ent.is_on is None and ent.extra_state_attributes == {}
 
@@ -340,19 +340,19 @@ def test_the_entity_follows_the_between_cycle_refreshes(monkeypatch) -> None:
     monkeypatch.setattr(ClimateAdvisorEntity, "async_will_remove_from_hass", _noop, raising=False)
     (ent,) = _setup({CONF_VENTILATION_OUTDOOR_AIR_ENTITY: _BYPASS}, [], monkeypatch)
     at = datetime(2026, 11, 4, 18, 0, tzinfo=TZ)
-    ent.coordinator.ventilation_recommendation.return_value = VentilationRecommendation(
+    ent.coordinator.signals.ventilation_recommendation.return_value = VentilationRecommendation(
         False, "none", at + timedelta(hours=1), at + timedelta(hours=3), None, 12.0, at + timedelta(hours=1)
     )
     ent.hass = MagicMock()
     armed = MagicMock(return_value=MagicMock())
     monkeypatch.setattr(binary_sensor_platform, "async_track_point_in_time", armed)
     asyncio.run(ent.async_added_to_hass())
-    ent.coordinator.async_add_windows_recommendation_listener.assert_called_once_with(ent._refresh)
+    ent.coordinator.signals.async_add_listener.assert_called_once_with(ent._refresh)
     assert armed.call_args.args[2] == at + timedelta(hours=1)  # the timer fires at the next start
     ent.async_write_ha_state = MagicMock()
     ent._refresh()
     assert not ent.async_write_ha_state.called  # unchanged answer: no write
-    ent.coordinator.ventilation_recommendation.return_value = VentilationRecommendation(
+    ent.coordinator.signals.ventilation_recommendation.return_value = VentilationRecommendation(
         True, "cooler_outside", None, at + timedelta(hours=3), None, 12.0, at + timedelta(hours=3)
     )
     ent._refresh()

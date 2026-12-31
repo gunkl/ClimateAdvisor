@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor import indoor_prediction, target_band
+from custom_components.climate_advisor import indoor_prediction
 from custom_components.climate_advisor.const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_HOME,
@@ -314,11 +314,14 @@ class TestBandScheduleComputedOnce:
 
         # Non-historical path (no before_ts) exercises both the ODE prediction curve
         # and the displayed target_band — the two call sites this issue deduplicates.
-        original = target_band.compute_target_band_schedule
+        import custom_components.climate_advisor.target_band_live as band_live
+
+        original = band_live.compute_target_band_schedule
         wrapped = MagicMock(side_effect=original)
 
         with (
-            patch.object(coord_mod, "compute_target_band_schedule", wrapped),
+            # one stand-in, both callers: the target band part and the forecast
+            patch.object(band_live, "compute_target_band_schedule", wrapped),
             patch.object(indoor_prediction, "compute_target_band_schedule", wrapped),
             # Issue #558: today+tomorrow both hot now makes _compute_pre_cool_trigger_time()'s
             # wake-time fallback branch reachable (previously short-circuited before any

@@ -73,6 +73,11 @@ class OutdoorAirHost(ZoneHost):
         """The rows of the chart's history, none in a zone built without its files."""
         return list(getattr(self._c.chart.log, "_entries", None) or [])
 
+    @property
+    def event_log(self) -> list[Any]:
+        """The Activity events, oldest first. Read only."""
+        return getattr(self._c, "_event_log", None) or []
+
 
 class OutdoorAirLive(ZonePart):
     """Outdoor air for one zone: kept out, allowed, or worth letting in."""
@@ -407,4 +412,73 @@ class OutdoorAirLive(ZonePart):
             start = vent_input.hour_start(dt_util.as_local(h))
             recovery, outdoor_air = plan.shares_at(start) if plan is not None else (0.0, 0.0)
             out.append((start, recovery, outdoor_air))
+        return out
+
+    # ---- what the surfaces say about it ----
+
+    def humidity_display(self, now: datetime | None = None) -> dict[str, Any]:
+        """The house's and the outside air's moisture as the decisions see it (Issue #1696), for the briefing, the AI
+        context and the Status line. Pure read; never raises.
+
+        ``{"indoor": {...}, "outdoor": {...}, "guard": {...}}``: per signal the decision dew point (internal °F, the
+        smoothed fact ``engine_facts`` carries: same-device pairing, glitch / freshness checks, 15-minute median), the
+        relative humidity of the same reading and its source (None when unknown); ``guard`` is the humid-air verdict
+        (``blocks``, ``reason``, ``ceiling_f``; ``ceiling_f`` None = the guard is off). Display only: no decision reads
+        this dict (they read ``EngineFacts``), so a display can never disagree with what was decided.
+        """
+        at = now or dt_util.now()
+        out: dict[str, Any] = {}
+        for signal in (SIGNAL_INDOOR, SIGNAL_OUTDOOR):
+            try:
+                dp = self.host.readings.dew_point_fact(signal, at)
+            except Exception:  # noqa: BLE001 - a display never fails on a humidity read
+                dp = None
+            known = dp is not None and dp.known
+            out[signal] = {
+                "dp_f": dp.dp_f if known and dp is not None else None,
+                "rh": dp.rh if known and dp is not None else None,
+                "source": dp.humidity_source if known and dp is not None else None,
+            }
+        humid = self.humid_verdict(at)
+        blocks = humid is not None and humid.blocks and humid.outdoor_dp_f is not None
+        c = self.host.classification
+        out["guard"] = {
+            "blocks": blocks,
+            # the day had a planned window period and the guard withdrew it (the classifier's answer vs the gated flag)
+            "window_plan_withdrawn": bool(
+                blocks and c is not None and c.forecast_windows_recommended and not c.windows_recommended
+            ),
+            "reason": humid.reason if humid is not None else None,
+            "ceiling_f": humid.ceiling_f if humid is not None else None,
+        }
+        return out
+
+    def humid_decisions_today(self, now: datetime | None = None) -> dict[str, int]:
+        """Today's decisions the humid-air guard changed, counted from the event log (Issue #1696): fan / nat-vent
+        starts it held (``nat_vent_humid_skip``, emitted by the #1691 fan-start guard), close-the-windows notices, and
+        (Issue #1694) the AC runs humid overcool lengthened (``overcool_started``)."""
+        at = now or dt_util.now()
+        midnight = at.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+        counts = {"fan_starts_held": 0, "close_notices": 0, "overcool_runs": 0}
+        for e in self.host.event_log:
+            if not isinstance(e, dict) or str(e.get("time", "")) < midnight:
+                continue
+            kind = e.get("type")
+            if kind == "nat_vent_humid_skip":
+                counts["fan_starts_held"] += 1
+            elif kind == "humid_windows_close_notice":
+                counts["close_notices"] += 1
+            elif kind == "overcool_started":  # Issue #1694: AC runs humid overcool lengthened
+                counts["overcool_runs"] += 1
+        return counts
+
+    def blocks(self) -> list[str]:
+        """What keeps outdoor air (windows, the whole-house fan, outdoor-air ventilation) out now (Issue #1943):
+        ``humid_air`` (the Humid-Air Guard, #1691/#1692) and ``outdoor_air`` (the "Outdoor air not suitable" entity,
+        #1867), in that order; [] when nothing does. The same reads every advice surface uses. Never raises."""
+        out: list[str] = []
+        if self.humid_blocks() is not None:
+            out.append("humid_air")
+        if self.blocked():
+            out.append("outdoor_air")
         return out

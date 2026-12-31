@@ -2,8 +2,8 @@
 
 Tests for:
 - LearningEngine.get_record_by_date() public method
-- Coordinator.yesterday_record property
-- Coordinator.tomorrow_plan property
+- The record of yesterday (day_record.yesterday)
+- Tomorrow's plan (timeline.tomorrow_plan)
 - Status API response includes setpoint and indoor temp
 - Learning API response includes yesterday_record and tomorrow_plan
 """
@@ -126,21 +126,21 @@ class TestGetRecordByDate:
 
 
 # ---------------------------------------------------------------------------
-# Coordinator.yesterday_record
+# day_record.yesterday
 # ---------------------------------------------------------------------------
 
 
 class TestYesterdayRecord:
-    """Tests for the yesterday_record coordinator property."""
+    """Tests for day_record.yesterday."""
 
     def _make_coordinator_stub(self, learning_engine):
         """Create a minimal coordinator-like object with a learning engine."""
         coord = MagicMock()
         coord.learning = learning_engine
-        # Bind the real property logic
-        from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+        # The real reader
+        from custom_components.climate_advisor.day_record_live import DayRecordLive
 
-        coord.yesterday_record = property(ClimateAdvisorCoordinator.yesterday_record.fget).__get__(coord)
+        coord.day_record = DayRecordLive(coord)
         return coord
 
     def test_returns_none_when_no_records(self, tmp_path: Path):
@@ -160,26 +160,22 @@ class TestYesterdayRecord:
 
 
 # ---------------------------------------------------------------------------
-# Coordinator.tomorrow_plan
+# timeline.tomorrow_plan
 # ---------------------------------------------------------------------------
 
 
 def _tomorrow_plan(coord):
-    """The property on a stand-in coordinator: classification projection real, no timeline (degraded path, Issue
+    """The reader on a stand-in coordinator: classification projection real, no timeline (degraded path, Issue
     #1230 R3b)."""
-    import functools
+    from custom_components.climate_advisor.timeline_live import TimelineLive
 
-    from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
-
-    coord._tomorrow_classification_plan = functools.partial(
-        ClimateAdvisorCoordinator._tomorrow_classification_plan, coord
-    )
-    coord.timeline.shown = lambda: None
-    return ClimateAdvisorCoordinator.tomorrow_plan.fget(coord)
+    timeline = TimelineLive(coord)
+    timeline.shown = lambda: None  # type: ignore[method-assign]
+    return timeline.tomorrow_plan()
 
 
 class TestTomorrowPlan:
-    """Tests for the tomorrow_plan coordinator property."""
+    """Tests for timeline.tomorrow_plan."""
 
     def test_returns_none_without_classification(self):
         """No classification → no plan."""

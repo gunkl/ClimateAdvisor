@@ -67,7 +67,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("chart_live.py", "get_chart_data", "now - anchor_dt"): _UTC_OR_HA_STATE + " (fromtimestamp(tz=UTC))",
     ("observations_live.py", "pipeline_summary", "now - start_ts"): _ISO,
     ("observations_live.py", "pipeline_summary", "now - last_ts"): _ISO,
-    ("coordinator.py", "get_debug_state", "dt_util.now() - ae._decision_lock_held_since"): _OUT_OF_SCOPE,
+    ("debug_live.py", "state", "dt_util.now() - ae._decision_lock_held_since"): _OUT_OF_SCOPE,
     ("forecast_source.py", "interpolate_outdoor", "now_utc - last_dt"): _UTC_OR_HA_STATE,
     ("forecast_source.py", "interpolate_outdoor", "now_utc - dt_before"): _UTC_OR_HA_STATE,
     ("whf_safety_live.py", "_overlap_for_s", "now - since"): _UTC_OR_HA_STATE,

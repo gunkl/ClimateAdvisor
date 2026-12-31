@@ -21,6 +21,7 @@ from custom_components.climate_advisor.const import (
 )
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.cycle_recording_live import CycleRecordingLive
+from custom_components.climate_advisor.debug_live import DebugLive
 from custom_components.climate_advisor.observations_live import (
     REJECTION_LOG_CAP,  # noqa: E402
 )
@@ -83,7 +84,7 @@ class TestV4GradeWords:
 
 
 class TestDecisionRates:
-    """decision_rates_summary(): v4's own scalars are "v4", the rest of the model is v3's learned observations."""
+    """debug.decision_rates(): v4's own scalars are "v4", the rest of the model is v3's learned observations."""
 
     _V3 = {
         "confidence": "high",
@@ -102,14 +103,14 @@ class TestDecisionRates:
         coord.sources = SimpleNamespace(router=None)  # one thermostat
         coord.predictions = PredictionsLive(coord)
         coord.predictions.thermal_model = self._V3
-        # Issue #1512: decision_rates_summary also appends the cycle model's rows (real method, no learning on the stub)
+        # Issue #1512: debug.decision_rates also appends the cycle model's rows (real method, no learning on the stub)
         coord.cycles = CycleRecordingLive(coord)
         coord.thermostat = ThermostatProfileLive(coord)
         monkeypatch.setattr(prediction_engines, "control_ready", lambda source, config: ready)
         v4 = prediction_engines.ENGINES["v4"]
         monkeypatch.setattr(v4, "state_of", lambda source: {})
         monkeypatch.setattr(v4, "control_model", lambda state, base: {**dict(base or {}), **self._V4})
-        rows = coord.debug.decision_rates()
+        rows = DebugLive(coord).decision_rates()
         return {r["key"]: (r["value"], r["source"]) for r in rows}
 
     def test_the_coarse_sensor_notice_names_the_engine_actually_in_control(self, monkeypatch):
@@ -173,23 +174,23 @@ def _mild_day(**over) -> DayClassification:
 
 class TestWindowRule:
     def test_mild_day_rule_is_comfort_heat_and_comfort_cool_minus_delta(self):
-        rule = ClimateAdvisorCoordinator._debug_window_rule(_mild_day(), "fahrenheit")
+        rule = DebugLive._window_rule(_mild_day(), "fahrenheit")
         assert rule["kind"] == "range"
         assert rule["high_at_least"] == 68.0
         assert rule["low_at_most"] == 74.0 - ECONOMIZER_TEMP_DELTA
         assert rule["opportunity_low_at_most"] == WINDOW_OPPORTUNITY_MAX_LOW_F
 
     def test_hysteresis_widens_both_edges(self):
-        rule = ClimateAdvisorCoordinator._debug_window_rule(_mild_day(windows_hysteresis_seed=True), "fahrenheit")
+        rule = DebugLive._window_rule(_mild_day(windows_hysteresis_seed=True), "fahrenheit")
         assert rule["high_at_least"] == 68.0 - WINDOWS_RECOMMENDED_HYSTERESIS_F and rule["hysteresis"] is True
 
     def test_hot_and_cool_days(self):
-        rule = ClimateAdvisorCoordinator._debug_window_rule
+        rule = DebugLive._window_rule
         assert rule(_mild_day(day_type="hot"), "fahrenheit")["kind"] == "opportunity"
         assert rule(_mild_day(day_type="cool"), "fahrenheit")["kind"] is None
 
     def test_celsius(self):
-        rule = ClimateAdvisorCoordinator._debug_window_rule(_mild_day(), "celsius")
+        rule = DebugLive._window_rule(_mild_day(), "celsius")
         assert rule["high_at_least"] == pytest.approx(20.0, abs=0.1)
 
 
@@ -199,7 +200,7 @@ class TestDebugState:
         coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
         for k, v in attrs.items():
             setattr(coord, k, v)
-        return coord, coord.get_debug_state
+        return coord, coord.debug.state
 
     def test_mild_day_carries_high_and_rule(self):
         _coord, get = self._state(_current_classification=_mild_day())

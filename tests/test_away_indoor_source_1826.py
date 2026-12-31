@@ -174,7 +174,7 @@ class TestVacationNight:
     def test_the_vacation_band_is_judged_against_the_thermostat(self) -> None:
         n = _vacation_night()
         with n.sch.installed():
-            assert n.co._resolve_active_comfort_band() == (60.0, 82.0)
+            assert n.co.target_band.comfort_band_now() == (60.0, 82.0)
             assert n.co.readings.indoor_temp() == 59.0
         assert _scan(n) == []  # 59 is inside the thermostat's swing of the 60 F floor; the bedroom's 57.4 is not read
 

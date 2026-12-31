@@ -105,11 +105,11 @@ class BriefingHost(ZoneHost):
 
     def humidity_display(self) -> dict[str, Any]:
         """The house's and the outside air's moisture as the decisions see it."""
-        return self._c.humidity_display()
+        return self._c.outdoor_air.humidity_display()
 
     def humid_decisions_today(self) -> dict[str, int]:
         """How often humid air changed a decision today."""
-        return self._c.humid_decisions_today()
+        return self._c.outdoor_air.humid_decisions_today()
 
     # ---- learning ----
 

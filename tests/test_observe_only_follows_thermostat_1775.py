@@ -11,13 +11,14 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from custom_components.climate_advisor import coordinator as coord_mod
 from custom_components.climate_advisor import indoor_prediction, v4_shadow
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.indoor_prediction import _build_predicted_indoor_future
+from custom_components.climate_advisor.target_band_live import TargetBandLive
 from custom_components.climate_advisor.v4_live import V4Live
 from tests.test_heat_cool_override import (
     _NOW_BASE,
@@ -108,7 +109,7 @@ class TestV4ObserveOnlyHold:
         coord.chart = ChartLive(coord)
         # no occupant override in force -> no hold: the forecast follows the plan, exactly as before
         assert V4Live(coord).override_hold() is None
-        assert _get_coordinator_class()._observe_only_thermostat(coord) is None
+        assert TargetBandLive(coord).observed_thermostat() is None
 
     def test_heat_only_zone_gets_no_emulated_cooling(self):
         masked = v4_shadow.mask_sides(_steps(3), can_heat=True, can_cool=False)
@@ -226,14 +227,14 @@ class TestDisplayInputsWiring:
         coord = self._coord(enabled=False, mode="heat_cool")
         hold = V4Live(coord).override_hold()
         assert hold is None
-        with patch.object(coord_mod, "_zone_service_of", return_value=MagicMock(heat=True, cool=False)):
-            out = V4Live(coord).observed_inputs(_steps(3), hold)
+        coord.equipment = SimpleNamespace(service=lambda: MagicMock(heat=True, cool=False))
+        out = V4Live(coord).observed_inputs(_steps(3), hold)
         assert all(i.heat_sp_f == _PLAN_FLOOR and i.cool_sp_f is None for i in out)
 
     def test_automation_on_is_not_masked(self):
         coord = self._coord(enabled=True, mode="heat_cool")
-        with patch.object(coord_mod, "_zone_service_of", return_value=MagicMock(heat=True, cool=False)):
-            out = V4Live(coord).observed_inputs(_steps(3), None)
+        coord.equipment = SimpleNamespace(service=lambda: MagicMock(heat=True, cool=False))
+        out = V4Live(coord).observed_inputs(_steps(3), None)
         assert all(i.cool_sp_f == 78.0 for i in out)
 
     def test_hold_applies_before_a_day_classification_exists(self):

@@ -5,7 +5,7 @@ the dashboard's Next 24 hours). This sensor is the same advice as a state an aut
 says the windows should be open now, ``off`` when they should be closed or kept closed (humid air, warming outside, too
 cool, no window period), unavailable while there is no plan yet (startup before the first plan, no forecast).
 
-It reads the one plan the other surfaces read (``coordinator.windows_recommendation()`` ->
+It reads the one plan the other surfaces read (``coordinator.signals.windows_recommendation()`` ->
 ``timeline_surfaces.windows_recommendation``: the chart strip's "Win plan" row, with the Next Action card's live rule on
 top); nothing is planned or decided here, and it is the plan's recommendation, not the door/window contact sensors'
 state (Contact Sensors says what is open; this says what the plan wants).
@@ -178,7 +178,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
         return cast(ClimateAdvisorCoordinator, self.coordinator)
 
     def _recompute(self) -> None:
-        self._cached = self._ca.windows_recommendation()
+        self._cached = self._ca.signals.windows_recommendation()
         self._computed = True
 
     @property
@@ -241,7 +241,7 @@ class ClimateAdvisorWindowsRecommendedBinarySensor(ClimateAdvisorEntity, BinaryS
     async def async_added_to_hass(self) -> None:
         """Follow the coordinator's between-cycle refreshes and arm the first timer (the cycle may have run)."""
         await super().async_added_to_hass()
-        self.async_on_remove(self._ca.async_add_windows_recommendation_listener(self._refresh))
+        self.async_on_remove(self._ca.signals.async_add_listener(self._refresh))
         self._recompute()
         self._shown = self._signature()
         self._arm_boundary()
@@ -286,7 +286,7 @@ class ClimateAdvisorVentilationRecommendedBinarySensor(ClimateAdvisorWindowsReco
         super().__init__(coordinator, entry, VENTILATION_RECOMMENDED_KEY)
 
     def _recompute(self) -> None:
-        self._cached = self._ca.ventilation_recommendation()
+        self._cached = self._ca.signals.ventilation_recommendation()
         self._computed = True
 
     @property
@@ -484,7 +484,7 @@ class ClimateAdvisorBlowerWouldHelpBinarySensor(ClimateAdvisorEntity, BinarySens
 class ClimateAdvisorWholeHouseFanRecommendedBinarySensor(ClimateAdvisorEntity, BinarySensorEntity):
     """``on`` while Climate Advisor's own fan decision says the whole-house fan should run now (Issue #1940).
 
-    Reads ``coordinator.whole_house_fan_recommendation()`` (``whf_signal.decide_whf_signal``), once per write so the
+    Reads ``signals.whole_house_fan_recommendation()`` (``whf_signal.decide_whf_signal``), once per write so the
     state and its attributes show one moment; re-read with every zone update and on the coordinator's 5-minute tick
     (the windows-recommendation listeners), written only when what it shows changed. Attributes: ``reason`` (a plain
     code, ``whf_signal.REASONS``, translated from ``state_attributes.reason``), ``detail`` (the deciding rule's raw
@@ -503,7 +503,7 @@ class ClimateAdvisorWholeHouseFanRecommendedBinarySensor(ClimateAdvisorEntity, B
         return cast(ClimateAdvisorCoordinator, self.coordinator)
 
     def _recompute(self) -> None:
-        self._cached = self._ca.whole_house_fan_recommendation()
+        self._cached = self._ca.signals.whole_house_fan_recommendation()
         self._computed = True
 
     def _answer(self) -> WhfSignal | None:
@@ -542,7 +542,7 @@ class ClimateAdvisorWholeHouseFanRecommendedBinarySensor(ClimateAdvisorEntity, B
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        self.async_on_remove(self._ca.async_add_windows_recommendation_listener(self._refresh))
+        self.async_on_remove(self._ca.signals.async_add_listener(self._refresh))
         self._recompute()
         self._written = self._shown()
 

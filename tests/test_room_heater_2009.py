@@ -28,7 +28,7 @@ from custom_components.climate_advisor.const import (
     HEATING_SYSTEM_OPTIONS,
     VALVE_HEATING_SYSTEMS,
 )
-from tests.test_rooms_api_1353 import NOW, _coord, _request
+from tests.test_rooms_api_1353 import NOW, _coord, _request, stand_in_inputs  # noqa: F401 - an autouse fixture
 from tools.sim_harness import room_heater_sweep as sweep
 
 ROOM_HEATER = "room_heater"

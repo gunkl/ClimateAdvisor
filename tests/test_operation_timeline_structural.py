@@ -35,7 +35,6 @@ _WIRING = {
     "_apply_confirmed_occupancy_change": "call",
     "_async_thermal_sample_tick": "call",
     "_emit_event": "call",
-    "get_debug_state": "debug",
     # Issue #1436 audit: the briefing send re-classifies and re-applies the day, so it is a planning step
     "_async_plan_day_for_briefing": "call",
 }
@@ -166,8 +165,21 @@ _ONE_READ = {
     ("outdoor_air_live.py", "plan_ventilation"),
     ("outdoor_air_live.py", ""),
     ("status_live.py", "plan"),
+    ("signals_live.py", "timeline"),  # Issue #1749: the Windows recommended sensor
+    ("signals_live.py", ""),
+    ("signals_live.py", "windows_recommendation"),
+    ("day_record_live.py", "shown_plan"),  # the Analysis tab's Today row
+    ("debug_live.py", "timeline"),  # its own debug view, and what one plan build costs; never the plan
+    ("debug_live.py", ""),
+    ("debug_live.py", "state"),
+    ("debug_live.py", "performance"),  # the cost of one plan build (CPU milliseconds), never the plan
     ("v4_live.py", "later_day_plans"),
 }
+
+
+def _debug_state() -> ast.FunctionDef:
+    part = next(n for n in _tree(_PKG / "debug_live.py").body if isinstance(n, ast.ClassDef) and n.name == "DebugLive")
+    return next(n for n in part.body if isinstance(n, ast.FunctionDef) and n.name == "state")
 
 
 def _part_method(name: str) -> ast.FunctionDef | ast.AsyncFunctionDef:
@@ -235,30 +247,27 @@ def test_briefing_and_api_reach_the_timeline_only_through_the_surface_module_or_
     assert not [n for n in ast.walk(_tree(_PKG / "timeline_surfaces.py")) if isinstance(n, ast.AsyncFunctionDef)]
 
 
-_SURFACE_READERS = {
-    "tomorrow_plan",
-    "windows_recommendation",  # Issue #1749: the Windows recommended sensor
-    "analysis_today_live",  # the Analysis tab's Today row
-    "performance_debug",  # the cost of one plan build (CPU milliseconds), never the plan
-}
 # The chart part (chart_live.py). Issue #1436: the chart's forward window/nat-vent flags (get_chart_data ->
 # predicted_activity) and the chart log's ``windows_planned`` row field read the plan's spans; display only, like
 # timeline_payload. ``surface_timeline`` is how the part asks the zone for the plan.
 _CHART_READERS = {"_plan_spans", "_windows_planned", "surface_timeline"}
 
 
-def test_coordinator_mentions_the_timeline_only_in_its_build_wiring_and_surface_readers() -> None:
+# The prediction engines' inputs ask for tomorrow's day type and window period, worked out from the day's
+# classification (``TimelineLive.tomorrow_classified``), never the plan.
+_CLASSIFICATION_READERS = {"_tomorrow_window_plan"}
+
+
+def test_coordinator_mentions_the_timeline_only_in_its_build_wiring() -> None:
     stray = []
     for node, name, where in _references(_tree(_PKG / "coordinator.py")):
         if not where or where == ["ClimateAdvisorCoordinator"]:
             continue  # module-level import; the class's list of parts
         method = where[1] if where[0] == "ClimateAdvisorCoordinator" and len(where) > 1 else where[0]
-        if method in _WIRING or method in _SURFACE_READERS:
+        if method in _WIRING or method in _CLASSIFICATION_READERS:
             continue
         stray.append(f"line {getattr(node, 'lineno', '?')} {name} in {'.'.join(where)}")
-    assert stray == [], "coordinator code outside the timeline wiring and surface readers references it:\n" + "\n".join(
-        stray
-    )
+    assert stray == [], "coordinator code outside the timeline wiring references it:\n" + "\n".join(stray)
 
 
 def test_the_chart_part_reads_the_timeline_only_for_display() -> None:
@@ -280,18 +289,6 @@ def test_each_wiring_point_is_one_discarded_call_and_nothing_uses_the_result() -
         if kind == "construct":
             assert len(mentions) == 1 and used == {"enable"}  # the part holds its own state
             continue
-        if kind == "debug":
-            assert len(mentions) == 1 and used == {"debug"}
-            # output-only: the call result is the VALUE of a dict entry under the "operation_timeline" key
-            entry = [
-                (k, v)
-                for d in ast.walk(method)
-                if isinstance(d, ast.Dict)
-                for k, v in zip(d.keys, d.values, strict=False)
-                if isinstance(k, ast.Constant) and k.value == "operation_timeline"
-            ]
-            assert len(entry) == 1 and isinstance(entry[0][1], ast.Call)
-            continue
         assert len(mentions) == 1, f"{method_name}: {len(mentions)} timeline references"
         body = method.body
         hooks = [s for s in body if isinstance(s, ast.Expr) and isinstance(s.value, ast.Call)]
@@ -301,6 +298,22 @@ def test_each_wiring_point_is_one_discarded_call_and_nothing_uses_the_result() -
             if isinstance(s.value.func, ast.Attribute) and _is_part(s.value.func.value)  # type: ignore[union-attr]
         ]
         assert len(timeline_hooks) == 1, f"{method_name}: the timeline call must be a bare statement of the method"
+
+
+def test_the_debug_state_only_quotes_the_timelines_own_debug_view() -> None:
+    method = _debug_state()
+    parts = [n for n in ast.walk(method) if _is_part(n)]
+    used = {n.attr for n in ast.walk(method) if isinstance(n, ast.Attribute) and _is_part(n.value)}
+    assert len(parts) == 1 and used == {"debug"}
+    # output-only: the call result is the VALUE of a dict entry under the "operation_timeline" key
+    entry = [
+        (k, v)
+        for d in ast.walk(method)
+        if isinstance(d, ast.Dict)
+        for k, v in zip(d.keys, d.values, strict=False)
+        if isinstance(k, ast.Constant) and k.value == "operation_timeline"
+    ]
+    assert len(entry) == 1 and isinstance(entry[0][1], ast.Call)
 
 
 def test_the_shadow_methods_write_only_timeline_state_and_never_command_anything() -> None:

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -74,6 +75,7 @@ if TYPE_CHECKING:
     from .automation import AutomationEngine, ThermostatCapabilities
     from .classifier import DayClassification
     from .comfort_band import ComfortBand
+    from .engine_inputs import EngineFacts
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -256,6 +258,9 @@ class HeatOrCoolHost(EngineHost):
     def recent_duplicate(self, key: str, signature: tuple[Any, ...], *, window_seconds: float) -> bool:
         return self._engine._recent_duplicate(key, signature, window_seconds=window_seconds)
 
+    def decision_facts(self, facts: EngineFacts) -> AbstractContextManager[None]:
+        return self._engine.decision_facts(facts)
+
 
 class HeatOrCool(EnginePart):
     """Which side of the comfort range is guarded: chosen here, remembered here."""
@@ -379,6 +384,10 @@ class HeatOrCool(EnginePart):
     def comfort_mode_family(self) -> str | None:
         """The side recorded last, by the choice here or by ventilation ("heating" / "cooling")."""
         return self._comfort_mode_family
+
+    def decision_facts(self, facts: EngineFacts) -> AbstractContextManager[None]:
+        """The coordinator's facts for a call into this part (``engine_inputs.decide``, Issue #1443)."""
+        return self.host.decision_facts(facts)
 
     # -- what the engine tells this part ---------------------------------------------------------------------------
 

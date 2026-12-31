@@ -299,7 +299,7 @@ Occupant view: [Rooms that steer the thermostat](configuration-options.md#rooms-
   sensor the coldest (heat) / warmest (cool) of the group and the main sensor steers. In the sleep window a bedroom
   sensor's sleep context wins. Every step-1 gate applies (occupant change, fireplace, away, override, door/window
   pause, fan, open window, debounce) and the 1-minute loop timer runs while any steering room exists. Only fresh,
-  plausible readings count (`remote_reading_fresh`). Engine: `AutomationEngine._room_steering_context`,
+  plausible readings count (`remote_reading_fresh`). Engine: `SetpointSteering._room_steering_context`,
   `room_steering_view`.
 - **The bedroom room.** The zone's sleep sensor is the first room with `drives: both, when: sleep`; it is not a
   steering room (`steering_rooms` leaves it out) and behaves exactly as the sleep sensor did. The Rooms form writes
@@ -386,7 +386,7 @@ and `rooms.build_room` keeps the room fields when an older release saves a room.
   (`config_flow._DELTA_FIELDS_F`, no rounding drift). A save raises the usual "reload needed" notice.
 - **One in-use entity, and the migration of "while in use" (read-time, nothing rewritten at setup).**
   `room_targets.room_in_use_entity(room)` is the one reader: the steering field `occupancy_entity` when present, else
-  `in_use_entity`. Steering "while in use" (`AutomationEngine._room_is_active`, the steering publisher's listeners)
+  `in_use_entity`. Steering "while in use" (`SetpointSteering._room_is_active`, the steering publisher's listeners)
   reads it. The Rooms form shows it in **In use signal** and writes `in_use_entity`, plus `occupancy_entity` with the same
   entity while the room steers "while in use", so 1.0.17 to 1.0.39 keep steering on it after a downgrade.
   `occupancy_entity` is read first because only this release or later writes `in_use_entity`, and it always writes both
@@ -465,7 +465,7 @@ in the Rooms panel payload.
 (`null` with no reading); the panel shows "Not in use" beside the room's name and greys its strip
 (`dashboard.rooms.not_in_use`; Issue #1930 dropped the "outside its target today" line).
 
-**Steering (step 3, `AutomationEngine.room_group_reading`).** `room_steering.group_reading` gained three hooks with
+**Steering (step 3, `SetpointSteering.room_group_reading`).** `room_steering.group_reading` gained three hooks with
 defaults that keep the 1.0.17 rule:
 
 - `value_of`: the room steers with `room_targets.steering_value_f` = its reading less its target offset, so the group is
@@ -645,7 +645,7 @@ Display only: nothing here changes how the rooms steer, and the card has no writ
 - **`steer_f` on the chart log (1.0.46, owner approved: one optional field on the existing rows).** Every chart log
   row of a zone with at least one steering room carries `steer_f`: the rooms' steering offset on the thermostat when
   the row was written, a signed difference in internal °F (heat +, cool -), 0 while the rooms hold none. It is
-  `AutomationEngine.room_steering_offset_in_force_f`: the loop's offset while the rooms' context is the one in force
+  `SetpointSteering.room_steering_offset_in_force_f`: the loop's offset while the rooms' context is the one in force
   (also while it is held for a window or door, or eased off after the rooms' context ended), 0 in observe only and
   in any other context (`sleep`, `main`). A zone with no steering room writes no key, so its rows are unchanged. All
   five row writers of the chart part pass it (`chart.steer_f`, which never raises into a row). Same retention
@@ -683,7 +683,7 @@ reading held the thermostat back and the other rooms cooled. Now the fireplace r
   within `TAIL_CONVERGED_F` (1 °F) of the main sensor, at most `TAIL_MAX_S` (6 h), or `TAIL_FIXED_S` (4 h) when the
   room reads nothing. The tail is judged on the fireplace room's own sensor (with no fireplace room, on the Fireplace
   Room Sensor, as before). The fireplace part mirrors the id into the engine on every fireplace step
-  (`AutomationEngine.set_fire_room_excluded`).
+  (`SetpointSteering.set_fire_room_excluded`).
 - **Steering** (`room_steering.group_reading(excluded=...)`): the room is left out of both groups (no reading,
   priority or average) and listed in the group's `excluded_ids`. With no other room counting, the rooms' context ends
   and the thermostat follows its normal target, as with no reading; the Rooms card and the API say
@@ -704,7 +704,7 @@ one additive chart-log field.
   `{"ids": [room ids], "push_f": signed push in °F}`: the rooms of the group in use (`rooms` context), or the bedroom
   room's id (`rooms.bedroom_room_id`, `"bedroom_sensor"` when no room has the sleep sensor) while the sleep window's
   bedroom sensor steers. Absent when nobody steered, while a remote main sensor steers, in observe-only mode and while
-  the steered thermostat is not set to heat or cool. Source: `AutomationEngine.steering_who_now` /
+  the steered thermostat is not set to heat or cool. Source: `SetpointSteering.steering_who_now` /
   `steer_by_now`; the coordinator re-checks the value (`chart.steer_by`) and passes it to every
   `ChartLog.append`. It is left out of the state log's copy of the chart log. Older rows lack it; older releases ignore it.
 - **The day.** `day` = `{start, end}`: the last 24 hours (`ROOM_BALANCE_DAY_HOURS`). `heating_runs` lists the

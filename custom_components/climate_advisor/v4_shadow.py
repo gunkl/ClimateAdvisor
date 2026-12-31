@@ -1215,7 +1215,7 @@ def live_loop_seed(state: Any, raise_at: datetime | None, now: datetime) -> tupl
 
     Issue #1593: every display cycle (and a night re-plan after bedtime) used to start the emulated loop at offset 0,
     so a raise already in force was forgotten and the next warm-up was missed. ``state`` is the engine's ONE
-    description of the loop (``AutomationEngine.remote_offset_state()``, read by the caller with its facts passed in):
+    description of the loop (``SetpointSteering.remote_offset_state()``, read by the caller with its facts passed in):
     the signed offset the thermostat holds (heat +, cool -) while the SLEEP context supplies the reading, else 0
     (another context, the primary sensor, a gate that cleared it: ``None``). ``raise_at`` is when the live loop last
     raised (the engine's ``_remote_raise_at``; None when unknown). Pure; never raises.
@@ -1249,7 +1249,7 @@ def live_loop_emulator(
     gated_steps: int = 0,
 ) -> RemoteLoopEmulator:
     """The emulated bedroom loop for a forecast made NOW, from the live loop's facts (passed in by the caller): the
-    offset in force (:func:`live_loop_seed`), the live loop's swing (``AutomationEngine._remote_swing_f``: the measured
+    offset in force (:func:`live_loop_seed`), the live loop's swing (``SetpointSteering.remote_swing_f``: the measured
     one, Issue #1477) and its startup wait (the measured latency ``_remote_startup_latency_s``), so the forecast and
     the house share one rule and one set of numbers."""
     offset, since = live_loop_seed(state, raise_at, now)

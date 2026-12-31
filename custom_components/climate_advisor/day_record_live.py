@@ -693,7 +693,7 @@ class DayRecordLive(ZonePart):
             if ae is not None:
                 ae.note_equipment_ran(direction, stamp)
                 # Issue #1194 (a): the thermostat starting after an offset raise is the loop's actuation feedback.
-                ae.note_remote_offset_actuation(direction, stamp)
+                ae.steering.note_remote_offset_actuation(direction, stamp)
         # Issue #1872 (review B#5): the heating-run record (recent-heating start guard) is fed from this hook, for the
         # whole zone: with two sources what any of them does (zone_hvac_action), else the reported action (the first
         # argument is the new one). Only hvac_action counts.

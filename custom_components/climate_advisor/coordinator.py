@@ -770,8 +770,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if engine is None or not getattr(self, "_automation_enabled", False):
             return
         try:
-            if engine.command_adjustments_applied():
-                await decide(self, engine.release_command_adjustments)
+            if engine.steering.command_adjustments_applied():
+                await decide(self, engine.steering.release_command_adjustments)
         except Exception:  # noqa: BLE001 - switching off / unloading must always work
             _LOGGER.warning("Releasing the setpoint adjustments before %s failed", why, exc_info=True)
 
@@ -3421,7 +3421,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         """
         if self._suppress_during_startup_coalescing("remote offset check"):
             return
-        await decide(self, self.automation_engine.remote_offset_check)
+        await decide(self, self.automation_engine.steering.remote_offset_check)
 
     async def _async_overcool_tick(self) -> None:
         """The one entry to the humid-overcool decision (Issue #1694): the 5-minute tick and every hvac_action change.
@@ -3431,9 +3431,9 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         if getattr(self, "_shut_down", False) is True or self._startup_coalesce_active:
             return
         engine = getattr(self, "automation_engine", None)
-        if engine is None or not callable(getattr(engine, "overcool_check", None)):
+        if engine is None or not callable(getattr(getattr(engine, "steering", None), "overcool_check", None)):
             return
-        await decide(self, engine.overcool_check)
+        await decide(self, engine.steering.overcool_check)
 
     @check_after_event(after_thermostat_event)
     @_overcool_after_thermostat_event
@@ -4152,7 +4152,7 @@ def _is_own_setpoint_echo(self: Any, new_state: Any) -> bool:
     """The thermostat reports CA's own write that changed only the humid-overcool term (Issue #1694) or the overshoot
     limiter's term (Issue #1956); stub-safe."""
     engine = getattr(self, "automation_engine", None)
-    check = getattr(engine, "overcool_adjustment_echo", None)
+    check = getattr(getattr(engine, "steering", None), "overcool_adjustment_echo", None)
     if not callable(check):
         return False
     try:

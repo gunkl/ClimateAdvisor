@@ -852,7 +852,7 @@ class TimeOfUseLive(ZonePart):
         # set to target +/- that adjustment; "holds the bank" means holds what CA commanded for the bank target.
         commanded = target
         engine = getattr(self.host, "engine", None)
-        getter = getattr(engine, "commanded_setpoint_for", None)
+        getter = getattr(getattr(engine, "steering", None), "commanded_setpoint_for", None)
         if callable(getter):
             try:
                 value = getter(target, resolution.mode)

@@ -12,7 +12,7 @@ converted to F by the caller (``temperature.to_fahrenheit``) before it gets here
 deltas: 0.5 F is about 0.28 C, which the design rounds to 0.3 C for display only. No Celsius maths happens here,
 so a C room and an F room with the same real temperature always get the same answer.
 
-Rules (the band edges are the ones the Heat / Cool Threshold sensors show, ``automation.active_thresholds_for``):
+Rules (the band edges are the ones the Heat / Cool Threshold sensors show, ``current_hold.active_thresholds_for``):
 
 * enter ``heat_needed`` when the room is more than ``ROOM_ENTER_MARGIN_F`` below the heat edge; enter
   ``cool_needed`` when it is more than that above the cool edge;

@@ -214,7 +214,7 @@ def _instance_tag(coordinator: Any) -> str:
 
 
 def _coordinator_label(coordinator: Any) -> str:
-    """Who-label for automation._refuse_if_shut_down's WARNING (Issue #1102)."""
+    """Who-label for shutdown_guard._refuse_if_shut_down's WARNING (Issue #1102)."""
     return f"Climate Advisor coordinator {_instance_tag(coordinator)}"
 
 
@@ -262,7 +262,7 @@ class _ThermostatNow:
 
 
 def _call_later(obj: Any, delay: float, fn: Any) -> Callable[[], None]:
-    """``async_call_later`` unless the coordinator is latched (Issue #1580; mirror of automation._call_later)."""
+    """``async_call_later`` unless the coordinator is latched (Issue #1580; mirror of shutdown_guard._call_later)."""
     if _latched(obj):
         _LOGGER.debug("Timer not armed after shutdown: %s (Issue #1580)", getattr(fn, "__name__", "callback"))
         return _noop_cancel

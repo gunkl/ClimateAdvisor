@@ -178,8 +178,11 @@ class TestRestoreOnResolvedBand:
 
     def test_resolver_fault_degrades_to_the_flat_band_not_a_skipped_restore(self):
         engine = _make_engine(indoor=73.0)
-        with patch(f"{_AUTOMATION}.select_comfort_band", side_effect=RuntimeError("boom")):
+        with patch(
+            "custom_components.climate_advisor.comfort_band.select_comfort_band", side_effect=RuntimeError("boom")
+        ) as broken:
             _restore(engine, "hot", _DAY)
+        broken.assert_called()
         assert _setpoints(engine)[-1] == ("cool", 74.0)
 
     def test_restore_is_logged_at_info_with_the_resolved_band(self, caplog):

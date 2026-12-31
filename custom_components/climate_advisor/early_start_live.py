@@ -14,8 +14,8 @@ anything and the set time is when it starts.
 * on a side the zone cannot use now (a lockout, the season, no equipment).
 
 Until then the sleep temperatures (or the comfort temperatures between two periods) hold. The band itself is moved in
-one place, ``automation.select_comfort_band`` through ``comfort_periods.early_edges``, so doors, manual changes and the
-fans keep their precedence and every surface shows what the thermostat is told.
+one place, ``comfort_band.select_comfort_band`` through ``comfort_periods.early_edges``, so doors, manual changes and
+the fans keep their precedence and every surface shows what the thermostat is told.
 """
 
 from __future__ import annotations

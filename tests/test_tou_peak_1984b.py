@@ -130,7 +130,7 @@ class TestPeakAt:
         assert [p.start for p in under_way] == [MON.replace(hour=14)]
 
 
-# ── The band (automation.apply_tou_peak, inside select_comfort_band) ─────────────────────────────────────────────
+# ── The band (comfort_band.apply_tou_peak, inside select_comfort_band) ─────────────────────────────────────────────
 class TestApplyTouPeak:
     def test_heat_day_lowers_heating_only(self):
         band = apply_tou_peak(_BAND, _peak(), day_mode="heat", occupancy_mode="home", config=_CFG)

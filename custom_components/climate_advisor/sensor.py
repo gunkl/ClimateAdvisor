@@ -805,7 +805,7 @@ class _ClimateAdvisorThresholdSensor(ClimateAdvisorBaseSensor):
     """One edge of the comfort band Climate Advisor holds the house to right now (Issue #1345).
 
     Heat Threshold = the band floor (CA heats below it), Cool Threshold = the band ceiling (CA
-    cools above it). Both read ONE ``automation.active_thresholds_for()`` result -- the same
+    cools above it). Both read ONE ``current_hold.active_thresholds_for()`` result -- the same
     assembly as the status API's ``ca_target_heat`` / ``ca_target_cool`` -- so the sensors, the
     API and the thermostat arming can never disagree, and the two edges always come from the
     same band. Unlike Target Temperature they never mirror the thermostat's live setpoint, so

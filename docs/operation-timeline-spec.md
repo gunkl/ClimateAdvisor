@@ -19,7 +19,7 @@
 
 ## Scope
 
-- **Files:** `custom_components/climate_advisor/operation_timeline.py` (the pure module), `timeline_live.py` (`TimelineLive`: when it is built, the shown plan, the payloads), `coordinator.py` (five fixed hook points), `automation.py::band_resolver_for`, `temperature.py::outdoor_direction_ok_for_thermostat`, `tools/timeline_replay.py`.
+- **Files:** `custom_components/climate_advisor/operation_timeline.py` (the pure module), `timeline_live.py` (`TimelineLive`: when it is built, the shown plan, the payloads), `coordinator.py` (five fixed hook points), `comfort_band.py::band_resolver_for`, `temperature.py::outdoor_direction_ok_for_thermostat`, `tools/timeline_replay.py`.
 - **Entry points:** `build_timeline(snapshot)`, `TimelineLatch.update(snapshot, force=None)`.
 - Covered further down: the surfaces that read it ([Authoritative surfaces (R3b)](#authoritative-surfaces-r3b), `timeline_surfaces.py`), the night strategy's steps (R6, applied by `night_strategy.apply_night_strategy`; model and scoring in the [Night Strategy Spec](night-strategy-spec.md)) and the primary engine's path (`TimelineSnapshot.selected_path`, below). The sentence table is shared with them.
 
@@ -49,7 +49,7 @@ Contract members R3a does not emit, and why: `setpoint_change` (every setpoint C
 
 ## Pre-conditions
 
-1. All inputs are in `TimelineSnapshot` (local-aware datetimes, internal degrees F). The band comes from the injected `band_at(instant, occupancy)` - production passes `automation.band_resolver_for(classification, config)`, i.e. `select_comfort_band`, so band maths exists once.
+1. All inputs are in `TimelineSnapshot` (local-aware datetimes, internal degrees F). The band comes from the injected `band_at(instant, occupancy)` - production passes `comfort_band.band_resolver_for(classification, config)`, i.e. `select_comfort_band`, so band maths exists once.
 2. The path sources are optional and tried in order by `_choose_path`: the PRIMARY engine's path (`selected_path`, `selected_path_model`, set by `coordinator.timeline._snapshot` from Settings -> Prediction engine; used only while the timeline holds the same window plan for today as the engine), the `path_fn` callback (`_build_predicted_indoor_future` with the windows replanned, model `v3`/`v3_replanned`), the v3 path, then the internal simulation (the v3 ODE step, model `sim`). While the primary has no usable fit no `selected_path` is passed (the default path stays).
 
 ## Post-conditions

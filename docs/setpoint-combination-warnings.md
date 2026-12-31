@@ -8,7 +8,7 @@
 | What happens when a combination is risky? | A warning appears next to the field and the form keeps what was typed. Submitting the identical values again saves them. Changing any value judges the form again. Nothing is blocked. | [Mechanism](#mechanism) |
 | Which combinations warn? | See the [rules table](#rules). | `setpoint_combinations.setpoint_combination_findings()` |
 | How is vacation derived? | The optional `vacation_heat`/`vacation_cool` (Options only) when set; otherwise away ∓ `VACATION_SETBACK_EXTRA` (3 °F). Each side falls back on its own. | `setpoint_combinations.vacation_edges()` (engine, scheduler, chart) |
-| What are the lowest / highest safe temperatures? (Issue #1983) | The optional `safety_heat`/`safety_cool` (Options only). Set, they bound every band (`clamp_to_safety`); blank, nothing is clamped and the Vacation temperature in force stands in wherever a limit is needed (owner decision 2026-12-22). Each side falls back on its own. | `setpoint_combinations.safety_limits()` (the one resolver), `clamp_to_safety()`, `automation.clamp_band_to_safety()` |
+| What are the lowest / highest safe temperatures? (Issue #1983) | The optional `safety_heat`/`safety_cool` (Options only). Set, they bound every band (`clamp_to_safety`); blank, nothing is clamped and the Vacation temperature in force stands in wherever a limit is needed (owner decision 2026-12-22). Each side falls back on its own. | `setpoint_combinations.safety_limits()` (the one resolver), `clamp_to_safety()`, `comfort_band.clamp_band_to_safety()` |
 | What does the page refuse? (Issue #1983) | Only two combinations block saving: a lowest safe temperature at or above any cooling temperature in force on the page (the highest safe one included), `safety_heat_not_below_cool`, and the mirror, `safety_cool_not_above_heat`. | `setpoint_combinations.safety_limit_errors()` |
 
 ## What the occupant experiences
@@ -99,7 +99,7 @@ The vacation fields use `suggested_value` (blank = derived) and are cleared thro
 - `custom_components/climate_advisor/setpoint_combinations.py`: rules, constants, `vacation_edges()`.
 - `config_flow.py`: `setpoint_slider_ranges()`, `_setpoint_warnings()`, and both `async_step_setpoints()`.
 - Consumers of `vacation_edges()`:
-  - `automation.select_comfort_band()`
+  - `comfort_band.select_comfort_band()`
   - `scheduler.resolve_tou_away_vacation_phase()`
   - `target_band.compute_target_band_schedule()`
 - Tests:

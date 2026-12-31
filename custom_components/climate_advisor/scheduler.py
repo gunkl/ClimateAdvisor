@@ -28,7 +28,7 @@ a morning and an evening period can differ. A schedule may now carry ``preheat_m
 for byte). They only ever LIMIT the bank (``cap_bank_target()``); the bank never goes past the comfort-band edge. The
 same record carries what happens DURING the period (#1984 part B): ``during_period`` Normal (default), Lower or
 (part C) Off, and its ``lower_by_f`` amount (a °F difference, default 4 °F, used only by Lower). ``peak_at()`` reads
-them for the instant asked; the band itself is lowered by ``automation.apply_tou_peak()`` (Lower), never past the
+them for the instant asked; the band itself is lowered by ``comfort_band.apply_tou_peak()`` (Lower), never past the
 lowest safe temperature, or held at the safety limit by ``safety_hold`` (Off).
 
 **Coast phase needs no code here (or anywhere) — confirmed, not assumed** (Issue #786

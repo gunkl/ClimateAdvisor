@@ -198,11 +198,11 @@ def test_door_window_pause_reasons_are_messages():
 
 
 def test_indoor_blind_stop_reason_is_a_message():
-    engine = MagicMock()
-    engine.config = {}
-    engine.natural_vent.exit_nat_vent = AsyncMock(return_value=auto.FanCommandResult.DRY_RUN)
-    asyncio.run(auto.AutomationEngine._indoor_blind_stop(engine, 20 * 60 + 5))
-    reason = engine.natural_vent.exit_nat_vent.call_args.kwargs["reason"]
+    part = MagicMock()
+    part.host.config = {}
+    part.host.natural_vent.exit_nat_vent = AsyncMock(return_value=auto.FanCommandResult.DRY_RUN)
+    asyncio.run(auto.FanLimits._indoor_blind_stop(part, 20 * 60 + 5))
+    reason = part.host.natural_vent.exit_nat_vent.call_args.kwargs["reason"]
     assert reason == "indoor temperature unavailable for 20 min — stopping ventilation fan"
     assert msg_of(reason).params == {"minutes": 20}
 

@@ -564,13 +564,13 @@ def test_an_unreadable_indoor_temperature_never_stops_the_occupants_fan(monkeypa
     house.engine.fan_owner.override_active = True
     house.engine.natural_vent.active = session == "nat_vent"
     for _ in range(9):
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
         house.now += timedelta(minutes=5)
     (row,) = house.payloads("fan_blind_started")
     assert (row["session"], row["will_stop"], row["stop_at"]) == ("override", False, None)
     assert house.sent == []
     house.engine.fan_owner.active = house.engine.natural_vent.active = False
-    assert house.engine.indoor_blind_info is None, "nothing runs, so there is nothing to show"
+    assert house.engine.fan_limits.indoor_blind_info is None, "nothing runs, so there is nothing to show"
 
 
 @pytest.mark.parametrize(
@@ -588,11 +588,11 @@ def test_the_length_of_an_outage_is_reported_as_far_as_it_was_seen(monkeypatch, 
     house.engine._notify = tell
     for look in range(looks):
         house.now += timedelta(minutes=5 if look else 0)
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
     house.now += timedelta(minutes=then)
 
     async def reads_again() -> None:
-        house.engine.note_indoor_available(74.0)
+        house.engine.fan_limits.note_indoor_available(74.0)
 
     house.run(reads_again())
     (row,) = house.payloads("fan_blind_recovered")
@@ -617,17 +617,17 @@ def test_observe_only_does_not_claim_to_have_stopped_a_blind_fan(monkeypatch):
     house.engine._notify = tell
     house.engine.dry_run = True
     for _ in range(8):
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
         house.now += timedelta(minutes=5)
     assert house.sent == [] and house.payloads("fan_blind_stopped") == []
     assert told == ["notify.title.blind_alert"]
     assert house.engine.natural_vent.active is True
     house.engine.dry_run = False
     house.engine._request_refresh_callback = refresh = MagicMock()
-    house.run(house.engine.indoor_blind_check(None))
+    house.run(house.engine.fan_limits.indoor_blind_check(None))
     assert house.sent == [FAN_OFF] and house.engine.natural_vent.active is False
     (row,) = house.payloads("fan_blind_stopped")
     assert row["minutes_blind"] == 40
     assert told[1:] == ["notify.title.blind_stopped"]
-    assert house.engine.indoor_blind_info is None
+    assert house.engine.fan_limits.indoor_blind_info is None
     refresh.assert_called_once_with()  # the fan card drops its note at once

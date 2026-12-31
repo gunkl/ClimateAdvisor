@@ -795,7 +795,9 @@ class TestEdges:
         coord.window_advice._humid_notice_episode = False
         coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
-            humid_air_verdict=coord.automation_engine.humid_air_verdict,  # the production rule
+            fan_limits=SimpleNamespace(
+                humid_air_verdict=coord.automation_engine.fan_limits.humid_air_verdict
+            ),  # the production rule
             _get_thermostat_capabilities=lambda: SimpleNamespace(supports_heat=caps[0], supports_cool=caps[1]),
             _paused_by_door=pre_pause is not None,
             _pre_pause_mode=pre_pause,
@@ -819,7 +821,7 @@ class TestEdges:
         coord.window_advice._humid_notice_episode = False
         coord.window_advice._humid_notice_last_at = None
         coord.automation_engine = SimpleNamespace(
-            humid_air_verdict=coord.automation_engine.humid_air_verdict,
+            fan_limits=SimpleNamespace(humid_air_verdict=coord.automation_engine.fan_limits.humid_air_verdict),
             natural_vent=SimpleNamespace(active=True, close_windows_advised=True),
         )
         coord._emit_event = MagicMock()

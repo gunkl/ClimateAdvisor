@@ -61,7 +61,7 @@ class Home:
         self.engine._emit_event_callback = self._event
         self.engine._any_monitored_sensor_open = lambda: True
         self.engine.whf_safety.start_blocked_by_sealed_house = lambda: False
-        self.engine._fan_start_blind = lambda: False
+        self.engine.fan_limits.fan_start_blind = lambda: False
 
     def measured(self, *, fan_on: bool | None, window_open: bool, on_for: float | None = 600.0, **more: Any) -> None:
         """The fan's power and the window as Home Assistant reads them, and the engine's own answer to "sealed?"."""

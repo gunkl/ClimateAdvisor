@@ -1404,7 +1404,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         try:
             _indoor_now = self.readings.indoor_temp()
             if _indoor_now is not None:
-                self.automation_engine.note_indoor_available(_indoor_now)
+                self.automation_engine.fan_limits.note_indoor_available(_indoor_now)
         except Exception:
             _LOGGER.warning("Blind-fan recovery check failed on thermal tick; sampling continues", exc_info=True)
         self.chart.tick_heating_output()  # Issue #1987 (never raises)
@@ -3371,7 +3371,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         # Issue #1037: indoor reads again — end any blind-fan episode. After a blind stop the
         # engine's backstop is cancelled, so this healthy-reading path is the only thing that
         # can notice the sensor returning. Synchronous no-op when no episode is live.
-        self.automation_engine.note_indoor_available(indoor)
+        self.automation_engine.fan_limits.note_indoor_available(indoor)
         if self.automation_engine.natural_vent.active:
             await decide(
                 self,

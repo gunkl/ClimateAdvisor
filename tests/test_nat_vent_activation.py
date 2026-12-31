@@ -129,7 +129,7 @@ def _make_engine(
     )
     # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
     # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-    engine._fan_start_blind = lambda: False
+    engine.fan_limits.fan_start_blind = lambda: False
     return engine
 
 
@@ -769,7 +769,7 @@ class TestFanTurnedOffClearsNatVent:
         )
         # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
         # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-        engine._fan_start_blind = lambda: False
+        engine.fan_limits.fan_start_blind = lambda: False
 
         # Simulate a nat-vent session that was running
         engine.natural_vent.active = True

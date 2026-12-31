@@ -7,6 +7,7 @@
       "comfort_band.py",
       "current_hold.py",
       "engine_part.py",
+      "fan_limits.py",
       "fan_owner.py",
       "heat_or_cool.py",
       "hvac_command_result.py",

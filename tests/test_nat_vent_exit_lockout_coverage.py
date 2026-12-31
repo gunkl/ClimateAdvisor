@@ -41,7 +41,13 @@ _REPO_ROOT = Path(__file__).parent.parent
 _AUTOMATION_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "automation.py"
 _FAN_OWNER_PY = _AUTOMATION_PY.with_name("fan_owner.py")
 _VENT_PY = _AUTOMATION_PY.with_name("natural_ventilation.py")
-_EXIT_CALLS = ("self.exit_nat_vent", "self.natural_vent.exit_nat_vent", "self.host.exit_nat_vent")
+_LIMITS_PY = _AUTOMATION_PY.with_name("fan_limits.py")
+_EXIT_CALLS = (
+    "self.exit_nat_vent",
+    "self.natural_vent.exit_nat_vent",
+    "self.host.exit_nat_vent",
+    "self.host.natural_vent.exit_nat_vent",
+)
 
 # Key: (enclosing method name, 1-based ordinal of the exit_nat_vent() call within that
 # method's source order). Ordinal keying (not line numbers) stays stable across edits
@@ -169,12 +175,13 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
 
 
 def _exit_callers() -> list[ast.stmt]:
-    """The members of the engine, of the fan's owner and of natural ventilation."""
+    """The members of the engine, of the fan's owner, of natural ventilation and of the fan's limits."""
     out: list[ast.stmt] = []
     for path, name in (
         (_AUTOMATION_PY, "AutomationEngine"),
         (_FAN_OWNER_PY, "FanOwner"),
         (_VENT_PY, "NaturalVentilation"),
+        (_LIMITS_PY, "FanLimits"),
     ):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         out += next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name).body

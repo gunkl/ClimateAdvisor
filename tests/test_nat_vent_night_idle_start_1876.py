@@ -351,7 +351,7 @@ class TestOneRefusalList:
 
     def test_blind_indoor_is_a_take_over_refusal_too(self):
         engine = _engine(indoor=67.1)
-        with patch.object(engine, "_fan_start_blind", return_value=True):
+        with patch.object(engine.fan_limits, "fan_start_blind", return_value=True):
             assert engine.fan_owner.fan_start_runtime_refusal() == "indoor temperature unreadable"
 
 

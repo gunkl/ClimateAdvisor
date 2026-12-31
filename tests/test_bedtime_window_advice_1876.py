@@ -424,7 +424,7 @@ class TestStatusNamesWhatHoldsTheFan:
         ("setup", "code"),
         [
             (lambda ae: setattr(ae, "_fireplace_lock", True), "fireplace"),
-            (lambda ae: setattr(ae, "outdoor_air_blocked", lambda: True), "outdoor_air"),
+            (lambda ae: setattr(ae.fan_limits, "outdoor_air_blocked", lambda: True), "outdoor_air"),
             (lambda ae: None, "other"),
         ],
         ids=["fireplace", "outdoor_air", "other"],

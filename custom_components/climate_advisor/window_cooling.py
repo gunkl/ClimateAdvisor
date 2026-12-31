@@ -68,7 +68,7 @@ class WindowCoolingHost(EngineHost):
         return self._engine.fan_owner
 
     def humid_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._humid_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.humid_air_blocks_fan_start(starter=starter)
 
     def manual_change_protected(self) -> bool:
         return self._engine._manual_change_protected()
@@ -80,10 +80,10 @@ class WindowCoolingHost(EngineHost):
         self._engine._note_deferred_to_protected_change()
 
     def outdoor_air_blocked(self) -> bool:
-        return self._engine.outdoor_air_blocked()
+        return self._engine.fan_limits.outdoor_air_blocked()
 
     def report_outdoor_air_skip(self, starter: str) -> None:
-        self._engine._report_outdoor_air_skip(starter)
+        self._engine.fan_limits.report_outdoor_air_skip(starter)
 
     async def set_temperature_for_mode(
         self, c: DayClassification, *, reason: str | i18n.Msg

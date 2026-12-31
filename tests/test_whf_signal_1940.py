@@ -375,12 +375,12 @@ def test_humid_air_blocks_a_start_but_not_a_running_fan() -> None:
     blocked = types.SimpleNamespace(blocks=True)
     running = _engine()
     _session(running, fan_active=True, indoor=73.0)
-    running.humid_air_verdict = lambda now=None: blocked
+    running.fan_limits.humid_air_verdict = lambda now=None: blocked
     assert _signal(running).on is True
     idle = _engine()
     _session(idle, fan_active=False, indoor=73.0)
     idle.fan_owner.physical_state = lambda: False
-    idle.humid_air_verdict = lambda now=None: blocked
+    idle.fan_limits.humid_air_verdict = lambda now=None: blocked
     signal = _signal(idle)
     assert (signal.on, signal.reason) == (False, "humid_air")
 
@@ -396,7 +396,9 @@ def test_humid_air_blocks_a_start_but_not_a_running_fan() -> None:
             id="settling",
         ),
         pytest.param(lambda e: e._test_state.attributes.pop("current_temperature"), "temperature_unknown", id="blind"),
-        pytest.param(lambda e: setattr(e, "outdoor_air_blocked", lambda: True), "outdoor_air", id="outdoor_air"),
+        pytest.param(
+            lambda e: setattr(e.fan_limits, "outdoor_air_blocked", lambda: True), "outdoor_air", id="outdoor_air"
+        ),
     ],
 )
 def test_the_safety_rules_keep_it_off(setup, reason) -> None:
@@ -418,6 +420,7 @@ def test_the_signal_reads_without_writing_anything() -> None:
     engine.fan_owner.off_hold_until = _DAY - timedelta(minutes=1)  # lapsed: a decision read would end the hold
     # an engine part is built the first time it is asked: have them there before looking
     parts = (
+        engine.fan_limits,
         engine.fan_owner,
         engine.heat_or_cool,
         engine.natural_vent,

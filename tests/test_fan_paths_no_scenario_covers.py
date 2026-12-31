@@ -78,11 +78,11 @@ def test_observe_only_keeps_the_cycle_running(monkeypatch):
 
 def test_bad_outdoor_air_defers_the_cycle(monkeypatch):
     home = Home(monkeypatch, fan_min_runtime_per_hour=20)
-    home.engine._outdoor_air_blocks_fan_start = lambda *, starter: starter == "min_runtime"
+    home.engine.fan_limits.outdoor_air_blocks_fan_start = lambda *, starter: starter == "min_runtime"
     home.run(home.engine.fan_owner._cycle_on())
     assert home.sent == [] and home.engine.fan_owner.min_runtime_active is False
     assert [d for d, _ in home.timers] == [300]
-    home.engine._outdoor_air_blocks_fan_start = lambda *, starter: False
+    home.engine.fan_limits.outdoor_air_blocks_fan_start = lambda *, starter: False
     home.elapse(300)
     assert home.sent == START and home.engine.fan_owner.min_runtime_active is True
 
@@ -129,7 +129,7 @@ def test_observe_only_records_a_stopped_fan_as_stopped(monkeypatch):
 
 def test_bad_outdoor_air_leaves_a_foreign_fan_alone(monkeypatch):
     home = Home(monkeypatch)
-    home.engine.outdoor_air_blocked = lambda: True
+    home.engine.fan_limits.outdoor_air_blocked = lambda: True
     _reconcile(home, running=True)
     assert home.sent == [] and home.engine.fan_owner.active is False and home.engine.natural_vent.active is False
 

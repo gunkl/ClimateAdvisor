@@ -128,6 +128,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
 | `window_cooling` | `window_cooling.py` | Window cooling (the economizer): when it starts and ends, its phase, the fan it runs for it |
 | `natural_vent` | `natural_ventilation.py` | Natural ventilation: when a session starts and ends, what it remembers of one, what the thermostat gets at each end |
+| `fan_limits` | `fan_limits.py` | When the fan may not run: humid outdoor air, outdoor air the household calls unsuitable, no indoor reading |
 
 ## One-way and two-way doors
 

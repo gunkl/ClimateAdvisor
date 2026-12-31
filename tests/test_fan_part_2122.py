@@ -327,8 +327,8 @@ def test_what_keeps_the_window_cooling_fan_off_is_named(house, change, expected)
     ae._get_indoor_temp_f = lambda: house_now["indoor"]
     ae.natural_vent.nat_vent_band_now = lambda: house_now["band"]
     ae.fan_owner.off_hold_active = lambda: house_now["hold"]
-    ae.outdoor_air_blocked = lambda: house_now["smoke"]
-    ae.humid_air_verdict = lambda: SimpleNamespace(blocks=house_now["humid"])
+    ae.fan_limits.outdoor_air_blocked = lambda: house_now["smoke"]
+    ae.fan_limits.humid_air_verdict = lambda: SimpleNamespace(blocks=house_now["humid"])
     h.c._last_outdoor_temp = house_now["outdoor"]
     for name, value in change.items():
         if name.startswith("_"):

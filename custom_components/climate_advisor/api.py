@@ -397,18 +397,18 @@ def _thermostat_never_reports(coordinator: Any) -> bool:
 def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str, Any] | None:
     """The one humid-air Status line (Issues #1691, #1692; #1507 H1) while the guard blocks, else None.
 
-    Read live from the engine (``humid_air_verdict()``, the same predicate every fan start and every window-advice
-    surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
+    Read live from the engine (``fan_limits.humid_air_verdict()``, the same predicate every fan start and every
+    window-advice surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
     While it blocks the window advice is always withheld (#1692: gate, card, plan step, night strategy, briefing);
-    with a fan for ventilation (``humid_air_status_verdict()``) the line also says the fan was not started.
+    with a fan for ventilation (``fan_limits.humid_air_status_verdict()``) the line also says the fan was not started.
     ``{code, fan, outdoor_dew_point, indoor_dew_point, ceiling, text, text_msg}``; dew points in the display unit.
     """
-    getter = getattr(engine, "humid_air_verdict", None)
+    getter = getattr(getattr(engine, "fan_limits", None), "humid_air_verdict", None)
     if not callable(getter):
         return None
     try:
         verdict = getter()
-        fan_getter = getattr(engine, "humid_air_status_verdict", None)
+        fan_getter = getattr(getattr(engine, "fan_limits", None), "humid_air_status_verdict", None)
         fan = bool(callable(fan_getter) and fan_getter() is not None)
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         return None
@@ -446,11 +446,11 @@ def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str,
 def outdoor_air_view(engine: Any, lang: str | None = None) -> dict[str, Any] | None:
     """The "Outdoor air not suitable" Status line (Issue #1867) while the zone's entity is on, else None.
 
-    Read live from the engine (``outdoor_air_status()``, the same read every fan start and every window-advice surface
-    asks). ``fan``: a fan exists for ventilation, so the line also says no fan was started. The dashboard reads
-    ``outdoor_air_block``. ``{fan, text, text_msg}``.
+    Read live from the engine (``fan_limits.outdoor_air_status()``, the same read every fan start and every
+    window-advice surface asks). ``fan``: a fan exists for ventilation, so the line also says no fan was started.
+    The dashboard reads ``outdoor_air_block``. ``{fan, text, text_msg}``.
     """
-    getter = getattr(engine, "outdoor_air_status", None)
+    getter = getattr(getattr(engine, "fan_limits", None), "outdoor_air_status", None)
     if not callable(getter):
         return None
     try:

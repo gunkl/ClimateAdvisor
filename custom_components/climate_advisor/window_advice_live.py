@@ -347,9 +347,9 @@ class WindowAdviceLive(ZonePart):
             and _predicted_indoor
             # Issue #1691 (review B4): future hours have no humidity, so the prediction asks no humid-air guard; while
             # the live guard blocks (the best forecast for the next hours), the card promises no fan start at all.
-            and getattr(self.host.decide_sync(ae.humid_air_verdict), "blocks", False) is not True
+            and getattr(self.host.decide_sync(ae.fan_limits.humid_air_verdict), "blocks", False) is not True
             # Issue #1867: no fan start promised while the "Outdoor air not suitable" entity is on (the engine's read)
-            and getattr(ae, "outdoor_air_blocked", lambda: False)() is not True
+            and getattr(getattr(ae, "fan_limits", None), "outdoor_air_blocked", lambda: False)() is not True
         ):
             # Issue #1876 A-F6: in the sleep window the live start reads the sleep-window sensor (the bedroom when
             # one is configured), so the predicted curve is read there too: shifted by the bedroom-vs-main difference.

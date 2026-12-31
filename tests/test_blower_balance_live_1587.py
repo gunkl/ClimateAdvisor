@@ -54,6 +54,9 @@ class _Engine:
             hvac_fan_restriction_block_reason=lambda: self.restriction,
         )
         self.natural_vent = SimpleNamespace(active=False)
+        self.fan_limits = SimpleNamespace(
+            humid_air_verdict=self.humid_air_verdict, outdoor_air_blocked=self.outdoor_air_blocked
+        )
         self.window_cooling = SimpleNamespace(session_active=False)
         self.hold = False
         self.humid = False

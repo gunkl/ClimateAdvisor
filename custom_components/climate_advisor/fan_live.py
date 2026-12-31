@@ -1320,9 +1320,9 @@ class FanLive(ZonePart):
 
         Status Card Ontology: extends the existing fan card's value string (no new card), and
         the Status card says nothing about it. Reads the engine's single authoritative
-        ``indoor_blind_info`` — never recomputes a deadline (Issues #625/#860/#677). Returns the
+        ``fan_limits.indoor_blind_info`` — never recomputes a deadline (Issues #625/#860/#677). Returns the
         status unchanged for None, for no live episode, and for a mocked/partial engine
-        (non-dict ``indoor_blind_info``), matching _rate_limit_note()'s defensive shape.
+        (non-dict ``fan_limits.indoor_blind_info``), matching _rate_limit_note()'s defensive shape.
 
         ``card`` is ``"whf"`` or ``"hvac"``. In FAN_MODE_BOTH one session narrated on both cards
         would be the same fact twice (Status Card Ontology), so only the WHF card carries it.
@@ -1331,7 +1331,7 @@ class FanLive(ZonePart):
             return None
         if card == "hvac" and self.host.engine.config.get(CONF_FAN_MODE) == FAN_MODE_BOTH:
             return status
-        info = getattr(self.host.engine, "indoor_blind_info", None)
+        info = getattr(getattr(self.host.engine, "fan_limits", None), "indoor_blind_info", None)
         if not isinstance(info, dict):
             return status
         stop_at = info.get("stop_at")
@@ -1495,9 +1495,9 @@ class FanLive(ZonePart):
                 return "fireplace"
             if ae.fan_owner.off_hold_active():
                 return "fan_off_hold"
-            if ae.outdoor_air_blocked():
+            if ae.fan_limits.outdoor_air_blocked():
                 return "outdoor_air"
-            if getattr(self.host.decide_sync(ae.humid_air_verdict), "blocks", False):
+            if getattr(self.host.decide_sync(ae.fan_limits.humid_air_verdict), "blocks", False):
                 return "humid_air"
             outdoor = self.host.outdoor_temp
             if outdoor is not None and outdoor >= indoor:

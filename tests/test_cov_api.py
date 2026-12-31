@@ -176,10 +176,10 @@ class TestHelpers:
 
     def test_humid_air_line_survives_a_failing_engine_and_missing_readings(self):
         engine = MagicMock()
-        engine.humid_air_verdict.side_effect = RuntimeError("boom")
+        engine.fan_limits.humid_air_verdict.side_effect = RuntimeError("boom")
         assert api.humid_air_view(engine, "fahrenheit") is None
-        engine.humid_air_verdict.side_effect = None
-        engine.humid_air_verdict.return_value = MagicMock(
+        engine.fan_limits.humid_air_verdict.side_effect = None
+        engine.fan_limits.humid_air_verdict.return_value = MagicMock(
             blocks=True, outdoor_dp_f=66.0, indoor_dp_f=None, ceiling_f=None, reason="wetter"
         )
         assert api.humid_air_view(engine, "fahrenheit") is None

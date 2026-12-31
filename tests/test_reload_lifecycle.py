@@ -237,7 +237,9 @@ def _refusal_cases():
 
     def _activate(c, ae):
         ae.fan_owner.active = False  # so activation would be a real transition
-        ae._fan_start_blind = lambda: False  # Issue #1370: reach the shut-down refusal, not the blind-start one
+        ae.fan_limits.fan_start_blind = lambda: (
+            False
+        )  # Issue #1370: reach the shut-down refusal, not the blind-start one
         return ae.fan_owner.activate(reason="t")
 
     climate_data = {"entity_id": _THERMOSTAT, "hvac_mode": "cool"}

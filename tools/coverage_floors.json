@@ -83,6 +83,7 @@
     "fan_drift_reconciliation.py": 96.0,
     "fan_fsm.py": 100.0,
     "fan_lifecycle.py": 100.0,
+    "fan_limits.py": 95.0,
     "fan_live.py": 95.0,
     "fan_mode_resolver.py": 100.0,
     "fan_owner.py": 95.0,

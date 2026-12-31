@@ -318,9 +318,9 @@ class BlowerBalanceLive:
             return "the occupant's fan override"
         if ae.fan_owner.off_hold_active():
             return "the occupant's fan-off hold"
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return "humid-air guard"
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return "outdoor air not suitable"
         restriction = decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason)
         if restriction:
@@ -332,9 +332,9 @@ class BlowerBalanceLive:
         ae = self._co.automation_engine
         if self._fire():
             return BLOCK_FIREPLACE
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return BLOCK_HUMID_AIR
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return BLOCK_OUTDOOR_AIR
         if decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason):
             return BLOCK_FAN_RESTRICTION
@@ -683,9 +683,9 @@ class BlowerBalanceLive:
 
     def _blocked_for_running(self) -> str | None:
         ae = self._co.automation_engine
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return "humid-air guard"
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return "outdoor air not suitable"
         restriction = decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason)
         if restriction:

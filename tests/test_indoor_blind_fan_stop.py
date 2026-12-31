@@ -117,7 +117,7 @@ class _Rig:
         self.engine.fan_owner.active = True
 
     def blind(self) -> None:
-        asyncio.run(self.engine.indoor_blind_check(None))
+        asyncio.run(self.engine.fan_limits.indoor_blind_check(None))
 
     def blind_for(self, clock: dict, seconds: float) -> None:
         """Blind backstop ticks every 5 minutes (the real cadence) until ``seconds`` have elapsed."""
@@ -196,7 +196,7 @@ class TestBlindDetectionAndStop:
         assert kwargs["event_payload"]["session"] == "nat_vent"
         # No lockout: not an outdoor-driven exit (registered as exempt in the coverage test).
         assert not kwargs.get("set_outdoor_exit_time")
-        assert rig.engine._indoor_blind_stopped is True
+        assert rig.engine.fan_limits._indoor_blind_stopped is True
         titles = [p[1] for p in rig.pushes()]
         assert titles == [
             "Climate Advisor: fan running without a temperature reading",
@@ -263,7 +263,7 @@ class TestBlindDetectionAndStop:
         rig.blind()
 
         assert rig.engine.natural_vent.exit_nat_vent.await_count == 2  # retried on the next tick
-        assert rig.engine._indoor_blind_stopped is False
+        assert rig.engine.fan_limits._indoor_blind_stopped is False
         assert len(rig.types("fan_blind_started")) == 1
         assert [p[1] for p in rig.pushes()] == ["Climate Advisor: fan running without a temperature reading"]
 
@@ -276,7 +276,7 @@ class TestBlindDetectionAndStop:
         _advance(clock, seconds=INDOOR_BLIND_EPISODE_GAP_S + 60)
         rig.blind()
         rig.engine.natural_vent.exit_nat_vent.assert_not_awaited()
-        assert rig.engine._indoor_blind_since == clock["now"]
+        assert rig.engine.fan_limits._indoor_blind_since == clock["now"]
         assert len(rig.types("fan_blind_started")) == 2  # a genuinely new episode
 
 
@@ -332,7 +332,7 @@ class TestRecovery:
         rig.start_nat_vent()
         rig.blind()
         _advance(clock, minutes=10)
-        asyncio.run(rig.engine.indoor_blind_check(68.4))
+        asyncio.run(rig.engine.fan_limits.indoor_blind_check(68.4))
 
         recovered = rig.types("fan_blind_recovered")
         assert recovered == [
@@ -345,8 +345,8 @@ class TestRecovery:
                 "indoor_f": 68.4,
             }
         ]
-        assert rig.engine._indoor_blind_since is None
-        assert rig.engine.indoor_blind_info is None
+        assert rig.engine.fan_limits._indoor_blind_since is None
+        assert rig.engine.fan_limits.indoor_blind_info is None
         titles = [p[1] for p in rig.pushes()]
         assert titles[-1] == "Climate Advisor: indoor temperature is back"
         assert "monitoring the fan normally" in rig.pushes()[-1][0]
@@ -359,7 +359,7 @@ class TestRecovery:
         rig.engine.natural_vent.active = False  # what the real exit does
         rig.engine.fan_owner.active = False
         _advance(clock, hours=3)  # sensor stays dead for hours, then returns
-        rig.engine.note_indoor_available(67.0)
+        rig.engine.fan_limits.note_indoor_available(67.0)
 
         recovered = rig.types("fan_blind_recovered")
         assert len(recovered) == 1
@@ -373,7 +373,7 @@ class TestRecovery:
     def test_healthy_reading_with_no_episode_is_silent(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
-        rig.engine.note_indoor_available(70.0)
+        rig.engine.fan_limits.note_indoor_available(70.0)
         assert rig.events == []
         assert rig.pushes() == []
 
@@ -394,7 +394,7 @@ class TestRecovery:
         started = rig.types("fan_blind_started")
         assert len(started) == 2
         assert started[1]["session"] == "economizer"
-        assert rig.engine.indoor_blind_info is not None  # visible on the Fan card again
+        assert rig.engine.fan_limits.indoor_blind_info is not None  # visible on the Fan card again
         titles = [p[1] for p in rig.pushes()]
         # Forced past the debounce: this message is materially new.
         assert titles.count("Climate Advisor: fan running without a temperature reading") == 2
@@ -404,11 +404,11 @@ class TestRecovery:
         rig.start_nat_vent()
         rig.blind()  # alert push #1
         _advance(clock, minutes=5)
-        asyncio.run(rig.engine.indoor_blind_check(68.0))  # recovery push #1
+        asyncio.run(rig.engine.fan_limits.indoor_blind_check(68.0))  # recovery push #1
         _advance(clock, minutes=5)
         rig.blind()  # new episode inside the debounce window: event yes, push no
         _advance(clock, minutes=5)
-        asyncio.run(rig.engine.indoor_blind_check(68.0))  # its recovery push is suppressed too
+        asyncio.run(rig.engine.fan_limits.indoor_blind_check(68.0))  # its recovery push is suppressed too
         assert len(rig.types("fan_blind_started")) == 2  # observability is never debounced
         assert len(rig.types("fan_blind_recovered")) == 2
         assert [p[1] for p in rig.pushes()] == [
@@ -427,7 +427,7 @@ class TestRecovery:
         rig.engine.natural_vent.active = False  # fan ended another way while still blind
         rig.engine.fan_owner.active = False
         _advance(clock, hours=4)  # nothing evaluated the outage in between
-        rig.engine.note_indoor_available(66.0)
+        rig.engine.fan_limits.note_indoor_available(66.0)
 
         recovered = rig.types("fan_blind_recovered")[0]
         assert recovered["lower_bound"] is True
@@ -442,7 +442,7 @@ class TestRecovery:
         _advance(clock, minutes=5)
         rig.engine.natural_vent.active = False  # user switched the WHF off while still blind
         rig.engine.fan_owner.active = False
-        rig.engine.note_indoor_available(70.0)
+        rig.engine.fan_limits.note_indoor_available(70.0)
         message = rig.pushes()[-1][0]
         assert "The fan is no longer running." in message
         assert "monitoring the fan normally" not in message
@@ -460,7 +460,7 @@ class TestRecovery:
         started = rig.types("fan_blind_started")
         assert [e["session"] for e in started] == ["override", "nat_vent"]
         assert started[1]["will_stop"] is True
-        assert rig.engine._indoor_blind_since == clock["now"]  # deadline restarted from the handoff
+        assert rig.engine.fan_limits._indoor_blind_since == clock["now"]  # deadline restarted from the handoff
         pushes = rig.pushes()
         assert "will NOT turn it off" in pushes[0][0]
         assert "will turn the fan off at" in pushes[1][0]
@@ -475,9 +475,9 @@ class TestObservability:
     def test_info_property_reports_the_single_authoritative_deadline(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
-        assert rig.engine.indoor_blind_info is None  # no episode yet
+        assert rig.engine.fan_limits.indoor_blind_info is None  # no episode yet
         rig.blind()
-        info = rig.engine.indoor_blind_info
+        info = rig.engine.fan_limits.indoor_blind_info
         assert info["session"] == "nat_vent"
         assert info["stop_at"] == _T0 + timedelta(seconds=INDOOR_BLIND_FAN_STOP_S)
 
@@ -486,16 +486,16 @@ class TestObservability:
         rig.start_nat_vent()
         rig.blind()
         _advance(clock, seconds=INDOOR_BLIND_EPISODE_GAP_S + 1)
-        assert rig.engine.indoor_blind_info is None  # nothing is evaluating it any more
+        assert rig.engine.fan_limits.indoor_blind_info is None  # nothing is evaluating it any more
 
     def test_info_is_none_after_the_stop_has_landed(self, clock):
         rig = _Rig()
         rig.start_nat_vent()
         rig.blind()
         rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S)
-        assert rig.engine._indoor_blind_stopped is True
+        assert rig.engine.fan_limits._indoor_blind_stopped is True
         rig.engine.natural_vent.active = True  # even if a session flag lingers
-        assert rig.engine.indoor_blind_info is None
+        assert rig.engine.fan_limits.indoor_blind_info is None
 
     def test_deferred_stop_warns_once_then_drops_to_debug(self, clock, caplog):
         import logging
@@ -504,7 +504,7 @@ class TestObservability:
         rig.engine.natural_vent.exit_nat_vent = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
         rig.start_nat_vent()
         rig.blind()
-        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.automation"):
+        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.fan_limits"):
             rig.blind_for(clock, INDOOR_BLIND_FAN_STOP_S)  # first deferral
             rig.blind_for(clock, 300)  # repeat
         deferred = [r for r in caplog.records if "Fan stop deferred" in r.getMessage()]
@@ -515,7 +515,7 @@ class TestObservability:
         rig.start_nat_vent()
         rig.engine.fan_owner.override_active = True
         rig.blind()
-        info = rig.engine.indoor_blind_info
+        info = rig.engine.fan_limits.indoor_blind_info
         assert info is not None
         assert info["stop_at"] is None
 
@@ -524,7 +524,7 @@ class TestObservability:
         rig.start_nat_vent()
         rig.blind()
         assert rig.engine._request_refresh_callback.call_count == 1  # started
-        asyncio.run(rig.engine.indoor_blind_check(70.0))
+        asyncio.run(rig.engine.fan_limits.indoor_blind_check(70.0))
         assert rig.engine._request_refresh_callback.call_count == 2  # recovered
 
     def test_notification_uses_dedicated_type_and_reaches_notify(self, clock):
@@ -574,11 +574,11 @@ class TestWiring:
         _advance(clock, minutes=5)
         asyncio.run(rig.engine.fan_owner._thermo_backstop_task())
         assert len(rig.types("fan_blind_recovered")) == 1
-        assert rig.engine._indoor_blind_since is None
+        assert rig.engine.fan_limits._indoor_blind_since is None
 
     def test_failure_in_blind_check_never_stops_the_backstop_rearming(self, clock):
         rig = self._backstop_engine(clock)
-        rig.engine.indoor_blind_check = AsyncMock(side_effect=RuntimeError("boom"))
+        rig.engine.fan_limits.indoor_blind_check = AsyncMock(side_effect=RuntimeError("boom"))
         asyncio.run(rig.engine.fan_owner._thermo_backstop_task())  # must not raise
         rig.engine.fan_owner.start_fan_thermo_backstop.assert_called_once()
 
@@ -599,11 +599,11 @@ class TestWiring:
 
         coord.readings.indoor_temp = MagicMock(return_value=None)
         asyncio.run(coord._async_run_temp_reactive_checks())
-        ae.note_indoor_available.assert_not_called()
+        ae.fan_limits.note_indoor_available.assert_not_called()
 
         coord.readings.indoor_temp = MagicMock(return_value=69.5)
         asyncio.run(coord._async_run_temp_reactive_checks())
-        ae.note_indoor_available.assert_called_once_with(69.5)
+        ae.fan_limits.note_indoor_available.assert_called_once_with(69.5)
 
 
 class TestThermalTickRecoveryHook:
@@ -635,17 +635,17 @@ class TestThermalTickRecoveryHook:
     def test_healthy_reading_on_tick_reports_recovery(self):
         coord, tick = self._coord(68.0)
         types.MethodType(tick, coord)(datetime(2026, 10, 9, 3, 0))
-        coord.automation_engine.note_indoor_available.assert_called_once_with(68.0)
+        coord.automation_engine.fan_limits.note_indoor_available.assert_called_once_with(68.0)
         coord.observations.sample.assert_called_once()
 
     def test_none_reading_on_tick_does_not_report_recovery(self):
         coord, tick = self._coord(None)
         types.MethodType(tick, coord)(datetime(2026, 10, 9, 3, 0))
-        coord.automation_engine.note_indoor_available.assert_not_called()
+        coord.automation_engine.fan_limits.note_indoor_available.assert_not_called()
 
     def test_recovery_hook_failure_never_aborts_thermal_sampling(self):
         coord, tick = self._coord(68.0)
-        coord.automation_engine.note_indoor_available.side_effect = RuntimeError("boom")
+        coord.automation_engine.fan_limits.note_indoor_available.side_effect = RuntimeError("boom")
         types.MethodType(tick, coord)(datetime(2026, 10, 9, 3, 0))
         coord.observations.sample.assert_called_once()
 
@@ -656,7 +656,7 @@ class TestFanCardSuffix:
         cls = mod.ClimateAdvisorCoordinator
         coord = object.__new__(cls)
         ae = MagicMock()
-        ae.indoor_blind_info = info
+        ae.fan_limits.indoor_blind_info = info
         ae.config = {CONF_FAN_MODE: fan_mode} if fan_mode else {}
         coord.automation_engine = ae
         return coord

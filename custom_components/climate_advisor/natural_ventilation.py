@@ -304,7 +304,7 @@ class NaturalVentilationHost(EngineHost):
         return self._engine._fan_running
 
     def fan_start_blind(self) -> bool:
-        return self._engine._fan_start_blind()
+        return self._engine.fan_limits.fan_start_blind()
 
     @property
     def fireplace_lock(self) -> bool:
@@ -332,10 +332,10 @@ class NaturalVentilationHost(EngineHost):
         return self._engine._holding_door_pause()
 
     def humid_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._humid_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.humid_air_blocks_fan_start(starter=starter)
 
     def humid_air_verdict(self) -> HumidAirVerdict:
-        return self._engine.humid_air_verdict()
+        return self._engine.fan_limits.humid_air_verdict()
 
     def indoor_temp_f(self) -> float | None:
         return self._engine._get_indoor_temp_f()
@@ -379,10 +379,10 @@ class NaturalVentilationHost(EngineHost):
         self._engine._note_deferred_to_protected_change()
 
     def outdoor_air_blocked(self) -> bool:
-        return self._engine.outdoor_air_blocked()
+        return self._engine.fan_limits.outdoor_air_blocked()
 
     def outdoor_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._outdoor_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.outdoor_air_blocks_fan_start(starter=starter)
 
     @property
     def override_confirm_pending(self) -> bool:
@@ -408,10 +408,10 @@ class NaturalVentilationHost(EngineHost):
         ceiling_f: float | None,
         starter: str,
     ) -> None:
-        self._engine._report_humid_air_skip(reason, indoor_dp_f, outdoor_dp_f, ceiling_f, starter)
+        self._engine.fan_limits.report_humid_air_skip(reason, indoor_dp_f, outdoor_dp_f, ceiling_f, starter)
 
     def report_outdoor_air_skip(self, starter: str) -> None:
-        self._engine._report_outdoor_air_skip(starter)
+        self._engine.fan_limits.report_outdoor_air_skip(starter)
 
     def resolve_door_window_pause_flags(self, *, kind: DoorWindowFsmEventKind) -> None:
         self._engine._resolve_door_window_pause_flags(kind=kind)

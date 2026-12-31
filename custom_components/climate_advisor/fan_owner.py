@@ -336,7 +336,7 @@ class FanOwnerHost(EngineHost):
         return self._engine._fan_running
 
     def fan_start_blind(self) -> bool:
-        return self._engine._fan_start_blind()
+        return self._engine.fan_limits.fan_start_blind()
 
     async def fan_thermostat_check(self, *, indoor: float | None, outdoor: float | None, trigger: str) -> None:
         await self._engine.natural_vent.fan_thermostat_check(indoor=indoor, outdoor=outdoor, trigger=trigger)
@@ -371,10 +371,10 @@ class FanOwnerHost(EngineHost):
         return self._engine._hold_restore_until_landed(trigger, result, target=target, reason=reason)
 
     def humid_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._humid_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.humid_air_blocks_fan_start(starter=starter)
 
     async def indoor_blind_check(self, indoor: float | None) -> None:
-        await self._engine.indoor_blind_check(indoor)
+        await self._engine.fan_limits.indoor_blind_check(indoor)
 
     def indoor_temp_f(self) -> float | None:
         return self._engine._get_indoor_temp_f()
@@ -423,10 +423,10 @@ class FanOwnerHost(EngineHost):
         await self._engine.natural_vent.nat_vent_temperature_check(current_temp, outdoor=outdoor)
 
     def outdoor_air_blocked(self) -> bool:
-        return self._engine.outdoor_air_blocked()
+        return self._engine.fan_limits.outdoor_air_blocked()
 
     def outdoor_air_blocks_fan_start(self, *, starter: str) -> bool:
-        return self._engine._outdoor_air_blocks_fan_start(starter=starter)
+        return self._engine.fan_limits.outdoor_air_blocks_fan_start(starter=starter)
 
     @property
     def override_confirm_mode(self) -> str | None:

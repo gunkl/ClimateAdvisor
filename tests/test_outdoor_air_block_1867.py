@@ -117,8 +117,8 @@ class TestPredicate:
     )
     def test_only_on_blocks(self, air, configured, blocked):
         engine = _engine(air=air, configured=configured)
-        assert engine.outdoor_air_blocked() is blocked
-        assert (engine.outdoor_air_status() is not None) is blocked
+        assert engine.fan_limits.outdoor_air_blocked() is blocked
+        assert (engine.fan_limits.outdoor_air_status() is not None) is blocked
 
 
 # ── fan starts ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -162,12 +162,12 @@ class TestStartChain:
     def test_refusal_logged_once_per_spell(self, caplog):
         engine = _engine(air="on")
         caplog.set_level("INFO")
-        assert engine._outdoor_air_blocks_fan_start(starter="economizer") is True
-        assert engine._outdoor_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="economizer") is True
         lines = [r.getMessage() for r in caplog.records if "outdoor air not suitable" in r.getMessage()]
         assert len([x for x in lines if x.startswith("Fan start skipped")]) == 1
-        engine.note_outdoor_air_clear()
-        assert engine._outdoor_air_blocks_fan_start(starter="min_runtime") is True
+        engine.fan_limits.note_outdoor_air_clear()
+        assert engine.fan_limits.outdoor_air_blocks_fan_start(starter="min_runtime") is True
         lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Fan start skipped: outdoor")]
         assert len(lines) == 2
 
@@ -250,7 +250,7 @@ class TestStopForOutdoorAir:
     def test_nat_vent_session_is_ended(self):
         engine = self._stoppable()
         engine.natural_vent.active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
         engine.natural_vent.exit_nat_vent.assert_awaited_once()
         assert (
             engine.natural_vent.exit_nat_vent.await_args.kwargs["reason"]
@@ -260,21 +260,21 @@ class TestStopForOutdoorAir:
     def test_economizer_session_is_ended(self):
         engine = self._stoppable(FAN_MODE_DISABLED)
         engine.window_cooling._apply_economizer_fsm_state(EconomizerLifecycleState.COOL_DOWN)
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
         engine.window_cooling.end.assert_awaited_once()
 
     def test_whole_house_fan_cycle_is_stopped(self):
         engine = self._stoppable()
         engine.fan_owner.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is True
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is True
         engine.fan_owner.deactivate.assert_awaited_once()
 
     def test_blower_cycle_is_left_alone(self):
         engine = self._stoppable(FAN_MODE_HVAC)
         engine.fan_owner.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
         engine.fan_owner.deactivate.assert_not_called()
 
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_WHOLE_HOUSE, FAN_MODE_HVAC])
@@ -284,14 +284,14 @@ class TestStopForOutdoorAir:
         engine.fan_owner.active = True
         engine.natural_vent.active = True
         engine.fan_owner.min_runtime_active = True
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
         engine.natural_vent.exit_nat_vent.assert_not_called()
         engine.fan_owner.deactivate.assert_not_called()
         engine.hass.services.async_call.assert_not_called()
 
     def test_nothing_running(self):
         engine = self._stoppable()
-        assert asyncio.run(engine.stop_fan_for_outdoor_air()) is False
+        assert asyncio.run(engine.fan_limits.stop_fan_for_outdoor_air()) is False
 
 
 # ── surfaces ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -625,18 +625,18 @@ class TestSessions:
 class TestTheStepNeverBreaksTheZone:
     def test_an_unreadable_entity_does_not_block(self):
         with _session(air="on") as session:
-            session.engine.outdoor_air_blocked = MagicMock(side_effect=RuntimeError("boom"))
+            session.engine.fan_limits.outdoor_air_blocked = MagicMock(side_effect=RuntimeError("boom"))
             assert session.coordinator.outdoor_air.blocked() is False
 
     def test_the_stop_waits_while_the_zone_settles_after_a_restart(self):
         with _session(air="on") as session:
-            session.engine.stop_fan_for_outdoor_air = AsyncMock(return_value=False)
+            session.engine.fan_limits.stop_fan_for_outdoor_air = AsyncMock(return_value=False)
             session.coordinator._startup_coalesce_active = True
             asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
-            session.engine.stop_fan_for_outdoor_air.assert_not_called()
+            session.engine.fan_limits.stop_fan_for_outdoor_air.assert_not_called()
 
     def test_a_failing_stop_is_logged_and_not_raised(self, caplog):
         with _session(air="on") as session:
-            session.engine.stop_fan_for_outdoor_air = AsyncMock(side_effect=RuntimeError("boom"))
+            session.engine.fan_limits.stop_fan_for_outdoor_air = AsyncMock(side_effect=RuntimeError("boom"))
             asyncio.run(session.coordinator.outdoor_air.async_update("tick"))
             assert "Outdoor-air step failed (trigger=tick)" in caplog.text

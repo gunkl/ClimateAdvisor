@@ -30,8 +30,8 @@ def zone() -> SimpleNamespace:
     engine._grace_active = False
     engine.fan_owner.off_hold_until = None
     engine.natural_vent.active = False
-    engine.outdoor_air_blocked = lambda: False
-    engine.humid_air_verdict = lambda **_k: SimpleNamespace(blocks=False)
+    engine.fan_limits.outdoor_air_blocked = lambda: False
+    engine.fan_limits.humid_air_verdict = lambda **_k: SimpleNamespace(blocks=False)
     coordinator = SimpleNamespace(
         automation_engine=engine,
         config={"fan_mode": FAN_MODE_WHOLE_HOUSE, "wake_time": "06:30", "sleep_time": "22:30"},

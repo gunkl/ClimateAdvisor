@@ -759,7 +759,7 @@ Key decision points in automation.py emit debug/info logs:
 - `handle_door_window_open()` — logs classification context; inside a planned window period it logs "running the nat-vent gate" (Issue #1211: no exemption, it then starts nat-vent or pauses)
 - `_grace_expired()` — logs whether sensors are still open (no planned-window branch since Issue #1211)
 - `_re_pause_for_open_sensor()` — logs the nat-vent gate result; "Planned window period ended — reconciling door/window pause with live sensors" comes from the exit-edge reconcile (Issue #1211, O4)
-- `_async_door_window_changed()` (coordinator) — logs classification, windows_recommended, planned_window_active
+- `openings._async_door_window_changed()` (`openings_live.py`) — logs classification, windows_recommended, planned_window_active
 
 To see these in real-time:
 ```bash
@@ -881,7 +881,7 @@ handle_occupancy_away: classification.hvac_mode=heat — applying heat setback (
 
 **Root cause**: `_temp_command_pending` (the flag used to suppress override detection immediately after a CA command) was cleared by the time `_async_thermostat_changed()` processed the thermostat echo — the flag's guard window was too narrow (or absent) for setback commands from occupancy handlers. The setpoint change 72→79°F appeared identical to a user manual override from the coordinator's perspective.
 
-**Fix (Issue #221)**: A `_temp_command_time` timestamp field was added to the automation engine. `_set_temperature()` records the current time into `_temp_command_time` on every CA setpoint command. A new `_is_recent_temp_command(window_seconds=30)` guard is checked in the coordinator's setpoint-change detection block: if the setpoint change arrived within 30 s of a CA-issued setpoint command, it is suppressed and no override is registered.
+**Fix (Issue #221)**: A `_temp_command_time` timestamp field was added to the automation engine. `_set_temperature()` records the current time into `_temp_command_time` on every CA setpoint command. A new `manual_changes.is_recent_temp_command(window_seconds=30)` guard is checked in the coordinator's setpoint-change detection block: if the setpoint change arrived within 30 s of a CA-issued setpoint command, it is suppressed and no override is registered.
 
 **Diagnostic log pattern (post-fix)**:
 ```

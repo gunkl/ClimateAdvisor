@@ -48,7 +48,7 @@ log "New mode change during active override grace") calls
 by ``handle_manual_override()`` re-detecting the new override. Issue #1216 corrected an earlier note here that
 called the resulting state a same-tick transient no watchdog could observe. ``handle_manual_override()``
 starts a confirmation WINDOW: the new change stays PENDING for the whole confirm period with the replaced
-override's grace still running and no override active, so ``coordinator._check_orphaned_grace()`` (Issue #508)
+override's grace still running and no override active, so ``manual_changes.check_orphaned_grace()`` (Issue #508)
 did see it on its next cycle and reaped the grace, dropping the change. The watchdog now skips while a change
 is pending, and that grace expiring keeps the pending change (``unprotected_grace_expiry_keeps_pending``).
 

@@ -95,7 +95,7 @@ The Repairs card ("Ambiguous zone selection") names the request (method and path
 | `v4_running` | v4 is the primary or the comparison engine | `prediction_engines.is_running(config, "v4")` (the same `running_ids()` as `prediction_engines`) |
 | `outdoor_sensor` | `outdoor_temp_source` is `sensor` / `input_number` and `outdoor_temp_entity` is set | the same keys the outdoor listener reads |
 | `fan` | `fan_mode` `hvac_fan`, or `whole_house_fan` / `both` with a `fan_entity` | `automation._fan_device_label()` + `fan_entity` |
-| `door_sensors` | at least one `door_window_sensors` entry | `_resolve_monitored_sensors()` (what `_resolved_sensors` is built from) |
+| `door_sensors` | at least one `door_window_sensors` entry | `openings.configured_sensors()` (what `openings.sensors` is built from) |
 | `occupancy` | a home / vacation / guest toggle entity is set | `_OCCUPANCY_TOGGLE_KEYS` (the occupancy listeners' keys) |
 | `humidity_indoor` | the #1414 resolver finds a value NOW for the day room or the bedroom | `humidity_sources.resolve_humidity()` with `readings.humidity_role_inputs()` (the chart rows' inputs) |
 | `humidity_outdoor` | the resolver finds an outdoor value NOW | same, outdoor role |

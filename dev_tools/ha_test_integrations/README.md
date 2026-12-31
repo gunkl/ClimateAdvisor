@@ -241,7 +241,7 @@ addition to `climate`:
   Point `climate_advisor`'s own occupancy config
   (`CONF_HOME_TOGGLE`/`CONF_VACATION_TOGGLE`/`CONF_GUEST_TOGGLE`) at whichever
   of these your test scenario needs — this requires **zero** `climate_advisor`
-  changes, confirmed directly from `_is_toggle_on()` (`coordinator.py:1802-1814`),
+  changes, confirmed directly from `occupancy._toggle_on()` (`occupancy_live.py`),
   which only ever checks `state.state == "on"` against whatever entity_id it's
   configured with. There is **no separate "Away" switch** — production has no
   `CONF_AWAY_TOGGLE` field; it derives Away from the Home switch being off

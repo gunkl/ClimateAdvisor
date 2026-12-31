@@ -1441,10 +1441,10 @@ didn't.
   registration call (`async_track_time_change(self.hass,
   self._zone_scoped(self._async_morning_wakeup), ...)`, etc.) now wraps the
   callback reference at the registration site in `async_setup()` /
-  `_subscribe_door_window_listeners()` / `_subscribe_occupancy_listeners()` —
+  `openings._subscribe()` / `occupancy.start_listening()` —
   zero edits to the target method bodies themselves. Nested closures
   scheduled from inside an already-wrapped callback (e.g. `_debounce_expired`
-  inside `_async_door_window_changed`) inherit the zone label for free via
+  inside `openings._async_door_window_changed`) inherit the zone label for free via
   asyncio's context-capture-at-schedule-time semantics, with no separate wrap
   needed. `_persist_shutdown_diagnostics()` is the one exception: it's shared
   by two callers, only one of which is itself a registration site

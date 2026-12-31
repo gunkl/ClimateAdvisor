@@ -20,7 +20,7 @@ near-identical hand-rolled functions would be exactly the kind of
 copy-pasted-per-entity duplication this module exists to avoid.
 
 This module detects only — it never changes automation/control-logic
-behavior (e.g. it does not change what ``_is_sensor_open()`` does when a
+behavior (e.g. it does not change what ``openings.is_open()`` does when a
 door sensor is missing). It returns a plain list of issues; the coordinator
 decides what to do with them (log, notify, surface on the status card).
 """

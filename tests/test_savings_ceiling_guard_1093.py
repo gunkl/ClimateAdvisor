@@ -94,7 +94,7 @@ def _make_engine(
         fan_on=None, fan_on_for_s=None, sensors=tuple(SensorReading(is_open=sensor_open) for _ in sensors or [])
     )
     engine.inputs.thermal = {"k_passive": -0.05, "confidence_k_passive": "high", "k_active_cool": -2.0}
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine._last_outdoor_temp = 90.0
     engine._get_indoor_temp_f = lambda: 74.0
     engine._set_temperature = AsyncMock()
@@ -358,7 +358,7 @@ class TestGuardLoggingAndEventPayload:
         # nat-vent running but indoor already past the 75 ceiling: the guard ends the session and emits the
         # escalation event.
         engine = _make_engine(savings=False, fan_mode=FAN_MODE_DISABLED)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._last_outdoor_temp = 70.0
         engine.fan_owner.deactivate = AsyncMock(return_value=None)
         engine._get_indoor_temp_f = lambda: 76.0

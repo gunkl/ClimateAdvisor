@@ -529,7 +529,7 @@ class StatusLive(ZonePart):
         # Check if windows are open during a planned window period (not a pause)
         if self.host.engine._is_within_planned_window_period() and self.host.any_sensor_open():
             return _status("windows_planned")
-        if self.host.engine.natural_vent_active:
+        if self.host.engine.natural_vent.active:
             # Issue #415: no numeric target here. This string is cached for up to
             # update_interval (30 min), but api.py recomputes target_band.nat_vent_cycling_band()
             # live on every dashboard poll for the cycling-band line — so a number embedded
@@ -539,7 +539,7 @@ class StatusLive(ZonePart):
             # Issue #540: soft-start is a distinct sub-mode (purge/comfort at parity, not
             # bulk free-cooling) — surfaced here per the Status Card Ontology, since this
             # is the one card where mechanism state belongs.
-            if self.host.engine._nat_vent_soft_start:
+            if self.host.engine.natural_vent.soft_start:
                 return _status("nat_vent_soft_start")
             return _status("nat_vent")
         if self.host.engine.is_paused_by_door:
@@ -923,7 +923,7 @@ class StatusLive(ZonePart):
             f"{indoor_temp:.1f}" if indoor_temp is not None else "?",
             f"{outdoor_temp:.1f}" if outdoor_temp is not None else "?",
             windows_physically_open,
-            ae._natural_vent_active if ae else "?",
+            ae.natural_vent.active if ae else "?",
             ae.window_cooling.session_active if ae else "?",
             ae._manual_override_active if ae else "?",
             ae._grace_active if ae else "?",
@@ -1224,7 +1224,7 @@ class StatusLive(ZonePart):
                     "hot_open_from",
                     i18n.Msg("status.next_action.hot_open_from", t=clock_time(_evening_open_time)),
                 )
-            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
+            if ae is not None and (ae.natural_vent.active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             return _decide("keep_windows_blinds_closed", i18n.Msg("status.next_action.keep_windows_blinds_closed"))
         elif c.day_type == DAY_TYPE_COLD:
@@ -1242,7 +1242,7 @@ class StatusLive(ZonePart):
 
         if cooling_needed:
             indoor_f = cast(float, indoor_temp)  # cooling_needed implies a reading
-            if ae is not None and (ae._natural_vent_active or ae.window_cooling.session_active):
+            if ae is not None and (ae.natural_vent.active or ae.window_cooling.session_active):
                 return _decide("nothing_to_do", "-")
             if windows_physically_open:
                 if outdoor_temp is not None and not direction_ok:
@@ -1546,11 +1546,11 @@ class StatusLive(ZonePart):
 
         # Nat-vent/WHF start prediction (Issue #528). Uses the real activation gate
         # (decide_nat_vent_gate(), the same pure function automation.py's
-        # check_natural_vent_conditions() calls) — not target_band.nat_vent_cycling_band(),
+        # natural_vent.check_natural_vent_conditions() calls) — not target_band.nat_vent_cycling_band(),
         # which describes the fan's cycling band once ALREADY active, a different
         # threshold entirely (see docs/08-COMPUTATION-REFERENCE.md's #528 note).
         # Gated on a door/window already being open, mirroring
-        # check_natural_vent_conditions()'s own precondition — nat-vent cannot start
+        # natural_vent.check_natural_vent_conditions()'s own precondition — nat-vent cannot start
         # with everything closed, so this never promises a time that depends on the
         # occupant opening a window first.
         #

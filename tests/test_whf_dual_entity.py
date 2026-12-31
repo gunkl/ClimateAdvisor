@@ -438,7 +438,7 @@ class TestComputeFanStatusWHF:
         ae = coord.automation_engine
         ae.fan_owner.active = False
         ae.fan_owner.override_active = False
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.config = config
         return coord
 
@@ -557,7 +557,7 @@ class TestComputeFanStatusOverride:
         ae.config = {CONF_FAN_MODE: fan_mode}
         ae.fan_owner.active = fan_active
         ae.fan_owner.override_active = fan_override_active
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
 
         # Stub fan.physical_state to return the desired physical result
         coord.fan.physical_state = MagicMock(return_value=physical_on)

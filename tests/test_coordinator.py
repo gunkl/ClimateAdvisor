@@ -117,7 +117,7 @@ def _make_ae_stub(**overrides):
     unset would make next_action's guard branches fire unconditionally.
     """
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = overrides.pop("nat_vent_active", False)
     ae._manual_override_active = False
     ae._grace_active = False
     ae.is_paused_by_door = False
@@ -495,7 +495,7 @@ class TestComputeNextAction:
     def test_next_action_cooling_needed_free_cooling_already_active(self):
         """Nat-vent/economizer already active → nothing for the occupant to do (Issue #527 regression)."""
         c = _make_classification(day_type=DAY_TYPE_MILD, windows_recommended=False)
-        ae = _make_ae_stub(_natural_vent_active=True)
+        ae = _make_ae_stub(nat_vent_active=True)
         # The card reads the engine's resolved band (Issue #1136/#1094); the stub arms 68-75.
         ae._resolved_comfort_band = MagicMock(
             return_value=ComfortBand(floor=68.0, ceiling=75.0, active="ceiling", reason="test")

@@ -192,7 +192,7 @@ class TestAutomationStatus:
             ({"natural_vent_active": True}, "nat_vent", "nat-vent"),
         ]:
             engine = _make_automation_engine(**kwargs)
-            engine._nat_vent_soft_start = False  # a bare MagicMock attribute would read as truthy
+            engine.natural_vent.soft_start = False  # a bare MagicMock attribute would read as truthy
             status = _compute_automation_status(True, engine)
             assert status == text and code_of(status) == code, (kwargs, status)
         disabled = _compute_automation_status(False, _make_automation_engine())
@@ -286,7 +286,7 @@ class TestPreCool:
     def _run(self, result):
         coord = MagicMock()
         coord.automation_engine = SimpleNamespace(
-            natural_vent_active=False, handle_pre_cool=AsyncMock(return_value=result)
+            natural_vent=SimpleNamespace(active=False), handle_pre_cool=AsyncMock(return_value=result)
         )
         coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()

@@ -29,7 +29,7 @@ from .time_utils import instant_after, seconds_since
 
 # Issue #1247: how long past its ``applies_at`` a recorded deferral still counts as pending. The deferred start/stop
 # is retried by (a) short timers due at ``applies_at`` + 1 s and (b) the 30-minute coordinator cycle (the paused-
-# reactivation retry in ``check_natural_vent_conditions()``), so a real retry lands at most one cycle after
+# reactivation retry in ``natural_vent.check_natural_vent_conditions()``), so a real retry lands at most one cycle after
 # ``applies_at``; 300 s of scheduling slack (one floor) is added on top. The min-runtime cycle's refused-start retry
 # (``_MIN_RUNTIME_REFUSED_RETRY_S``, 3600 s) lands >= 3300 s after ``applies_at`` and must NOT count as the deferred
 # one, which is why the bound sits well below 3300 s.

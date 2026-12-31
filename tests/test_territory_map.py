@@ -28,7 +28,7 @@ def test_territory_map_builds_and_records_calls() -> None:
     # The corpus must exercise the core nat-vent/classification paths heavily —
     # if these are zero, the instrument is not actually wrapping the engine.
     assert m["decision_calls"]["apply_classification"] > 0
-    assert m["decision_calls"]["check_natural_vent_conditions"] > 0
+    assert m["decision_calls"]["natural_vent.check_natural_vent_conditions"] > 0
     # Control primitives must fire (goldens command setpoints).
     assert m["control_calls"]["_set_temperature"] > 0
 

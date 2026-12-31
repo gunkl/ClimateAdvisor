@@ -28,7 +28,7 @@ async def _paused_for_the_window(make_house):
     for _ in range(4):
         await house.advance(seconds=30)
     assert engine._paused_by_door and house.thermostat.mode == "off", "precondition: the AC is paused for the window"
-    assert not engine._natural_vent_active and not house.fan.is_on, "precondition: no fan session yet"
+    assert not engine.natural_vent.active and not house.fan.is_on, "precondition: no fan session yet"
     return house, engine
 
 
@@ -45,18 +45,18 @@ async def test_card_promises_free_cooling_only_when_a_window_can_start_it(make_h
     for _ in range(8):
         house.set_indoor(73.0)
         await house.advance(minutes=5)
-        if engine._natural_vent_active:
+        if engine.natural_vent.active:
             break
         label, _when = _card(house)
         if not dark and label == "Natural ventilation":
             break
 
     if dark:
-        assert engine._paused_by_door and not engine._natural_vent_active and not house.fan.is_on, (
+        assert engine._paused_by_door and not engine.natural_vent.active and not house.fan.is_on, (
             "#1181: the dark window holds the pause and never starts the fan"
         )
         assert label != "Natural ventilation", f"card promises free cooling a dark window can never start: {label!r}"
     else:
-        assert engine._natural_vent_active or label == "Natural ventilation", (
+        assert engine.natural_vent.active or label == "Natural ventilation", (
             f"control: a live open window must keep the free-cooling promise (card={label!r})"
         )

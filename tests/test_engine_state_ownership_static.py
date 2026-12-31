@@ -109,7 +109,6 @@ HARNESS_ALLOWLIST: dict[tuple[str, str], str] = {
             "_paused_with_hvac_already_off",
             "_paused_entity",
             "_paused_since",
-            "_natural_vent_active",
         )
     },
     **{

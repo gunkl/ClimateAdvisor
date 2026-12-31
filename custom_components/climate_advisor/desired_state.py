@@ -277,7 +277,7 @@ def decide_fan_thermo_backstop(
     Returns None when the fan is no longer running (mirrors the real method's
     `if self._fan_running: fan_owner.start_fan_thermo_backstop()` — only re-arms in
     that case). The shell still owns scheduling the real `async_call_later` and
-    invoking `fan_thermostat_check()`/`nat_vent_temperature_check()`.
+    invoking `natural_vent.fan_thermostat_check()`/`natural_vent.nat_vent_temperature_check()`.
     """
     if not fan_running:
         return None
@@ -562,7 +562,7 @@ def decide_scheduled_band_gate(
     `whf_owns_hvac` is OR'd with `natural_vent_active` for the same reason
     apply_classification()'s original inline check did (Issue #495): a manually/
     remotely-detected WHF session sets `fan_owner.pre_fan_hvac_mode` via
-    `fan_owner.suppress_hvac()` without setting `_natural_vent_active` (a manual
+    `fan_owner.suppress_hvac()` without setting `natural_vent.active` (a manual
     override isn't a nat-vent decision), so both flags must be checked to catch
     every case where the whole-house fan currently owns the thermostat.
     """

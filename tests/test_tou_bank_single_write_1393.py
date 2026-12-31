@@ -110,12 +110,12 @@ class TestBankSkipHonouredOnlyWhenTheBankWillWrite:
     def test_nat_vent_active_keeps_the_comfort_write(self):
         """The TOU step defers to nat-vent, so the skip must not leave the thermostat with no write at all."""
         engine, c = _cool()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.config["aggressive_savings"] = False
         _cycle(engine, c, bank_target=68.0, owns=True)
         # TOU deferred (nat-vent); whatever apply_classification wrote is unchanged by the flag.
         engine2, c2 = _cool()
-        engine2._natural_vent_active = True
+        engine2.natural_vent.active = True
         engine2.config["aggressive_savings"] = False
         _cycle(engine2, c2, bank_target=68.0, owns=False)
         assert _writes(engine) == _writes(engine2)
@@ -329,7 +329,7 @@ class TestAwayVacationBankRespectsHolds:
             engine._paused_by_door = True
             engine._sync_paused_by_door_with_live_sensors = AsyncMock()
         elif hold == "natural_vent":
-            engine._natural_vent_active = True
+            engine.natural_vent.active = True
         else:
             engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         assert self._bank(engine, c) == []
@@ -345,7 +345,7 @@ class TestAwayVacationBankRespectsHolds:
         """With nat-vent/WHF the bank writes nothing, so the cycle must not skip the setback band as well."""
         engine, c = _away("away")
         if hold == "natural_vent":
-            engine._natural_vent_active = True
+            engine.natural_vent.active = True
         else:
             engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         engine.handle_occupancy_away = AsyncMock()

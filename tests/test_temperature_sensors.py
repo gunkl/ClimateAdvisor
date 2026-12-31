@@ -157,7 +157,7 @@ def _make_update_data_coord(
 
     ae = MagicMock()
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._last_action_time = None
     ae._last_action_reason = ""
     ae.fan_owner.override_time = None
@@ -165,7 +165,7 @@ def _make_update_data_coord(
     # apply_classification and check_* are awaited inside _async_update_data
     ae.apply_classification = AsyncMock()
     ae.window_cooling.check = AsyncMock()
-    ae.check_natural_vent_conditions = AsyncMock()
+    ae.natural_vent.check_natural_vent_conditions = AsyncMock()
     ae.update_outdoor_temp = MagicMock()
     # Issue #591: bind the real dedup helper — some hvac_action combinations here
     # can reach the state_contradiction_warning check, which now uses it. `ae` is a

@@ -107,15 +107,15 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     ae.fan_owner.command_pending = False
     ae.fan_owner.override_active = False
     ae.fan_owner.active = False
-    ae._natural_vent_active = True  # required for the nat-vent check to fire
+    ae.natural_vent.active = True  # required for the nat-vent check to fire
     ae._temp_command_pending = False
     ae.fan_owner.command_time = None
     ae._hvac_command_time = None
     ae._temp_command_time = None
     ae._recent_fan_command_context_ids = []
     ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
-    ae.nat_vent_temperature_check = AsyncMock()
-    ae.fan_thermostat_check = AsyncMock()
+    ae.natural_vent.nat_vent_temperature_check = AsyncMock()
+    ae.natural_vent.fan_thermostat_check = AsyncMock()
     ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
     coord.automation_engine = ae
 
@@ -172,8 +172,8 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_awaited_once()
-        call_args = coord.automation_engine.nat_vent_temperature_check.call_args
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_awaited_once()
+        call_args = coord.automation_engine.natural_vent.nat_vent_temperature_check.call_args
         passed_temp = call_args[0][0]
         assert passed_temp == pytest.approx(66.0), (
             f"Expected the resolved indoor value (66.0) to reach nat_vent_temperature_check(), "
@@ -194,8 +194,8 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.fan_thermostat_check.assert_awaited_once()
-        assert coord.automation_engine.fan_thermostat_check.call_args[1]["indoor"] == pytest.approx(66.0)
+        coord.automation_engine.natural_vent.fan_thermostat_check.assert_awaited_once()
+        assert coord.automation_engine.natural_vent.fan_thermostat_check.call_args[1]["indoor"] == pytest.approx(66.0)
 
         coord.automation_engine.heat_or_cool.comfort_family_temperature_check.assert_awaited_once()
         comfort_call_args = coord.automation_engine.heat_or_cool.comfort_family_temperature_check.call_args
@@ -215,8 +215,8 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
         # Must not raise.
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_not_awaited()
-        coord.automation_engine.fan_thermostat_check.assert_not_awaited()
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_not_awaited()
+        coord.automation_engine.natural_vent.fan_thermostat_check.assert_not_awaited()
         coord.automation_engine.heat_or_cool.comfort_family_temperature_check.assert_not_awaited()
 
     def test_no_check_when_current_temperature_attribute_missing(self):
@@ -234,14 +234,14 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_not_awaited()
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_not_awaited()
 
     def test_not_called_when_nat_vent_inactive(self):
         """No nat-vent session active → nat-vent check is not invoked at all
         (unchanged behavior — this test just guards against a regression in the
         outer gate)."""
         coord = _make_coord(temp_unit="fahrenheit")
-        coord.automation_engine._natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
 
         old_state = _make_state(hvac_mode="cool", current_temperature=68.0)
         new_state = _make_state(hvac_mode="cool", current_temperature=69.0)
@@ -249,4 +249,4 @@ class TestNatVentTemperatureCheckUsesResolvedIndoor:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_not_awaited()
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_not_awaited()

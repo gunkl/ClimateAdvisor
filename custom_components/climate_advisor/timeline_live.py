@@ -493,7 +493,7 @@ class TimelineLive(ZonePart):
             grace_active=bool(ae._grace_active),
             grace_end=dt_util.parse_datetime(ae._grace_end_time) if isinstance(ae._grace_end_time, str) else None,
             paused_by_door=bool(ae._paused_by_door),
-            nat_vent_active=bool(ae._natural_vent_active),
+            nat_vent_active=bool(ae.natural_vent.active),
             # Issue #1692: the live latch only; Issue #1867: or the user's "Outdoor air not suitable" entity
             humid_air_blocks=self.host.humid_blocks(now) is not None or self.host.outdoor_air_blocked(),
         )

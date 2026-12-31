@@ -178,7 +178,7 @@ def _make_thermostat_coordinator_stub(*, temp_command_pending: bool = False):
     ae.fan_owner.command_pending = False
     ae.fan_owner.override_active = False
     ae.fan_owner.active = False
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     ae._temp_command_pending = temp_command_pending
     ae._temp_command_time = None  # no recent temp command by default
     ae.handle_manual_override_during_pause = AsyncMock()
@@ -516,7 +516,7 @@ class TestDailyRecordBriefingPreservation:
 
         ae = MagicMock()
         ae.apply_classification = AsyncMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
         coord.automation_engine = ae
 
@@ -591,7 +591,7 @@ class TestDailyRecordBriefingPreservation:
 
         ae = MagicMock()
         ae.apply_classification = AsyncMock()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.override_active = False
         coord.automation_engine = ae
 

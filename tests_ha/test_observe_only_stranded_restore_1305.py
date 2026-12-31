@@ -56,7 +56,7 @@ async def _cycled_off_whf_session(make_house):
         house.set_indoor(indoor)
         for _ in range(6):
             await house.advance(seconds=10)
-    assert not ae.fan_owner.active and ae._natural_vent_active, "precondition: the fan cycled off, session still open"
+    assert not ae.fan_owner.active and ae.natural_vent.active, "precondition: the fan cycled off, session still open"
     assert ae.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the fan session still owns the AC"
     assert house.thermostat.mode == "off"
     return house, ae
@@ -72,7 +72,7 @@ async def test_observe_only_window_close_records_no_restore_and_reenable_restore
     for _ in range(12):
         await house.advance(seconds=10)
 
-    assert not ae._natural_vent_active, "precondition: the window close ended the session"
+    assert not ae.natural_vent.active, "precondition: the window close ended the session"
     assert not _ca_climate(house.calls[calls_before:]), "observe-only sent a thermostat command"
     assert house.thermostat.mode == "off", "observe-only: the thermostat stays where the fan session left it"
     assert not _restore_events(house), "observe-only recorded a restore it never sent"

@@ -18,7 +18,6 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from .automation import (
-    NAT_VENT_START_PREDICTION,
     claim_close_windows_notice,
     close_windows_advice_deferred,
     close_windows_notice_refusal,
@@ -51,6 +50,8 @@ if TYPE_CHECKING:
     from .automation import AutomationEngine
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+
+from .natural_ventilation import NAT_VENT_START_PREDICTION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -308,8 +309,9 @@ class WindowAdviceLive(ZonePart):
 
         Also read by ``StatusLive.next_automation_action`` (Issue #1230 R3b): the operation timeline carries
         this start as a ``NAT_VENT_START`` step so the Next Automation card reads it from the timeline, and the legacy
-        degraded path below calls the same helper. Uses the real activation gate (``_nat_vent_start_decision``) on the
-        forecast temperatures; withheld unless a sensor reads open (nat-vent cannot start with everything closed).
+        degraded path below calls the same helper. Uses the real activation gate
+        (``natural_vent.nat_vent_start_decision``) on the forecast temperatures; withheld unless a sensor reads open
+        (nat-vent cannot start with everything closed).
         """
         ae = self.host.engine
         _predicted_indoor = self.host.predicted_indoor()
@@ -335,19 +337,19 @@ class WindowAdviceLive(ZonePart):
                 _nv_grace_known = False
         if (
             self.host.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) != FAN_MODE_DISABLED
-            and not ae._natural_vent_active
+            and not ae.natural_vent.active
             and _nv_grace_known
             # Issue #1299: a sensor must READ open (not dark). A pause held only by a dark sensor (last reading
-            # open, #1181) keeps HVAC off but never starts a fan (_no_live_open_sensor_for_start(), #1289), so
-            # ``is_paused_by_door`` alone no longer qualifies. A window still inside its delay does: it starts at
+            # open, #1181) keeps HVAC off but never starts a fan (natural_vent.no_live_open_sensor_for_start(), #1289),
+            # so ``is_paused_by_door`` alone no longer qualifies. A window still inside its delay does: it starts at
             # the delay's end, before any forecast-grid time this scan can return.
             and self.host.any_sensor_open()
             and _predicted_indoor
             # Issue #1691 (review B4): future hours have no humidity, so the prediction asks no humid-air guard; while
             # the live guard blocks (the best forecast for the next hours), the card promises no fan start at all.
-            and getattr(self.host.decide_sync(ae.humid_air_verdict), "blocks", False) is not True
+            and getattr(self.host.decide_sync(ae.fan_limits.humid_air_verdict), "blocks", False) is not True
             # Issue #1867: no fan start promised while the "Outdoor air not suitable" entity is on (the engine's read)
-            and getattr(ae, "outdoor_air_blocked", lambda: False)() is not True
+            and getattr(getattr(ae, "fan_limits", None), "outdoor_air_blocked", lambda: False)() is not True
         ):
             # Issue #1876 A-F6: in the sleep window the live start reads the sleep-window sensor (the bedroom when
             # one is configured), so the predicted curve is read there too: shifted by the bedroom-vs-main difference.
@@ -367,7 +369,7 @@ class WindowAdviceLive(ZonePart):
                 # a start the engine will veto and does not miss a soft start. The humid-air guard is the exception:
                 # it is not asked per future hour (no forecast humidity) but as the live verdict above (Issue #1691).
                 _t = self.host.decide_sync(
-                    ae._nat_vent_start_decision,
+                    ae.natural_vent.nat_vent_start_decision,
                     NAT_VENT_START_PREDICTION,
                     indoor=indoor,
                     outdoor=outdoor,
@@ -389,7 +391,7 @@ class WindowAdviceLive(ZonePart):
                 _predicted_indoor, _nat_vent_outdoor_curve, _nat_vent_gate_comparator, after=_nv_after
             )
             _fan_starts_at = (
-                ae._nat_vent_band_now(_nat_vent_dt).on  # the band at that start (night or day, #1879)
+                ae.natural_vent.nat_vent_band_now(_nat_vent_dt).on  # the band at that start (night or day, #1879)
                 if _nat_vent_dt is not None and _idle_starts.get(_nat_vent_dt)
                 else None
             )
@@ -501,8 +503,8 @@ class WindowAdviceLive(ZonePart):
           ``HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES`` after the last notice; one held back by that interval is sent
           when it runs out if the window is still open. The spacing is in memory only: a restart can send one more.
         - One close-the-windows push per window-open episode: during a ventilation session the blower advice
-          (``_close_windows_advised``, #1142 D7, re-armed per session) and this notice share the engine's flag, so
-          whichever goes out first stands for both.
+          (``natural_vent.close_windows_advised``, #1142 D7, re-armed per session) and this notice share the engine's
+          flag, so whichever goes out first stands for both.
         - Sent while Climate Advisor's own fan / nat-vent session is still running (a running session is kept, #1691
           D4): humid air is the reason to close; closing then stops the fan (sealed-house stop) and the thermostat
           resumes.
@@ -634,7 +636,7 @@ class WindowAdviceLive(ZonePart):
             # the gate reads at this moment and the same facts forecast, so the advice and a fan start never disagree.
             facts = ae._facts(now)
             # The gate's own band and cool edge at this moment (#1872: the away/vacation edge while nobody is home).
-            _gate_band, _gate_cool = ae._nat_vent_start_band(now)
+            _gate_band, _gate_cool = ae.natural_vent.nat_vent_start_band(now)
             high = facts.forecast_high_24h if facts.forecast_high_24h is not None else facts.day_high_max
             advice = decide_bedtime_window_advice(
                 BedtimeWindowInputs(

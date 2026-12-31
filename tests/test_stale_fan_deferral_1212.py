@@ -344,7 +344,7 @@ def test_reconcile_no_fan_branch_keeps_a_deferred_reactivation_that_is_still_ret
     pending = engine.fan_owner._fan_manual_origin_pending
     assert pending is not None, "precondition: the #1205 pending fact was raised"
     assert engine._paused_by_door, "precondition: re-paused for the open window"
-    assert not engine.fan_owner.active and not engine._natural_vent_active
+    assert not engine.fan_owner.active and not engine.natural_vent.active
 
     home.clock.advance(60)  # past the reconcile's own 30 s fresh-command guard, still inside the floor
     engine.fan_owner.recent_command = lambda threshold_seconds=30.0: False
@@ -368,7 +368,7 @@ def test_reconcile_no_fan_branch_keeps_a_deferred_reactivation_that_is_still_ret
 
     # The floor ends with the window still open: the paused-reactivation retry applies the deferred start.
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
     assert engine.fan_owner.active, "precondition: the deferred reactivation applied"
     assert "applying deferred activation" in caplog.text

@@ -60,7 +60,7 @@ def test_a_run_taken_over_by_ventilation_ends_without_a_stop(monkeypatch, owner)
     if owner == "window cooling":
         home.engine.window_cooling.running, home.engine.window_cooling.phase = True, "maintain"
     else:
-        home.engine._natural_vent_active = True
+        home.engine.natural_vent.active = True
     home.run(home.engine.fan_owner._cycle_off())
     assert home.sent == [] and home.engine.fan_owner.active is True
     assert home.engine.fan_owner.min_runtime_active is False
@@ -78,11 +78,11 @@ def test_observe_only_keeps_the_cycle_running(monkeypatch):
 
 def test_bad_outdoor_air_defers_the_cycle(monkeypatch):
     home = Home(monkeypatch, fan_min_runtime_per_hour=20)
-    home.engine._outdoor_air_blocks_fan_start = lambda *, starter: starter == "min_runtime"
+    home.engine.fan_limits.outdoor_air_blocks_fan_start = lambda *, starter: starter == "min_runtime"
     home.run(home.engine.fan_owner._cycle_on())
     assert home.sent == [] and home.engine.fan_owner.min_runtime_active is False
     assert [d for d, _ in home.timers] == [300]
-    home.engine._outdoor_air_blocks_fan_start = lambda *, starter: False
+    home.engine.fan_limits.outdoor_air_blocks_fan_start = lambda *, starter: False
     home.elapse(300)
     assert home.sent == START and home.engine.fan_owner.min_runtime_active is True
 
@@ -129,9 +129,9 @@ def test_observe_only_records_a_stopped_fan_as_stopped(monkeypatch):
 
 def test_bad_outdoor_air_leaves_a_foreign_fan_alone(monkeypatch):
     home = Home(monkeypatch)
-    home.engine.outdoor_air_blocked = lambda: True
+    home.engine.fan_limits.outdoor_air_blocked = lambda: True
     _reconcile(home, running=True)
-    assert home.sent == [] and home.engine.fan_owner.active is False and home.engine._natural_vent_active is False
+    assert home.sent == [] and home.engine.fan_owner.active is False and home.engine.natural_vent.active is False
 
 
 @pytest.mark.parametrize("outdoor", [65.0, 95.0])  # would be adopted / would be stopped
@@ -140,18 +140,21 @@ def test_observe_only_neither_adopts_nor_stops_a_foreign_fan(monkeypatch, outdoo
     home.engine.dry_run = True
     _reconcile(home, running=True, outdoor=outdoor)
     assert home.sent == [] and home.events == [] and home.timers == []
-    assert home.engine.fan_owner.active is False and home.engine._natural_vent_active is False
+    assert home.engine.fan_owner.active is False and home.engine.natural_vent.active is False
 
 
 def test_a_fan_worth_running_is_adopted(monkeypatch):
     home = Home(monkeypatch)
-    home.engine._close_windows_advised = True
-    home.engine._nat_vent_exit_candidate_reason = "x"
-    home.engine._nat_vent_exit_candidate_since = home.now
+    home.engine.natural_vent.close_windows_advised = True
+    home.engine.natural_vent._nat_vent_exit_candidate_reason = "x"
+    home.engine.natural_vent._nat_vent_exit_candidate_since = home.now
     _reconcile(home, running=True)
     e = home.engine
-    assert (e.fan_owner.active, e._natural_vent_active, e._close_windows_advised) == (True, True, False)
-    assert (e._nat_vent_exit_candidate_reason, e._nat_vent_exit_candidate_since) == (None, None)
+    assert (e.fan_owner.active, e.natural_vent.active, e.natural_vent.close_windows_advised) == (True, True, False)
+    assert (e.natural_vent._nat_vent_exit_candidate_reason, e.natural_vent._nat_vent_exit_candidate_since) == (
+        None,
+        None,
+    )
     assert e.heat_or_cool._comfort_mode_family == "cooling"
 
 
@@ -567,7 +570,9 @@ def test_observe_only_keeps_the_occupants_run_when_they_also_switch_on_the_cooli
     _pressed(home, 1)
     home.engine.dry_run = observe_only
     home.engine.fan_owner.physical_state = lambda: False
-    home.run(home.engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=78.0, event_source=None))
+    home.run(
+        home.engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=78.0, event_source=None)
+    )
     assert home.engine.fan_owner.override_active is observe_only and ("fan", "turn_off", WHF) not in home.sent
 
 

@@ -427,7 +427,7 @@ class OpeningsLive(ZonePart):
                 _old_state is not None
                 and not self.state_is_open(_old_state)
                 and not _engine._paused_by_door
-                and not _engine._natural_vent_active
+                and not _engine.natural_vent.active
                 and not _engine.fan_owner.active
                 and not _engine.fan_owner.override_active
             ):

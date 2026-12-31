@@ -196,7 +196,7 @@ def _engine(plant: _Plant, fan_mode: str, clock: _Clock, *, hvac: bool = False) 
     )
     # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
     # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-    engine._fan_start_blind = lambda: False
+    engine.fan_limits.fan_start_blind = lambda: False
 
     def _physical():
         plant.settle()
@@ -777,7 +777,7 @@ def test_a_press_still_settling_refuses_the_start_as_no_working_fan_so_the_windo
     _nv_open(engine)
     assert engine._paused_by_door is True, "rule 3: heat/cool pauses for the open window"
     assert engine._test_state.state == "off"
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
 
 
 # ---- Dual-entity transmitter flip marks the occupant's start on its way (change C) --------------------------------

@@ -31,7 +31,7 @@ class TestFanDisabledStaleFlag:
         async def _exit_nat_vent(**kw):
             return await engine.fan_owner.deactivate(reason=kw["reason"], emit_event=False)
 
-        engine._exit_nat_vent = AsyncMock(side_effect=_exit_nat_vent)
+        engine.natural_vent.exit_nat_vent = AsyncMock(side_effect=_exit_nat_vent)
 
         asyncio.run(
             engine.fan_owner._reconcile_locked(

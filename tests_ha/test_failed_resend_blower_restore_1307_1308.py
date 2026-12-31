@@ -170,10 +170,10 @@ async def test_failed_blower_ventilation_off_is_resent_within_30s(make_house, mo
             break
         await house.advance(seconds=1)
     assert refused[0] >= 1, "precondition: the blower session's Off was refused"
-    assert engine._natural_vent_active and not engine._paused_by_door, "precondition: blower ventilation, no pause"
+    assert engine.natural_vent.active and not engine._paused_by_door, "precondition: blower ventilation, no pause"
     took = await _seconds_until_mode(house, "off", 30)
     assert took is not None, "rule 3: the AC stayed armed beside the open window after a failed blower Off (G1)"
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
     rows = _rows(events, "open_window_retry")
     assert len(rows) == 1, f"G5: one Activity row for the re-send, got {rows}"
     assert "blower ventilation" in rows[0]["reason"]
@@ -309,7 +309,7 @@ async def test_failed_whf_release_restore_is_resent(make_house, monkeypatch) -> 
         await house.open("window")
         await house.advance(seconds=90)
         await house.advance(minutes=6)  # past the 5-minute fan toggle floor
-        assert engine._natural_vent_active and engine.fan_owner.active, "precondition: Climate Advisor is ventilating"
+        assert engine.natural_vent.active and engine.fan_owner.active, "precondition: Climate Advisor is ventilating"
         assert engine.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the AC is held for the fan"
         events = _tee_events(house)
         refused = _refuse_mode(house, monkeypatch, "cool", for_s=13)

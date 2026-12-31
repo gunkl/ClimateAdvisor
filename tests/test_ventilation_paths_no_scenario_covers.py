@@ -101,21 +101,25 @@ class House:
         self.engine._last_outdoor_temp = outdoor
 
     def check(self) -> None:
-        self.run(self.engine.check_natural_vent_conditions())
+        self.run(self.engine.natural_vent.check_natural_vent_conditions())
 
     def quick_check(self) -> None:
         indoor = self.states[MAIN].attributes["current_temperature"]
-        self.run(self.engine.nat_vent_temperature_check(indoor, outdoor=self.engine._last_outdoor_temp))
+        self.run(self.engine.natural_vent.nat_vent_temperature_check(indoor, outdoor=self.engine._last_outdoor_temp))
 
     def fan_check(self) -> None:
         indoor = self.states[MAIN].attributes["current_temperature"]
-        self.run(self.engine.fan_thermostat_check(indoor=indoor, outdoor=self.engine._last_outdoor_temp, trigger="t"))
+        self.run(
+            self.engine.natural_vent.fan_thermostat_check(
+                indoor=indoor, outdoor=self.engine._last_outdoor_temp, trigger="t"
+            )
+        )
 
     def ventilating(self, *, minutes: float = 10) -> None:
         """A session that started a while ago in the ordinary way; its commands and events are forgotten."""
         self.weather(indoor=75.0, outdoor=65.0)
         self.check()
-        assert self.engine.natural_vent_active and self.sent == [HVAC_OFF, FAN_ON]
+        assert self.engine.natural_vent.active and self.sent == [HVAC_OFF, FAN_ON]
         self.now += timedelta(minutes=minutes)
         self.forget()
 
@@ -169,7 +173,7 @@ def test_an_open_window_soft_starts_the_fan_once_the_afternoon_cools(monkeypatch
     _past_the_peak(house)
     house.check()
     assert house.sent == [HVAC_OFF, FAN_ON]
-    assert house.engine.nat_vent_lifecycle_state is NatVentLifecycleState.ACTIVE_SOFT_START
+    assert house.engine.natural_vent.nat_vent_lifecycle_state is NatVentLifecycleState.ACTIVE_SOFT_START
     assert house.payloads("nat_vent_soft_start_entered") == [SOFT_ROW]
 
 
@@ -179,7 +183,7 @@ def test_a_refused_soft_start_records_no_session(monkeypatch):
     house.engine._fireplace_lock = True
     house.check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
 
 
 def test_observe_only_records_no_soft_start(monkeypatch):
@@ -188,7 +192,7 @@ def test_observe_only_records_no_soft_start(monkeypatch):
     house.engine.dry_run = True
     house.check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
 
 
 def test_a_soft_start_keeps_a_recorded_pause(monkeypatch):
@@ -197,7 +201,7 @@ def test_a_soft_start_keeps_a_recorded_pause(monkeypatch):
     house.engine._paused_with_hvac_already_off = True  # nothing was running when the window opened
     _past_the_peak(house)
     house.check()
-    assert house.engine.natural_vent_active is True and house.engine.is_paused_by_door is True
+    assert house.engine.natural_vent.active is True and house.engine.is_paused_by_door is True
 
 
 def test_a_soft_start_ends_the_window_pause_and_says_so(monkeypatch):
@@ -206,7 +210,7 @@ def test_a_soft_start_ends_the_window_pause_and_says_so(monkeypatch):
     _past_the_peak(house)
     house.check()
     assert house.sent == [HVAC_OFF, FAN_ON]
-    assert house.engine.nat_vent_lifecycle_state is NatVentLifecycleState.ACTIVE_SOFT_START
+    assert house.engine.natural_vent.nat_vent_lifecycle_state is NatVentLifecycleState.ACTIVE_SOFT_START
     assert house.engine.is_paused_by_door is False
     assert (house.engine._paused_entity, house.engine._paused_since) == (None, None)
     assert house.payloads("nat_vent_reactivated_while_paused") == [{"outdoor": 76.5, "indoor": 77.0, "threshold": 79.0}]
@@ -220,7 +224,7 @@ def test_a_refused_soft_start_keeps_the_window_pause(monkeypatch):
     house.engine._fireplace_lock = True
     house.check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is False and house.engine.is_paused_by_door is True
+    assert house.engine.natural_vent.active is False and house.engine.is_paused_by_door is True
 
 
 @pytest.mark.parametrize(("indoor", "outdoor"), [(75.0, 65.0), (77.0, 76.5)], ids=["cool outside", "soft start"])
@@ -232,7 +236,7 @@ def test_a_pause_kept_by_a_dark_sensor_does_not_start_the_fan(monkeypatch, indoo
     house.engine._sensor_open_settled_callback = lambda: False
     house.check()
     assert house.sent == [] and house.events == []
-    assert house.engine.is_paused_by_door is True and house.engine.natural_vent_active is False
+    assert house.engine.is_paused_by_door is True and house.engine.natural_vent.active is False
     house.engine._sensor_open_settled_callback = lambda: True
     house.check()
     assert house.sent == [HVAC_OFF, FAN_ON]
@@ -255,7 +259,7 @@ def test_the_occupants_heat_ends_the_session_and_stays(monkeypatch, check, sourc
     getattr(house, check)()
     assert house.sent == [FAN_OFF]
     assert house.states[MAIN].state == "heat"
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
     ((name, row),) = house.events
     assert name == "nat_vent_manual_override_exit"
     assert row.pop("fan_device") and row.pop("fan_mode_change")
@@ -266,7 +270,7 @@ def _too_warm_while_away(house: House, check: str) -> None:
     house.engine._occupancy_mode = "away"
     house.weather(indoor=76.0, outdoor=65.0)
     getattr(house, check)()
-    assert house.sent == [] and house.engine.natural_vent_active is True, "one warm reading is not enough"
+    assert house.sent == [] and house.engine.natural_vent.active is True, "one warm reading is not enough"
     house.weather(indoor=76.0, outdoor=65.0, minutes=2)
 
 
@@ -275,10 +279,10 @@ def _starts_again_only_after_the_wait(house: House) -> None:
     house.weather(indoor=75.0, outdoor=65.0, minutes=10)
     house.forget()
     house.check()
-    assert house.sent == [] and house.engine.natural_vent_active is False
+    assert house.sent == [] and house.engine.natural_vent.active is False
     house.weather(indoor=75.0, outdoor=65.0, minutes=11)
     house.check()
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
 
 
 @CHECKS
@@ -289,7 +293,7 @@ def test_away_too_warm_with_the_window_open_pauses(monkeypatch, check):
     getattr(house, check)()
     assert house.sent == [FAN_OFF]
     assert house.states[MAIN].state == "off"
-    assert house.engine.natural_vent_active is False and house.engine.is_paused_by_door is True
+    assert house.engine.natural_vent.active is False and house.engine.is_paused_by_door is True
     (row,) = house.payloads("nat_vent_away_ceiling_exit")
     assert (row["indoor"], row["comfort_cool"]) == (76.0, 76.0)
     assert row.get("source") == ("temp_check" if check == "quick_check" else None)
@@ -299,7 +303,7 @@ def test_away_too_warm_with_the_window_open_pauses(monkeypatch, check):
 def _blower_session(house: House) -> None:
     house.weather(indoor=75.0, outdoor=65.0)
     house.check()
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
     house.window = False
 
 
@@ -313,13 +317,13 @@ def test_away_too_warm_with_the_window_shut_waits_for_the_five_minute_rule(monke
     getattr(house, check)()
     (row,) = house.payloads("nat_vent_away_ceiling_exit")
     assert _text(row["fan_mode_change"]).startswith("deferred")
-    assert house.engine.natural_vent_active is True, "the blower still runs, so the session goes on"
+    assert house.engine.natural_vent.active is True, "the blower still runs, so the session goes on"
     getattr(house, check)()
     assert len(house.payloads("nat_vent_away_ceiling_exit")) == 1, "a repeat is not reported again"
     house.weather(indoor=76.0, outdoor=65.0, minutes=5)
     getattr(house, check)()
     assert (MAIN, "set_fan_mode") in house.sent
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
     assert "fan_mode_change" not in house.payloads("nat_vent_away_ceiling_exit")[1]
     assert house.engine.heat_or_cool._comfort_mode_family == "cooling"
     house.window = True
@@ -336,7 +340,7 @@ def test_observe_only_keeps_the_session_when_too_warm_while_away(monkeypatch, ch
     _too_warm_while_away(house, check)
     getattr(house, check)()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
 
 
 def test_observe_only_keeps_the_session_when_the_occupant_sets_heat(monkeypatch):
@@ -346,7 +350,7 @@ def test_observe_only_keeps_the_session_when_the_occupant_sets_heat(monkeypatch)
     house.engine.dry_run = True
     house.quick_check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
 
 
 # ---- a timed press of the fan's remote
@@ -360,7 +364,7 @@ def test_a_timed_fan_press_is_not_cut_short(monkeypatch):
     house.weather(indoor=66.0, outdoor=80.0)
     house.fan_check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
 
 
 # ---- observe-only: a stop that is not sent ends nothing
@@ -373,7 +377,7 @@ def test_observe_only_with_the_window_open_keeps_the_session(monkeypatch):
     house.weather(indoor=75.0, outdoor=80.0)
     house.fan_check()
     assert house.sent == [] and house.events == [] and house.timers == []
-    assert house.engine.natural_vent_active is True and house.engine.is_paused_by_door is False
+    assert house.engine.natural_vent.active is True and house.engine.is_paused_by_door is False
 
 
 def test_observe_only_with_the_window_shut_asks_again_every_five_minutes(monkeypatch):
@@ -382,7 +386,7 @@ def test_observe_only_with_the_window_shut_asks_again_every_five_minutes(monkeyp
     house.engine.dry_run = True
     house.window = False
     house.quick_check()
-    assert house.sent == [] and house.engine.natural_vent_active is True
+    assert house.sent == [] and house.engine.natural_vent.active is True
     ((delay, retry),) = house.timers
     assert delay == 300.0
     house.engine.dry_run = False
@@ -394,7 +398,7 @@ def test_observe_only_with_the_window_shut_asks_again_every_five_minutes(monkeyp
 
     house.run(due())
     assert house.sent == [FAN_OFF, HVAC_COOL]
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
 
 
 def test_observe_only_records_no_pause_over_a_running_thermostat(monkeypatch):
@@ -402,14 +406,14 @@ def test_observe_only_records_no_pause_over_a_running_thermostat(monkeypatch):
     house.ventilating()
     house.weather(indoor=71.0, outdoor=65.0, minutes=5)
     house.quick_check()
-    assert house.sent == [FAN_OFF] and house.engine.natural_vent_active is True, "the fan rests, the session goes on"
+    assert house.sent == [FAN_OFF] and house.engine.natural_vent.active is True, "the fan rests, the session goes on"
     house.states[MAIN].state = "cool"
     house.engine.dry_run = True
     house.forget()
     house.weather(indoor=71.0, outdoor=80.0)
     house.fan_check()
     assert house.sent == [] and house.states[MAIN].state == "cool"
-    assert house.engine.natural_vent_active is False and house.engine.is_paused_by_door is False
+    assert house.engine.natural_vent.active is False and house.engine.is_paused_by_door is False
 
 
 def test_observe_only_keeps_the_session_over_the_occupants_change(monkeypatch):
@@ -421,7 +425,7 @@ def test_observe_only_keeps_the_session_over_the_occupants_change(monkeypatch):
     house.weather(indoor=75.0, outdoor=80.0)
     house.fan_check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
 
 
 # ---- a cool night: the session starts with the fan at rest
@@ -438,7 +442,7 @@ def test_on_a_cool_night_the_session_starts_and_the_fan_waits(monkeypatch):
     _cool_night(house)
     house.check()
     assert house.sent == [HVAC_OFF]
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
     (row,) = house.payloads("sensor_opened")
     assert row["fan_starts_at"] == 68.0
 
@@ -455,7 +459,7 @@ def test_a_night_start_the_fan_could_not_make_is_not_recorded(monkeypatch, why):
         house.engine.cleanup()
     house.check()
     assert house.sent == [] and house.events == []
-    assert house.engine.natural_vent_active is False
+    assert house.engine.natural_vent.active is False
 
 
 def test_a_night_start_takes_over_a_fan_that_already_runs(monkeypatch):
@@ -465,7 +469,7 @@ def test_a_night_start_takes_over_a_fan_that_already_runs(monkeypatch):
     house.states[FAN].state = "on"
     house.check()
     assert house.sent == []
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
     (row,) = house.payloads("sensor_opened")
     assert "fan_starts_at" not in row
 
@@ -484,7 +488,7 @@ def test_the_bedtime_advice_stops_a_start_only_when_it_can_answer(monkeypatch, a
     house.engine.set_bedtime_advice_provider(advice)
     house.run(house.engine.handle_door_window_open("binary_sensor.window"))
     assert house.sent == sent
-    assert house.engine.natural_vent_active is (FAN_ON in sent)
+    assert house.engine.natural_vent.active is (FAN_ON in sent)
     assert house.engine.is_paused_by_door is (FAN_ON not in sent)
 
 
@@ -558,15 +562,15 @@ def test_an_unreadable_indoor_temperature_never_stops_the_occupants_fan(monkeypa
     house = House(monkeypatch)
     house.engine.fan_owner.active = True
     house.engine.fan_owner.override_active = True
-    house.engine._natural_vent_active = session == "nat_vent"
+    house.engine.natural_vent.active = session == "nat_vent"
     for _ in range(9):
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
         house.now += timedelta(minutes=5)
     (row,) = house.payloads("fan_blind_started")
     assert (row["session"], row["will_stop"], row["stop_at"]) == ("override", False, None)
     assert house.sent == []
-    house.engine.fan_owner.active = house.engine._natural_vent_active = False
-    assert house.engine.indoor_blind_info is None, "nothing runs, so there is nothing to show"
+    house.engine.fan_owner.active = house.engine.natural_vent.active = False
+    assert house.engine.fan_limits.indoor_blind_info is None, "nothing runs, so there is nothing to show"
 
 
 @pytest.mark.parametrize(
@@ -584,11 +588,11 @@ def test_the_length_of_an_outage_is_reported_as_far_as_it_was_seen(monkeypatch, 
     house.engine._notify = tell
     for look in range(looks):
         house.now += timedelta(minutes=5 if look else 0)
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
     house.now += timedelta(minutes=then)
 
     async def reads_again() -> None:
-        house.engine.note_indoor_available(74.0)
+        house.engine.fan_limits.note_indoor_available(74.0)
 
     house.run(reads_again())
     (row,) = house.payloads("fan_blind_recovered")
@@ -613,17 +617,17 @@ def test_observe_only_does_not_claim_to_have_stopped_a_blind_fan(monkeypatch):
     house.engine._notify = tell
     house.engine.dry_run = True
     for _ in range(8):
-        house.run(house.engine.indoor_blind_check(None))
+        house.run(house.engine.fan_limits.indoor_blind_check(None))
         house.now += timedelta(minutes=5)
     assert house.sent == [] and house.payloads("fan_blind_stopped") == []
     assert told == ["notify.title.blind_alert"]
-    assert house.engine.natural_vent_active is True
+    assert house.engine.natural_vent.active is True
     house.engine.dry_run = False
     house.engine._request_refresh_callback = refresh = MagicMock()
-    house.run(house.engine.indoor_blind_check(None))
-    assert house.sent == [FAN_OFF] and house.engine.natural_vent_active is False
+    house.run(house.engine.fan_limits.indoor_blind_check(None))
+    assert house.sent == [FAN_OFF] and house.engine.natural_vent.active is False
     (row,) = house.payloads("fan_blind_stopped")
     assert row["minutes_blind"] == 40
     assert told[1:] == ["notify.title.blind_stopped"]
-    assert house.engine.indoor_blind_info is None
+    assert house.engine.fan_limits.indoor_blind_info is None
     refresh.assert_called_once_with()  # the fan card drops its note at once

@@ -12,14 +12,13 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    NAT_VENT_START_GRACE_RECHECK,
+from custom_components.climate_advisor.automation import NAT_VENT_START_GRACE_RECHECK, NAT_VENT_START_WINDOW_OPEN
+from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
+from custom_components.climate_advisor.natural_ventilation import (
     NAT_VENT_START_IDLE_OPEN,
     NAT_VENT_START_PAUSED_REACTIVATION,
-    NAT_VENT_START_WINDOW_OPEN,
     NatVentStartProfile,
 )
-from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
 from tests.test_door_pause_recorded_1132 import _AUTOMATION, _DAY, _engine
 
 _PROFILES = [
@@ -35,18 +34,18 @@ def _decide(engine, profile, *, indoor=72.0, outdoor=65.0):
         patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
     ):
-        return engine._nat_vent_start_decision(profile, indoor=indoor, outdoor=outdoor)
+        return engine.natural_vent.nat_vent_start_decision(profile, indoor=indoor, outdoor=outdoor)
 
 
 def _spy_inputs(engine):
     seen = {}
-    real = engine._build_nat_vent_fsm_inputs
+    real = engine.natural_vent.build_nat_vent_fsm_inputs
 
     def _spy(**kwargs):
         seen.update(kwargs)
         return real(**kwargs)
 
-    engine._build_nat_vent_fsm_inputs = _spy
+    engine.natural_vent.build_nat_vent_fsm_inputs = _spy
     return seen
 
 
@@ -96,7 +95,7 @@ def test_fresh_open_profile_ignores_the_live_grace_flag():
 def test_reactivation_profile_applies_the_lockout_but_the_grace_recheck_does_not():
     engine = _engine()
     engine._paused_by_door = True
-    engine._nat_vent_outdoor_exit_time = _DAY  # exit "just now": inside the lockout
+    engine.natural_vent.outdoor_exit_time = _DAY  # exit "just now": inside the lockout
     assert (
         _decide(engine, NAT_VENT_START_PAUSED_REACTIVATION).to_state
         == NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT

@@ -145,7 +145,7 @@ def _make_coord_stub():
     coord.pre_cool._nat_vent_was_active = False
 
     ae = MagicMock()
-    ae._natural_vent_active = False
+    ae.natural_vent.active = False
     coord.automation_engine = ae
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
@@ -167,12 +167,12 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
             mock_track.return_value = "cancel-handle"
 
             # First emit: nat-vent still active -> no transition, no reschedule.
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
             coord._emit_event("nat_vent_still_active", {})
             assert mock_track.call_count == 0
 
             # Second emit: nat-vent has exited -> True->False transition detected.
-            coord.automation_engine._natural_vent_active = False
+            coord.automation_engine.natural_vent.active = False
             coord._emit_event("nat_vent_comfort_floor_exit", {})
 
         assert mock_track.call_count == 1, "the real timer must be rescheduled on the exit transition"
@@ -187,7 +187,7 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
         coord = _make_coord_stub()
 
         with patch("custom_components.climate_advisor.coordinator.async_track_point_in_time") as mock_track:
-            coord.automation_engine._natural_vent_active = False
+            coord.automation_engine.natural_vent.active = False
             coord._emit_event("classification_applied", {})
             coord._emit_event("bedtime_setback", {})
 
@@ -204,9 +204,9 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
             patch("custom_components.climate_advisor.coordinator.async_track_point_in_time") as mock_track,
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_NOW),
         ):
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
             coord._emit_event("nat_vent_still_active", {})
-            coord.automation_engine._natural_vent_active = False
+            coord.automation_engine.natural_vent.active = False
             coord._emit_event("nat_vent_comfort_floor_exit", {})
 
         assert mock_track.call_count == 0
@@ -222,9 +222,9 @@ class TestMaybeReschedulePreCoolOnNatVentExitLoadBearing:
             patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_NOW),
             patch("custom_components.climate_advisor.pre_cool_live._decide_pre_cool_reschedule", return_value=None),
         ):
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
             coord._emit_event("nat_vent_still_active", {})
-            coord.automation_engine._natural_vent_active = False
+            coord.automation_engine.natural_vent.active = False
             coord._emit_event("nat_vent_comfort_floor_exit", {})
 
         assert mock_track.call_count == 0, "forcing None must suppress the reschedule — load-bearing confirmed"

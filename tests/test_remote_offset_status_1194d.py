@@ -389,7 +389,7 @@ class TestEngineState:
         [
             (lambda e: setattr(e, "_occupancy_mode", "away"), "away"),
             (lambda e: setattr(e, "_manual_override_active", True), "occupant_change"),
-            (lambda e: setattr(e, "_natural_vent_active", True), "fan"),
+            (lambda e: setattr(e.natural_vent, "active", True), "fan"),
         ],
     )
     def test_gate_reason_per_owner(self, setup, reason):

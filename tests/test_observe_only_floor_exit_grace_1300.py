@@ -29,7 +29,7 @@ def test_slow_loop_comfort_floor_exit_grace_only_when_the_restore_was_sent(timer
 
     _slow_loop(engine, indoor=60.0)
 
-    assert engine._natural_vent_active is False, "precondition: the comfort-floor exit ran"
+    assert engine.natural_vent.active is False, "precondition: the comfort-floor exit ran"
     automation_grace = bool(engine._grace_active) and engine._last_resume_source == "automation"
     if dry_run:
         assert not automation_grace, (

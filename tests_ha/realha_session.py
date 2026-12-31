@@ -689,7 +689,7 @@ class RealHASession:
             self._report_humidity(event)
             await self._drain()
             # the periodic cycle's nat-vent re-evaluation: a real production trigger the scenario models per tick
-            await engine.check_natural_vent_conditions()
+            await engine.natural_vent.check_natural_vent_conditions()
             predicted = event.get("predicted_indoor")
             if event.get("plan_cycle") and getattr(engine, "_current_classification", None) is not None:
                 # Issue #1230 R6b: the plan cycle (same sequence as run_production's ``plan_cycle``): the primary engine
@@ -845,7 +845,7 @@ class RealHASession:
             indoor_temp = float(event.get("indoor_temp", event.get("indoor_f", 70.0)))
             self._set_indoor(indoor_temp)
             await self._drain()
-            await engine.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp)
+            await engine.natural_vent.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp)
             return "direct-callback"
 
         if etype == "reconcile_fan_on_startup":

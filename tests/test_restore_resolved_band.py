@@ -272,9 +272,9 @@ class TestRealRestoreCallers:
     def test_nat_vent_exit_restores_the_night_band(self):
         engine = _make_engine(indoor=71.0, **_SLEEP_CFG)
         engine._current_classification = _classification("hot")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_NIGHT):
-            _run(engine._exit_nat_vent(reason="outdoor rose"))
+            _run(engine.natural_vent.exit_nat_vent(reason="outdoor rose"))
         assert _setpoints(engine)[-1] == ("cool", 70.0)
 
     def test_occupancy_home_restores_the_resolved_band(self):

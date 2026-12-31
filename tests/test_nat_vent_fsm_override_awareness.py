@@ -45,9 +45,6 @@ def _frozen_now_value():
     return _NOW
 
 
-import custom_components.climate_advisor.automation as _automation_mod  # noqa: E402
-
-
 def _make_engine(
     *,
     comfort_heat: float = 68.0,
@@ -114,7 +111,7 @@ class TestBugDInputsReflectRealState:
         engine.fan_owner.override_active = True
         engine._manual_override_active = False
         engine._grace_active = False
-        inputs = engine._build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
         assert inputs.override_active is True
 
     def test_override_active_true_when_manual_override_active(self) -> None:
@@ -122,7 +119,7 @@ class TestBugDInputsReflectRealState:
         engine.fan_owner.override_active = False
         engine._manual_override_active = True
         engine._grace_active = False
-        inputs = engine._build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
         assert inputs.override_active is True
 
     def test_override_active_false_when_no_override(self) -> None:
@@ -130,7 +127,7 @@ class TestBugDInputsReflectRealState:
         engine.fan_owner.override_active = False
         engine._manual_override_active = False
         engine._grace_active = False
-        inputs = engine._build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
         assert inputs.override_active is False
 
     def test_grace_active_reflects_live_flag(self) -> None:
@@ -138,11 +135,11 @@ class TestBugDInputsReflectRealState:
         engine.fan_owner.override_active = False
         engine._manual_override_active = False
         engine._grace_active = True
-        inputs = engine._build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
         assert inputs.grace_active is True
 
         engine._grace_active = False
-        inputs = engine._build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=_NOW, indoor=72.0, outdoor=65.0)
         assert inputs.grace_active is False
 
     def test_all_6_real_call_sites_use_this_shared_builder(self) -> None:
@@ -159,13 +156,13 @@ class TestBugDInputsReflectRealState:
         (``whole_house_fan_signal_facts``; read-only, decides nothing)."""
         import inspect
 
-        from custom_components.climate_advisor import fan_owner
+        from custom_components.climate_advisor import fan_owner, natural_ventilation
 
-        src = inspect.getsource(_automation_mod)
-        assert src.count("self._build_nat_vent_fsm_inputs(") == 3
+        src = inspect.getsource(natural_ventilation)
+        assert src.count("self.build_nat_vent_fsm_inputs(") == 3
         # startup adoption lives with the fan's owner and asks its host, which forwards to the shared builder
         assert inspect.getsource(fan_owner).count("self.host.build_nat_vent_fsm_inputs(") == 1
-        assert inspect.getsource(fan_owner).count("self._engine._build_nat_vent_fsm_inputs(") == 1
+        assert inspect.getsource(fan_owner).count("self._engine.natural_vent.build_nat_vent_fsm_inputs(") == 1
 
 
 # ---------------------------------------------------------------------------
@@ -190,7 +187,7 @@ class TestStateDesyncWithPreExistingOverride:
         engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
         engine.fan_owner.activate.assert_not_awaited()
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_handle_door_window_open_skips_activation_when_grace_active(self) -> None:
         """Issue #757 Phase 6 Step 5 correction: this test's original scenario
@@ -224,7 +221,7 @@ class TestStateDesyncWithPreExistingOverride:
         engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
         engine.fan_owner.activate.assert_not_awaited()
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 # ---------------------------------------------------------------------------
@@ -240,8 +237,8 @@ class TestBugFRaceDuringActivation:
 
     def _arm_idle_open(self, engine: AutomationEngine, *, outdoor: float) -> None:
         engine._paused_by_door = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._grace_active = False
         engine.fan_owner.override_active = False
         engine._sensor_check_callback = lambda: True
@@ -261,9 +258,9 @@ class TestBugFRaceDuringActivation:
             return FanCommandResult.OVERRIDDEN
 
         engine.fan_owner.activate = AsyncMock(side_effect=_activate_fan_races_override)
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "the pre-await ACTIVE_FULL_GATE decision must not be applied once "
             "_activate_fan() reports the command was overridden mid-activation"
         )
@@ -272,10 +269,10 @@ class TestBugFRaceDuringActivation:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0)
         engine._paused_by_door = True
         engine._paused_with_hvac_already_off = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._last_outdoor_temp = 68.0
-        engine._nat_vent_outdoor_exit_time = None
+        engine.natural_vent.outdoor_exit_time = None
         engine.fan_owner.override_active = False
         engine._grace_active = False
 
@@ -284,9 +281,9 @@ class TestBugFRaceDuringActivation:
             return FanCommandResult.OVERRIDDEN
 
         engine.fan_owner.activate = AsyncMock(side_effect=_activate_fan_races_override)
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, (
+        assert engine.natural_vent.active is False, (
             "reactivation-while-paused must not apply its pre-await decision once "
             "the activation was actually overridden"
         )
@@ -297,8 +294,8 @@ class TestBugFRaceDuringActivation:
         normal case."""
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=72.0)
         self._arm_idle_open(engine, outdoor=68.0)
-        asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is True
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is True
 
 
 # ---------------------------------------------------------------------------
@@ -316,24 +313,24 @@ class TestOverheatDuringGraceIntegration:
     def test_grace_active_and_overheating_still_engages(self) -> None:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=78.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._grace_active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 65.0
-        asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is True
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is True
 
     def test_grace_active_and_not_overheating_stays_inactive(self) -> None:
         engine = _make_engine(comfort_heat=68.0, comfort_cool=74.0, indoor_f=70.0)
         engine._paused_by_door = False
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._grace_active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 65.0
-        asyncio.run(engine.check_natural_vent_conditions())
-        assert engine._natural_vent_active is False
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        assert engine.natural_vent.active is False
 
 
 @pytest.fixture(autouse=True)

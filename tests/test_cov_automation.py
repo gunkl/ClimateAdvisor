@@ -76,7 +76,7 @@ def _make_engine(
     )
     events: list[tuple] = []
     engine._emit_event_callback = lambda name, payload: events.append((name, payload))
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine.fan_owner.override_active = False
     return engine, events
 
@@ -110,19 +110,19 @@ class TestRetryOpenWindowOff:
 
     def test_blower_session_ended_sends_nothing(self):
         engine, _ = _make_engine(config={CONF_FAN_MODE: FAN_MODE_HVAC})
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         assert self._run(engine, session="blower").await_count == 0
 
     def test_blower_without_window_settled_open_sends_nothing(self):
         engine, _ = _make_engine(config={CONF_FAN_MODE: FAN_MODE_HVAC})
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         with patch.object(engine, "_any_monitored_sensor_settled_open", return_value=False):
             assert self._run(engine, session="blower").await_count == 0
 
     def test_blower_with_window_open_resends_off_and_reports_once(self):
         """Thermostat still cooling into an open window during blower ventilation: the Off goes out again."""
         engine, events = _make_engine(config={CONF_FAN_MODE: FAN_MODE_HVAC})
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         with patch.object(engine, "_any_monitored_sensor_settled_open", return_value=True):
             set_mode = self._run(engine, session="blower")
         assert set_mode.await_args.args[0] == "off"
@@ -158,7 +158,7 @@ class TestRetryOpenWindowOff:
     def test_nat_vent_owns_hvac_during_pause_sends_nothing(self):
         engine, _ = _make_engine()
         engine._paused_by_door = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         assert self._run(engine).await_count == 0
 
     def test_thermostat_already_off_sends_nothing(self):
@@ -288,7 +288,7 @@ class TestRetryRestore:
             # The occupant's own Resume with the window open is not stopped by the open window.
             resume = PendingRestore(target="heat", trigger="dashboard_resume", reason="resume", kind="dashboard_resume")
             assert engine._restore_resend_stop_reason(resume) is None
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         assert engine._restore_resend_stop_reason(pending) == "a fan session owns the HVAC"
 
 
@@ -647,7 +647,6 @@ class TestCleanup:
             "_setpoint_retry_cancel",
             "_mode_align_recheck_cancel",
             "_fan_on_verify_cancel",
-            "_nat_vent_closed_exit_retry_cancel",
             "_open_window_off_retry_cancel",
             "_fan_off_verify_cancel",
         )
@@ -655,9 +654,12 @@ class TestCleanup:
         for slot, cancel in cancels.items():
             setattr(engine, slot, cancel)
         reconcile_cancel = engine.fan_owner.deferred_reconcile_cancel = MagicMock()
+        exit_cancel = engine.natural_vent._nat_vent_closed_exit_retry_cancel = MagicMock()
         unsub = MagicMock()
         engine._active_listeners = [unsub]
         engine.cleanup()
+        exit_cancel.assert_called_once()
+        assert engine.natural_vent._nat_vent_closed_exit_retry_cancel is None
         reconcile_cancel.assert_called_once()
         assert engine.fan_owner.deferred_reconcile_cancel is None
         for slot, cancel in cancels.items():
@@ -723,9 +725,9 @@ class TestNatVentTempCheckAwayCeiling:
 
     def _engine(self):
         engine, events = _make_engine(config={CONF_FAN_MODE: FAN_MODE_HVAC, "natural_vent_delta": 3.0})
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._occupancy_mode = "away"
-        engine._confirm_nat_vent_exit = MagicMock(return_value=True)
+        engine.natural_vent._confirm_nat_vent_exit = MagicMock(return_value=True)
         return engine, events
 
     def _run(self, engine, result):
@@ -735,21 +737,21 @@ class TestNatVentTempCheckAwayCeiling:
             patch.object(engine, "_any_monitored_sensor_open", return_value=False),
             patch(_DT_NOW, return_value=_NOW),
         ):
-            asyncio.run(engine.nat_vent_temperature_check(77.0, outdoor=65.0))
+            asyncio.run(engine.natural_vent.nat_vent_temperature_check(77.0, outdoor=65.0))
 
     def test_fan_stopped_ends_session_and_reports(self):
         engine, events = self._engine()
         self._run(engine, FanCommandResult.EXECUTED)
         engine.fan_owner.deactivate.assert_awaited_once()
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_outdoor_exit_time == _NOW
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.outdoor_exit_time == _NOW
         rows = [p for n, p in events if n == "nat_vent_away_ceiling_exit"]
         assert len(rows) == 1 and rows[0]["source"] == "temp_check" and "fan_mode_change" not in rows[0]
 
     def test_observe_only_keeps_session_and_reports_nothing(self):
         engine, events = self._engine()
         self._run(engine, FanCommandResult.DRY_RUN)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert [n for n, _ in events if n == "nat_vent_away_ceiling_exit"] == []
 
     def test_rate_limited_stop_carries_deferred_marker(self):

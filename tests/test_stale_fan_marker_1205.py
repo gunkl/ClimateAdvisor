@@ -166,7 +166,7 @@ def _unrelated_ordinary_ca_start(home: _Home) -> None:
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
     home.open_window()
     assert engine.fan_owner.active, "precondition: an ordinary CA nat-vent start must run the fan"
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
     assert "fan_activated" in home.event_names()
 
 
@@ -236,8 +236,8 @@ def _assert_fan_held_off(
         home.clock.advance(min(_HOLD_STEP_S, (last_second - home.clock.now).total_seconds()))
         if tick is not None:
             tick()
-        asyncio.run(engine.check_natural_vent_conditions())
-        asyncio.run(engine.nat_vent_temperature_check(indoor, outdoor=65.0))
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.nat_vent_temperature_check(indoor, outdoor=65.0))
         if economizer:
             engine._test_state.attributes["current_temperature"] = indoor
             asyncio.run(engine.window_cooling.check(65.0, indoor, True, current_hour=18))
@@ -280,7 +280,7 @@ def test_the_assertion_catches_a_fan_restarted_during_the_hold(clock, fan_mode):
     home.close_window()
     _unrelated_ordinary_ca_start(home)
     home.occupant_turns_fan_off()
-    real_check = home.engine.check_natural_vent_conditions
+    real_check = home.engine.natural_vent.check_natural_vent_conditions
 
     async def _restarts_the_fan() -> None:
         await real_check()
@@ -289,7 +289,7 @@ def test_the_assertion_catches_a_fan_restarted_during_the_hold(clock, fan_mode):
         with patch.object(home.engine.fan_owner, "off_hold_active", return_value=False):
             await home.engine.fan_owner.activate(reason="simulated restart during the hold")
 
-    home.engine.check_natural_vent_conditions = _restarts_the_fan
+    home.engine.natural_vent.check_natural_vent_conditions = _restarts_the_fan
     with pytest.raises(_OccupantOutcomeViolated, match="turned the fan back on"):
         _assert_fan_held_off(home)
 
@@ -308,7 +308,7 @@ def test_r1_abandoned_rate_limited_reactivation_then_unrelated_start_off_gets_gr
 
     # the reactivation was deferred by the toggle floor: no fan, no nat-vent, still paused for the window
     assert not engine.fan_owner.active
-    assert not engine._natural_vent_active
+    assert not engine.natural_vent.active
     assert engine._paused_by_door is True
     assert "fan_activated" not in home.event_names()
 
@@ -336,14 +336,14 @@ def test_r2_applied_reactivation_ended_by_ca_then_unrelated_start_off_gets_grace
 
     # the reactivation was applied: CA's nat-vent session is running with the window still open
     assert engine.fan_owner.active
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
     assert "fan_activated" in home.event_names()
 
     # CA itself ends the session (window closes past the toggle floor): the off never reaches on_fan_turned_off()
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
     home.close_window()
     assert not engine.fan_owner.active
-    assert not engine._natural_vent_active
+    assert not engine.natural_vent.active
     assert "sensor_all_closed" in home.event_names()
     assert "fan_cancel" not in home.event_names()
 
@@ -412,7 +412,7 @@ def test_829_deferred_then_applied_reactivation_then_its_own_off_is_held_and_lab
 
     # the toggle floor ends with the window still open: the next cycle's retry starts the fan
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
     assert engine.fan_owner.active, "precondition: the deferred reactivation applied"
     assert engine.fan_owner._fan_manual_origin_pending is None
@@ -492,7 +492,7 @@ def test_another_start_while_deferred_makes_the_pending_stale(clock, fan_mode, c
 
     # the toggle floor ends and the retry of the original deferral lands
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
     assert engine.fan_owner.active, "precondition: the deferred activation still applied"
 
@@ -614,7 +614,7 @@ def test_829_deferred_then_applied_paused_idle_off_is_held_and_labelled(clock, f
     assert engine.fan_owner.fan_manual_origin_unclosed is False
 
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
 
     assert engine.fan_owner.active, "precondition: the deferred reactivation applied"
@@ -648,7 +648,7 @@ def test_same_handler_pause_restore_does_not_discard_the_pending_fact(clock, fan
 
     # the next cycle comes before the floor ends: the retry is deferred again (duplicate) and the apply runs
     home.clock.advance(30)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
 
     assert not engine.fan_owner.active
@@ -733,7 +733,7 @@ def test_829_reconcile_adopt_post_grace_expiry_then_its_own_off_is_held_and_labe
     home.drain()
 
     assert engine.fan_owner.active, "precondition: the running fan was adopted"
-    assert engine._natural_vent_active
+    assert engine.natural_vent.active
     assert engine.fan_owner.fan_manual_origin_unclosed is True
     assert engine.fan_owner.fan_manual_origin_run == engine.fan_owner.on_since
     assert "site=reconcile_adopt" in caplog.text
@@ -787,7 +787,7 @@ def test_a1_a2_manual_no_timer_fan_on_default_grace_expires_adopt_on_then_off_is
     home.expire_grace()
 
     assert "decision=adopt-on" in caplog.text, "precondition: reconcile kept the running fan as CA's own run"
-    assert engine.fan_owner.active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
     assert engine.fan_owner.fan_manual_origin_unclosed is True
 
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S + 60)
@@ -832,7 +832,7 @@ def test_selected_timer_off_outside_the_settle_window_is_a_person_and_is_held(cl
     engine.fan_owner.timer_boundary_settle_until = home.clock.now - timedelta(seconds=1)  # window already over
     engine.fan_owner.active = True
     engine.fan_owner.on_since = home.clock.now.isoformat()
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
 
     home.occupant_turns_fan_off()
 
@@ -923,7 +923,7 @@ def test_134_preserved_ca_own_automation_grace_still_lets_a_hot_house_back_in(cl
     engine._test_state.attributes["current_temperature"] = hot
     assert not engine.fan_owner.active
 
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
 
     if fan_mode == FAN_MODE_HVAC and not cfg:
@@ -931,7 +931,7 @@ def test_134_preserved_ca_own_automation_grace_still_lets_a_hot_house_back_in(cl
         assert not engine.fan_owner.active
     else:
         assert engine.fan_owner.active, "#134: a hot house must still re-enter nat-vent during CA's own grace"
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
 
 
 def test_134_the_hold_ends_with_the_grace_and_the_hot_house_then_re_enters(clock):
@@ -1136,7 +1136,7 @@ def test_s1_economizer_stays_inactive_through_the_hold_then_starts_the_fan(
     assert engine.fan_owner.grace_is_fan_off_grace()
     # the day is hot from here on: nat-vent is not the path under test, the economizer is
     engine._current_classification = _classification("hot")
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     caplog.clear()
     events_before = len(home.events)
     on_cmds_before = len(_fan_on_commands(home))
@@ -1492,7 +1492,7 @@ def test_dashboard_cancel_of_the_fan_off_grace_ends_the_hold_but_cancelling_the_
     home.open_window()
     home.drain()
     engine.fan_owner.active = True
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     home.occupant_turns_fan_off()
     hold_end = engine.fan_owner.off_hold_until
     assert hold_end is not None
@@ -2203,8 +2203,8 @@ def test_planned_window_thermostat_grace_expiring_inside_the_fan_off_pause_keeps
     for _ in range(int((hold_end - clock.now).total_seconds() // 240) - 1):
         clock.advance(240)
         sched.fire_due(home)
-        asyncio.run(e.check_natural_vent_conditions())
-        asyncio.run(e.nat_vent_temperature_check(72.0, outdoor=65.0))
+        asyncio.run(e.natural_vent.check_natural_vent_conditions())
+        asyncio.run(e.natural_vent.nat_vent_temperature_check(72.0, outdoor=65.0))
         home.drain()
         assert not e.fan_owner.active and len(_fan_on_commands(home)) == on_before
 

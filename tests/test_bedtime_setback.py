@@ -580,7 +580,7 @@ class TestNatVentBedtimeContinuation:
         air is cool enough to reach the sleep target — no compressor needed.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 69.0
@@ -620,7 +620,7 @@ class TestNatVentBedtimeContinuation:
         ceiling — free cooling continues for as long as the session is genuinely active.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 74.0  # above sleep_cool=72 — irrelevant now
@@ -637,7 +637,7 @@ class TestNatVentBedtimeContinuation:
 
         # Fan must NOT have been deactivated — nat-vent is still active
         engine.fan_owner.deactivate.assert_not_called()
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
         event_names = [e[0] for e in emitted]
         assert "nat_vent_bedtime_continue" in event_names, (
@@ -651,7 +651,7 @@ class TestNatVentBedtimeContinuation:
         override already ended), so bedtime correctly deactivates it.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 65.0  # outdoor is cool, but nat-vent not active
@@ -681,7 +681,7 @@ class TestNatVentBedtimeContinuation:
         blower, bedtime continuation applies equally when outdoor is cool enough.
         """
         engine = _make_nat_vent_engine(config_overrides={"fan_mode": FAN_MODE_HVAC})
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 69.0  # < sleep_cool=72 → gate passes
@@ -726,7 +726,7 @@ class TestEconomizerDeferredAtBedtime:
     def test_economizer_not_deactivated_when_nat_vent_active(self):
         """Gate passes (DEFER_NAT_VENT): economizer teardown must be skipped too."""
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine.window_cooling.running = True
@@ -749,7 +749,7 @@ class TestEconomizerDeferredAtBedtime:
         """Same gate applies in the `if not c:` early-return branch."""
         engine = _make_nat_vent_engine()
         engine._current_classification = None
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.override_active = False
         engine.window_cooling.running = True
@@ -771,7 +771,7 @@ class TestEconomizerDeferredAtBedtime:
         """Gate fails (no active session): economizer teardown still happens — no
         regression on the legitimate teardown path."""
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
         engine.fan_owner.override_active = False
         engine.window_cooling.running = True
@@ -791,7 +791,7 @@ class TestEconomizerDeferredAtBedtime:
         """Gate fails in the `if not c:` early-return branch: teardown still happens."""
         engine = _make_nat_vent_engine()
         engine._current_classification = None
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
         engine.fan_owner.override_active = False
         engine.window_cooling.running = True

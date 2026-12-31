@@ -440,7 +440,7 @@ class DayRecordLive(ZonePart):
         if (
             is_running
             and not is_hvac_compressor_active(new_action)
-            and (self.host.engine.fan_owner.active or self.host.engine._natural_vent_active)
+            and (self.host.engine.fan_owner.active or self.host.engine.natural_vent.active)
         ):
             is_running = False
 
@@ -663,7 +663,7 @@ class DayRecordLive(ZonePart):
         return thermostat_reports_running(
             state.state,
             str(state.attributes.get("hvac_action", "")).lower(),
-            ca_ventilating=bool(ae.fan_owner.active or ae._natural_vent_active),
+            ca_ventilating=bool(ae.fan_owner.active or ae.natural_vent.active),
         )
 
     # ---- when it last ran ----

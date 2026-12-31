@@ -50,7 +50,7 @@ async def _blower_running_for_ventilation(make_house):
     engine = house.coordinator.automation_engine
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: the open window started natural ventilation"
+    assert engine.natural_vent.active, "precondition: the open window started natural ventilation"
     assert house.thermostat.fan_mode == "on", "precondition: Climate Advisor is running the blower"
     return house, engine
 
@@ -61,11 +61,11 @@ async def test_windows_close_inside_the_floor_the_blower_still_stops(make_house)
     await house.close_contact("window")
     await house.advance(seconds=_DEBOUNCE_S + 30)  # debounced close, still inside the 5-minute floor
     assert house.thermostat.fan_mode == "on", "precondition: the floor holds the blower-off back"
-    assert engine._natural_vent_active, "precondition: the session is kept while the blower is still on (#931)"
+    assert engine.natural_vent.active, "precondition: the session is kept while the blower is still on (#931)"
 
     await house.advance(minutes=5)  # the floor ends; the deferred exit must now finish by itself
     assert house.thermostat.fan_mode != "on", "the blower ran on with every window shut"
-    assert engine._natural_vent_active is False, "Status must not keep saying nat-vent behind shut windows"
+    assert engine.natural_vent.active is False, "Status must not keep saying nat-vent behind shut windows"
     assert engine.fan_owner.active is False
 
 
@@ -73,12 +73,12 @@ async def test_positive_control_windows_closed_after_the_floor_stop_the_blower_a
     house, engine = await _blower_running_for_ventilation(make_house)
 
     await house.advance(minutes=6)  # well past the floor, window still open
-    assert house.thermostat.fan_mode == "on" and engine._natural_vent_active
+    assert house.thermostat.fan_mode == "on" and engine.natural_vent.active
 
     await house.close_contact("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
     assert house.thermostat.fan_mode != "on"
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
 
 
 # ---------------------------------------------------------------------------

@@ -157,7 +157,7 @@ class TestStaleSessionStillResetDaily:
         coord = _coord()
         _fire(coord, _t(8, 23), ("off", ""), ("cool", "cooling"))
         assert coord.day_record._session_mode == "cool"
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         _rollover(coord, ("cool", "fan"))
         assert coord.day_record._session_mode is None
         assert coord.day_record._hvac_on_since is None

@@ -122,7 +122,7 @@ def test_regular_cycle_reaches_nat_vent_check_with_sensor_open():
     with (
         scheduler.installed(),
         patch.object(coord.openings, "any_open", return_value=True),
-        patch.object(coord.automation_engine, "check_natural_vent_conditions", spy),
+        patch.object(coord.automation_engine.natural_vent, "check_natural_vent_conditions", spy),
     ):
         run_coro(coord._async_update_data())
     assert spy.await_count == 1, "regular-cycle check_natural_vent_conditions() was never reached"
@@ -144,7 +144,7 @@ def test_unloaded_instance_refresh_commands_nothing():
     with (
         scheduler.installed(),
         patch.object(coord.openings, "any_open", return_value=True),
-        patch.object(coord.automation_engine, "check_natural_vent_conditions", live_spy),
+        patch.object(coord.automation_engine.natural_vent, "check_natural_vent_conditions", live_spy),
     ):
         run_coro(coord._async_update_data())
     assert live_spy.await_count == 1
@@ -153,7 +153,7 @@ def test_unloaded_instance_refresh_commands_nothing():
     with (
         scheduler.installed(),
         patch.object(coord.openings, "any_open", return_value=True),
-        patch.object(coord.automation_engine, "check_natural_vent_conditions", dead_spy),
+        patch.object(coord.automation_engine.natural_vent, "check_natural_vent_conditions", dead_spy),
     ):
         run_coro(async_unload_entry_like_ha(fake_hass, entry))
         before = len(fake_hass.action_log)

@@ -99,12 +99,12 @@ class TestDoorPauseEvents:
 
         ae = _engine()
         ae._paused_by_door = False
-        ae._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
+        ae.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
         events = _events_of(ae, LifecycleEventType.DOOR_PAUSE_STARTED)
         assert len(events) == 1
         assert ae._dispatched_paused_by_door is True
 
-        ae._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
+        ae.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
         end_events = _events_of(ae, LifecycleEventType.DOOR_PAUSE_ENDED)
         assert len(end_events) == 1
         assert ae._dispatched_paused_by_door is False
@@ -172,11 +172,11 @@ class TestNatVentSessionEvents:
         from tools.sim_harness._loop import run_coro
 
         ae = _engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
 
         async def _activate():
             async with ae._decision_pass("test"):
-                ae._natural_vent_active = True
+                ae.natural_vent.active = True
 
         run_coro(_activate())
         events = _events_of(ae, LifecycleEventType.NAT_VENT_SESSION_STARTED)
@@ -187,12 +187,12 @@ class TestNatVentSessionEvents:
         from tools.sim_harness._loop import run_coro
 
         ae = _engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         ae._dispatched_natural_vent_active = True
 
         async def _deactivate():
             async with ae._decision_pass("test"):
-                ae._natural_vent_active = False
+                ae.natural_vent.active = False
 
         run_coro(_deactivate())
         events = _events_of(ae, LifecycleEventType.NAT_VENT_SESSION_ENDED)
@@ -203,7 +203,7 @@ class TestNatVentSessionEvents:
         from tools.sim_harness._loop import run_coro
 
         ae = _engine()
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
 
         async def _noop():
             async with ae._decision_pass("test"):
@@ -224,7 +224,9 @@ class TestFsmInputsUnaffectedByDispatcherMirrors:
         ae = _engine()
         ae._manual_override_active = True  # set directly, never emitted
         assert ae._dispatched_manual_override_active is False  # mirror never touched
-        inputs = ae._build_nat_vent_fsm_inputs(now=datetime(2026, 8, 21, tzinfo=UTC), indoor=72.0, outdoor=65.0)
+        inputs = ae.natural_vent.build_nat_vent_fsm_inputs(
+            now=datetime(2026, 8, 21, tzinfo=UTC), indoor=72.0, outdoor=65.0
+        )
         assert inputs.override_active is True
         assert inputs.manual_override_active is True
 
@@ -232,7 +234,7 @@ class TestFsmInputsUnaffectedByDispatcherMirrors:
         from datetime import UTC, datetime
 
         ae = _engine()
-        ae._natural_vent_active = True  # set directly, never emitted
+        ae.natural_vent.active = True  # set directly, never emitted
         assert ae._dispatched_natural_vent_active is False  # mirror never touched
         inputs = ae._build_door_window_fsm_inputs(now=datetime(2026, 8, 21, tzinfo=UTC))
         assert inputs.natural_vent_active is True
@@ -382,7 +384,7 @@ class TestWhfHvacSuppressionEvents:
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         ae.fan_owner.pre_fan_hvac_mode = "cool"
         ae._dispatched_whf_owns_hvac = True
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.physical_state = None
         ae._reclassify_callback = None
         ae.fan_owner.release_hvac_and_reclassify(reason="test")
@@ -413,7 +415,7 @@ class TestWhfHvacSuppressionEvents:
         ae = _engine()
         ae.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         ae.fan_owner.pre_fan_hvac_mode = None
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         ae.fan_owner.physical_state = None
         ae._reclassify_callback = None
         ae.fan_owner.release_hvac_and_reclassify(reason="test")  # already None — no-op

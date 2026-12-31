@@ -47,12 +47,12 @@ class NatVentLifecycleInputs:
     """Every flag the derivation reads — explicit, nothing hidden.
 
     Field-by-field correspondence to the real ``AutomationEngine`` attributes:
-      natural_vent_active   -> self._natural_vent_active
-      nat_vent_soft_start   -> self._nat_vent_soft_start
+      natural_vent_active   -> natural_vent.active
+      nat_vent_soft_start   -> natural_vent.soft_start
       paused_by_door        -> self._paused_by_door
-      outdoor_exit_time     -> self._nat_vent_outdoor_exit_time (only ever set by
+      outdoor_exit_time     -> natural_vent.outdoor_exit_time (only ever set by
                                 the outdoor-reversal exit path — see
-                                _exit_nat_vent()'s docstring)
+                                natural_vent.exit_nat_vent()'s docstring)
       now                   -> caller-resolved wall-clock time (this module never
                                 touches dt_util.now(), same convention as
                                 nat_vent_gate.py's in_sleep_window)

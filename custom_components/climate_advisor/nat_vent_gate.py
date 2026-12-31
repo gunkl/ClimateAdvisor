@@ -90,7 +90,7 @@ class NatVentGateInputs:
 
 
 def resolve_comfort_heat(comfort_heat_raw: float, sleep_heat: float, in_sleep_window: bool) -> float:
-    """Pure reimplementation of _nat_vent_reactivation_floor() (Issue #417).
+    """Pure reimplementation of natural_vent.nat_vent_reactivation_floor() (Issue #417).
 
     Standalone (not NatVentGateInputs-shaped) so callers that only need the
     comfort-floor resolution — not the full activation gate — can use it

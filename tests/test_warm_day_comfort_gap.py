@@ -432,7 +432,7 @@ class TestCeilingGuardFires:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=73.0)
         engine._last_outdoor_temp = 76.0
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.deactivate = AsyncMock()
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
@@ -505,7 +505,7 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         """
         engine = self._make_whf_cg_engine(comfort_cool=74.0, indoor_temp=75.0)
         engine._last_outdoor_temp = 78.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
@@ -528,7 +528,7 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         """No ceiling_guard_fired / nat_vent_ceiling_escalation events for WHOLE_HOUSE_FAN."""
         engine = self._make_whf_cg_engine(comfort_cool=74.0, indoor_temp=75.0)
         engine._last_outdoor_temp = 78.0
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
         events: list[tuple] = []
@@ -595,7 +595,7 @@ class TestCeilingGuardSkips:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=73.0)  # IN band
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = True  # windows actually ventilating
+        engine.natural_vent.active = True  # windows actually ventilating
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
@@ -621,7 +621,7 @@ class TestCeilingGuardSkips:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=76.0)  # OUT of band
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
@@ -644,7 +644,7 @@ class TestCeilingGuardSkips:
         outdoor below indoor → guard must fire (do not defer to a ventilation that is not happening)."""
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=76.0)
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = False  # windows closed / fan off
+        engine.natural_vent.active = False  # windows closed / fan off
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
@@ -672,7 +672,7 @@ class TestCeilingGuardSkips:
             current_mode="off",
         )
         engine._last_outdoor_temp = 70.0
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)

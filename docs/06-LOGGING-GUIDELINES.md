@@ -89,7 +89,7 @@ Reasons follow `trigger — context`, with temperatures in the user's unit:
 With the automation switch off (`dry_run`), Climate Advisor sends no commands and records nothing it did not send (Issues #1293, #1304):
 
 - A skipped command logs at INFO with a `[DRY RUN]` prefix: `[DRY RUN] Would set HVAC mode to %s — %s role=%s`, `[DRY RUN] Would set temperature to %s (%s mode) — %s role=%s`, `[DRY RUN] Would send notification: %s — %s role=%s` (automation.py:5838, 6124, 2213).
-- A check that asks again on every tick logs the first ask at INFO and the repeats at DEBUG. `fan_owner._log_fan_dry_run()` allows one INFO per caller per 30 minutes (fan_owner.py); other re-asks pick the level from `self.dry_run` (automation.py:13439).
+- A check that asks again on every tick logs the first ask at INFO and the repeats at DEBUG. `fan_owner._log_fan_dry_run()` allows one INFO per caller per 30 minutes (fan_owner.py); other re-asks pick the level from `dry_run` (automation.py, natural_ventilation.py).
 - "Session kept / not recorded" lines carry `(observe-only)` and are usually DEBUG (automation.py:13347, 13635).
 - **Observe-only notices.** In two safety cases Climate Advisor still notifies the occupant with automation off, using `_notify(..., observe_only_ok=True)`. One is the whole-house fan running on a sealed house (Issue #1144). The other is the fan running beside heating/cooling (Issue #1288). Each logs one WARNING per episode, `"WHF safety: ... automation is off (observe-only): notifying, not stopping"` (automation.py:12962, 12996), and emits `whf_sealed_observe_notified` or `whf_rule2_observe_notified`.
 

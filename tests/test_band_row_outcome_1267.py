@@ -44,14 +44,14 @@ def _trigger(engine, kind):
 
 
 def _whf_session(engine):
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session owns the thermostat
     engine._test_state.state = "off"
 
 
 def _blower_session(engine):
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
     engine._test_state.state = "off"
@@ -197,7 +197,7 @@ def test_blocked_then_sent_within_the_dedup_window_gives_two_rows(kind):
     engine = _engine_for("warm", FAN_MODE_WHOLE_HOUSE)
     _whf_session(engine)
     _trigger(engine, kind)
-    engine._natural_vent_active = False
+    engine.natural_vent.active = False
     engine.fan_owner.active = False
     engine.fan_owner.pre_fan_hvac_mode = None  # the session ended; the same band is now written
     engine._clock.advance(minutes=2)

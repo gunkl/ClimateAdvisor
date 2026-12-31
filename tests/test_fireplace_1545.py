@@ -401,13 +401,13 @@ def test_climate_advisor_fan_starts_are_refused_and_its_own_fan_session_is_stopp
     f.set_signal(30, "on")
     assert f.engine.fan_owner.fan_start_runtime_refusal() == "fireplace on"
     f.engine.fan_owner.deactivate = AsyncMock()
-    f.engine._exit_nat_vent = AsyncMock()
-    f.engine.fan_owner.active, f.engine._natural_vent_active, f.engine.fan_owner.override_active = True, False, False
+    f.engine.natural_vent.exit_nat_vent = AsyncMock()
+    f.engine.fan_owner.active, f.engine.natural_vent.active, f.engine.fan_owner.override_active = True, False, False
     assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
     f.engine.fan_owner.deactivate.assert_awaited_once()
-    f.engine._natural_vent_active = True
+    f.engine.natural_vent.active = True
     assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
-    f.engine._exit_nat_vent.assert_awaited_once()
+    f.engine.natural_vent.exit_nat_vent.assert_awaited_once()
     # owner ruling 2026-11-13: an occupant's whole-house fan is stopped too (the safety enforcer does it) ...
     f.engine.whf_safety.request_check = MagicMock()
     f.engine.fan_owner.override_active, f.engine.fan_owner.override_is_hvac_fan = True, False

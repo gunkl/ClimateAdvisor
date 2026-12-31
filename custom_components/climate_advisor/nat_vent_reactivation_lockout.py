@@ -77,7 +77,7 @@ def is_reactivation_locked_out(
     now: datetime,
     lockout_seconds: float,
 ) -> bool:
-    """Pure reimplementation of the lockout check inside check_natural_vent_conditions().
+    """Pure reimplementation of the lockout check inside natural_vent.check_natural_vent_conditions().
 
     Returns True (locked out — do not reactivate yet) only when a prior
     outdoor-warm exit was recorded AND the configured lockout window hasn't

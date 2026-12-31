@@ -355,11 +355,11 @@ def _release_override(n: CtxNight) -> None:
 
 
 def _nat_vent_on(n: CtxNight) -> None:
-    n.ae._natural_vent_active = True
+    n.ae.natural_vent.active = True
 
 
 def _nat_vent_off(n: CtxNight) -> None:
-    n.ae._natural_vent_active = False
+    n.ae.natural_vent.active = False
 
 
 def _away_on(n: CtxNight) -> None:

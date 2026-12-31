@@ -147,7 +147,7 @@ def test_floor_rule_skip_logged_once_per_session(caplog):
         sch.advance_to(sch.now())
         for _ in range(4):
             sch.advance_by(60)
-            run_coro(ae.fan_thermostat_check(indoor=66.0, outdoor=58.0, trigger="tick"))
+            run_coro(ae.natural_vent.fan_thermostat_check(indoor=66.0, outdoor=58.0, trigger="tick"))
     msgs = [r.getMessage() for r in caplog.records if "circulation fan kept running" in r.getMessage()]
     assert len(msgs) == 1, msgs
     assert ae.fan_owner.active is True

@@ -165,8 +165,8 @@ class OutdoorAirLive(ZonePart):
         # Issue #1691 (review B1): the humid spell ends on this tick when no H1 latch is on, so the next refused fan
         # start writes its Activity row again (the one reset site; it runs whether or not any start decision ran).
         if not any(self.humid_latches.get(n) for n in (HUMID_AIR_CEILING_LATCH, HUMID_AIR_WETTER_LATCH)):
-            engine = getattr(self.host, "engine", None)
-            note = getattr(engine, "note_humid_spell_over", None)
+            limits = getattr(getattr(self.host, "engine", None), "fan_limits", None)
+            note = getattr(limits, "note_humid_spell_over", None)
             if callable(note):
                 note()
 
@@ -181,12 +181,12 @@ class OutdoorAirLive(ZonePart):
         try:
             at = now or dt_util.now()
             ae: Any = getattr(self.host, "engine", None)
-            if not callable(getattr(ae, "humid_air_verdict", None)):
+            if not callable(getattr(getattr(ae, "fan_limits", None), "humid_air_verdict", None)):
                 return None
             # The one rule: Issue #1691's engine read, with this coordinator's facts passed in (the engine method is
             # ``humid_air_verdict_from_facts`` + ``humid_air_ceiling_from_config``; no second copy here). A test
             # stand-in engine that answers something else reads as "not blocking".
-            verdict = self.host.decide_sync(ae.humid_air_verdict, at, facts_at=at)
+            verdict = self.host.decide_sync(ae.fan_limits.humid_air_verdict, at, facts_at=at)
             return verdict if isinstance(verdict, HumidAirVerdict) else None
         except Exception:  # noqa: BLE001 - advice never fails on the humidity read; unknown = today's behaviour
             _LOGGER.debug("humid-air verdict unavailable", exc_info=True)
@@ -211,9 +211,10 @@ class OutdoorAirLive(ZonePart):
 
     def blocked(self) -> bool:
         """Whether the zone's "Outdoor air not suitable" entity reads on (Issue #1867). The engine's one read
-        (``AutomationEngine.outdoor_air_blocked``), so the fan starts and every advice surface agree. Never raises:
+        (``FanLimits.outdoor_air_blocked``), so the fan starts and every advice surface agree. Never raises:
         no engine, no setting, or an unreadable entity = not blocking."""
-        getter = getattr(getattr(self.host, "engine", None), "outdoor_air_blocked", None)
+        limits = getattr(getattr(self.host, "engine", None), "fan_limits", None)
+        getter = getattr(limits, "outdoor_air_blocked", None)
         if not callable(getter):
             return False
         try:
@@ -251,11 +252,11 @@ class OutdoorAirLive(ZonePart):
             stopped = False
             if not blocked:
                 if flipped and ae is not None:
-                    ae.note_outdoor_air_clear()
+                    ae.fan_limits.note_outdoor_air_clear()
             elif ae is not None and self.host.settling:
                 _LOGGER.debug("Outdoor air not suitable: the stop waits for the end of startup coalescing")
             elif ae is not None:
-                stopped = bool(await self.host.decide(ae.stop_fan_for_outdoor_air))
+                stopped = bool(await self.host.decide(ae.fan_limits.stop_fan_for_outdoor_air))
             if blocked:
                 self.host.window_advice.apply_outdoor_gate()
             if flipped or stopped:

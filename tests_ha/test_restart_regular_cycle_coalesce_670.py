@@ -119,7 +119,7 @@ async def test_nat_vent_waits_for_the_startup_window(make_house, fan) -> None:
 
     await house.advance(seconds=STARTUP_WINDOW_S)
     assert not house.coordinator._startup_coalesce_active
-    assert house.coordinator.automation_engine._natural_vent_active, "after the window the reconcile starts it"
+    assert house.coordinator.automation_engine.natural_vent.active, "after the window the reconcile starts it"
     assert _fan_running(house, fan)
 
 

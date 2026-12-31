@@ -20,10 +20,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import (
-    NAT_VENT_START_PREDICTION,
-    NAT_VENT_START_WINDOW_OPEN,
-)
+from custom_components.climate_advisor.automation import NAT_VENT_START_WINDOW_OPEN
 from custom_components.climate_advisor.const import (
     CONF_FAN_MIN_RUNTIME_PER_HOUR,
     CONF_FAN_MODE,
@@ -45,6 +42,7 @@ from custom_components.climate_advisor.nat_vent_gate import (
     decide_nat_vent_start_veto,
 )
 from custom_components.climate_advisor.nat_vent_lifecycle import NatVentLifecycleState
+from custom_components.climate_advisor.natural_ventilation import NAT_VENT_START_PREDICTION
 from tests.test_fan_control import _PATCH_CALL_LATER, _make_automation_engine
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,23 +134,23 @@ def _engine(fan_mode: str = FAN_MODE_WHOLE_HOUSE, *, indoor_dp: float | None, ou
 class TestStartChain:
     def test_window_open_full_gate_vetoed_on_humid_air(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.INACTIVE
         assert result.veto is not None and result.veto.reason == HUMID_AIR
 
     def test_window_open_starts_on_dry_air(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=50.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_unknown_humidity_starts(self):
         engine, _ = _engine(indoor_dp=None, outdoor_dp=None)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_guard_off_starts(self):
         engine, _ = _engine(indoor_dp=56.0, outdoor_dp=67.0, **{CONF_HUMID_AIR_GUARD_ENABLED: False})
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
 
     def test_soft_start_is_vetoed_too(self):
@@ -165,7 +163,9 @@ class TestStartChain:
                 patch.object(nat_vent_fsm, "decide_nat_vent_gate", return_value=False),
                 patch.object(nat_vent_fsm, "decide_nat_vent_soft_start_gate", return_value=True),
             ):
-                result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+                result = engine.natural_vent.nat_vent_start_decision(
+                    NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0
+                )
             if expected is None:
                 assert result.to_state == NatVentLifecycleState.ACTIVE_SOFT_START
             else:
@@ -176,18 +176,20 @@ class TestStartChain:
     def test_prediction_profile_is_unchanged(self):
         """The Next Automation card's future-hour question gets no humidity input (plan: unchanged)."""
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        engine._humid_skip_reported = True
+        engine.fan_limits._humid_skip_reported = True
         at = datetime.now(UTC) + timedelta(hours=1)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at)
+        result = engine.natural_vent.nat_vent_start_decision(
+            NAT_VENT_START_PREDICTION, indoor=76.0, outdoor=70.0, at=at
+        )
         assert result.to_state == NatVentLifecycleState.ACTIVE_FULL_GATE
-        assert events == [] and engine._humid_skip_reported is True  # neither reports nor clears the spell
+        assert events == [] and engine.fan_limits._humid_skip_reported is True  # neither reports nor clears the spell
 
 
 class TestReporting:
     def test_one_row_per_humid_spell(self):
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is True
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is True
         assert [k for k, _ in events] == ["nat_vent_humid_skip"]
         payload = events[0][1]
         assert payload["reason"] == HUMID_AIR_REASON_CEILING and payload["starter"] == "economizer"
@@ -196,17 +198,17 @@ class TestReporting:
         assert payload["ceiling"] == 65.0
         # the air dries and the coordinator's tick ends the spell (review B1); humid again: a new row
         engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is False
-        engine.note_humid_spell_over()
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is False
+        engine.fan_limits.note_humid_spell_over()
         engine._inputs.outdoor_humidity = _rh(70.0, 67.0)
-        assert engine._humid_air_blocks_fan_start(starter="nat_vent_cycling") is True
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="nat_vent_cycling") is True
         assert [k for k, _ in events] == ["nat_vent_humid_skip", "nat_vent_humid_skip"]
 
     def test_start_chain_refusal_reports_through_the_dedup(self):
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        result = engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
-        engine._report_nat_vent_start_veto(result.veto, entity_id="binary_sensor.w")
-        engine._log_nat_vent_not_engaged(
+        result = engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        engine.natural_vent.report_nat_vent_start_veto(result.veto, entity_id="binary_sensor.w")
+        engine.natural_vent.log_nat_vent_not_engaged(
             result.to_state,
             indoor=76.0,
             outdoor=70.0,
@@ -266,7 +268,7 @@ class TestStatusAndActivity:
         assert celsius["ceiling"] == pytest.approx(18.3, abs=0.05)  # absolute conversion of 65 F
         engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
         assert humid_air_view(engine, "fahrenheit") is None
-        assert humid_air_view(SimpleNamespace(), "fahrenheit") is None
+        assert humid_air_view(SimpleNamespace(fan_limits=SimpleNamespace()), "fahrenheit") is None
 
     def test_status_line_wetter(self):
         from custom_components.climate_advisor.api import humid_air_view
@@ -328,12 +330,18 @@ class TestTwoZones:
             fake_hass.states.async_report_humidity(INDOOR_HUMIDITY_ENTITY, _rh(76.0, 55.0))
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 60.0))
             now = scheduler.now()
-            va, vb = a.automation_engine.humid_air_verdict(now), b.automation_engine.humid_air_verdict(now)
+            va, vb = (
+                a.automation_engine.fan_limits.humid_air_verdict(now),
+                b.automation_engine.fan_limits.humid_air_verdict(now),
+            )
             assert va.indoor_dp_f == pytest.approx(55.0, abs=0.1) and vb.indoor_dp_f is None
             assert va.blocks and va.reason == HUMID_AIR_REASON_WETTER
             assert not vb.blocks  # zone B has no indoor dew point: the relative clause does not apply
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 67.0))
-            va, vb = a.automation_engine.humid_air_verdict(now), b.automation_engine.humid_air_verdict(now)
+            va, vb = (
+                a.automation_engine.fan_limits.humid_air_verdict(now),
+                b.automation_engine.fan_limits.humid_air_verdict(now),
+            )
             assert va.blocks and vb.blocks and vb.reason == HUMID_AIR_REASON_CEILING
 
 
@@ -386,14 +394,14 @@ class TestReviewFixes:
     def test_spell_reset_comes_from_the_tick_not_from_decisions(self):
         """B1 / A7: a dry start decision no longer ends the spell; note_humid_spell_over() (the tick) does."""
         engine, events = _engine(indoor_dp=56.0, outdoor_dp=67.0)
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is True
         engine._inputs.outdoor_humidity = _rh(70.0, 50.0)
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is False
-        engine._nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
-        assert engine._humid_skip_reported is True  # decisions never clear it
-        engine.note_humid_spell_over()
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is False
+        engine.natural_vent.nat_vent_start_decision(NAT_VENT_START_WINDOW_OPEN, indoor=76.0, outdoor=70.0)
+        assert engine.fan_limits._humid_skip_reported is True  # decisions never clear it
+        engine.fan_limits.note_humid_spell_over()
         engine._inputs.outdoor_humidity = _rh(70.0, 67.0)
-        assert engine._humid_air_blocks_fan_start(starter="economizer") is True
+        assert engine.fan_limits.humid_air_blocks_fan_start(starter="economizer") is True
         assert [k for k, _ in events] == ["nat_vent_humid_skip", "nat_vent_humid_skip"]
 
     def test_tick_ends_the_spell_only_when_no_latch_is_on(self):
@@ -414,14 +422,14 @@ class TestReviewFixes:
         seed_same_device(coord, outdoor, OUTDOOR_HUMIDITY_ENTITY, outdoor=True)
         with scheduler.installed():
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 67.0))
-            engine._humid_skip_reported = True  # a refusal was reported earlier in this spell
+            engine.fan_limits._humid_skip_reported = True  # a refusal was reported earlier in this spell
             coord.outdoor_air.sample_humidity(scheduler.now())
-            assert engine._humid_skip_reported is True  # ceiling latch on: still the same spell
+            assert engine.fan_limits._humid_skip_reported is True  # ceiling latch on: still the same spell
             fake_hass.states.async_report_humidity(OUTDOOR_HUMIDITY_ENTITY, _rh(70.0, 50.0))
             # a fresh window: the dry reading alone
             coord.readings.dew_point_history = DewPointHistory(timedelta(minutes=HUMIDITY_MEDIAN_WINDOW_MINUTES))
             coord.outdoor_air.sample_humidity(scheduler.now())
-            assert engine._humid_skip_reported is False  # no latch on: the spell is over
+            assert engine.fan_limits._humid_skip_reported is False  # no latch on: the spell is over
 
     def test_status_line_only_when_a_fan_could_start(self):
         """A4/B5, W2A-C N1: the "fan not started" part only when a fan could start; with a fan it shows on any day

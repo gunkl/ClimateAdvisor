@@ -62,7 +62,7 @@ def _engine(fan_state, *, fan_mode=FAN_MODE_WHOLE_HOUSE, command_ago_s=600.0):
     now = datetime.now().astimezone()
     eng.fan_owner.fan_toggle_command_time = now - timedelta(seconds=command_ago_s)
     eng.fan_owner.active = True
-    eng._natural_vent_active = True
+    eng.natural_vent.active = True
     eng.fan_owner.pre_fan_hvac_mode = "cool"
     eng._sensor_check_callback = lambda: True  # window open: nat-vent session is justified
     eng.fan_owner.physical_state = MagicMock(return_value=None)  # feedback off
@@ -102,7 +102,7 @@ class TestReadback:
         eng.fan_owner._reconcile_physical_drift()  # tick 2: confirmed
 
         assert eng.fan_owner.active is False, "belief released"
-        assert eng._natural_vent_active is True, "session preserved so the nat-vent re-fire can retry"
+        assert eng.natural_vent.active is True, "session preserved so the nat-vent re-fire can retry"
         eng._start_grace_period.assert_not_called()  # a grace period would block the retry
         cancel = [d for e, d in events if e == "fan_cancel"]
         assert len(cancel) == 1 and cancel[0]["readback"] is True and cancel[0]["retry"] is True

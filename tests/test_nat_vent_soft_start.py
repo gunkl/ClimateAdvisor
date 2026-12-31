@@ -95,10 +95,10 @@ def _arm_paused_reactivation(
     """Set up engine state so check_natural_vent_conditions() reaches the
     paused-by-door reactivation branch with no lockout in effect."""
     engine._paused_by_door = True
-    engine._natural_vent_active = False
-    engine._nat_vent_soft_start = False
+    engine.natural_vent.active = False
+    engine.natural_vent.soft_start = False
     engine._last_outdoor_temp = outdoor
-    engine._nat_vent_outdoor_exit_time = None
+    engine.natural_vent.outdoor_exit_time = None
     engine.inputs.today_peak = outdoor_today_peak
     engine.inputs.today_sample_count = outdoor_sample_count
 
@@ -113,10 +113,10 @@ class TestSoftStartEntry:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, indoor_f=76.0)
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=90.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
 
     def test_config_key_absent_falls_back_to_on_by_default(self):
         """DEFAULT_NAT_VENT_SOFT_START_ENABLED is True — an install that predates this
@@ -125,10 +125,10 @@ class TestSoftStartEntry:
         del engine.config[CONF_NAT_VENT_SOFT_START_ENABLED]
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=90.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
 
     def test_user_disabled_config_stays_paused(self):
         """Opt-out setting (default on, per DEFAULT_NAT_VENT_SOFT_START_ENABLED) — a user who
@@ -136,10 +136,10 @@ class TestSoftStartEntry:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, indoor_f=76.0, soft_start_enabled=False)
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=90.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
     def test_full_gate_takes_precedence_over_soft_start(self):
         """When outdoor already clears the full hysteresis gate, the full gate wins —
@@ -148,19 +148,19 @@ class TestSoftStartEntry:
         # outdoor 74.9 < indoor(76) - hysteresis(1.0) = 75.0 → full gate satisfied
         _arm_paused_reactivation(engine, outdoor=74.9, outdoor_today_peak=90.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
 
     def test_hvac_only_fan_archetype_does_not_qualify(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, indoor_f=76.0, fan_mode=FAN_MODE_HVAC)
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=90.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
     def test_thin_sample_buffer_fails_safe(self):
         """Issue #540 timezone/restart edge case: a thin post-restart buffer must not
@@ -168,10 +168,10 @@ class TestSoftStartEntry:
         engine = _make_engine(comfort_heat=70.0, comfort_cool=74.0, indoor_f=76.0)
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=90.0, outdoor_sample_count=1)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
     def test_not_yet_past_peak_stays_paused(self):
         """outdoor within the peak-decline margin of today's peak — not yet 'declining'."""
@@ -179,10 +179,10 @@ class TestSoftStartEntry:
         # peak=76.0, margin=1.0 -> needs outdoor < 75.0; 75.5 doesn't qualify as past-peak here
         _arm_paused_reactivation(engine, outdoor=75.5, outdoor_today_peak=76.0)
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
 
 class TestSoftStartUpgrade:
@@ -191,33 +191,33 @@ class TestSoftStartUpgrade:
 
     def test_upgrades_when_full_gate_clears(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, indoor_f=76.0)
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         # outdoor now well below indoor - hysteresis(1.0) -> full gate clears
         engine._last_outdoor_temp = 70.0
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
 
     def test_stays_soft_start_while_full_gate_not_yet_cleared(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, indoor_f=76.0)
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         # outdoor still within the hysteresis gap -> full gate not yet satisfied
         engine._last_outdoor_temp = 75.5
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
 
 
 class TestSoftStartUpgradeFsmAuthoritative:
@@ -229,32 +229,32 @@ class TestSoftStartUpgradeFsmAuthoritative:
     def test_upgrades_when_full_gate_clears(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, indoor_f=76.0)
         engine._natvent_fsm_authoritative = True
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 70.0
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
 
     def test_stays_soft_start_while_full_gate_not_yet_cleared(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, indoor_f=76.0)
         engine._natvent_fsm_authoritative = True
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         engine._last_outdoor_temp = 75.5
         engine.inputs.today_peak = 90.0
         engine.inputs.today_sample_count = 5
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
 
 
 class TestSoftStartExitHierarchy:
@@ -263,8 +263,8 @@ class TestSoftStartExitHierarchy:
 
     def test_outdoor_rise_exit_clears_soft_start_flag(self):
         engine = _make_engine(comfort_heat=70.0, comfort_cool=76.0, indoor_f=76.0)
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
         engine._paused_by_door = False
         engine._paused_with_hvac_already_off = False
         # outdoor now above indoor -> Priority-3 outdoor-rise exit fires
@@ -275,13 +275,13 @@ class TestSoftStartExitHierarchy:
         # to exercise the exit's side effects (soft-start flag clear) rather than the
         # sustain-confirmation timing itself (covered by test_confirmed_transition.py).
         _now = datetime(2026, 7, 29, 18, 0, 0)
-        engine._nat_vent_exit_candidate_reason = NatVentExitReason.OUTDOOR_RISE
-        engine._nat_vent_exit_candidate_since = datetime(2026, 7, 29, 17, 0, 0)
+        engine.natural_vent._nat_vent_exit_candidate_reason = NatVentExitReason.OUTDOOR_RISE
+        engine.natural_vent._nat_vent_exit_candidate_since = datetime(2026, 7, 29, 17, 0, 0)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
 
 @pytest.fixture(autouse=True)

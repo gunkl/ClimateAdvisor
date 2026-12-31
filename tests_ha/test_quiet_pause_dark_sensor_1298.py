@@ -70,7 +70,7 @@ async def _window_opened_in_observe_only(make_house):
     await house.open("window")
     await house.advance(seconds=DEB + 60)
     assert house.thermostat.mode == "cool", "precondition: observe-only sent nothing"
-    assert not engine._paused_by_door and not engine._natural_vent_active and not house.fan.is_on
+    assert not engine._paused_by_door and not engine.natural_vent.active and not house.fan.is_on
     return house, engine
 
 
@@ -95,7 +95,7 @@ async def test_dark_window_pause_on_reenable_is_announced(make_house, caplog) ->
 
     assert house.thermostat.mode == "off", "rule 3: the dark window (last open) must pause the cooling"
     assert engine._paused_by_door, "rule 3: the pause is recorded"
-    assert not house.fan.is_on and not engine._natural_vent_active, "#1181: a dark sensor never starts the fan"
+    assert not house.fan.is_on and not engine.natural_vent.active, "#1181: a dark sensor never starts the fan"
     assert not _quiet_logs(caplog), f"G5: pause silenced for a fan session that can never start: {_quiet_logs(caplog)}"
     assert _pause_notices(sent), "G5: the occupant was never told the cooling is paused"
 
@@ -112,6 +112,6 @@ async def test_live_window_pause_on_reenable_stays_quiet_and_fan_takes_over(make
         await house.advance(seconds=30)
 
     assert house.thermostat.mode == "off", "rule 3: the open window pauses the cooling"
-    assert engine._natural_vent_active and house.fan.is_on, "free cooling takes over for the live open window"
+    assert engine.natural_vent.active and house.fan.is_on, "free cooling takes over for the live open window"
     assert _quiet_logs(caplog), "control: the reconcile's pause should have been predicted quiet"
     assert not _pause_notices(sent), "a fan session took over: no 'HVAC paused' message expected"

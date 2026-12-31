@@ -141,7 +141,7 @@ class SignalsLive(ZonePart):
             return None
         try:
             facts = self.host.decide_sync(
-                ae.whole_house_fan_signal_facts,
+                ae.natural_vent.whole_house_fan_signal_facts,
                 economizer_windows_open=self.host.windows_opened_today(),
                 current_hour=dt_util.now().hour,
             )

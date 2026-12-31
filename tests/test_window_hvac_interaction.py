@@ -92,8 +92,8 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
         "fan_entity": "fan.whf",
     }
     ae._current_classification = _make_hot_classification()
-    ae._natural_vent_active = False
-    ae._nat_vent_soft_start = False
+    ae.natural_vent.active = overrides.pop("nat_vent_active", False)
+    ae.natural_vent.soft_start = False
     ae._inputs = StaticEngineInputs()  # Issue #1443: the facts the engine reads (empty forecast/model/peak)
     ae.window_cooling.phase = "inactive"
     ae._paused_by_door = False
@@ -106,7 +106,7 @@ def _make_ae_stub(**overrides) -> AutomationEngine:
     # reads _occupancy_mode — previously only exercised when a test explicitly
     # set _natvent_fsm_authoritative=True.
     ae._occupancy_mode = OCCUPANCY_HOME
-    ae._nat_vent_outdoor_exit_time = None
+    ae.natural_vent.outdoor_exit_time = None
     ae._grace_active = False
     ae._grace_churn_starts = {}  # Issue #1104: grace_churn tracking (set by __init__ in production)
     ae._grace_churn_last_emit = {}
@@ -188,7 +188,7 @@ class TestEconomizerNatVentGuard:
 
     def test_economizer_does_not_activate_when_nat_vent_active(self):
         """Returns False and does NOT call _set_hvac_mode when nat-vent is running."""
-        ae = _make_ae_stub(_natural_vent_active=True, window_cooling_running=False)
+        ae = _make_ae_stub(nat_vent_active=True, window_cooling_running=False)
 
         result = asyncio.run(
             ae.window_cooling.check(
@@ -207,7 +207,7 @@ class TestEconomizerNatVentGuard:
     def test_economizer_activates_normally_without_nat_vent(self):
         """Issue #264: cool-down activates (fan assist) without overriding the band. The #249 band
         already holds comfort_cool, so the economizer no longer calls _set_hvac_mode('cool')."""
-        ae = _make_ae_stub(_natural_vent_active=False, window_cooling_running=False)
+        ae = _make_ae_stub(nat_vent_active=False, window_cooling_running=False)
 
         result = asyncio.run(
             ae.window_cooling.check(
@@ -230,7 +230,7 @@ class TestEconomizerNatVentGuard:
         fires when day_type is not hot or conditions are not eligible), so
         _deactivate_economizer should NOT be called.
         """
-        ae = _make_ae_stub(_natural_vent_active=True, window_cooling_running=True)
+        ae = _make_ae_stub(nat_vent_active=True, window_cooling_running=True)
 
         asyncio.run(
             ae.window_cooling.check(
@@ -268,7 +268,7 @@ class TestGraceNatVentBypass:
         asyncio.run(ae.handle_door_window_open("binary_sensor.front_window"))
 
         # #249: nat-vent no longer sets HVAC off; band stays armed, fan turns on
-        assert ae._natural_vent_active is True
+        assert ae.natural_vent.active is True
         for call in ae._set_hvac_mode.call_args_list:
             assert call.args[0] != "off", "nat-vent must not call set_hvac_mode('off') under #249 band model"
         # Must NOT have set the pause flag
@@ -320,7 +320,7 @@ class TestRePauseNatVent:
 
         asyncio.run(ae._re_pause_for_open_sensor())
 
-        assert ae._natural_vent_active is True
+        assert ae.natural_vent.active is True
         assert ae._paused_by_door is False
         # #249: no HVAC off call — band stays armed, fan activates instead
         for call in ae._set_hvac_mode.call_args_list:
@@ -350,7 +350,7 @@ class TestRePauseNatVent:
         asyncio.run(ae._re_pause_for_open_sensor())
 
         assert ae._paused_by_door is True
-        assert ae._natural_vent_active is False
+        assert ae.natural_vent.active is False
         ae._set_hvac_mode.assert_called_once()
         assert ae._set_hvac_mode.call_args.args[0] == "off"
 

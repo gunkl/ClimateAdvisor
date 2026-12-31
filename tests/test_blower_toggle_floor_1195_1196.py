@@ -67,7 +67,7 @@ def _fan_modes_sent(engine: AutomationEngine) -> list[str]:
 
 def _ventilating_blower(*, sensor_open: bool = False) -> AutomationEngine:
     engine = _blower_engine(sensor_open=sensor_open)
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine.fan_owner.active = True
     engine.fan_owner.on_since = (_DAY - timedelta(seconds=30)).isoformat()
     engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=30)  # blower started 30 s ago
@@ -112,7 +112,7 @@ class TestDeferredClosedExitIsRetried:
         engine = _ventilating_blower()
         timers: list = []
         _close_windows(engine, timers)
-        assert engine._natural_vent_active is True, "blower-off deferred by the floor keeps the session (#931)"
+        assert engine.natural_vent.active is True, "blower-off deferred by the floor keeps the session (#931)"
         assert engine.fan_owner.active is True
         floor_timers = [t for t in timers if 200 < t[0] < 299]
         assert floor_timers, f"nothing was scheduled to finish the exit when the floor ends: {timers}"
@@ -125,7 +125,7 @@ class TestDeferredClosedExitIsRetried:
         floor_timers = [t for t in timers if 200 < t[0] < 299]
         assert floor_timers
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
-        assert engine._natural_vent_active is False, "the occupant's windows are shut: no more nat-vent"
+        assert engine.natural_vent.active is False, "the occupant's windows are shut: no more nat-vent"
         assert engine.fan_owner.active is False
         assert "auto" in _fan_modes_sent(engine), "the blower went back to auto"
         assert engine._grace_active is True, "the usual nat_vent_exit_resume grace starts once the exit completes"
@@ -137,7 +137,7 @@ class TestDeferredClosedExitIsRetried:
         floor_timers = [t for t in timers if 200 < t[0] < 299]
         engine._sensor_check_callback = lambda: True  # reopened: the session is legitimate again
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is True
         assert _fan_modes_sent(engine) == []
 
@@ -146,7 +146,7 @@ class TestDeferredClosedExitIsRetried:
         timers: list = []
         _close_windows(engine, timers)
         floor_timers = [t for t in timers if 200 < t[0] < 299]
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
         _fire_exit_retry(engine, floor_timers, at=_DAY + timedelta(seconds=floor_timers[0][0]))
         assert _fan_modes_sent(engine) == []
@@ -157,7 +157,7 @@ class TestDeferredClosedExitIsRetried:
         engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)
         timers: list = []
         _close_windows(engine, timers)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert not [t for t in timers if 200 < t[0] < 299]
 
     def test_cleanup_cancels_the_pending_retry(self):
@@ -251,11 +251,11 @@ class TestStaleMarkerNeverArmedForARefusedStart:
         pending."""
         engine = _paused_restricted_engine()
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-            _run(engine.check_natural_vent_conditions())
+            _run(engine.natural_vent.check_natural_vent_conditions())
             _run(engine._re_pause_for_open_sensor())
         assert engine.fan_owner.active is False
         assert engine.fan_owner.fan_manual_origin_unclosed is False, "no CA blower run is pending: nothing to mark"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_a_really_deferred_start_still_records_the_pending_fact(self):
         """Positive control (#829 stays intact): an unrestricted blower start deferred by a real floor IS
@@ -308,7 +308,7 @@ def _scheduled_retry(engine: AutomationEngine):
         patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
     ):
         _run(engine.handle_all_doors_windows_closed())
-    assert engine._nat_vent_closed_exit_retry_cancel is not None
+    assert engine.natural_vent._nat_vent_closed_exit_retry_cancel is not None
     return timers, cancels
 
 
@@ -319,11 +319,11 @@ class TestRetryIsTiedToItsSession:
 
         async def _other_route_ends_session():
             async with engine._decision_pass("other_exit"):
-                engine._natural_vent_active = False
+                engine.natural_vent.active = False
 
         _run(_other_route_ends_session())
         assert cancels, "a session ended elsewhere must cancel the pending closed-window retry"
-        assert engine._nat_vent_closed_exit_retry_cancel is None
+        assert engine.natural_vent._nat_vent_closed_exit_retry_cancel is None
 
     def test_a_stale_retry_never_ends_a_newer_session(self):
         """Occupant story: a NEW blower session (sensors closed, #134/#984) must not be stopped by the old
@@ -334,15 +334,15 @@ class TestRetryIsTiedToItsSession:
 
         async def _end_then_new_session():
             async with engine._decision_pass("end"):
-                engine._natural_vent_active = False
+                engine.natural_vent.active = False
             async with engine._decision_pass("start"):
-                engine._natural_vent_active = True
+                engine.natural_vent.active = True
 
         _run(_end_then_new_session())
         engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)  # floor over: a stale exit WOULD run
-        engine._nat_vent_closed_exit_retry_cancel = None
+        engine.natural_vent._nat_vent_closed_exit_retry_cancel = None
         _fire_exit_retry(engine, floor_timer, at=_DAY + timedelta(seconds=floor_timer[0][0]))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine.fan_owner.active is True
         assert _fan_modes_sent(engine) == []
 
@@ -353,7 +353,7 @@ class TestRetryIsTiedToItsSession:
         engine._ha_stopping = True
         engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(minutes=20)
         _fire_exit_retry(engine, floor_timer, at=_DAY + timedelta(seconds=floor_timer[0][0]))
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert _fan_modes_sent(engine) == []
 
 
@@ -374,7 +374,7 @@ class TestRetryCarriesTheOriginalExit:
             patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
         ):
             result = _run(
-                engine._exit_nat_vent(
+                engine.natural_vent.exit_nat_vent(
                     reason="outdoor temperature rose above indoor",
                     event_type="nat_vent_outdoor_rise_exit",
                     event_payload={"reason": "outdoor rose"},
@@ -388,7 +388,7 @@ class TestRetryCarriesTheOriginalExit:
         caplog.clear()
         with caplog.at_level("INFO"):
             _fire_exit_retry(engine, floor_timer, at=_DAY + timedelta(seconds=floor_timer[0][0]))
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         exits = [e for e in events if e[0] == "nat_vent_outdoor_rise_exit"]
         assert len(exits) == 2, "the completion event is emitted"
         assert "deferred" not in exits[1][1].get("fan_mode_change", "")
@@ -436,7 +436,7 @@ class TestRetryLatchAndErrors:
 
         async def _scenario():
             await engine._decision_lock.acquire()
-            task = asyncio.ensure_future(engine._retry_deferred_closed_exit("test exit", None, None, 0))
+            task = asyncio.ensure_future(engine.natural_vent._retry_deferred_closed_exit("test exit", None, None, 0))
             await asyncio.sleep(0)  # the retry passed its outer check and now waits on the lock
             engine._ha_stopping = True
             engine._decision_lock.release()
@@ -444,14 +444,18 @@ class TestRetryLatchAndErrors:
 
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
             asyncio.run(_scenario())
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert _fan_modes_sent(engine) == []
 
     def test_exception_in_the_retry_is_caught_and_logged(self, caplog):
         engine = _ventilating_blower()
-        engine._exit_nat_vent = AsyncMock(side_effect=RuntimeError("boom"))
+        engine.natural_vent.exit_nat_vent = AsyncMock(side_effect=RuntimeError("boom"))
         with caplog.at_level("WARNING"):
-            _run(engine._retry_deferred_closed_exit("test exit", None, None, engine._nat_vent_session_seq))
+            _run(
+                engine.natural_vent._retry_deferred_closed_exit(
+                    "test exit", None, None, engine.natural_vent._nat_vent_session_seq
+                )
+            )
         assert "retry failed" in caplog.text
 
     def test_reschedule_without_an_event_keeps_the_first_exits_event_and_adds_the_suffix_once(self):
@@ -461,9 +465,13 @@ class TestRetryLatchAndErrors:
             patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY),
             patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=lambda: None),
         ):
-            engine._schedule_deferred_closed_exit_retry("first", "nat_vent_outdoor_rise_exit", {"a": 1})
-            engine._schedule_deferred_closed_exit_retry("second", None, None)
-        assert engine._nat_vent_closed_exit_pending == ("nat_vent_outdoor_rise_exit", {"a": 1})
-        engine._exit_nat_vent = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        _run(engine._retry_deferred_closed_exit("x (deferred retry)", None, None, engine._nat_vent_session_seq))
-        assert engine._exit_nat_vent.call_args.kwargs["reason"] == "x (deferred retry)"
+            engine.natural_vent._schedule_deferred_closed_exit_retry("first", "nat_vent_outdoor_rise_exit", {"a": 1})
+            engine.natural_vent._schedule_deferred_closed_exit_retry("second", None, None)
+        assert engine.natural_vent._nat_vent_closed_exit_pending == ("nat_vent_outdoor_rise_exit", {"a": 1})
+        engine.natural_vent.exit_nat_vent = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        _run(
+            engine.natural_vent._retry_deferred_closed_exit(
+                "x (deferred retry)", None, None, engine.natural_vent._nat_vent_session_seq
+            )
+        )
+        assert engine.natural_vent.exit_nat_vent.call_args.kwargs["reason"] == "x (deferred retry)"

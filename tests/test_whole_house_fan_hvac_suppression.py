@@ -110,7 +110,7 @@ def _make_engine(
     )
     # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
     # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-    engine._fan_start_blind = lambda: False
+    engine.fan_limits.fan_start_blind = lambda: False
     return engine
 
 
@@ -362,7 +362,7 @@ class TestWindowCloseStopsWholehouseFan:
         """
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, fan_entity="fan.attic")
         engine.fan_owner.active = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._paused_by_door = False
         # Issue #1144: the sealed-house rule needs a configured sensor (zero sensors: rule does not apply).
         engine._sensor_check_callback = lambda: False
@@ -383,7 +383,7 @@ class TestWindowCloseStopsWholehouseFan:
         """
         engine = _make_engine(fan_mode=FAN_MODE_BOTH, fan_entity="fan.attic")
         engine.fan_owner.active = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._paused_by_door = False
         # Issue #1144: the sealed-house rule needs a configured sensor (zero sensors: rule does not apply).
         engine._sensor_check_callback = lambda: False
@@ -405,7 +405,7 @@ class TestWindowCloseStopsWholehouseFan:
         """
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, fan_entity="fan.attic")
         engine.fan_owner.active = True
-        engine._natural_vent_active = True  # nat-vent branch handles this
+        engine.natural_vent.active = True  # nat-vent branch handles this
         engine._paused_by_door = False
 
         asyncio.run(engine.handle_all_doors_windows_closed())
@@ -428,7 +428,7 @@ class TestWindowCloseStopsWholehouseFan:
         """
         engine = _make_engine(fan_mode=FAN_MODE_HVAC, fan_entity="fan.attic")
         engine.fan_owner.active = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._paused_by_door = False
 
         asyncio.run(engine.handle_all_doors_windows_closed())
@@ -447,7 +447,7 @@ class TestWindowCloseStopsWholehouseFan:
         """
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, fan_entity="fan.attic")
         engine.fan_owner.active = False  # fan not running
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine._paused_by_door = False
 
         asyncio.run(engine.handle_all_doors_windows_closed())
@@ -626,12 +626,12 @@ class TestRePauseCallsApplyNatVentHvacState:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, fan_entity="fan.attic", current_hvac_mode="cool")
         engine._get_indoor_temp_f = MagicMock(return_value=76.0)
         engine._last_outdoor_temp = 68.0  # cool enough for nat-vent
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
-        engine._apply_nat_vent_hvac_state.assert_awaited_once()
+        assert engine.natural_vent.active is True
+        engine.natural_vent.apply_nat_vent_hvac_state.assert_awaited_once()
 
     def test_re_pause_does_not_call_apply_nat_vent_hvac_state_when_not_reactivating(self):
         """Outdoor too warm -> falls through to regular re-pause -> helper NOT called.
@@ -648,13 +648,13 @@ class TestRePauseCallsApplyNatVentHvacState:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, fan_entity="fan.attic", current_hvac_mode="cool")
         engine._get_indoor_temp_f = MagicMock(return_value=76.0)
         engine._last_outdoor_temp = 90.0  # too warm — nat-vent conditions not met
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
         engine._paused_by_door = True
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is False
-        engine._apply_nat_vent_hvac_state.assert_not_awaited()
+        assert engine.natural_vent.active is False
+        engine.natural_vent.apply_nat_vent_hvac_state.assert_not_awaited()
 
 
 class TestApplyClassificationWhfEarlyReturn:
@@ -669,9 +669,9 @@ class TestApplyClassificationWhfEarlyReturn:
     def test_whf_nat_vent_active_skips_select_comfort_band(self):
         """WHF + nat-vent active + savings off -> select_comfort_band() is NOT called."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
 
         classification = _make_classification()
 
@@ -682,7 +682,7 @@ class TestApplyClassificationWhfEarlyReturn:
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
 
-        engine._apply_nat_vent_hvac_state.assert_awaited_once()
+        engine.natural_vent.apply_nat_vent_hvac_state.assert_awaited_once()
 
     def test_hvac_fan_nat_vent_active_returns_before_select_comfort_band(self):
         """FAN_MODE_HVAC + nat-vent active + savings off -> select_comfort_band() is NOT called (Issue #1142 D7:
@@ -690,8 +690,8 @@ class TestApplyClassificationWhfEarlyReturn:
         open window, and the ODE ceiling guard's escalation to cool is off while ventilating).
         """
         engine = _make_engine(fan_mode=FAN_MODE_HVAC, current_hvac_mode="cool")
-        engine._natural_vent_active = True
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.active = True
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
 
         classification = _make_classification()
 
@@ -702,7 +702,7 @@ class TestApplyClassificationWhfEarlyReturn:
             mock_select.return_value = MagicMock(active="ceiling", floor=70.0, ceiling=75.0, reason="test")
             asyncio.run(engine.apply_classification(classification))
             mock_select.assert_not_called()
-        engine._apply_nat_vent_hvac_state.assert_awaited_once()
+        engine.natural_vent.apply_nat_vent_hvac_state.assert_awaited_once()
 
     def test_whf_aggressive_savings_still_returns_early_before_select_comfort_band(self):
         """WHF + nat-vent + aggressive_savings=True -> already returned early for savings;
@@ -710,9 +710,9 @@ class TestApplyClassificationWhfEarlyReturn:
         """
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.config["aggressive_savings"] = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
 
         classification = _make_classification()
 
@@ -994,8 +994,8 @@ class TestManualWhfOnSuppressesHvac:
         the low-level choke-point guard then silently drops."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.pre_fan_hvac_mode = "cool"  # manual session owns HVAC
-        assert engine._natural_vent_active is False, "Precondition: not a nat-vent session"
-        engine._apply_nat_vent_hvac_state = AsyncMock()
+        assert engine.natural_vent.active is False, "Precondition: not a nat-vent session"
+        engine.natural_vent.apply_nat_vent_hvac_state = AsyncMock()
 
         classification = _make_classification()
 
@@ -1072,7 +1072,7 @@ class TestManualWhfOffReleasesAndReclassifies:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.pre_fan_hvac_mode = "off"
         engine.fan_owner.override_active = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._reclassify_callback = MagicMock()
 
         engine.fan_owner.clear_fan_override()
@@ -1132,7 +1132,7 @@ class TestTimerBoundarySettleWindow:
         AUTOMATION grace) rather than starting a fresh MANUAL fan-off grace."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         self._arm_settle_window(engine)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
         engine._sensor_check_callback = MagicMock(return_value=False)  # sensors closed
@@ -1146,7 +1146,7 @@ class TestTimerBoundarySettleWindow:
         assert len(captured) == 1, "_exit_nat_vent() must be scheduled, not run inline"
         asyncio.run(captured[0])
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._grace_active is True
         assert engine._last_resume_source == "automation", (
             "Sensors closed -> _exit_nat_vent() restores HVAC and starts an AUTOMATION grace,"
@@ -1159,7 +1159,7 @@ class TestTimerBoundarySettleWindow:
         sensor state instead of blindly resuming."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         self._arm_settle_window(engine)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
         engine._sensor_check_callback = MagicMock(return_value=True)  # sensor still open
@@ -1171,7 +1171,7 @@ class TestTimerBoundarySettleWindow:
         engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
         asyncio.run(captured[0])
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True, "Open sensor -> pause, not restore/re-engage"
         assert engine._grace_active is False, "No grace should start while paused for an open sensor"
 
@@ -1181,7 +1181,7 @@ class TestTimerBoundarySettleWindow:
         flags are cleared and no new grace is started at all."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         self._arm_settle_window(engine)
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
 
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
@@ -1198,7 +1198,7 @@ class TestTimerBoundarySettleWindow:
         must behave exactly as before — starts a fresh manual fan-off grace."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         assert engine.fan_owner.timer_boundary_settle_until is None
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
 
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
@@ -1207,7 +1207,7 @@ class TestTimerBoundarySettleWindow:
 
         assert engine._grace_active is True
         assert engine._last_resume_source == "manual", "Unrelated fan-off still starts its own fan-off grace"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_fan_off_after_settle_window_expired_uses_normal_fresh_event_path(self):
         """A settle window that has already elapsed must not coalesce a later, unrelated
@@ -1215,7 +1215,7 @@ class TestTimerBoundarySettleWindow:
         boundary."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         self._arm_settle_window(engine, seconds_remaining=-5.0)  # already expired
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
 
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
@@ -1262,7 +1262,7 @@ class TestFanManualOriginUnclosed:
         engine.fan_owner.remote_timer_hours = None  # no timer selected — the #829 case
         engine.fan_owner.active = True  # still physically running when grace expired
         engine.fan_owner.on_since = "2026-09-02T17:37:30"  # Issue #1205: the run the marker is bound to
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         engine.fan_owner.clear_fan_override()
 
@@ -1280,7 +1280,7 @@ class TestFanManualOriginUnclosed:
         engine.fan_owner.override_time = "2026-09-02T17:37:24"
         engine.fan_owner.remote_timer_hours = 2.0
         engine.fan_owner.active = True
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         engine.fan_owner.clear_fan_override()
 
@@ -1311,7 +1311,7 @@ class TestFanManualOriginUnclosed:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.on_since = "2026-09-02T17:37:30"  # Issue #1205: the marker is bound to this run
         engine.fan_owner.arm_fan_manual_origin("test", "precondition")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
         engine._sensor_check_callback = MagicMock(return_value=False)  # sensors closed
@@ -1321,7 +1321,7 @@ class TestFanManualOriginUnclosed:
         engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
 
         assert engine.fan_owner.fan_manual_origin_unclosed is False, "Marker must be consumed (one-shot)"
-        assert engine._natural_vent_active is False, "the ordinary path ends the nat-vent session"
+        assert engine.natural_vent.active is False, "the ordinary path ends the nat-vent session"
         assert engine.fan_owner.active is False
         assert engine.fan_owner.grace_is_fan_off_grace(), "the occupant's off ALWAYS starts the fan-off grace"
         assert engine._last_resume_source == "manual"
@@ -1334,14 +1334,14 @@ class TestFanManualOriginUnclosed:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.on_since = "2026-09-02T17:37:30"  # Issue #1205: the marker is bound to this run
         engine.fan_owner.arm_fan_manual_origin("test", "precondition")
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
         engine.fan_owner.pre_fan_hvac_mode = "cool"
         engine._sensor_check_callback = MagicMock(return_value=True)  # sensor still open
 
         engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine.fan_owner.grace_is_fan_off_grace(), "the hold starts even with the window open"
 
     def test_fan_off_with_manual_origin_unclosed_and_fan_not_active_starts_the_fan_off_grace(self):
@@ -1350,7 +1350,7 @@ class TestFanManualOriginUnclosed:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.on_since = "2026-09-02T17:37:30"  # Issue #1205: the marker is bound to this run
         engine.fan_owner.arm_fan_manual_origin("test", "precondition")
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
 
         engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
@@ -1366,7 +1366,7 @@ class TestFanManualOriginUnclosed:
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         engine.fan_owner.timer_boundary_settle_until = self._FIXED_NOW + timedelta(seconds=60)
         engine.fan_owner.fan_manual_origin_unclosed = True
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         engine.fan_owner.active = False
 
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)
@@ -1382,7 +1382,7 @@ class TestFanManualOriginUnclosed:
         fan-off still starts its own manual grace."""
         engine = _make_engine(fan_mode=FAN_MODE_WHOLE_HOUSE, current_hvac_mode="off")
         assert engine.fan_owner.fan_manual_origin_unclosed is False
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.fan_owner.active = True
 
         engine.hass.async_create_task = MagicMock(side_effect=_consume_coroutine)

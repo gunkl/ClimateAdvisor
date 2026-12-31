@@ -101,9 +101,9 @@ async def _run(house, hours: int) -> dict:
         "mode_writes": modes,
         "promise_hits": sorted(hits),
         "incidents": len(incidents),
-        "violation_min": coord._today_record.comfort_violations_minutes,
+        "violation_min": coord.day_record.record.comfort_violations_minutes,
         "swing_heat_f": model.get("swing_heat_f"),
-        "companion_in_use": coord._get_indoor_temp_with_provenance().companion_entity,
+        "companion_in_use": coord.readings.indoor_reading().companion_entity,
     }
 
 
@@ -112,7 +112,7 @@ async def test_heat_day_with_a_finer_companion(make_house, setting, record_prope
     house = await make_house(
         **_HOUSE, ca_config={"thermostat_companion_sensor": setting}, before_ca_setup=_attach_companion
     )
-    assert house.coordinator._companion.entities == (_COMPANION,)
+    assert house.coordinator.readings.companion.entities == (_COMPANION,)
     result = await _run(house, 15)
     record_property("result", result)
     print(f"\nCOMPANION_AB setting={setting} {result}")  # noqa: T201 - the A/B report

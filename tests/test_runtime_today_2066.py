@@ -20,6 +20,7 @@ from custom_components.climate_advisor.const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.day_record_live import DayRecordLive
 from custom_components.climate_advisor.learning import DailyRecord
 from custom_components.climate_advisor.sensor import ClimateAdvisorRuntimeTodaySensor
 
@@ -41,17 +42,16 @@ def clock(monkeypatch):
 def _zone(fan_mode=FAN_MODE_DISABLED, *, reported=True):
     zone = SimpleNamespace(
         config={CONF_FAN_MODE: fan_mode},
-        _today_record=DailyRecord(date="2026-01-15", day_type="cold", trend_direction="stable"),
-        _hvac_on_since=None,
-        _hvac_session_mode=None,
         whf=False,
         thermostat=SimpleNamespace(state="heat", attributes={"hvac_action": "idle"}),
     )
+    zone.day_record = DayRecordLive(zone)
+    zone.day_record.record = DailyRecord(date="2026-01-15", day_type="cold", trend_direction="stable")
     zone._control_climate_entity = lambda: "climate.house"
     zone.reported = None  # the fan's own state; None: it gives no feedback
     zone.fan = SimpleNamespace(physically_running=lambda: zone.whf, physical_state=lambda: zone.reported)
-    zone._thermostat_has_reported_runs = lambda: reported
-    zone._fan_profile = lambda: None
+    zone.thermostat.reports_runs = lambda: reported
+    zone.thermostat.fan_profile = lambda: None
     hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: zone.thermostat))
     return zone, rt.RuntimeToday(hass, zone)
 
@@ -63,9 +63,9 @@ def _sensor(zone, runtime, key):
 
 def test_a_run_under_way_counts_and_heating_and_cooling_stay_apart(clock):
     zone, runtime = _zone()
-    zone._today_record.hvac_heat_runtime_minutes = 60.0
-    zone._today_record.hvac_cool_runtime_minutes = 30.0
-    zone._hvac_session_mode, zone._hvac_on_since = "heat", NOON - timedelta(minutes=15)
+    zone.day_record.record.hvac_heat_runtime_minutes = 60.0
+    zone.day_record.record.hvac_cool_runtime_minutes = 30.0
+    zone.day_record._session_mode, zone.day_record._hvac_on_since = "heat", NOON - timedelta(minutes=15)
     assert runtime.hours(rt.KEY_HEATING) == 1.25
     assert runtime.hours(rt.KEY_COOLING) == 0.5
 
@@ -117,7 +117,7 @@ def test_a_whole_house_fan_zone_counts_that_fan_and_not_the_blower(clock):
     runtime.step_fan()
     clock.now += timedelta(minutes=30)
     runtime.step_fan()
-    assert zone._today_record.fan_runtime_minutes == 30.0
+    assert zone.day_record.record.fan_runtime_minutes == 30.0
 
 
 def test_a_fan_that_runs_past_the_day_end_starts_the_new_day_at_zero(clock):
@@ -127,14 +127,14 @@ def test_a_fan_that_runs_past_the_day_end_starts_the_new_day_at_zero(clock):
     runtime.step_fan()
     clock.now = datetime(2026, 1, 15, 23, 59, tzinfo=UTC)
     runtime.step_fan()  # what the coordinator does before it stores the day
-    assert zone._today_record.fan_runtime_minutes == 59.0
-    zone._today_record = None
+    assert zone.day_record.record.fan_runtime_minutes == 59.0
+    zone.day_record.record = None
     assert runtime.hours(rt.KEY_FAN) == 0.0
     clock.now += timedelta(minutes=31)
     runtime.step_fan()  # no record yet: the minutes wait for it
-    zone._today_record = DailyRecord(date="2026-01-16", day_type="cold", trend_direction="stable")
+    zone.day_record.record = DailyRecord(date="2026-01-16", day_type="cold", trend_direction="stable")
     runtime.step_fan()
-    assert zone._today_record.fan_runtime_minutes == 31.0
+    assert zone.day_record.record.fan_runtime_minutes == 31.0
 
 
 def test_a_saved_day_keeps_the_fans_minutes():
@@ -145,10 +145,10 @@ def test_a_saved_day_keeps_the_fans_minutes():
 def test_after_a_crash_the_value_waits_instead_of_dropping(clock):
     zone, runtime = _zone()
     sensor = _sensor(zone, runtime, rt.KEY_HEATING)
-    zone._today_record.hvac_heat_runtime_minutes = 240.0  # what was saved before the crash
+    zone.day_record.record.hvac_heat_runtime_minutes = 240.0  # what was saved before the crash
     sensor._restored = ("2026-01-15", 4.5)  # the last state written
     assert sensor.native_value == 4.5
-    zone._today_record.hvac_heat_runtime_minutes = 300.0
+    zone.day_record.record.hvac_heat_runtime_minutes = 300.0
     assert sensor.native_value == 5.0 and sensor._restored is None
 
 

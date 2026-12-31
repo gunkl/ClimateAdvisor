@@ -74,7 +74,7 @@ def _coord(states: dict | None = None, **cfg):
     ae._manual_override_active = False
     ae._grace_active = False
     coord.automation_engine = ae
-    coord._companion_sensors_cache = {}
+    coord.readings._companion_sensors_cache = {}
     return coord
 
 
@@ -84,7 +84,7 @@ def _caps(coord) -> dict[str, bool]:
 
 def _warm(coord, *, sleep: bool) -> None:
     """One chart row on the event loop (the real ``chart.humidity``), which fills the companion cache."""
-    with patch.object(_coord_mod(), "_in_sleep_window", return_value=sleep):
+    with patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=sleep):
         coord.chart.humidity(indoor_f=75.0, outdoor_f=80.0)
 
 
@@ -206,7 +206,9 @@ class TestHumidityIndoor:
         coord = _coord(states, sleep_indoor_temp_entity=BED_TEMP)
         _warm(coord, sleep=False)
         assert _caps(coord)["humidity_indoor"] is True
-        assert coord._companion_sensors_cache[(BED_TEMP, "humidity", True)][0] == (BED_RH,)  # found via the warm-up
+        assert coord.readings._companion_sensors_cache[(BED_TEMP, "humidity", True)][0] == (
+            BED_RH,
+        )  # found via the warm-up
 
     def test_device_lookup_never_touches_the_registry_off_the_loop(self, frozen_now):
         frozen_now(NOW)

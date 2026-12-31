@@ -73,7 +73,7 @@ async def test_rows_carry_humidity_and_feels_like(hass: HomeAssistant, tmp_path)
     _register(hass, climate_id)
     entry = await _setup_zone(hass, tmp_path)
     coordinator = entry.runtime_data
-    coordinator._companion_sensors_cache = {}  # entities appeared after setup; re-resolve
+    coordinator.readings._companion_sensors_cache = {}  # entities appeared after setup; re-resolve
 
     # Hot humid afternoon.
     _set_room(hass, climate_id, temp=90, rh=70)
@@ -112,7 +112,7 @@ async def test_rows_carry_humidity_and_feels_like(hass: HomeAssistant, tmp_path)
     assert caps["humidity_indoor"] is True and caps["humidity_outdoor"] is True
     # no lookup made on the loop yet (as after a restart): the executor never reads the registry, and unknown means
     # available, so the chip does not lock while time passes
-    coordinator._companion_sensors_cache = {}
+    coordinator.readings._companion_sensors_cache = {}
     caps = (await hass.async_add_executor_job(coordinator.chart.get_chart_data, "24h"))["capabilities"]
     assert caps["humidity_indoor"] is True
 

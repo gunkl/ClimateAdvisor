@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.25] — 2026-12-31
+
+### Internal
+- **#2153: Sensor readings, outdoor air, learning pauses, comfort score and the day's record have their own files.** They were part of `coordinator.py`, which is 2,155 lines shorter. Nothing changes in how your home is heated or cooled.
+
 ## [1.1.24] — 2026-12-30
 
 ### Added

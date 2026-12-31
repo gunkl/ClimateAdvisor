@@ -220,7 +220,7 @@ Restart classification (Issue #1357, `_classify_restart_and_mark()`): `version_c
 
 HA unloads config entries only on a reload or removal, never on a restart, so `async_shutdown()` does not run on a deploy, an update or a manual restart (the live log on 2026-11-07: 63 `ha_stop` shutdowns against 2 `unload`). The `EVENT_HOMEASSISTANT_STOP` listener's single write task, `_persist_on_ha_stop()`, therefore saves what the unload path saves. The steps run in this order, each guarded on its own:
 
-1. Flush the in-progress session's runtime into today's record (`_flush_runtime_for_mode(self._hvac_session_mode)`), then save the state file.
+1. Flush the in-progress session's runtime into today's record (`day_record.flush_runtime(day_record.session_mode)`), then save the state file.
 2. Save the chart log.
 3. Flush the prediction files (`_flush_prediction_files`: among them the v4 archive and model file, `V4Live.flush`).
 4. Write the restart-cause diagnostics (learning file).
@@ -231,7 +231,7 @@ Audit of every store (#1438), verdict for a real restart before 0.9.8:
 
 | Store | Saved when | Restart lost data? | Now |
 |---|---|---|---|
-| State file (`climate_advisor_state_<id>.json`: today's record, promise stats, v3 `pred_archive`, engine state) | every successful cycle and at many event sites | yes: the minutes of a run in progress (`_hvac_on_since` is not persisted; the startup late start re-seeds it), plus anything changed since the last cycle | saved by the STOP task after the runtime flush |
+| State file (`climate_advisor_state_<id>.json`: today's record, promise stats, v3 `pred_archive`, engine state) | every successful cycle and at many event sites | yes: the minutes of a run in progress (`day_record._hvac_on_since` is not persisted; the startup late start re-seeds it), plus anything changed since the last cycle | saved by the STOP task after the runtime flush |
 | Chart log | after each 30-minute poll row and the `hvac_action_change` row | yes: `classification_change`, `occupancy` and `override` event rows appended since the last save (on a reload too) | saved by the STOP task and by `async_shutdown()` |
 | v4 archive and model file (hidden-node mass state) | at most hourly, and on unload | yes: up to an hour (#1423) | flushed by the STOP task |
 | Learning file | right after each change (`learning.save_state` at every mutation site) and by the diagnostics write | no | unchanged (the STOP task's diagnostics step writes it as before) |

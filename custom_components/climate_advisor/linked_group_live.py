@@ -255,7 +255,7 @@ class LinkedGroupRunner:
         limits = safety_limits(coordinator.config)
         return lg.ZoneView(
             zone,
-            coordinator._get_indoor_temp_with_provenance().primary_value,
+            coordinator.readings.indoor_reading().primary_value,
             floor,
             ceiling,
             can,

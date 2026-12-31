@@ -32,7 +32,7 @@ async def test_a_day_the_live_gate_vetoes_all_day_is_not_counted_as_a_windows_da
     c = house.coordinator.automation_engine._current_classification
     assert c.forecast_windows_recommended is True, "precondition: the forecast alone says windows day"
     assert c.windows_recommended is False, "precondition: the live gate vetoed it"
-    record = house.coordinator._today_record
+    record = house.coordinator.day_record.record
     assert record is not None
     assert record.windows_recommended is False, "the record must not count a gate-vetoed day as a windows day"
 
@@ -41,4 +41,4 @@ async def test_positive_control_a_day_the_gate_allows_is_counted(make_house) -> 
     house = await make_house(**{**_HOUSE, "outdoor_f": 62.0, "initial_indoor_f": 78.0})
     await house.advance(minutes=40)
     assert house.coordinator.automation_engine._current_classification.windows_recommended is True
-    assert house.coordinator._today_record.windows_recommended is True
+    assert house.coordinator.day_record.record.windows_recommended is True

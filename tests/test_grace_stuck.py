@@ -184,7 +184,7 @@ def _make_stuck_grace_coord_stub(
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
-    coord._today_record = _make_today_record()
+    coord.day_record.record = _make_today_record()
     coord._async_save_state = AsyncMock()
     coord._emit_event = MagicMock()
 

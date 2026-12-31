@@ -12,7 +12,6 @@ import importlib
 import inspect
 import logging
 import re
-import types
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -23,6 +22,7 @@ from custom_components.climate_advisor.const import (
     INDOOR_SENSOR_STALE_HOURS,
     TEMP_SOURCE_SENSOR,
 )
+from custom_components.climate_advisor.readings_live import ReadingsLive
 
 _PRIMARY = "sensor.indoor_temp"
 _SLEEP = "sensor.bedroom_temp"
@@ -275,8 +275,6 @@ class TestIndependentZones:
             coord.hass = hass
             coord._emit_event = MagicMock()
             coord._startup_coalesce_active = False
-            for name in ("_get_indoor_temp_with_provenance",):
-                setattr(coord, name, types.MethodType(getattr(cls, name), coord))
             return coord
 
         a, b = make(), make()
@@ -302,8 +300,8 @@ class TestDesignRule:
             assert emitters == ["sensor_health_live.py"], (name, emitters)
 
         cls = _get_coordinator_class()
-        for fn in ("_get_indoor_temp", "_get_indoor_temp_with_provenance", "_emit_event"):
-            assert "sensor_health.refresh" not in inspect.getsource(getattr(cls, fn)), fn
+        for owner, fn in ((ReadingsLive, "indoor_temp"), (ReadingsLive, "indoor_reading"), (cls, "_emit_event")):
+            assert "sensor_health.refresh" not in inspect.getsource(getattr(owner, fn)), fn
         assert "sensor_health.refresh" not in inspect.getsource(cls.chart._cls.get_chart_data)
         # And only the funnel calls the note method.
         part = importlib.import_module("custom_components.climate_advisor.sensor_health_live")
@@ -317,6 +315,6 @@ class TestDesignRule:
     def test_other_modules_do_not_import_the_funnel(self):
         pkg = Path(inspect.getsourcefile(_get_coordinator_class())).parent
         for py in sorted(pkg.glob("*.py")):
-            if py.name == "coordinator.py":
+            if py.name in ("coordinator.py", "readings_live.py"):  # the planning cycle's ``read_temperatures``
                 continue
             assert ".sensor_health.refresh(" not in py.read_text(encoding="utf-8"), py.name

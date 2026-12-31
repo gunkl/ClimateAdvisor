@@ -361,7 +361,7 @@ def _make_compliance_coordinator_stub(learning_health: dict) -> MagicMock:
     """Build a minimal coordinator mock for sensor attribute tests."""
     coord = MagicMock()
     coord.data = {}
-    coord.today_record = None
+    coord.day_record.record = None
     coord.config = {"comfort_heat": 70, "comfort_cool": 75, "temp_unit": "fahrenheit"}
     coord.learning.get_thermal_model.return_value = {
         "heating_rate_f_per_hour": None,

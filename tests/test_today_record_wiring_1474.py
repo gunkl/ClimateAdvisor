@@ -32,22 +32,22 @@ def test_production_engine_reads_the_coordinators_record(tmp_path: Path):
     coord = _coordinator(tmp_path)
     assert coord.automation_engine._today_record is None  # no record yet: the engine sees none
     first = _make_today_record()
-    coord._today_record = first
+    coord.day_record.record = first
     assert coord.automation_engine._today_record is first
     second = _make_today_record()  # a new day replaces the coordinator's record
-    coord._today_record = second
+    coord.day_record.record = second
     assert coord.automation_engine._today_record is second
 
 
 def test_bedtime_skip_lands_in_the_coordinators_record(tmp_path: Path):
     """End to end through the production wiring: the skip reason is on the record the coordinator saves."""
     coord = _coordinator(tmp_path)
-    coord._today_record = _make_today_record()
+    coord.day_record.record = _make_today_record()
     engine = coord.automation_engine
     engine._emit_event_callback = lambda *_: None
     engine.set_occupancy_mode(OCCUPANCY_AWAY)
     asyncio.run(engine.handle_bedtime())
-    assert coord._today_record.setback_skipped_reason == "occupancy"
+    assert coord.day_record.record.setback_skipped_reason == "occupancy"
 
 
 def test_bare_engine_keeps_its_own_record():

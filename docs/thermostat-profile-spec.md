@@ -2,8 +2,8 @@
 
 **Tier 3 spec.** Module: `custom_components/climate_advisor/thermostat_profile.py` (pure, no Home Assistant imports).
 Consumers: `fan_mode_resolver.py` (every fan_mode read/write predicate), `automation.py` (`_fan_profile()`),
-`coordinator.py` (`_fan_profile()`, `_tick_thermostat_profile()`, `thermostat_profile()`,
-`thermostat_profile_diagnostics()`), `invariant_watchdog.py` (P5), `diagnostic_snapshot.py`, and the simulation
+`thermostat_profile_live.py` (the zone's `thermostat` part: `fan_profile()`, `tick_profile()`, `profile()`,
+`diagnostics()`), `invariant_watchdog.py` (P5), `diagnostic_snapshot.py`, and the simulation
 harness's promise probe.
 
 ## Occupant outcome
@@ -116,13 +116,13 @@ Up to 5 archived thermostats are kept, most recently seen first.
 
 ## One profile (Issue #1569)
 
-`coordinator.thermostat_profile()` returns a `ThermostatProfile` holding:
+`coordinator.thermostat.profile()` returns a `ThermostatProfile` holding:
 
 - the identity;
 - the learned fan profile;
 - the declared `ThermostatCapabilities` (heat/cool/dual setpoint). These are still read live through the engine's
   single accessor `_get_thermostat_capabilities()`, so they're composed here, not stored twice;
-- `reports_runs`, the existing "has reported heating/cooling" record (`_hvac_report_watch`).
+- `reports_runs`, the existing "has reported heating/cooling" record (`thermostat._report_watch`).
 
 The engine reads the fan profile through `_fan_profile_provider`, the same live-provider pattern as #1230 R6b. A bare
 engine (headless tools) uses the name guess.

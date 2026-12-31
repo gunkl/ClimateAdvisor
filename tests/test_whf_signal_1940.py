@@ -472,7 +472,7 @@ def _coordinator(fan_mode: str = FAN_MODE_WHOLE_HOUSE):
     c = object.__new__(ClimateAdvisorCoordinator)
     c.config = {CONF_FAN_MODE: fan_mode}
     c.automation_engine = MagicMock()
-    c._today_record = None
+    c.day_record.record = None
     return c
 
 
@@ -492,9 +492,9 @@ def test_coordinator_asks_the_engine_with_its_facts(monkeypatch) -> None:
     ((who, method, kwargs),) = calls
     assert who is c and method == c.automation_engine.whole_house_fan_signal_facts
     assert kwargs["economizer_windows_open"] is False  # no record today
-    c._today_record = types.SimpleNamespace(windows_physically_opened=True, window_physical_close_time=None)
+    c.day_record.record = types.SimpleNamespace(windows_physically_opened=True, window_physical_close_time=None)
     assert c._economizer_windows_open() is True
-    c._today_record.window_physical_close_time = _DAY
+    c.day_record.record.window_physical_close_time = _DAY
     assert c._economizer_windows_open() is False
 
 

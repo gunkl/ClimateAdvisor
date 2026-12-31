@@ -258,7 +258,7 @@ def _make_chart_coordinator(temp_unit: str = "fahrenheit", thermal_model_return:
     coord.chart.log = chart_log
 
     coord._thermal_factors = None
-    coord._get_indoor_temp = MagicMock(return_value=None)
+    coord.readings.indoor_temp = MagicMock(return_value=None)
     coord._occupancy_mode = "home"
 
     return coord

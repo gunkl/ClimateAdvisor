@@ -8,13 +8,13 @@ without unit conversion, via a dedicated ``read_state_temp_f()`` call inline in
 sibling reads with the identical shape feeding ``fan_thermostat_check()`` and
 ``comfort_family_temperature_check()``) with a single choke point,
 ``_async_run_temp_reactive_checks()``, that resolves indoor temperature exactly once
-via ``self._get_indoor_temp()`` — the sleep-aware resolver that already handles unit
+via ``self.readings.indoor_temp()`` — the sleep-aware resolver that already handles unit
 conversion (covered directly by ``test_indoor_temp_helper.py``) and additionally
 swaps to ``sleep_indoor_temp_entity`` during the sleep window, which the old
 raw-attribute read never did.
 
 This file now asserts the coupling that matters post-#964: whatever
-``self._get_indoor_temp()`` resolves to is what reaches all three reactive checks,
+``self.readings.indoor_temp()`` resolves to is what reaches all three reactive checks,
 independent of the raw ``current_temperature`` attribute's own value — the raw
 attribute is used ONLY as the "did something change" dirty-check gate, never as the
 decision value itself.
@@ -77,7 +77,7 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     method is skipped — only the per-tick reactive-check block (which fires
     on any current_temperature tick regardless of mode change) is exercised.
 
-    ``_get_indoor_temp`` is stubbed to return ``resolved_indoor`` — a fixed,
+    ``readings.indoor_temp`` is stubbed to return ``resolved_indoor`` — a fixed,
     caller-controlled value standing in for whatever the real sleep-aware
     resolver would produce, so these tests can assert the coupling
     (resolved value reaches the checks) without re-testing the resolver's
@@ -120,22 +120,22 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
     coord.automation_engine = ae
 
     coord._current_classification = None
-    coord._today_record = None
+    coord.day_record.record = None
     coord._async_save_state = AsyncMock()
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._hvac_session_mode = None
-    coord._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = AsyncMock()
-    coord._get_indoor_temp = MagicMock(return_value=resolved_indoor)
-    coord._get_outdoor_temp = MagicMock(return_value=65.0)
+    coord.readings.indoor_temp = MagicMock(return_value=resolved_indoor)
+    coord.readings.outdoor_temp = MagicMock(return_value=65.0)
     coord._last_outdoor_temp = 65.0
     coord._last_predicted_indoor = None
     coord._any_sensor_open = MagicMock(return_value=False)
@@ -153,12 +153,12 @@ def _make_coord(*, temp_unit: str, resolved_indoor: float = 72.0) -> MagicMock:
 
 
 class TestNatVentTemperatureCheckUsesResolvedIndoor:
-    """coordinator.py's per-tick reactive checks must use self._get_indoor_temp()'s
+    """coordinator.py's per-tick reactive checks must use self.readings.indoor_temp()'s
     resolved value, never the raw current_temperature attribute directly."""
 
     def test_resolved_value_reaches_nat_vent_check_not_raw_attribute(self):
         """The value passed to nat_vent_temperature_check() must be whatever
-        _get_indoor_temp() resolves to — even when that differs from the raw
+        readings.indoor_temp() resolves to — even when that differs from the raw
         current_temperature attribute on the triggering state-change event
         (exactly what happens on a sleep-sensor-configured install, where the
         hallway thermostat's attribute triggers the tick but the resolver swaps

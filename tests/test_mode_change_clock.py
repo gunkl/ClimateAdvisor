@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
@@ -267,12 +268,11 @@ def _coordinator_class():
 
 
 def _bare_coordinator(engine: AutomationEngine):
-    import types
 
     cls = _coordinator_class()
     coord = object.__new__(cls)
     coord.automation_engine = engine
-    coord._note_equipment_activity = types.MethodType(cls._note_equipment_activity, coord)
+    coord.day_record = DayRecordLive(coord)
     return coord
 
 
@@ -283,7 +283,7 @@ class TestOneLastRanSource:
         coord = _bare_coordinator(engine)
         assert engine.minutes_since_equipment_ran("heat", _T0) == 60.0
 
-        coord._note_equipment_activity("heating", "idle", now=_T0)
+        coord.day_record.note_equipment_activity("heating", "idle", now=_T0)
 
         assert engine.minutes_since_equipment_ran("heat", _T0 + timedelta(minutes=10)) == 10.0
         assert engine.minutes_since_equipment_ran("heating", _T0 + timedelta(minutes=10)) == 10.0
@@ -293,20 +293,20 @@ class TestOneLastRanSource:
     def test_cooling_direction_is_independent(self):
         engine = _make_engine(indoor=70.0, mode="cool")
         coord = _bare_coordinator(engine)
-        coord._note_equipment_activity("cooling", now=_T0)
+        coord.day_record.note_equipment_activity("cooling", now=_T0)
         assert engine.minutes_since_equipment_ran("cool", _T0 + timedelta(minutes=5)) == 5.0
         assert engine.minutes_since_equipment_ran("heat", _T0) is None
 
     def test_idle_action_stamps_nothing(self):
         engine = _make_engine(indoor=70.0, mode="heat")
         coord = _bare_coordinator(engine)
-        coord._note_equipment_activity("idle", "fan", None, now=_T0)
+        coord.day_record.note_equipment_activity("idle", "fan", None, now=_T0)
         assert engine.minutes_since_equipment_ran("heat", _T0) is None
         assert engine.minutes_since_equipment_ran("cool", _T0) is None
 
     def test_value_survives_a_restart(self):
         engine = _make_engine(indoor=70.0, mode="heat")
-        _bare_coordinator(engine)._note_equipment_activity("heating", now=_T0)
+        _bare_coordinator(engine).day_record.note_equipment_activity("heating", now=_T0)
         saved = json.loads(json.dumps(engine.get_serializable_state()))
 
         fresh = _make_engine(indoor=70.0, mode="heat")
@@ -316,7 +316,7 @@ class TestOneLastRanSource:
 
     def test_legacy_heating_ended_reader_delegates_to_the_shared_helper(self):
         engine = _make_engine(indoor=70.0, mode="heat")
-        _bare_coordinator(engine)._note_equipment_activity("heating", now=_T0)
+        _bare_coordinator(engine).day_record.note_equipment_activity("heating", now=_T0)
         with patch.object(engine, "minutes_since_equipment_ran", wraps=engine.minutes_since_equipment_ran) as shared:
             assert engine._minutes_since_heating_ended(now=_T0 + timedelta(minutes=1)) == 1.0
         shared.assert_called_once()

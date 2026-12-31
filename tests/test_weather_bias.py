@@ -188,15 +188,15 @@ class TestForecastRecordSaving:
             }
         )
         coordinator._current_classification = c
-        coordinator._today_record = DailyRecord(date=_TODAY, day_type="mild", trend_direction="stable")
+        coordinator.day_record.record = DailyRecord(date=_TODAY, day_type="mild", trend_direction="stable")
 
         # Replicate the briefing code that saves forecast_high_f
-        if coordinator._today_record is not None and coordinator._current_classification:
-            coordinator._today_record.forecast_high_f = coordinator._current_classification.today_high
-            coordinator._today_record.forecast_low_f = coordinator._current_classification.today_low
+        if coordinator.day_record.record is not None and coordinator._current_classification:
+            coordinator.day_record.record.forecast_high_f = coordinator._current_classification.today_high
+            coordinator.day_record.record.forecast_low_f = coordinator._current_classification.today_low
 
-        assert coordinator._today_record.forecast_high_f == pytest.approx(72.0)
-        assert coordinator._today_record.forecast_low_f == pytest.approx(55.0)
+        assert coordinator.day_record.record.forecast_high_f == pytest.approx(72.0)
+        assert coordinator.day_record.record.forecast_low_f == pytest.approx(55.0)
 
     def test_observed_high_low_saved_at_end_of_day(self, tmp_path: Path):
         """After _async_end_of_day, observed_high/low are set from outdoor temp history."""
@@ -228,14 +228,14 @@ class TestForecastRecordSaving:
             ("20:00", 62.0),
         ]
 
-        coordinator._today_record = DailyRecord(date=_TODAY, day_type="mild", trend_direction="stable")
+        coordinator.day_record.record = DailyRecord(date=_TODAY, day_type="mild", trend_direction="stable")
         coordinator._indoor_temp_history = []
 
         # Replicate the end-of-day observed temp saving logic
         if coordinator._outdoor_temp_history:
             observed_temps = [t for _, t in coordinator._outdoor_temp_history]
-            coordinator._today_record.observed_high_f = round(max(observed_temps), 1)
-            coordinator._today_record.observed_low_f = round(min(observed_temps), 1)
+            coordinator.day_record.record.observed_high_f = round(max(observed_temps), 1)
+            coordinator.day_record.record.observed_low_f = round(min(observed_temps), 1)
 
-        assert coordinator._today_record.observed_high_f == pytest.approx(78.0)
-        assert coordinator._today_record.observed_low_f == pytest.approx(55.0)
+        assert coordinator.day_record.record.observed_high_f == pytest.approx(78.0)
+        assert coordinator.day_record.record.observed_low_f == pytest.approx(55.0)

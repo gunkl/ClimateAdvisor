@@ -754,7 +754,7 @@ class TestLeavingHomeSectionAutomationOverrideGuard:
     away+heat branches unconditionally claim "I've applied setback temperatures..."/
     "I've dropped to X..." regardless of whether automation is actually enabled,
     running, and not manually overridden or paused. Unlike the Mild/Warm overnight-
-    heat sites (which need get_hvac_runtime_today()), this claim needs whatever
+    heat sites (which need day_record.hvac_runtime_today()), this claim needs whatever
     automation-enabled/override/pause signal status.automation_status() already
     reads (automation_engine enabled flag / _manual_override_active / pause state)
     -- if automation is disabled, overridden, or paused, the setback was never
@@ -2497,7 +2497,7 @@ class TestMildDayPlanOvernightHeatWording:
     ever actually ran overnight. A house can coast at comfort_heat through thermal
     mass alone with zero HVAC runtime -- the reported bug was exactly this case,
     where the user confirmed no heat was ever commanded. The fix gates the "I
-    warmed" claim on a real runtime signal (get_hvac_runtime_today(), threaded in
+    warmed" claim on a real runtime signal (day_record.hvac_runtime_today(), threaded in
     via the plan's `overnight_heat_engaged` parameter).
 
     _mild_day_plan() doesn't accept `overnight_heat_engaged` yet -- both tests

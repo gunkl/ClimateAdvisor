@@ -225,8 +225,8 @@ class TestGetChartDataBeforeTs:
         # Bind get_chart_data as an instance method
         # Bind observations.learning_health
         coord.observations = ObservationsLive(coord)
-        # Bind _get_indoor_temp
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        # Bind readings.indoor_temp
+        coord.readings.indoor_temp = MagicMock(return_value=None)
 
         return coord, t_old, t_mid, t_recent
 
@@ -400,7 +400,7 @@ class TestGetChartDataHistoricalTargetBand:
         coord.chart.log = chart_log
 
         coord.observations = ObservationsLive(coord)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
 
         return coord, t_old, t_recent
 

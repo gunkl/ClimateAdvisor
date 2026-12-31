@@ -121,7 +121,7 @@ class ChartHost(ForecastHost):
 
     def thermostat_temp_sensors(self) -> tuple[str, ...]:
         """The same sensors, looked up again now and then. Event loop only."""
-        return self._c._companion_temp_sensors()
+        return self._c.readings.companion_temp_sensors()
 
     def monitored_sensors(self) -> list[str]:
         """The door and window sensors in the settings."""
@@ -133,7 +133,7 @@ class ChartHost(ForecastHost):
         if main is None:
             return None
         return (
-            main._get_indoor_temp_with_provenance().primary_value,
+            main.readings.indoor_reading().primary_value,
             main.chart.hvac_action(),
             main.chart.heating_output_column().get("heat_out"),
         )
@@ -148,19 +148,18 @@ class ChartHost(ForecastHost):
         self, role: str, source_entity: str | None = None
     ) -> tuple[str | None, tuple[str | None, ...], str | None]:
         """Where a room's or the outdoor humidity comes from: ``(chosen, sources, fallback)``."""
-        return self._c._humidity_role_inputs(role, source_entity)
+        return self._c.readings.humidity_role_inputs(role, source_entity)
 
     def device_sensors(self, entity_id: str, device_class: str, exclude_non_room: bool) -> tuple[str, ...]:
         """The sensors on an entity's device. Event loop only (it may read the entity registry)."""
-        return self._c._companion_sensors(entity_id, device_class, exclude_non_room)
+        return self._c.readings.companion_sensors(entity_id, device_class, exclude_non_room)
 
     def known_device_sensors(self, entity_id: str, device_class: str, exclude_non_room: bool) -> tuple[str, ...]:
         """The same from what was looked up before, on any thread; empty when it was not."""
-        return self._c._cached_companions(entity_id, device_class, exclude_non_room)
+        return self._c.readings.cached_companions(entity_id, device_class, exclude_non_room)
 
     def device_sensors_looked_up(self, entity_id: str, device_class: str, exclude_non_room: bool) -> bool:
-        cache = getattr(self._c, "_companion_sensors_cache", None)
-        return isinstance(cache, dict) and (entity_id, device_class, exclude_non_room) in cache
+        return self._c.readings.companions_looked_up(entity_id, device_class, exclude_non_room)
 
     def note_humidity_source(self, role: str, source: str | None, value: float | None, chosen: str | None) -> None:
         """Tell once when a humidity line reads another sensor."""
@@ -835,7 +834,7 @@ class ChartLive(ZonePart):
         """The Issue #1414 chart-row fields ``humidity``, ``feelslike``, ``outdoor_humidity``, ``outdoor_feelslike``.
 
         CHART DISPLAY ONLY: nothing in automation or control reads these fields (decisions read the filtered dew point
-        from the same resolver, ``_read_dew_point``, Issue #1690). Indoor humidity belongs to the room whose
+        from the same resolver, ``readings.dew_point_now``, Issue #1690). Indoor humidity belongs to the room whose
         temperature the row records: the role is chosen from ``reading.source_entity`` (sleep-window swapped), so in
         the sleep window it is the bedroom's humidity sensor or nothing, never the day room's. ``feelslike`` is the NWS
         heat index of the row's ``indoor`` (no wind indoors); ``outdoor_feelslike`` is the NWS heat index or wind chill
@@ -1182,7 +1181,7 @@ class ChartLive(ZonePart):
         no door/window sensors, no occupancy switches, no humidity source, v4 switched off); "nothing in view yet"
         never locks. Each flag reads the same config keys / helpers production already uses. Runs on the executor
         thread inside ``get_chart_data()``: config and ``hass.states`` reads only, and the humidity device lookup is
-        cache-only (``_companion_sensors_cache``, kept warm on the event loop by ``humidity``); a lookup
+        cache-only (``readings.companion_sensors``, kept warm on the event loop by ``humidity``); a lookup
         not cached yet reads as available, so a humidity flag is False only after a warmed lookup found nothing. No I/O.
         Never raises: a key whose check fails is True (nothing locks) and the failure is logged at debug.
         """

@@ -57,7 +57,7 @@ async def _door_close_restore_with_flip(house, echo_delay_s: float) -> None:
 
 
 def _overrides(house) -> int:
-    return house.coordinator._today_record.manual_overrides
+    return house.coordinator.day_record.record.manual_overrides
 
 
 @pytest.mark.parametrize("fan", _FANS)

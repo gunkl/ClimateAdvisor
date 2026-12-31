@@ -49,7 +49,7 @@ def test_the_watching_parts_never_command_the_equipment(name):
 
 def test_a_failing_promise_layer_never_reaches_the_caller(caplog):
     c = _make_coord()
-    c._get_indoor_temp = _broken
+    c.readings.indoor_temp = _broken
     with caplog.at_level(logging.DEBUG, logger=WATCH), _now_patch():
         c.watch.record_reading()
         c.watch.observe_command("climate", "set_temperature", {"temperature": 70}, "climate")
@@ -143,7 +143,7 @@ def test_events_with_unreadable_times_do_not_stop_the_scan():
 
 def test_a_failing_stall_check_does_not_hide_a_cold_house(caplog):
     c = _make_coordinator_stub({"comfort_heat": 70})
-    c._get_indoor_temp.return_value = 60.0
+    c.readings.indoor_temp.return_value = 60.0
     c.comfort_stall.check = _broken
     with caplog.at_level(logging.WARNING, logger=WATCH):
         assert [e["incident_class"] for e in _scan(c)] == ["comfort_undertemp"]
@@ -191,12 +191,12 @@ def test_a_house_with_two_thermostats_is_judged_by_the_one_that_answers():
 
 def test_a_failing_swing_step_is_logged_and_the_next_edge_works(caplog):
     env = _swing_env()
-    reading = env.coord._primary_indoor_entity
-    env.coord._primary_indoor_entity = _broken
+    reading = env.coord.readings.primary_indoor_entity
+    env.coord.readings.primary_indoor_entity = _broken
     with caplog.at_level(logging.WARNING, logger=SWING):
         env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert "Swing sampling edge handling failed" in caplog.text and env.coord.swing._cycles == {}
-    env.coord._primary_indoor_entity = reading
+    env.coord.readings.primary_indoor_entity = reading
     env.run(env.coord.swing.async_note_edges(_thermostat("idle"), _thermostat("heating")))
     assert "heat" in env.coord.swing._cycles
 

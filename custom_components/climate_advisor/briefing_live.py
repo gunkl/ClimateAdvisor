@@ -52,7 +52,6 @@ from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME
 from .zone_part import ZoneHost, ZonePart
 
 if TYPE_CHECKING:
-    from . import zone_capability as zc
     from .awake_schedule_live import AwakeScheduleLive
     from .coordinator import ClimateAdvisorCoordinator
 
@@ -90,12 +89,6 @@ class BriefingHost(ZoneHost):
 
         return _parse_time(self._c._schedule_time_for_next_event(key, default))
 
-    def day_zone_service(self) -> zc.ZoneService:
-        """Which of heating and cooling the zone serves today."""
-        from .coordinator import ClimateAdvisorCoordinator
-
-        return ClimateAdvisorCoordinator.day_zone_service(self._c)
-
     # ---- the house ----
 
     @property
@@ -104,7 +97,7 @@ class BriefingHost(ZoneHost):
 
     def hvac_ran_today(self) -> bool:
         """Whether heating or cooling ran since midnight, the run under way included."""
-        return self._c.get_hvac_runtime_today() > 0
+        return self._c.day_record.hvac_runtime_today() > 0
 
     def shown_outdoor_temp(self) -> Any:
         """The outdoor temperature the last planning cycle published."""
@@ -129,8 +122,8 @@ class BriefingHost(ZoneHost):
 
     def note_suggestions_sent(self) -> None:
         """Today's record remembers which suggestions the briefing carries."""
-        if self._c._today_record:
-            self._c._today_record.suggestion_sent = self._c.learning.get_last_suggestion_keys()
+        if self._c.day_record.record:
+            self._c.day_record.record.suggestion_sent = self._c.learning.get_last_suggestion_keys()
 
 
 class BriefingLive(ZonePart):
@@ -619,7 +612,7 @@ class BriefingLive(ZonePart):
             # Issue #948 (Root Cause 1): real runtime signal gating the MILD-day "I
             # warmed" / WARM-day "HVAC is off this morning" claims — neither should
             # be asserted unless heat actually ran overnight (the coordinator's
-            # get_hvac_runtime_today() is already computed live from hvac_action transitions, see its docstring).
+            # hvac_runtime_today() is already computed live from hvac_action transitions, see its docstring).
             overnight_heat_engaged=self.host.hvac_ran_today(),
             # Issue #948 (Root Cause 1, third site): same enabled/override/pause
             # signal status.automation_status() already reads — when automation is

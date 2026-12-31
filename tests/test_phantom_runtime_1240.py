@@ -19,23 +19,21 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from unittest.mock import patch
 
 import pytest
 
+from tests.helpers.multi_patch import patch_run_clock
 from tests.test_hvac_session_detection import (
     _make_state,
     _make_thermostat_coord,
     _make_thermostat_event,
 )
 
-_DT = "custom_components.climate_advisor.coordinator.dt_util"
-
 
 def _fire(coord, when: datetime, old: tuple[str, str], new: tuple[str, str]) -> None:
     """Deliver one thermostat state change (mode, hvac_action) -> (mode, hvac_action) at ``when``."""
     event = _make_thermostat_event(_make_state(old[0], old[1]), _make_state(new[0], new[1]))
-    with patch(_DT) as mock_dt:
+    with patch_run_clock() as mock_dt:
         mock_dt.now.return_value = when
         asyncio.run(coord._async_thermostat_changed(event))
 
@@ -52,22 +50,22 @@ class TestIdleModeChangeIsNotRuntime:
     def test_idle_mode_window_then_off_gives_zero_runtime(self, mode, idle_action):
         coord = _make_thermostat_coord()
         _fire(coord, _t(10), ("off", idle_action), (mode, idle_action))
-        assert coord._hvac_on_since is None, "an idle mode selection must not arm the runtime timer"
+        assert coord.day_record._hvac_on_since is None, "an idle mode selection must not arm the runtime timer"
         _fire(coord, _t(11), (mode, idle_action), ("off", idle_action))  # 1 h later
 
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._hvac_session_mode is None
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record._session_mode is None
         coord.observations.start_hvac.assert_not_called()
 
     def test_idle_heat_window_contributes_nothing_to_live_or_rollover_total(self):
         """The day-rollover flush and the live getter both read the timer: nothing may be armed."""
         coord = _make_thermostat_coord()
         _fire(coord, _t(10), ("off", "idle"), ("heat", "idle"))
-        with patch(_DT) as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = _t(23, 59)
-            coord._flush_runtime_for_mode(coord._hvac_session_mode)  # what the rollover does
-            assert coord._runtime_today_for_mode("heat") == 0.0
-        assert coord._today_record.hvac_runtime_minutes == 0.0
+            coord.day_record.flush_runtime(coord.day_record._session_mode)  # what the rollover does
+            assert coord.day_record._runtime_today("heat") == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
 
     def test_real_heating_after_idle_window_counts_only_the_heating(self):
         coord = _make_thermostat_coord()
@@ -76,7 +74,7 @@ class TestIdleModeChangeIsNotRuntime:
         _fire(coord, _t(11, 20), ("heat", "heating"), ("heat", "idle"))  # 20 min of heat
         _fire(coord, _t(12), ("heat", "idle"), ("off", "idle"))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(20.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(20.0)
         coord.observations.start_hvac.assert_called_once_with("heat")
 
     def test_real_cooling_after_idle_window_counts_only_the_cooling(self):
@@ -86,7 +84,7 @@ class TestIdleModeChangeIsNotRuntime:
         _fire(coord, _t(14, 35), ("cool", "cooling"), ("cool", "idle"))
         _fire(coord, _t(16), ("cool", "idle"), ("off", "idle"))
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(35.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(35.0)
 
     def test_idle_heat_to_idle_cool_mode_switch_starts_nothing(self):
         coord = _make_thermostat_coord()
@@ -94,8 +92,8 @@ class TestIdleModeChangeIsNotRuntime:
         _fire(coord, _t(10, 30), ("heat", "idle"), ("cool", "idle"))
         _fire(coord, _t(11), ("cool", "idle"), ("off", "idle"))
 
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == 0.0
 
 
 class TestSymmetryFanOnlyAndGlide:
@@ -106,8 +104,8 @@ class TestSymmetryFanOnlyAndGlide:
         _fire(coord, _t(10), ("off", "idle"), ("fan_only", "idle"))
         _fire(coord, _t(11), ("fan_only", "idle"), ("off", "idle"))
 
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == 0.0
-        assert coord._thermostat_fan_only_on_since is None
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == 0.0
+        assert coord.day_record._thermostat_fan_only_on_since is None
 
     def test_glide_from_running_fan_only_into_idle_heat_ends_the_session(self):
         """fan_only (blower running) -> heat while idle: the fan run ends, no heat timer starts."""
@@ -116,9 +114,9 @@ class TestSymmetryFanOnlyAndGlide:
         _fire(coord, _t(10, 30), ("fan_only", "fan"), ("heat", "idle"))  # 30 min of fan
         _fire(coord, _t(12), ("heat", "idle"), ("off", "idle"))
 
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(30.0)
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._hvac_on_since is None
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == pytest.approx(30.0)
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record._hvac_on_since is None
         coord.observations.start_hvac.assert_not_called()
 
     def test_idle_heat_then_running_fan_only_tracks_only_the_fan(self):
@@ -127,8 +125,8 @@ class TestSymmetryFanOnlyAndGlide:
         _fire(coord, _t(11), ("heat", "idle"), ("fan_only", "fan"))
         _fire(coord, _t(11, 45), ("fan_only", "fan"), ("off", "idle"))
 
-        assert coord._today_record.hvac_runtime_minutes == 0.0
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(45.0)
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == pytest.approx(45.0)
 
     def test_session_ends_when_thermostat_turns_idle_without_a_mode_change(self):
         """Stop-side mirror: a reported heat run ends when the thermostat reports idle, not when the mode is switched
@@ -139,8 +137,8 @@ class TestSymmetryFanOnlyAndGlide:
         _fire(coord, _t(10, 40), ("heat", "heating"), ("heat", "idle"))  # 40 min, then idle
         _fire(coord, _t(13), ("heat", "idle"), ("off", "idle"))  # idle for 2 h 20 min
 
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(40.0)
-        assert coord._hvac_on_since is None
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(40.0)
+        assert coord.day_record._hvac_on_since is None
 
 
 class TestNoSignalFallbackRemoved:
@@ -156,5 +154,5 @@ class TestNoSignalFallbackRemoved:
         _fire(coord, _t(6), ("off", action), (mode, action))
         _fire(coord, _t(6, 50), (mode, action), ("off", action))
 
-        assert coord._today_record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
         coord.observations.start_hvac.assert_not_called()

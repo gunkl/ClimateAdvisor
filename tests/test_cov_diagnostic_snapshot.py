@@ -74,7 +74,7 @@ class TestBuilder:
         hass.async_add_executor_job.assert_not_called()
 
     def test_thermostat_profile_included_when_dict(self):
-        coord = _coord(thermostat_profile_diagnostics=lambda: {"device": "Sensi", "fan": {}})
+        coord = _coord(thermostat=SimpleNamespace(diagnostics=lambda: {"device": "Sensi", "fan": {}}))
         snap = ds.build_diagnostic_snapshot(_hass({}), coord, include_control_quality=False)
         assert snap["thermostat_profile"] == {"device": "Sensi", "fan": {}}
 
@@ -84,7 +84,7 @@ class TestBuilder:
 
         for fn in (_boom, lambda: "not a dict"):
             snap = ds.build_diagnostic_snapshot(
-                _hass({}), _coord(thermostat_profile_diagnostics=fn), include_control_quality=False
+                _hass({}), _coord(thermostat=SimpleNamespace(diagnostics=fn)), include_control_quality=False
             )
             assert "thermostat_profile" not in snap
 

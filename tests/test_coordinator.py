@@ -41,6 +41,8 @@ from custom_components.climate_advisor.const import (
     OCCUPANCY_VACATION,
     WARM_WINDOW_CLOSE_HOUR,
 )
+from custom_components.climate_advisor.day_record_live import DayRecordLive
+from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.weather_live import WeatherLive
 
 # ---------------------------------------------------------------------------
@@ -730,7 +732,7 @@ class TestBriefingNotificationSplit:
         coord.briefing._short = ""
         coord.briefing._day_type = None
         coord._automation_enabled = True
-        coord._today_record = None
+        coord.day_record.record = None
 
         # Mock automation engine
         coord.automation_engine = MagicMock()
@@ -740,12 +742,12 @@ class TestBriefingNotificationSplit:
         coord.automation_engine.is_paused_by_door = False
         coord.automation_engine.apply_classification = AsyncMock()
 
-        # Issue #948: BriefingLive.build_text() now calls get_hvac_runtime_today()
+        # Issue #948: BriefingLive.build_text() now calls day_record.hvac_runtime_today()
         # directly (real coordinator method, computed live from hvac_action
         # transitions) — `coord` here is a bare MagicMock, not a real coordinator
         # instance, so it needs an explicit numeric stub rather than falling
         # through to a MagicMock child attribute.
-        coord.get_hvac_runtime_today = MagicMock(return_value=0.0)
+        coord.day_record.hvac_runtime_today = MagicMock(return_value=0.0)
 
         # Mock learning engine
         coord.learning = MagicMock()
@@ -766,7 +768,7 @@ class TestBriefingNotificationSplit:
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []
@@ -1229,18 +1231,13 @@ class TestBriefingNotificationGating:
 class TestTemperatureNormalization:
     """Tests for inbound temperature conversion in coordinator helper methods.
 
-    _get_outdoor_temp() and _get_indoor_temp() must convert sensor/entity
+    readings.outdoor_temp() and readings.indoor_temp() must convert sensor/entity
     values from the user's configured unit into internal Fahrenheit before
     returning them.
     """
 
     def _make_coord_stub(self, config_overrides: dict | None = None):
         """Build a minimal coordinator-like object for testing temperature helpers."""
-        import types
-
-        from custom_components.climate_advisor.coordinator import (
-            ClimateAdvisorCoordinator,
-        )
 
         coord = MagicMock()
         coord.hass = MagicMock()
@@ -1257,22 +1254,8 @@ class TestTemperatureNormalization:
             config.update(config_overrides)
         coord.config = config
 
-        # Bind the real methods under test to our mock coordinator
-        coord._get_outdoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_outdoor_temp, coord)
-        # Issue #1032: _get_outdoor_temp now delegates to these helpers (sensor read, fallback state, weather tail);
-        # Issue #1689: the sensor read checks the reconnect glitch through the last three.
-        for _helper in (
-            "_read_outdoor_sensor",
-            "_get_weather_outdoor_temp",
-            "_outdoor_reading_glitched",
-            "_cached_companions",
-            "_reconnect_watch_for",
-        ):
-            setattr(coord, _helper, types.MethodType(getattr(ClimateAdvisorCoordinator, _helper), coord))
-        coord._get_indoor_temp_with_provenance = types.MethodType(
-            ClimateAdvisorCoordinator._get_indoor_temp_with_provenance, coord
-        )
-        coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
+        # The real part on our mock coordinator
+        coord.readings = ReadingsLive(coord)
         return coord
 
     def _make_state(self, state_value: str, attributes: dict | None = None) -> MagicMock:
@@ -1283,25 +1266,25 @@ class TestTemperatureNormalization:
         return mock
 
     # ------------------------------------------------------------------
-    # _get_outdoor_temp — sensor source
+    # readings.outdoor_temp — sensor source
     # ------------------------------------------------------------------
 
     def test_celsius_outdoor_temp_normalized(self):
-        """Sensor returns 25°C; with celsius config, _get_outdoor_temp returns ~77°F."""
+        """Sensor returns 25°C; with celsius config, readings.outdoor_temp returns ~77°F."""
         coord = self._make_coord_stub({"temp_unit": "celsius"})
         coord.hass.states.get.return_value = self._make_state("25")
 
-        result = coord._get_outdoor_temp({})
+        result = coord.readings.outdoor_temp({})
 
         # 25°C × 9/5 + 32 = 77.0°F
         assert abs(result - 77.0) < 0.01
 
     def test_fahrenheit_outdoor_temp_passthrough(self):
-        """Sensor returns 77°F; with fahrenheit config, _get_outdoor_temp returns 77.0."""
+        """Sensor returns 77°F; with fahrenheit config, readings.outdoor_temp returns 77.0."""
         coord = self._make_coord_stub({"temp_unit": "fahrenheit"})
         coord.hass.states.get.return_value = self._make_state("77")
 
-        result = coord._get_outdoor_temp({})
+        result = coord.readings.outdoor_temp({})
 
         assert result == 77.0
 
@@ -1315,7 +1298,7 @@ class TestTemperatureNormalization:
         )
 
         # weather_attrs carries 20°C → expect 68°F internally
-        result = coord._get_outdoor_temp({"temperature": 20})
+        result = coord.readings.outdoor_temp({"temperature": 20})
 
         assert abs(result - 68.0) < 0.01
 
@@ -1328,12 +1311,12 @@ class TestTemperatureNormalization:
             }
         )
 
-        result = coord._get_outdoor_temp({"temperature": 68})
+        result = coord.readings.outdoor_temp({"temperature": 68})
 
         assert result == 68.0
 
     # ------------------------------------------------------------------
-    # _get_indoor_temp — climate_fallback source
+    # readings.indoor_temp — climate_fallback source
     # ------------------------------------------------------------------
 
     def test_celsius_indoor_temp_normalized(self):
@@ -1342,7 +1325,7 @@ class TestTemperatureNormalization:
         climate_state = self._make_state("heat", {"current_temperature": 22})
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         # 22°C × 9/5 + 32 = 71.6°F
         assert result is not None
@@ -1354,31 +1337,31 @@ class TestTemperatureNormalization:
         climate_state = self._make_state("heat", {"current_temperature": 77})
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result == 77.0
 
     def test_indoor_temp_none_when_no_climate_state(self):
-        """When climate entity state is unavailable, _get_indoor_temp returns None."""
+        """When climate entity state is unavailable, readings.indoor_temp returns None."""
         coord = self._make_coord_stub({"temp_unit": "celsius"})
         coord.hass.states.get.return_value = None
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is None
 
     def test_indoor_temp_none_when_current_temperature_missing(self):
-        """When current_temperature attribute is absent, _get_indoor_temp returns None."""
+        """When current_temperature attribute is absent, readings.indoor_temp returns None."""
         coord = self._make_coord_stub({"temp_unit": "fahrenheit"})
         climate_state = self._make_state("heat", {})  # no current_temperature key
         coord.hass.states.get.return_value = climate_state
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is None
 
     # ------------------------------------------------------------------
-    # _get_indoor_temp — explicit sensor source
+    # readings.indoor_temp — explicit sensor source
     # ------------------------------------------------------------------
 
     def test_celsius_indoor_sensor_source_normalized(self):
@@ -1392,7 +1375,7 @@ class TestTemperatureNormalization:
         )
         coord.hass.states.get.return_value = self._make_state("20")
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result is not None
         assert abs(result - 68.0) < 0.01
@@ -1408,7 +1391,7 @@ class TestTemperatureNormalization:
         )
         coord.hass.states.get.return_value = self._make_state("72")
 
-        result = coord._get_indoor_temp()
+        result = coord.readings.indoor_temp()
 
         assert result == 72.0
 
@@ -1434,6 +1417,7 @@ class TestBriefingRegeneration:
         """Build a minimal coordinator stub for regeneration tests."""
 
         coord = MagicMock()
+        coord.day_record = DayRecordLive(coord)
         coord.hass = MagicMock()
         coord.hass.services = MagicMock()
         coord.hass.services.async_call = AsyncMock()
@@ -1455,7 +1439,7 @@ class TestBriefingRegeneration:
         coord.briefing._day_type = DAY_TYPE_WARM
         coord.briefing._today_high = 85
         coord.briefing._windows_recommended = None  # Issue #1211 drift trigger: bare MagicMock otherwise
-        coord._humid_blocks = MagicMock(return_value=None)  # dry air, as when the briefing was written
+        coord.outdoor_air.humid_blocks = MagicMock(return_value=None)  # dry air, as when the briefing was written
         # Issue #847: BriefingLive.regenerate_if_stale() gained a third
         # nat_vent_cutoff/nat_vent_cutoff_reason drift trigger, which reads these
         # three fields via getattr(..., None)/window_advice.plan directly. `coord`
@@ -1480,10 +1464,10 @@ class TestBriefingRegeneration:
         coord.automation_engine.is_paused_by_door = False
         coord.automation_engine.apply_classification = AsyncMock()
 
-        # Issue #948: BriefingLive.build_text() now calls get_hvac_runtime_today()
+        # Issue #948: BriefingLive.build_text() now calls day_record.hvac_runtime_today()
         # directly — see the identical stub/comment in
         # TestBriefingNotificationSplit._make_coordinator_stub() above.
-        coord.get_hvac_runtime_today = MagicMock(return_value=0.0)
+        coord.day_record.hvac_runtime_today = MagicMock(return_value=0.0)
 
         coord.learning = MagicMock()
         coord.learning.generate_suggestions.return_value = []
@@ -1496,7 +1480,7 @@ class TestBriefingRegeneration:
         _bind_refresh_hourly_forecast(coord)
 
         # Stubs for Phase 2 ceiling guard (not under test here)
-        coord._get_indoor_temp = MagicMock(return_value=None)
+        coord.readings.indoor_temp = MagicMock(return_value=None)
         coord._occupancy_mode = "home"
         coord.window_advice.apply_outdoor_gate = MagicMock()
         coord._last_predicted_indoor = []
@@ -1658,7 +1642,7 @@ class TestBriefingRegeneration:
         coord = self._make_coord()
         coord.briefing._sent_today = False
         coord.briefing._day_type = None
-        coord._today_record = None
+        coord.day_record.record = None
 
         coord.weather.async_snapshot = AsyncMock(return_value=MagicMock())
         coord.weather._fetch_hourly = AsyncMock(return_value=[])
@@ -1829,9 +1813,9 @@ class TestBriefingRegeneration:
         coord = self._make_coord()
         coord.briefing._day_type = DAY_TYPE_HOT
         coord.briefing._sent_today = True
-        coord._today_record = None
-        coord._hvac_on_since = None
-        coord._last_violation_check = None
+        coord.day_record.record = None
+        coord.day_record._hvac_on_since = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = MagicMock()
         coord._indoor_temp_history = MagicMock()
         coord.weather.hourly = MagicMock()
@@ -1861,7 +1845,7 @@ class TestBriefingRegeneration:
         from custom_components.climate_advisor.learning import DailyRecord
 
         coord = self._make_coord()
-        coord._today_record = DailyRecord(
+        coord.day_record.record = DailyRecord(
             date="2026-04-05",
             day_type="mild",
             trend_direction="stable",
@@ -1869,10 +1853,10 @@ class TestBriefingRegeneration:
             thermostat_fan_only_runtime_minutes=402.0,
             thermal_session_count=0,
         )
-        coord._hvac_session_mode = None
-        coord._hvac_on_since = None
-        coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.day_record._session_mode = None
+        coord.day_record._hvac_on_since = None
+        coord.day_record._thermostat_fan_only_on_since = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []
@@ -1886,7 +1870,7 @@ class TestBriefingRegeneration:
         assert "thermal_learning_no_observations" not in emitted_event_names
         # The record itself must still show the true split after end-of-day processing.
         # (record_day()/save_state() are MagicMock/AsyncMock on this stub, so
-        # _today_record is not reset to None here — only the watchdog gate matters.)
+        # the record is not reset to None here — only the watchdog gate matters.)
 
     def test_end_of_day_watchdog_still_triggers_for_real_heat_runtime_regression_guard(self):
         """Regression guard: real heat/cool runtime with zero observations must
@@ -1897,7 +1881,7 @@ class TestBriefingRegeneration:
         from custom_components.climate_advisor.learning import DailyRecord
 
         coord = self._make_coord()
-        coord._today_record = DailyRecord(
+        coord.day_record.record = DailyRecord(
             date="2026-04-05",
             day_type="cold",
             trend_direction="stable",
@@ -1905,10 +1889,10 @@ class TestBriefingRegeneration:
             thermostat_fan_only_runtime_minutes=0.0,
             thermal_session_count=0,
         )
-        coord._hvac_session_mode = None
-        coord._hvac_on_since = None
-        coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.day_record._session_mode = None
+        coord.day_record._hvac_on_since = None
+        coord.day_record._thermostat_fan_only_on_since = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []
@@ -1934,7 +1918,7 @@ class TestBriefingRegeneration:
         from custom_components.climate_advisor.learning import DailyRecord
 
         coord = self._make_coord()
-        coord._today_record = DailyRecord(
+        coord.day_record.record = DailyRecord(
             date="2026-04-05",
             day_type="cold",
             trend_direction="stable",
@@ -1942,15 +1926,15 @@ class TestBriefingRegeneration:
             thermostat_fan_only_runtime_minutes=0.0,
             thermal_session_count=0,
         )
-        coord._hvac_session_mode = None
-        coord._hvac_on_since = None
-        coord._thermostat_fan_only_on_since = None
-        coord._last_violation_check = None
+        coord.day_record._session_mode = None
+        coord.day_record._hvac_on_since = None
+        coord.day_record._thermostat_fan_only_on_since = None
+        coord.comfort_score._last_check = None
         coord._outdoor_temp_history = []
         coord._indoor_temp_history = []
         coord.weather.hourly = []
         coord._emit_event = MagicMock()
-        coord._structural_watchdog_warned = False
+        coord.day_record._structural_warned = False
         coord.cycles.exclusions_for_day = lambda _day: {"cycle_setpoint_change": 1}  # a fault-like reason
 
         coord._async_end_of_day = types.MethodType(ClimateAdvisorCoordinator._async_end_of_day, coord)
@@ -2375,7 +2359,7 @@ class TestOdeThermalModelGate:
 
 
 class TestGetHvacRuntimeToday:
-    """Tests for get_hvac_runtime_today() (Issue #464) — the single source of truth
+    """Tests for day_record.hvac_runtime_today() (Issue #464) — the single source of truth
     consolidating a formula previously copy-pasted in coordinator.py, ai_skills_context.py,
     and ai_skills_activity.py."""
 
@@ -2383,21 +2367,21 @@ class TestGetHvacRuntimeToday:
         ClimateAdvisorCoordinator = _get_coordinator_class()
         coord = object.__new__(ClimateAdvisorCoordinator)
         if hvac_runtime_minutes is None:
-            coord._today_record = None
+            coord.day_record.record = None
         else:
             record = MagicMock()
             record.hvac_runtime_minutes = hvac_runtime_minutes
-            coord._today_record = record
-        coord._hvac_on_since = hvac_on_since
+            coord.day_record.record = record
+        coord.day_record._hvac_on_since = hvac_on_since
         return coord
 
     def test_no_today_record_and_no_session_returns_zero(self):
         coord = self._make_coord(None, None)
-        assert coord.get_hvac_runtime_today() == 0.0
+        assert coord.day_record.hvac_runtime_today() == 0.0
 
     def test_base_runtime_only_when_no_active_session(self):
         coord = self._make_coord(42.0, None)
-        assert coord.get_hvac_runtime_today() == 42.0
+        assert coord.day_record.hvac_runtime_today() == 42.0
 
     def test_active_session_adds_elapsed_minutes_to_base(self):
         """5.0 base + 20 min active session (elapsed at query time) = 25.0."""
@@ -2409,7 +2393,7 @@ class TestGetHvacRuntimeToday:
         on_since = now - datetime.timedelta(minutes=20)
         coord = self._make_coord(5.0, on_since)
         with patch.object(_coord_mod.dt_util, "now", return_value=now):
-            assert coord.get_hvac_runtime_today() == 25.0
+            assert coord.day_record.hvac_runtime_today() == 25.0
 
     def test_result_is_rounded_to_one_decimal(self):
         from unittest.mock import patch
@@ -2420,4 +2404,4 @@ class TestGetHvacRuntimeToday:
         on_since = now - datetime.timedelta(seconds=100)  # 1.6667 min
         coord = self._make_coord(0.0, on_since)
         with patch.object(_coord_mod.dt_util, "now", return_value=now):
-            assert coord.get_hvac_runtime_today() == 1.7
+            assert coord.day_record.hvac_runtime_today() == 1.7

@@ -84,7 +84,7 @@ async def test_turning_the_blower_off_mid_fire_stops_climate_advisors_blower_wit
     assert session.active and co.automation_engine._fireplace_lock
     assert house.thermostat.setpoint_f == pytest.approx(away_heat, abs=0.6)
     assert co.automation_engine._fan_start_runtime_refusal() == "fireplace on"
-    assert "fireplace" in co.learning_exclusion()
+    assert "fireplace" in co.learning_pause.exclusion()
     # the room stays hot over the next ticks: the blower is not started again
     await house.advance(minutes=15)
     assert house.thermostat.fan_mode != "on" and not co.fireplace._session.blower_on

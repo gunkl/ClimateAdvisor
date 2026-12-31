@@ -1194,17 +1194,17 @@ class TestInvestigationReportPersistence:
 class TestFreshHvacRuntime:
     """Tests for the fresh hvac_runtime_today calculation in context builders.
 
-    Issue #464: the live computation moved into coordinator.get_hvac_runtime_today()
+    Issue #464: the live computation moved into coordinator.day_record.hvac_runtime_today()
     (a single source of truth shared with ai_skills_activity.py and coordinator.py's
     own _async_update_data()) — ai_skills_context.py now just calls it directly instead
     of reaching into _today_record/_hvac_on_since and dt_util.now() itself.
     """
 
     def test_investigator_context_uses_live_session_elapsed(self):
-        """Context includes the live value from get_hvac_runtime_today(), not the
+        """Context includes the live value from day_record.hvac_runtime_today(), not the
         (possibly stale) coordinator.data value."""
         coord = _make_coordinator(data_overrides={"hvac_runtime_today": 0})
-        coord.get_hvac_runtime_today = MagicMock(return_value=25.0)
+        coord.day_record.hvac_runtime_today = MagicMock(return_value=25.0)
         hass = _make_hass()
 
         context = asyncio.run(async_build_investigator_context(hass, coord))
@@ -1212,9 +1212,9 @@ class TestFreshHvacRuntime:
         assert "25.0" in context
 
     def test_investigator_context_no_active_session(self):
-        """Base-runtime-only value from get_hvac_runtime_today() is used verbatim."""
+        """Base-runtime-only value from day_record.hvac_runtime_today() is used verbatim."""
         coord = _make_coordinator(data_overrides={"hvac_runtime_today": 0})
-        coord.get_hvac_runtime_today = MagicMock(return_value=42.0)
+        coord.day_record.hvac_runtime_today = MagicMock(return_value=42.0)
         hass = _make_hass()
 
         context = asyncio.run(async_build_investigator_context(hass, coord))
@@ -1222,10 +1222,10 @@ class TestFreshHvacRuntime:
         assert "42.0" in context
 
     def test_investigator_context_no_today_record(self):
-        """When get_hvac_runtime_today() returns 0.0 (no record, no session), the
+        """When day_record.hvac_runtime_today() returns 0.0 (no record, no session), the
         stale coordinator.data value must NOT be used instead."""
         coord = _make_coordinator(data_overrides={"hvac_runtime_today": 99})
-        coord.get_hvac_runtime_today = MagicMock(return_value=0.0)
+        coord.day_record.hvac_runtime_today = MagicMock(return_value=0.0)
         hass = _make_hass()
 
         context = asyncio.run(async_build_investigator_context(hass, coord))

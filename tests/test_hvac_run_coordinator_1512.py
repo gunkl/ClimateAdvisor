@@ -73,7 +73,7 @@ class TestOffEdgeCommit:
         assert OBS_TYPE_HVAC_HEAT not in coord.observations._pending
         coord.learning.apply_cycle_fit.assert_not_called()
         assert coord.observations._rejection_log == {}
-        assert coord._today_record.thermal_session_count == 0
+        assert coord.day_record.record.thermal_session_count == 0
 
     def test_cool_off_edge_commits_nothing_per_run(self):
         """Mirror: an AC run's off edge only removes the pending observation."""

@@ -190,8 +190,8 @@ class TestObserveOnlySetpointChange:
     def test_observe_only_records_one_activity_row_and_no_override(self):
         coord = _setpoint_change(enabled=False)
         assert coord.automation_engine.handle_manual_override.call_count == 0
-        assert coord._today_record.manual_overrides == 0
-        assert coord._today_record.override_details == []
+        assert coord.day_record.record.manual_overrides == 0
+        assert coord.day_record.record.override_details == []
         rows = [c for c in coord._emit_event.call_args_list if c.args[0] == "thermostat_setpoint_changed"]
         assert len(rows) == 1
         payload = rows[0].args[1]
@@ -200,7 +200,7 @@ class TestObserveOnlySetpointChange:
     def test_automation_on_still_registers_the_override(self):
         coord = _setpoint_change(enabled=True)
         assert coord.automation_engine.handle_manual_override.call_count == 1
-        assert coord._today_record.manual_overrides == 1
+        assert coord.day_record.record.manual_overrides == 1
         assert not [c for c in coord._emit_event.call_args_list if c.args[0] == "thermostat_setpoint_changed"]
 
     def test_the_row_renders_in_activity(self):

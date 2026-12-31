@@ -80,7 +80,7 @@ class Env:
             "temp_unit": "fahrenheit",
             "thermostat_companion_sensor": setting,
         }
-        coord._companion = CompanionSensors(entities)
+        coord.readings.companion = CompanionSensors(entities)
         coord._startup_coalesce_active = False
         self.coord = coord
         self.emit = MagicMock()
@@ -94,7 +94,7 @@ class Env:
     def tick(self, caplog):
         caplog.clear()
         with (
-            patch("custom_components.climate_advisor.coordinator._in_sleep_window", return_value=self.sleep_on),
+            patch("custom_components.climate_advisor.readings_live._in_sleep_window", return_value=self.sleep_on),
             patch("custom_components.climate_advisor.sensor_health_live._in_sleep_window", return_value=self.sleep_on),
             patch("custom_components.climate_advisor.indoor_temp.dt_util.utcnow", return_value=self.now),
             patch.object(ClimateAdvisorCoordinator, "_emit_event", self.emit),

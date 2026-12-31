@@ -40,7 +40,7 @@ class SwingHost(ZoneHost):
 
     def learning_indoor_f(self) -> float | None:
         """The room reading learning may use, None while learning is excluded."""
-        return self._c._learning_indoor_f()
+        return self._c.learning_pause.indoor_f()
 
 
 class SwingLive(ZonePart):
@@ -63,6 +63,23 @@ class SwingLive(ZonePart):
         # after an equipment stop we watch how far the room keeps going until the next on-edge, a setpoint/mode
         # change or THERMAL_COAST_MAX_S.
         self._coasts: dict[str, dict[str, Any]] = {}
+
+    # ---- what was learned ----
+
+    def learned(self) -> tuple[float | None, float | None]:
+        """The learned ``(swing_heat_f, swing_cool_f)`` in degF; ``None`` for a direction not learned yet (#1258)."""
+        learning = getattr(self.host, "learning", None)
+        if learning is None:
+            return None, None
+        try:
+            model = learning.get_thermal_model() or {}
+        except Exception:
+            return None, None
+
+        def _num(value: Any) -> float | None:
+            return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+        return _num(model.get("swing_heat_f")), _num(model.get("swing_cool_f"))
 
     # ---- windows dropped from outside ----
 

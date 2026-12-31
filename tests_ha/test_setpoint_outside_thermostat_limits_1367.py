@@ -84,7 +84,7 @@ async def _leave(house, handler: str):
 
 
 def _assert_clean(house, engine) -> None:
-    assert house.coordinator._today_record.manual_overrides == 0, "the fitted setpoint was read as the occupant"
+    assert house.coordinator.day_record.record.manual_overrides == 0, "the fitted setpoint was read as the occupant"
     assert not engine._manual_override_active and not engine._override_confirm_pending
     assert not engine._grace_active
     assert engine._setpoint_reject_streak == 0, "the read-back called the fitted setpoint a rejection"

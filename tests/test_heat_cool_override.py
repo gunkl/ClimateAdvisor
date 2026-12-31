@@ -145,7 +145,7 @@ def _make_coordinator_stub(
     coord.automation_engine = ae
 
     coord._current_classification = classification if classification is not None else _make_classification()
-    coord._today_record = DailyRecord(date="2026-06-11", day_type="hot", trend_direction="stable")
+    coord.day_record.record = DailyRecord(date="2026-06-11", day_type="hot", trend_direction="stable")
     coord._async_save_state = AsyncMock()
 
     coord._is_recent_temp_command = MagicMock(return_value=False)
@@ -161,20 +161,20 @@ def _make_coordinator_stub(
         coord._is_recent_hvac_command = _is_recent
 
     coord._emit_event = MagicMock()
-    coord._hvac_on_since = None
+    coord.day_record._hvac_on_since = None
     # Issue #912: new instance attrs read via getattr()/direct access by
-    # _flush_runtime_for_mode()/_glide_hvac_session_mode() — object.__new__() skips
+    # day_record.flush_runtime()/_glide_session_mode() — object.__new__() skips
     # __init__, so partial-instantiation stubs must set these explicitly.
-    coord._thermostat_fan_only_on_since = None
-    coord._hvac_session_mode = None
+    coord.day_record._thermostat_fan_only_on_since = None
+    coord.day_record._session_mode = None
     coord._pre_heat_sample_buffer = []
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord.observations.start_hvac = AsyncMock()
     # observations.end_hvac and observations.abandon are sync calls (not awaited)
     coord.observations.end_hvac = MagicMock()
     coord.observations.abandon = MagicMock()
-    coord._get_indoor_temp = MagicMock(return_value=76.0)
-    coord._get_outdoor_temp = MagicMock(return_value=96.0)
+    coord.readings.indoor_temp = MagicMock(return_value=76.0)
+    coord.readings.outdoor_temp = MagicMock(return_value=96.0)
     coord.chart.log = MagicMock()
     # Suppress chart helpers — wrapped in contextlib.suppress in coordinator anyway
     coord.chart.hvac_action = MagicMock(return_value="cool")
@@ -523,7 +523,7 @@ class TestBugDHeatCoolSetpointDetection:
             last_commanded_hvac_mode="heat_cool",
             last_commanded_hvac_time=cmd_time,
         )
-        initial = coord._today_record.manual_overrides
+        initial = coord.day_record.record.manual_overrides
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -539,8 +539,8 @@ class TestBugDHeatCoolSetpointDetection:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial + 1, (
-            f"Expected manual_overrides={initial + 1}, got {coord._today_record.manual_overrides}. "
+        assert coord.day_record.record.manual_overrides == initial + 1, (
+            f"Expected manual_overrides={initial + 1}, got {coord.day_record.record.manual_overrides}. "
             "Bug D fix: detect target_temp_high changes when state == 'heat_cool'. "
             "Without the fix, the guard reads 'temperature' (None in heat_cool) → no override."
         )
@@ -552,7 +552,7 @@ class TestBugDHeatCoolSetpointDetection:
             last_commanded_hvac_mode="heat_cool",
             last_commanded_hvac_time=cmd_time,
         )
-        initial = coord._today_record.manual_overrides
+        initial = coord.day_record.record.manual_overrides
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -568,8 +568,8 @@ class TestBugDHeatCoolSetpointDetection:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial + 1, (
-            f"Expected manual_overrides={initial + 1}, got {coord._today_record.manual_overrides}. "
+        assert coord.day_record.record.manual_overrides == initial + 1, (
+            f"Expected manual_overrides={initial + 1}, got {coord.day_record.record.manual_overrides}. "
             "target_temp_low change in heat_cool mode must also be detected."
         )
 
@@ -620,7 +620,7 @@ class TestBugDHeatCoolSetpointDetection:
             last_commanded_hvac_mode="heat_cool",
             last_commanded_hvac_time=cmd_time,
         )
-        initial = coord._today_record.manual_overrides
+        initial = coord.day_record.record.manual_overrides
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -636,7 +636,7 @@ class TestBugDHeatCoolSetpointDetection:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial, (
+        assert coord.day_record.record.manual_overrides == initial, (
             "No setpoint change → manual_overrides must not be incremented."
         )
 
@@ -648,7 +648,7 @@ class TestBugDHeatCoolSetpointDetection:
             last_commanded_hvac_time=cmd_time,
             classification=_make_classification(hvac_mode="cool"),
         )
-        initial = coord._today_record.manual_overrides
+        initial = coord.day_record.record.manual_overrides
 
         event = _make_event(
             old_hvac_mode="cool",
@@ -662,7 +662,7 @@ class TestBugDHeatCoolSetpointDetection:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial + 1, (
+        assert coord.day_record.record.manual_overrides == initial + 1, (
             "In non-heat_cool mode, 'temperature' attribute change must still be detected. "
             "The Bug D fix must not break single-setpoint thermostat detection."
         )
@@ -675,7 +675,7 @@ class TestBugDHeatCoolSetpointDetection:
             last_commanded_hvac_time=cmd_time,
             temp_command_pending=True,
         )
-        initial = coord._today_record.manual_overrides
+        initial = coord.day_record.record.manual_overrides
 
         event = _make_event(
             old_hvac_mode="heat_cool",
@@ -691,7 +691,7 @@ class TestBugDHeatCoolSetpointDetection:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn), patch(_PATCH_DT_UTIL, mock_dt):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord._today_record.manual_overrides == initial, (
+        assert coord.day_record.record.manual_overrides == initial, (
             "Setpoint change when _temp_command_pending=True must NOT be counted "
             "(CA issued the setpoint command itself)."
         )
@@ -970,24 +970,24 @@ class TestHeatCoolOverrideMagnitude:
 
     def test_low_only_change_is_recorded_with_its_own_magnitude(self):
         coord = self._run(old_target_high=76.0, new_target_high=76.0, old_target_low=68.0, new_target_low=71.0)
-        detail = coord._today_record.override_details[-1]
+        detail = coord.day_record.record.override_details[-1]
         assert detail["old_temp"] == 68.0 and detail["new_temp"] == 71.0
         assert detail["magnitude"] == 3.0 and detail["direction"] == "up"
 
     def test_low_only_decrease_is_down(self):
         coord = self._run(old_target_high=76.0, new_target_high=76.0, old_target_low=68.0, new_target_low=65.5)
-        detail = coord._today_record.override_details[-1]
+        detail = coord.day_record.record.override_details[-1]
         assert detail["magnitude"] == 2.5 and detail["direction"] == "down"
 
     def test_high_only_change_unchanged_behaviour(self):
         coord = self._run(old_target_high=76.0, new_target_high=78.0, old_target_low=68.0, new_target_low=68.0)
-        detail = coord._today_record.override_details[-1]
+        detail = coord.day_record.record.override_details[-1]
         assert detail["old_temp"] == 76.0 and detail["new_temp"] == 78.0
         assert detail["magnitude"] == 2.0 and detail["direction"] == "up"
 
     def test_both_changed_uses_the_larger_magnitude_with_its_sign(self):
         coord = self._run(old_target_high=76.0, new_target_high=77.0, old_target_low=68.0, new_target_low=64.0)
-        detail = coord._today_record.override_details[-1]
+        detail = coord.day_record.record.override_details[-1]
         assert detail["magnitude"] == 4.0 and detail["direction"] == "down"
         assert detail["old_temp"] == 68.0 and detail["new_temp"] == 64.0
 

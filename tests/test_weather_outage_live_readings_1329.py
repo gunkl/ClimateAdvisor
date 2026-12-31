@@ -27,18 +27,18 @@ def _coord(config: dict, states: dict):
 class TestLiveDedicatedOutdoor:
     def test_a_sensor_reading_survives_the_weather_outage(self):
         coord = _coord({"outdoor_temp_source": "sensor", "outdoor_temp_entity": "sensor.out"}, {})
-        coord._read_outdoor_sensor = lambda: (57.5, None)
-        assert coord._live_dedicated_outdoor_temp() == 57.5
+        coord.readings.read_outdoor_sensor = lambda: (57.5, None)
+        assert coord.readings.live_dedicated_outdoor_temp() == 57.5
 
     def test_a_failed_sensor_read_is_unknown_never_a_placeholder(self):
         coord = _coord({"outdoor_temp_source": "sensor", "outdoor_temp_entity": "sensor.out"}, {})
-        coord._read_outdoor_sensor = lambda: (None, "unavailable")
-        assert coord._live_dedicated_outdoor_temp() is None
+        coord.readings.read_outdoor_sensor = lambda: (None, "unavailable")
+        assert coord.readings.live_dedicated_outdoor_temp() is None
 
     def test_a_weather_service_install_has_no_live_value_without_the_weather(self):
         coord = _coord({"outdoor_temp_source": "weather_service"}, {})
-        coord._read_outdoor_sensor = MagicMock(side_effect=AssertionError("must not read a sensor"))
-        assert coord._live_dedicated_outdoor_temp() is None
+        coord.readings.read_outdoor_sensor = MagicMock(side_effect=AssertionError("must not read a sensor"))
+        assert coord.readings.live_dedicated_outdoor_temp() is None
 
 
 class TestStartupChartEntry:

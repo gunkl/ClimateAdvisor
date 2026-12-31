@@ -127,7 +127,7 @@ class WatchHost(ZoneHost):
 
     def fan_profile(self) -> Any:
         """What the fan modes of the thermostat in use do."""
-        return self._c._fan_profile()
+        return self._c.thermostat.fan_profile()
 
     def contacts_open(self) -> bool | None:
         """Whether a monitored door or window counts as open; None without sensors."""
@@ -166,15 +166,15 @@ class WatchHost(ZoneHost):
 
     def tolerates_deviation(self, indoor: float, comfort_heat: float, comfort_cool: float) -> bool:
         """Whether a reading outside the comfort range is expected behaviour, not a comfort failure."""
-        return self._c._is_tolerated_comfort_deviation(indoor, comfort_heat, comfort_cool)
+        return self._c.comfort_score.tolerates(indoor, comfort_heat, comfort_cool)
 
     def learned_swings(self) -> tuple[float | None, float | None]:
         """The thermostat's learned swing for heating and cooling, in F."""
-        return self._c._learned_swings()
+        return self._c.swing.learned()
 
     def remote_loop_view(self) -> RemoteLoopComfortView | None:
         """What the loop that steers by a remote sensor does now."""
-        return self._c._remote_loop_view()
+        return self._c.comfort_score.remote_loop_view()
 
     def indoor_source_role(self, entity: str, reading: Any) -> str | None:
         """What the sensor behind the room reading is (bedroom sensor, thermostat, ...)."""
@@ -726,14 +726,14 @@ class WatchLive(ZonePart):
                     pass
 
         current_data = self.host.last_cycle
-        # Issue #918: read indoor temp fresh via _get_indoor_temp() rather than the
+        # Issue #918: read indoor temp fresh via readings.indoor_temp() rather than the
         # 30-minute-stale self.data["indoor_temp"] cache. self.data["indoor_temp"] is only
         # refreshed once per coordinator update_interval (30 min), via
-        # _get_indoor_temp_with_provenance(), which resolves _in_sleep_window() AT WRITE
+        # readings.indoor_reading(), which resolves _in_sleep_window() AT WRITE
         # TIME. _resolve_active_comfort_band() below resolves _in_sleep_window() FRESH on
         # every call (Issue #481) — pairing a stale sleep/wake-aware indoor reading against
         # an already-fresh comfort band produced false comfort_undertemp/comfort_violation
-        # incidents right at the sleep_time/wake_time boundary. _get_indoor_temp() is the
+        # incidents right at the sleep_time/wake_time boundary. readings.indoor_temp() is the
         # same fresh, sleep-window-aware resolver every other comfort-facing call site in
         # this file already uses — do not revert this back to a self.data read.
         indoor = self.host.indoor_temp()

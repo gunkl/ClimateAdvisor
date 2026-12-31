@@ -58,7 +58,7 @@ async def _ca_writes_18c(house) -> None:
 
 
 def _overrides(house) -> int:
-    return house.coordinator._today_record.manual_overrides
+    return house.coordinator.day_record.record.manual_overrides
 
 
 def _reported_c(house) -> float:

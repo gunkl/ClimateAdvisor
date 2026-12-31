@@ -248,7 +248,7 @@ result = await self.hass.async_add_executor_job(functools.partial(heavy_sync_fun
 
 For a plain bound method with no extra arguments, `functools.partial` isn't needed — pass the method directly: `await self.hass.async_add_executor_job(self.chart.log.save)`.
 
-**Capture all arguments in the event loop thread** (i.e., evaluate `self.*` attributes and helper calls like `self._get_indoor_temp()` before `functools.partial`, not inside the executor). The executor runs the partial with no additional arguments.
+**Capture all arguments in the event loop thread** (i.e., evaluate `self.*` attributes and helper calls like `self.readings.indoor_temp()` before `functools.partial`, not inside the executor). The executor runs the partial with no additional arguments.
 
 #### Third hazard: long pure-Python CPU work needs a worker process (Issue #1722)
 

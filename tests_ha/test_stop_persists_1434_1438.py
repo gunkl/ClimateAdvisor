@@ -50,9 +50,11 @@ async def test_stop_without_unload_keeps_runtime_event_rows_and_v4_record(make_h
     assert house.thermostat.action == "heating", f"precondition: action {house.thermostat.action}"
     await house.advance(minutes=20)
     coord = house.coordinator
-    assert coord._hvac_on_since is not None and coord._hvac_session_mode == "heat", "precondition: a run in progress"
-    base_before = coord._today_record.hvac_runtime_minutes
-    live = coord.get_hvac_runtime_today()  # today's runtime including the run in progress
+    assert coord.day_record._hvac_on_since is not None and coord.day_record._session_mode == "heat", (
+        "precondition: a run in progress"
+    )
+    base_before = coord.day_record.record.hvac_runtime_minutes
+    live = coord.day_record.hvac_runtime_today()  # today's runtime including the run in progress
     assert live - base_before >= 5.0, f"precondition: unflushed run minutes {live - base_before:.1f}"
 
     marker_ts = dt_util.now().isoformat()
@@ -73,7 +75,7 @@ async def test_stop_without_unload_keeps_runtime_event_rows_and_v4_record(make_h
     await house.restart(settle=False)
     new = house.coordinator
     assert new is not coord, "precondition: a fresh instance restored from disk"
-    restored = new._today_record.hvac_runtime_minutes
+    restored = new.day_record.record.hvac_runtime_minutes
     events = [
         r
         for r in new.chart.log.raw_entries()

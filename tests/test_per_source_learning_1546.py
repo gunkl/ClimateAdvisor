@@ -498,16 +498,16 @@ def test_attribution_and_the_mask_with_a_radiator_second_source():
     with scheduler.installed():
         coord.source_learning.observe(scheduler.now())
         assert coord.source_learning.store.runs.running("second") == "heat"
-        assert "second_source" in coord.learning_exclusion()
+        assert "second_source" in coord.learning_pause.exclusion()
         hass.states.async_set(SECOND, "heat", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
         scheduler.advance_by(1)
         assert coord.source_learning.store.runs.running("second") is None
         # its stored heat keeps the main source's learning masked for three time constants (the 1 h prior)
-        assert "second_source" in coord.learning_exclusion()
+        assert "second_source" in coord.learning_pause.exclusion()
         scheduler.advance_by(int(2.9 * H))
-        assert "second_source" in coord.learning_exclusion()
+        assert "second_source" in coord.learning_pause.exclusion()
         scheduler.advance_by(int(0.2 * H))
-        assert "second_source" not in coord.learning_exclusion()
+        assert "second_source" not in coord.learning_pause.exclusion()
     coord.config["second_heating_system"] = "forced_air"
     assert coord.source_learning._tails()["second"] == 0.0
 
@@ -605,7 +605,7 @@ def test_a_failed_fit_keeps_the_model_and_a_blocked_or_running_fit_does_not_star
     coord.source_learning._fit_running = True
     assert coord.source_learning.start_fit("nightly") is False
     coord.source_learning._fit_running = False
-    monkeypatch.setattr(coord, "_learning_fits_blocked", lambda: True)
+    monkeypatch.setattr(coord.learning_pause, "fits_blocked", lambda: True)
     assert coord.source_learning.start_fit("nightly") is False
 
 

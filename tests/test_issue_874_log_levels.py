@@ -116,9 +116,8 @@ def _make_coordinator_for_outdoor_temp(hourly_forecast_temps=None):
     coord.config = {"outdoor_temp_source": "weather_service", "temp_unit": "fahrenheit"}
     coord.hass = MagicMock()
     coord.weather.hourly = hourly_forecast_temps
-    coord._hourly_interp_unavailable_streak = 0
+    coord.readings._hourly_interp_unavailable_streak = 0
     coord.weather._hourly_down = False
-    coord._get_outdoor_temp = ClimateAdvisorCoordinator._get_outdoor_temp.__get__(coord)
     return coord
 
 
@@ -270,18 +269,18 @@ class TestFix3HourlyForecastEscalation:
         coord = _make_coordinator_for_outdoor_temp(hourly_forecast_temps=[])
         with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
             for _ in range(3):
-                coord._get_outdoor_temp({"temperature": 65})
+                coord.readings.outdoor_temp({"temperature": 65})
         assert not any(
             r.levelno == logging.WARNING and "Hourly forecast interpolation unavailable" in r.message
             for r in caplog.records
         )
-        assert coord._hourly_interp_unavailable_streak == 3
+        assert coord.readings._hourly_interp_unavailable_streak == 3
 
     def test_fourth_failure_escalates_to_warning(self, caplog):
         coord = _make_coordinator_for_outdoor_temp(hourly_forecast_temps=[])
         with caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER):
             for _ in range(4):
-                coord._get_outdoor_temp({"temperature": 65})
+                coord.readings.outdoor_temp({"temperature": 65})
         warn_msgs = [
             r for r in caplog.records if r.levelno == logging.WARNING and "interpolation unavailable" in r.message
         ]
@@ -297,8 +296,8 @@ class TestFix3HourlyForecastEscalation:
             caplog.at_level(logging.INFO, logger=COORDINATOR_LOGGER),
         ):
             for _ in range(3):
-                coord._get_outdoor_temp({"temperature": 65})
-            assert coord._hourly_interp_unavailable_streak == 3
+                coord.readings.outdoor_temp({"temperature": 65})
+            assert coord.readings._hourly_interp_unavailable_streak == 3
 
             # A successful interpolation resets the streak.
             good_forecast = [
@@ -306,8 +305,8 @@ class TestFix3HourlyForecastEscalation:
                 {"datetime": (now + timedelta(hours=1)).isoformat(), "temperature": 64},
             ]
             coord.weather.hourly = good_forecast
-            coord._get_outdoor_temp({"temperature": 65})
-        assert coord._hourly_interp_unavailable_streak == 0
+            coord.readings.outdoor_temp({"temperature": 65})
+        assert coord.readings._hourly_interp_unavailable_streak == 0
 
     def test_confirmed_unsupported_logs_one_time_error(self, caplog):
         """The DEBUG call site (weather.get_forecasts hourly type failing outright)

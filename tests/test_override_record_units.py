@@ -37,7 +37,7 @@ class TestCoordinatorOverrideRecordUnits:
         coord = _make_coordinator_stub()
         coord.config["temp_unit"] = "celsius"
         _run(coord, _make_event(old_hvac_mode="cool", new_hvac_mode="cool", old_temp=21.0, new_temp=22.0))
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert detail["old_temp"] == 69.8
         assert detail["new_temp"] == 71.6
         assert detail["magnitude"] == 1.8
@@ -54,7 +54,7 @@ class TestCoordinatorOverrideRecordUnits:
     def test_fahrenheit_setpoint_override_unchanged(self):
         coord = _make_coordinator_stub()
         _run(coord, _make_event(old_hvac_mode="cool", new_hvac_mode="cool", old_temp=74.0, new_temp=72.0))
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert (detail["old_temp"], detail["new_temp"], detail["magnitude"]) == (74.0, 72.0, 2.0)
         assert detail["direction"] == "down"
         kwargs = coord.automation_engine.handle_manual_override.call_args.kwargs
@@ -72,7 +72,7 @@ class TestCoordinatorOverrideRecordUnits:
                 new_target_high=25.0,
             ),
         )
-        detail = coord._today_record.override_details[0]
+        detail = coord.day_record.record.override_details[0]
         assert detail["old_temp"] == 75.2
         assert detail["new_temp"] == 77.0
 
@@ -87,12 +87,13 @@ from pathlib import Path  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import build_override_details_context  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
 from custom_components.climate_advisor.observations_live import ObservationsLive  # noqa: E402
+from custom_components.climate_advisor.readings_live import ReadingsLive  # noqa: E402
 
 
 def _ai_coord(unit: str, details: list[dict]):
     coord = MagicMock()
     coord.config = {"temp_unit": unit}
-    coord._today_record = MagicMock(manual_overrides=len(details), override_details=details)
+    coord.day_record.record = MagicMock(manual_overrides=len(details), override_details=details)
     coord.automation_engine = None
     return coord
 
@@ -158,12 +159,9 @@ class TestThermalObservationSetpointSource:
         """Climate entities have no ``target_temperature`` attribute — the read was always None."""
         import inspect
 
-        from tests.test_hvac_session_detection import _get_coordinator_class
-
-        cls = _get_coordinator_class()
         # Issue #1234: the setpoint read moved into the one shared helper (also used by the swing sampler).
         assert "self.host.thermostat_setpoint(_cs_sw" in inspect.getsource(ObservationsLive.start_hvac)
-        src = inspect.getsource(cls._read_thermostat_setpoint_f)
+        src = inspect.getsource(ReadingsLive.setpoint_in_state)
         assert 'get("target_temperature")' not in src
         # Issue #1233: the attribute preference moved into the shared swing.pick_setpoint (also used by
         # tools/swing_audit.py). Check what it READS rather than the literal text of the old one-off code.

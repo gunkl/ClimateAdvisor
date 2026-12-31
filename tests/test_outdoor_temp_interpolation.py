@@ -2,7 +2,7 @@
 
 _parse_forecast_entries() is the shared field-extraction helper used by
 current_hour_temp, _build_future_forecast_outdoor, and the
-new _interpolate_hourly_outdoor_temp. _interpolate_hourly_outdoor_temp()
+new interpolate_outdoor. interpolate_outdoor()
 estimates current outdoor temp by linearly interpolating between the two
 hourly-forecast entries bracketing `now`, instead of nearest-neighbor-picking
 a single (possibly up-to-59-min-stale) entry.
@@ -12,10 +12,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta, timezone
 
-from custom_components.climate_advisor.coordinator import (
-    _interpolate_hourly_outdoor_temp,
-    _parse_forecast_entries,
-)
+from custom_components.climate_advisor.coordinator import _parse_forecast_entries
+from custom_components.climate_advisor.forecast_source import interpolate_outdoor
 
 
 def _entry(dt: datetime, temp: float) -> dict:
@@ -62,13 +60,13 @@ class TestInterpolateHourlyOutdoorTemp:
 
     def test_empty_and_none_return_unavailable(self):
         now = datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC)
-        assert _interpolate_hourly_outdoor_temp(None, now) == (None, "unavailable")
-        assert _interpolate_hourly_outdoor_temp([], now) == (None, "unavailable")
+        assert interpolate_outdoor(None, now) == (None, "unavailable")
+        assert interpolate_outdoor([], now) == (None, "unavailable")
 
     def test_all_entries_unparseable_returns_unavailable(self):
         now = datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC)
         entries = [{"datetime": "garbage", "temperature": 70.0}]
-        assert _interpolate_hourly_outdoor_temp(entries, now) == (None, "unavailable")
+        assert interpolate_outdoor(entries, now) == (None, "unavailable")
 
     def test_exact_midpoint_interpolation(self):
         """now exactly halfway between two 1h-apart entries → average of the two temps."""
@@ -77,7 +75,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),
             _entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 74.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 72.0
         assert method == "interpolated"
 
@@ -88,7 +86,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 60.0),
             _entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 68.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 62.0
         assert method == "interpolated"
 
@@ -99,7 +97,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),
             _entry(datetime(2026, 5, 11, 13, 40, 0, tzinfo=UTC), 74.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         # 20 of 40 minutes elapsed = 50% of the way from 70 to 74
         assert result == 72.0
         assert method == "interpolated"
@@ -107,28 +105,28 @@ class TestInterpolateHourlyOutdoorTemp:
     def test_before_first_entry_within_2h_clamps_to_edge(self):
         now = datetime(2026, 5, 11, 11, 0, 0, tzinfo=UTC)
         entries = [_entry(datetime(2026, 5, 11, 12, 30, 0, tzinfo=UTC), 65.0)]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 65.0
         assert method == "edge-nearest"
 
     def test_before_first_entry_beyond_2h_unavailable(self):
         now = datetime(2026, 5, 11, 9, 0, 0, tzinfo=UTC)
         entries = [_entry(datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC), 65.0)]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result is None
         assert method == "unavailable"
 
     def test_after_last_entry_within_2h_clamps_to_edge(self):
         now = datetime(2026, 5, 11, 15, 30, 0, tzinfo=UTC)
         entries = [_entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 80.0)]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 80.0
         assert method == "edge-nearest"
 
     def test_after_last_entry_beyond_2h_unavailable(self):
         now = datetime(2026, 5, 11, 20, 0, 0, tzinfo=UTC)
         entries = [_entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 80.0)]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result is None
         assert method == "unavailable"
 
@@ -140,7 +138,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),
             _entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 74.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 72.0
         assert method == "interpolated"
 
@@ -150,7 +148,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 71.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result is not None
         assert method in ("interpolated", "edge-nearest")
 
@@ -161,7 +159,7 @@ class TestInterpolateHourlyOutdoorTemp:
             _entry(datetime(2026, 5, 11, 13, 0, 0, tzinfo=UTC), 70.0),
             _entry(datetime(2026, 5, 11, 14, 0, 0, tzinfo=UTC), 74.0),
         ]
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert result == 72.0
         assert method == "interpolated"
 
@@ -187,7 +185,7 @@ class TestInterpolateHourlyOutdoorTemp:
 
         # now = 1 real hour after `before` (10:00 UTC) = halfway through the 2h real span
         now = datetime(2026, 3, 8, 10, 0, 0, tzinfo=UTC)
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert method == "interpolated"
         assert result == 54.0  # exact midpoint of 50.0 and 58.0
 
@@ -204,6 +202,6 @@ class TestInterpolateHourlyOutdoorTemp:
 
         # now = 2 real hours after `before` (09:00 UTC) = halfway through the 4h real span
         now = datetime(2026, 11, 1, 9, 0, 0, tzinfo=UTC)
-        result, method = _interpolate_hourly_outdoor_temp(entries, now)
+        result, method = interpolate_outdoor(entries, now)
         assert method == "interpolated"
         assert result == 58.0  # exact midpoint of 50.0 and 66.0

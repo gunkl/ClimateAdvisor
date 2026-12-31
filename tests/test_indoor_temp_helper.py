@@ -1,7 +1,7 @@
 """Tests for Issue #796 Step 10 — indoor temp read/validate dedup.
 
 ``AutomationEngine._get_indoor_temp_f()`` (automation.py) and
-``ClimateAdvisorCoordinator._get_indoor_temp()`` (coordinator.py) previously
+``ReadingsLive.indoor_temp()`` (readings_live.py; in the coordinator then) previously
 re-implemented the same source-resolution logic independently and had drifted:
 the coordinator rejected physically implausible readings via a plausible-range
 guard ([40, 110] °F); automation.py had no such guard on either source path, and
@@ -72,7 +72,7 @@ def _make_engine(*, config_overrides: dict | None = None, states_get_return=None
 
 
 def _make_coord(*, config_overrides: dict | None = None, states_get_return=None) -> ClimateAdvisorCoordinator:
-    """Build a minimal coordinator stub with the real _get_indoor_temp bound."""
+    """Build a minimal coordinator stub with the real readings.indoor_temp bound."""
     hass = MagicMock()
     hass.states = MagicMock()
     hass.states.get = MagicMock(return_value=states_get_return)
@@ -86,7 +86,6 @@ def _make_coord(*, config_overrides: dict | None = None, states_get_return=None)
     }
     if config_overrides:
         coord.config.update(config_overrides)
-    coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
     return coord
 
 
@@ -106,7 +105,7 @@ class TestPlausibilityGuardBothPaths:
     def test_coord_rejects_extreme_low_climate_fallback(self):
         state = _make_state("heat", {"current_temperature": 25})
         coord = _make_coord(states_get_return=state)
-        assert coord._get_indoor_temp() is None
+        assert coord.readings.indoor_temp() is None
 
     def test_engine_rejects_extreme_high_climate_fallback(self):
         state = _make_state("heat", {"current_temperature": 120})
@@ -116,7 +115,7 @@ class TestPlausibilityGuardBothPaths:
     def test_coord_rejects_extreme_high_climate_fallback(self):
         state = _make_state("heat", {"current_temperature": 120})
         coord = _make_coord(states_get_return=state)
-        assert coord._get_indoor_temp() is None
+        assert coord.readings.indoor_temp() is None
 
     def test_engine_accepts_normal_climate_fallback(self):
         state = _make_state("heat", {"current_temperature": 72})
@@ -126,7 +125,7 @@ class TestPlausibilityGuardBothPaths:
     def test_coord_accepts_normal_climate_fallback(self):
         state = _make_state("heat", {"current_temperature": 72})
         coord = _make_coord(states_get_return=state)
-        assert coord._get_indoor_temp() == 72.0
+        assert coord.readings.indoor_temp() == 72.0
 
     def test_engine_rejects_extreme_low_sensor_source(self):
         state = _make_state("25")
@@ -148,7 +147,7 @@ class TestPlausibilityGuardBothPaths:
             },
             states_get_return=state,
         )
-        assert coord._get_indoor_temp() is None
+        assert coord.readings.indoor_temp() is None
 
     def test_engine_accepts_normal_sensor_source(self):
         state = _make_state("72")
@@ -170,7 +169,7 @@ class TestPlausibilityGuardBothPaths:
             },
             states_get_return=state,
         )
-        assert coord._get_indoor_temp() == 72.0
+        assert coord.readings.indoor_temp() == 72.0
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +193,7 @@ class TestNonNumericHandledBothPaths:
     def test_coord_climate_fallback_non_numeric_returns_none_not_raises(self):
         state = _make_state("heat", {"current_temperature": "unavailable"})
         coord = _make_coord(states_get_return=state)
-        assert coord._get_indoor_temp() is None
+        assert coord.readings.indoor_temp() is None
 
     def test_engine_sensor_source_non_numeric_returns_none(self):
         state = _make_state("unavailable")
@@ -216,7 +215,7 @@ class TestNonNumericHandledBothPaths:
             },
             states_get_return=state,
         )
-        assert coord._get_indoor_temp() is None
+        assert coord.readings.indoor_temp() is None
 
 
 # ---------------------------------------------------------------------------
@@ -716,15 +715,11 @@ class TestSleepSensorOverrideBothCallPaths:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.hass = hass
         coord.config = self._sleep_config()
-        coord._get_indoor_temp_with_provenance = types.MethodType(
-            ClimateAdvisorCoordinator._get_indoor_temp_with_provenance, coord
-        )
-        coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=_dt.datetime(2026, 1, 1, 23, 0),
         ):
-            assert coord._get_indoor_temp() == 65.0
+            assert coord.readings.indoor_temp() == 65.0
 
     def test_engine_uses_primary_outside_window(self):
         hass = _hass_with_entities(
@@ -749,15 +744,11 @@ class TestSleepSensorOverrideBothCallPaths:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.hass = hass
         coord.config = {**self._sleep_config(), "sleep_indoor_temp_entity": None}
-        coord._get_indoor_temp_with_provenance = types.MethodType(
-            ClimateAdvisorCoordinator._get_indoor_temp_with_provenance, coord
-        )
-        coord._get_indoor_temp = types.MethodType(ClimateAdvisorCoordinator._get_indoor_temp, coord)
         with patch(
             "custom_components.climate_advisor.coordinator.dt_util.now",
             return_value=_dt.datetime(2026, 1, 1, 23, 0),
         ):
-            assert coord._get_indoor_temp() == 70.0
+            assert coord.readings.indoor_temp() == 70.0
 
 
 class TestExistingBehaviorUnaffectedBySleepSensorRefactor:

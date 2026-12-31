@@ -81,7 +81,7 @@ def _cycle_coordinator(echo):
     coord._last_outdoor_temp = 30.0
     coord._any_sensor_open = lambda: False
     coord.cycles.indoor_f = lambda: 67.8
-    coord._primary_indoor_entity = lambda: ENTITY
+    coord.readings.primary_indoor_entity = lambda: ENTITY
     closed: list[dict] = []
     coord.cycles._collect = closed.extend
     return coord, closed

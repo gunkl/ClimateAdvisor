@@ -285,7 +285,7 @@ class TestPreCool:
         coord.automation_engine = SimpleNamespace(
             natural_vent_active=False, handle_pre_cool=AsyncMock(return_value=result)
         )
-        coord._get_indoor_temp = MagicMock(return_value=76.0)
+        coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()
         coord._pre_cool_trigger_dt = object()
         coord._pre_cool_modifier_for_night = MagicMock(return_value=-2.0)
@@ -544,7 +544,7 @@ class TestSmallSinks:
             companion_reason="inconsistent",
             recal_entity=None,
         )
-        coord._companion_for_resolver = lambda: object()
+        coord.readings.companion_in_use = lambda: object()
         msg = coord.sensor_health._source_reason(reading, "climate.t", "finer_sensor")
         assert i18n.render_en(msg) == "more than 1.0 °F apart"
         reading.companion_reason = "unavailable"
@@ -576,8 +576,8 @@ class TestSmallSinks:
     def test_thermostat_notice_text_is_a_message(self) -> None:
         coord = object.__new__(ClimateAdvisorCoordinator)
         coord.config = {"climate_entity": "climate.t"}
-        coord._hvac_report_watch = {"entity": "climate.t", "ever_reported": False, "unreported_s": 10**9}
-        notice = coord.thermostat_action_notice()
+        coord.thermostat._report_watch = {"entity": "climate.t", "ever_reported": False, "unreported_s": 10**9}
+        notice = coord.thermostat.no_report_notice()
         assert notice["rate_in_use"] == "default"
         assert notice["text"].startswith("Your thermostat has not reported when it is heating or cooling")
         assert notice["text_msg"]["key"] == "status.thermostat_notice.text"

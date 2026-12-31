@@ -38,6 +38,7 @@ from custom_components.climate_advisor.learning import (  # noqa: E402
     LearningEngine,
     aged_rates,
 )
+from custom_components.climate_advisor.readings_live import ReadingsLive
 from custom_components.climate_advisor.thermal_confidence import (  # noqa: E402
     grade_hvac_confidence,
     hvac_evidence_count,
@@ -446,15 +447,15 @@ class _Rig:
         c.cycles.store = CycleStore(tmp_path / "cycles.json")
         c.hass = SimpleNamespace(data={})  # the domain-wide refit worker lock lives in hass.data (Issue #1722)
         c.observations._rejection_log = {}
-        c._today_record = SimpleNamespace(thermal_session_count=0)
+        c.day_record.record = SimpleNamespace(thermal_session_count=0)
         c._last_outdoor_temp = 40.0
         c.automation_engine = SimpleNamespace(_fan_active=False, _fan_override_active=False, _natural_vent_active=False)
         c._any_sensor_open = lambda: self.windows
         self.windows = False
-        c._get_indoor_temp_with_provenance = lambda: SimpleNamespace(primary_value=self.indoor)
+        c.readings.indoor_reading = lambda: SimpleNamespace(primary_value=self.indoor)
         self.primary = "sensor.hall"
-        c._primary_indoor_entity = lambda: self.primary
-        c._read_thermostat_setpoint_f = lambda state, mode: state.attributes.get("temperature")
+        c.readings.primary_indoor_entity = lambda: self.primary
+        c.readings.setpoint_in_state = lambda state, mode: state.attributes.get("temperature")
         c._zone_log_id = lambda: "z1"
         c._spawn = lambda coro: self.tasks.append(coro)
 
@@ -532,7 +533,7 @@ class TestRecorderFeed:
         assert fit["q"] == pytest.approx(6.0, abs=2.5)
         assert fit["applied"] is True and c["k_active_heat"] == pytest.approx(fit["q"], abs=1e-3)
         assert c["k_passive"] == -0.05
-        assert rig.c._today_record.thermal_session_count == 1  # an eligible cycle counts as a session
+        assert rig.c.day_record.record.thermal_session_count == 1  # an eligible cycle counts as a session
         assert rig.c.observations._rejection_log == {}
 
     def test_cool_cycle_mirror(self, rig):
@@ -607,7 +608,7 @@ class TestRecorderFeed:
         assert (first["cut"], first["t_off"]) == ("setpoint_change", None)
         assert cont["t_on"] == first["samples"][-1][0] and cont["cut"] is None and cont["t_off"] is not None
         assert rig.c.observations._rejection_log.get(OBS_TYPE_HVAC_HEAT, []) == []
-        assert rig.c._today_record.thermal_session_count == 2  # both judged eligible at once
+        assert rig.c.day_record.record.thermal_session_count == 2  # both judged eligible at once
         rig.at(30 + 46 + 31)  # the throttled refit of the second one runs on the next due tick
         rig.c.cycles.tick()
         rig.drain()
@@ -672,7 +673,7 @@ class TestRecorderFeed:
         assert codes == ["cycle_excluded_window_fan"]
         (cyc,) = rig.c.cycles.store.cycles("heat")
         assert any(s[2] & CYCLE_FLAG_WINDOWS for s in cyc["samples"])
-        assert rig.c._today_record.thermal_session_count == 0
+        assert rig.c.day_record.record.thermal_session_count == 0
 
     def test_short_whole_degree_run_is_rejected_with_its_values(self, rig):
         """A 2 minute pulse on a whole-degree sensor cannot move 3 steps: a rejection with the model's code."""
@@ -731,8 +732,8 @@ class TestCompanionSensor:
 
     def _rig(self, tmp_path, source, companions=("sensor.companion",)):
         r = _Rig(tmp_path, config={"indoor_temp_source": source, "climate_entity": "climate.t"})
-        r.c._companion_temp_sensors = lambda: companions
-        r.c._companion_for_resolver = lambda: object()
+        r.c.readings.companion_temp_sensors = lambda: companions
+        r.c.readings.companion_in_use = lambda: object()
         r.c._zone_scoped_sync = lambda fn: fn
         r.c.hass = MagicMock()
         return r
@@ -842,7 +843,7 @@ class TestThrottleAndSave:
         _heat_cycle(rig, start_min=100.0, run_min=10.0)
         n_after = len(calls)
         assert len(rig.c.cycles.store.cycles("heat")) == 3
-        assert rig.c._today_record.thermal_session_count == 3  # judged at once regardless of the throttle
+        assert rig.c.day_record.record.thermal_session_count == 3  # judged at once regardless of the throttle
         assert n_after <= 3 and len(saves) <= n_after
         # a waiting cycle is refitted by the 5-minute tick once due, and HA stop saves what is still dirty
         rig.at(400)
@@ -1025,7 +1026,7 @@ class TestHeatCoolSetpointGuard:
         """Occupant on an auto (heat_cool) thermostat: nudging the cooling target while the furnace runs (or the
         heating target while the AC runs) no longer cuts that run out of the learning; changing the target of the
         running mode still does (Issue #1512 finding 3 handling)."""
-        rig.c._read_thermostat_setpoint_f = types.MethodType(Coord._read_thermostat_setpoint_f, rig.c)
+        rig.c.readings.setpoint_in_state = types.MethodType(ReadingsLive.setpoint_in_state, rig.c.readings)
         rig.at(0)
         rig.thermostat(_hc("idle"), _hc(action), False, True)
         assert rig.c.cycles.recorder.is_running(mode)

@@ -24,6 +24,7 @@ from custom_components.climate_advisor.cycle_recording_live import CycleRecordin
 from custom_components.climate_advisor.observations_live import (
     REJECTION_LOG_CAP,  # noqa: E402
 )
+from custom_components.climate_advisor.thermostat_profile_live import ThermostatProfileLive
 
 from .test_nat_vent_dashboard_target import _make_nat_vent_coord_stub
 
@@ -101,6 +102,7 @@ class TestDecisionRates:
         coord.control_thermal_model = lambda base: ClimateAdvisorCoordinator.control_thermal_model(coord, base)
         # Issue #1512: decision_rates_summary also appends the cycle model's rows (real method, no learning on the stub)
         coord.cycles = CycleRecordingLive(coord)
+        coord.thermostat = ThermostatProfileLive(coord)
         monkeypatch.setattr(prediction_engines, "control_ready", lambda source, config: ready)
         v4 = prediction_engines.ENGINES["v4"]
         monkeypatch.setattr(v4, "state_of", lambda source: {})

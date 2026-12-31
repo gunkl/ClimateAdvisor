@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import types
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -29,8 +28,9 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import cycle_model as cm  # noqa: E402
 from custom_components.climate_advisor import hvac_action as ha  # noqa: E402
+from custom_components.climate_advisor.day_record_live import DayRecordLive  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine  # noqa: E402
-from tests.helpers.multi_patch import patch_zone_clock  # noqa: E402
+from tests.helpers.multi_patch import patch_run_clock, patch_zone_clock  # noqa: E402
 from tests.test_cycle_model_1512 import fit, synth  # noqa: E402
 from tests.test_cycle_wiring_1512 import _Rig, _state  # noqa: E402
 from tests.test_hvac_session_detection import (  # noqa: E402
@@ -39,13 +39,12 @@ from tests.test_hvac_session_detection import (  # noqa: E402
     _make_thermostat_event,
 )
 
-_DT = "custom_components.climate_advisor.coordinator.dt_util"
 _ACTION = {"heat": "heating", "cool": "cooling"}
 
 
 def _fire(coord, when: datetime, old: tuple[str, str], new: tuple[str, str]) -> None:
     event = _make_thermostat_event(_make_state(old[0], old[1]), _make_state(new[0], new[1]))
-    with patch(_DT) as mock_dt:
+    with patch_run_clock() as mock_dt:
         mock_dt.now.return_value = when
         asyncio.run(coord._async_thermostat_changed(event))
 
@@ -68,11 +67,11 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), (mode, "idle"), (mode, act))
         _fire(coord, _t(8), (mode, act), (mode, "idle"))
         _fire(coord, _t(8 + 1 / 60), (mode, "idle"), (mode, "fan"))
-        assert coord._hvac_on_since is None, "the blower overrun must not arm the runtime timer"
+        assert coord.day_record._hvac_on_since is None, "the blower overrun must not arm the runtime timer"
         _fire(coord, _t(10), (mode, "fan"), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(8.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(8.0)
         coord.observations.start_hvac.assert_called_once_with(mode)
-        assert coord._thermostat_has_reported_runs() is True
+        assert coord.thermostat.reports_runs() is True
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
     def test_overrun_straight_from_the_run(self, mode):
@@ -82,7 +81,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), (mode, "idle"), (mode, act))
         _fire(coord, _t(8), (mode, act), (mode, "fan"))
         _fire(coord, _t(10), (mode, "fan"), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(8.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(8.0)
         coord.observations.start_hvac.assert_called_once_with(mode)
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -93,11 +92,11 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), (mode, "idle"), (mode, act))  # an earlier run: the thermostat reports its burner
         _fire(coord, _t(5), (mode, act), (mode, "idle"))
         _fire(coord, _t(60), (mode, "idle"), (mode, "fan"))  # lead-in
-        assert coord._hvac_on_since is None
+        assert coord.day_record._hvac_on_since is None
         _fire(coord, _t(61), (mode, "fan"), (mode, act))
         _fire(coord, _t(71), (mode, act), (mode, "fan"))
         _fire(coord, _t(73), (mode, "fan"), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(15.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(15.0)
         assert coord.observations.start_hvac.call_count == 2
 
     def test_mode_off_mid_run_then_overrun(self):
@@ -106,7 +105,7 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(6), ("heat", "heating"), ("off", "fan"))
         _fire(coord, _t(8), ("off", "fan"), ("off", "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(6.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(6.0)
         coord.observations.start_hvac.assert_called_once_with("heat")
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -119,16 +118,16 @@ class TestBlowerIsNeverARun:
         coord = _make_thermostat_coord()
         _fire(coord, _t(0), ("off", action), (mode, action))
         _fire(coord, _t(50), (mode, action), ("off", action))
-        assert coord._today_record.hvac_runtime_minutes == 0.0
+        assert coord.day_record.record.hvac_runtime_minutes == 0.0
         coord.observations.start_hvac.assert_not_called()
-        assert coord._thermostat_has_reported_runs() is False
+        assert coord.thermostat.reports_runs() is False
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
     def test_heating_reported_runs_as_before(self, mode):
         coord = _make_thermostat_coord()
         _fire(coord, _t(0), (mode, "idle"), (mode, _ACTION[mode]))
         _fire(coord, _t(12), (mode, _ACTION[mode]), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(12.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(12.0)
         coord.observations.start_hvac.assert_called_once_with(mode)
 
     def test_fan_only_mode_is_still_a_fan_only_session(self):
@@ -138,8 +137,8 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(5), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(10), ("heat", "idle"), ("fan_only", "fan"))
         _fire(coord, _t(40), ("fan_only", "fan"), ("off", "idle"))
-        assert coord._today_record.thermostat_fan_only_runtime_minutes == pytest.approx(30.0)
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(5.0)
+        assert coord.day_record.record.thermostat_fan_only_runtime_minutes == pytest.approx(30.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(5.0)
 
     def test_session_still_running_rule_matches(self):
         """The rollover's stale-session rule (#1241) reads the same blower rule."""
@@ -155,7 +154,7 @@ class TestBlowerIsNeverARun:
         force-writes HVAC off because of it (it used to be judged only on heating/cooling -> fan)."""
         coord = _make_thermostat_coord()
         coord.fan.running_for_reconcile = MagicMock(return_value=True)
-        coord._get_indoor_temp = MagicMock(return_value=67.0)
+        coord.readings.indoor_temp = MagicMock(return_value=67.0)
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(8 + 1 / 60), ("heat", "idle"), ("heat", "fan"))
@@ -172,26 +171,18 @@ class TestBlowerIsNeverARun:
 
 @pytest.fixture
 def edge_rig(tmp_path):
-    """The cycle rig with the REAL edge rule (``_track_hvac_runtime_edges``) in front of the recorder."""
+    """The cycle rig with the REAL edge rule (``day_record.async_follow_run``) in front of the recorder."""
     r = _Rig(tmp_path)
     c = r.c
-    Coord = type(c)
-    for name in (
-        "_track_hvac_runtime_edges",
-        "_note_thermostat_action",
-        "_fan_is_blower_only",
-        "_blower_overrun_recent",
-    ):
-        if hasattr(Coord, name):  # tolerant: the same test runs against an older tree to show it fails there
-            setattr(c, name, types.MethodType(getattr(Coord, name), c))
-    c._hvac_session_mode = None
-    c._hvac_on_since = None
-    c._thermostat_fan_only_on_since = None
-    c._start_runtime_timer = MagicMock()
-    c._flush_runtime_for_mode = MagicMock()
+    c.day_record = DayRecordLive(c)
+    c.day_record._session_mode = None
+    c.day_record._hvac_on_since = None
+    c.day_record._thermostat_fan_only_on_since = None
+    c.day_record._start_runtime_timer = MagicMock()
+    c.day_record.flush_runtime = MagicMock()
     c.observations.start_hvac = AsyncMock()
     c.observations.end_hvac = MagicMock()
-    c._glide_hvac_session_mode = MagicMock()
+    c.day_record._glide_session_mode = MagicMock()
     c.observations.abandon = MagicMock()
     c._async_save_state = AsyncMock()
     yield r
@@ -199,7 +190,7 @@ def edge_rig(tmp_path):
 
 
 def _edge(r, old, new):
-    asyncio.run(r.c._track_hvac_runtime_edges(old, new))
+    asyncio.run(r.c.day_record.async_follow_run(old, new))
 
 
 def _coasting_cycles(r, mode: str, *, sequence: str, n: int = 6) -> None:
@@ -759,7 +750,7 @@ class TestFirstLeadInAfterInstall:
         _fire(coord, _t(0), (mode, "idle"), (mode, "fan"))  # never seen heating yet: #93 fallback opens it
         _fire(coord, _t(1), (mode, "fan"), (mode, act))
         _fire(coord, _t(11), (mode, act), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == pytest.approx(10.0)
+        assert coord.day_record.record.hvac_runtime_minutes == pytest.approx(10.0)
         coord.observations.abandon.assert_not_called()
 
 
@@ -788,7 +779,7 @@ class TestOverrunLinkIsShort:
             _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
             _fire(coord, _t(15), ("heat", "idle"), ("heat", "fan"))
         coord.automation_engine.note_observed_fan_origin.assert_called_with("thermostat_schedule")
-        assert coord._overrun_fan_linked is False
+        assert coord.day_record.overrun_fan_linked is False
 
 
 class TestLeadInBlowerIsNeverAdopted:
@@ -812,7 +803,7 @@ class TestLeadInBlowerIsNeverAdopted:
         assert rec.await_count == 0, "an unowned idle -> fan is not reconciled at once on a reporting thermostat"
         (delay, cb), *_ = [x for x in later if x[0] == 120]
         coord.hass.states.get = MagicMock(return_value=_make_state(mode, act if run_follows else "fan"))
-        with patch(_DT) as mock_dt:
+        with patch_run_clock() as mock_dt:
             mock_dt.now.return_value = _t(62)
             asyncio.run(cb(None))
         return rec
@@ -861,7 +852,7 @@ class TestAFanIsNeverInferredToBeARun:
         _fire(coord, _t(0), (mode, "idle"), (mode, act))  # the thermostat reports its burner / compressor
         _fire(coord, _t(5), (mode, act), (mode, "idle"))
         coord.observations.start_hvac.reset_mock()
-        before = coord._today_record.hvac_runtime_minutes
+        before = coord.day_record.record.hvac_runtime_minutes
         if ca_fan == "fan":
             coord.automation_engine._fan_active = True
         elif ca_fan == "nat_vent":
@@ -871,9 +862,9 @@ class TestAFanIsNeverInferredToBeARun:
             for minute in range(65, 125, 5):  # an hour of fan, the room moving the mode's way all along
                 _fire(coord, _t(minute), (mode, "fan"), (mode, "fan"))
             _fire(coord, _t(125), (mode, "fan"), (mode, "idle"))
-        assert coord._today_record.hvac_runtime_minutes == before
+        assert coord.day_record.record.hvac_runtime_minutes == before
         coord.observations.start_hvac.assert_not_called()
-        assert coord._hvac_session_mode is None and coord._thermostat_has_reported_runs() is True
+        assert coord.day_record._session_mode is None and coord.thermostat.reports_runs() is True
         assert not hasattr(coord, "_check_unlearn_reports_action")
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -906,9 +897,9 @@ class TestAFanIsNeverInferredToBeARun:
     def test_the_report_watch_belongs_to_the_climate_entity(self):
         coord = _make_thermostat_coord()
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
-        assert coord._thermostat_has_reported_runs() is True
+        assert coord.thermostat.reports_runs() is True
         coord.config = {**coord.config, "climate_entity": "climate.other"}
-        assert coord._thermostat_has_reported_runs() is False  # another thermostat starts unknown
+        assert coord.thermostat.reports_runs() is False  # another thermostat starts unknown
 
 
 def test_a_sub_hundredth_step_sensor_never_has_zero_resolution():
@@ -928,30 +919,30 @@ class TestThermostatThatNeverReportsRuns:
         coord.hass.states.get = MagicMock(return_value=state)
         start = datetime(2026, 11, 1, 0, 0, 0)
         for k in range(int(days * 24 * 12) + 1):
-            with patch(_DT) as mock_dt:
+            with patch("custom_components.climate_advisor.thermostat_profile_live.dt_util") as mock_dt:
                 mock_dt.now.return_value = start + __import__("datetime").timedelta(minutes=5 * k)
-                coord._tick_hvac_action_watch()
+                coord.thermostat.tick_report_watch()
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
     @pytest.mark.parametrize("action", ["", "fan"])
     def test_notice_after_three_days_in_a_mode_with_no_report(self, mode, action):
         coord = _make_thermostat_coord()
         self._tick_days(coord, 2.9, _make_state(mode, action))
-        assert coord.thermostat_action_notice() is None  # not before N (3 days of heat/cool-mode time)
+        assert coord.thermostat.no_report_notice() is None  # not before N (3 days of heat/cool-mode time)
         self._tick_days(coord, 0.2, _make_state(mode, action))
-        n = coord.thermostat_action_notice()
+        n = coord.thermostat.no_report_notice()
         assert n is not None and n["rate_in_use"] == "default" and n["ever_reported"] is False
         assert "has not reported when it is heating or cooling" in n["text"] and "never counted as a run" in n["text"]
-        assert coord.thermostat_action_notice("v4")["rate_in_use"] == "v4"
+        assert coord.thermostat.no_report_notice("v4")["rate_in_use"] == "v4"
 
     def test_off_mode_time_does_not_count_and_a_report_clears_it(self):
         coord = _make_thermostat_coord()
         self._tick_days(coord, 4.0, _make_state("off", ""))
-        assert coord.thermostat_action_notice() is None
+        assert coord.thermostat.no_report_notice() is None
         self._tick_days(coord, 3.2, _make_state("heat", ""))
-        assert coord.thermostat_action_notice() is not None
+        assert coord.thermostat.no_report_notice() is not None
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
-        assert coord.thermostat_action_notice() is None
+        assert coord.thermostat.no_report_notice() is None
 
     def test_no_cost_estimate_for_a_thermostat_with_no_runs(self):
         from custom_components.climate_advisor.learning import DailyRecord
@@ -959,10 +950,12 @@ class TestThermostatThatNeverReportsRuns:
         coord = _make_thermostat_coord()
         coord.config = {**coord.config, "energy_rate": 0.2, "heat_power_kw": 3.0, "cool_power_kw": 3.0}
         rec = DailyRecord(date="2026-11-04", day_type="cold", trend_direction="stable")
-        coord._apply_estimated_cost(rec)
-        assert rec.estimated_cost == 0.0  # a reporting (or not yet judged) thermostat: nothing ran costs 0
+        coord.thermostat.note_run_reported()
+        coord.day_record.apply_estimated_cost(rec)
+        assert rec.estimated_cost == 0.0  # a reporting thermostat: nothing ran costs 0
+        coord.thermostat._report_watch = {}  # and now one that never does
         self._tick_days(coord, 3.2, _make_state("heat", "fan"))
-        coord._apply_estimated_cost(rec)
+        coord.day_record.apply_estimated_cost(rec)
         assert rec.estimated_cost is None  # unknown, never a 0.00 that reads as "nothing ran"
 
 
@@ -1002,9 +995,9 @@ class TestNoticeOnlyForNeverReportingThermostats:
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))  # it reports its runs
         _fire(coord, _t(10), ("heat", "heating"), ("heat", "idle"))
         self._tick(coord, 5.0, _make_state(mode, "idle"))  # a 5-day mild spell: never ran
-        assert coord.thermostat_action_notice() is None
+        assert coord.thermostat.no_report_notice() is None
         rec = DailyRecord(date="2026-11-04", day_type="mild", trend_direction="stable")
-        coord._apply_estimated_cost(rec)
+        coord.day_record.apply_estimated_cost(rec)
         assert rec.estimated_cost == 0.0  # nothing ran: $0 is true
 
     def test_a_never_reporting_thermostat_has_unknown_cost_from_day_one(self):
@@ -1014,20 +1007,20 @@ class TestNoticeOnlyForNeverReportingThermostats:
         coord.config = {**coord.config, "energy_rate": 0.2, "heat_power_kw": 3.0, "cool_power_kw": 3.0}
         self._tick(coord, 0.5, _make_state("heat", ""))
         rec = DailyRecord(date="2026-11-01", day_type="cold", trend_direction="stable")
-        coord._apply_estimated_cost(rec)
-        assert rec.estimated_cost is None and coord.thermostat_action_notice() is None  # notice only at 3 days
+        coord.day_record.apply_estimated_cost(rec)
+        assert rec.estimated_cost is None and coord.thermostat.no_report_notice() is None  # notice only at 3 days
 
     def test_the_watch_is_restored_before_yesterdays_record_is_recovered(self):
         """Restart across midnight: yesterday's cost needs the watch (it was restored after the cost)."""
         import inspect
 
         src = inspect.getsource(ClimateAdvisorCoordinator_restore())
-        assert src.index('state.get("hvac_action_report")') < src.index("self._apply_estimated_cost(recovered)")
+        assert src.index('state.get("hvac_action_report")') < src.index("self.day_record.async_recover_yesterday(")
 
     def test_rates_named_while_another_engine_learns(self):
         coord = _make_thermostat_coord()
         self._tick(coord, 3.2, _make_state("heat", ""))
-        n = coord.thermostat_action_notice(None, "v4")
+        n = coord.thermostat.no_report_notice(None, "v4")
         assert n["rate_in_use"] == "default" and "while v4 learns" in n["text"]
         c = cm.coarse_sensor_notice(
             {"resolution_f": 1.0, "n_cycles": 4, "ne": 2, "prior_source": "cache"},
@@ -1046,7 +1039,7 @@ def ClimateAdvisorCoordinator_restore():  # noqa: N802 - the coordinator's resto
         try:
             import inspect
 
-            if callable(fn) and "_apply_estimated_cost(recovered)" in inspect.getsource(fn):
+            if callable(fn) and "async_recover_yesterday(" in inspect.getsource(fn):
                 return fn
         except OSError, TypeError:
             continue

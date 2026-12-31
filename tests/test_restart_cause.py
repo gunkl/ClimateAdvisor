@@ -80,7 +80,7 @@ def _make_coord_stub():
     coord.automation_engine._fan_override_active = False
     coord.automation_engine.cleanup = MagicMock()
 
-    coord._flush_hvac_runtime = MagicMock()
+    coord.day_record.flush_hvac_runtime = MagicMock()
     coord._cancel_occupancy_away_timer = MagicMock()
     coord._unsubscribe_door_window_listeners = MagicMock()
     coord._async_save_state = AsyncMock()
@@ -130,8 +130,8 @@ def _make_coord_stub():
     # no-state and other-day paths). The old stub relied on the logic being inline, so the helper must be bound.
     coord._classify_restart_and_mark = types.MethodType(ClimateAdvisorCoordinator._classify_restart_and_mark, coord)
     # Issue #1434/#1438: the STOP write task saves what async_shutdown saves; both share these helpers.
-    coord._flush_runtime_for_mode = MagicMock()
-    coord._hvac_session_mode = None
+    coord.day_record.flush_runtime = MagicMock()
+    coord.day_record._session_mode = None
     coord.chart = ChartLive(coord)
     coord.chart.log = MagicMock()
     for name in ("_persist_on_ha_stop", "_persist_runtime_and_state"):

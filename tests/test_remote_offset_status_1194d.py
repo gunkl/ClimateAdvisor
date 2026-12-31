@@ -461,7 +461,7 @@ def _status_for(env, *, thermostat_setpoint, unit="fahrenheit"):
         "wake_time": "06:30",
     }
     coord.data = {}
-    coord._get_indoor_temp.return_value = 64.0
+    coord.readings.indoor_temp.return_value = 64.0
     coord._last_outdoor_temp = None
     coord.automation_enabled = True
     coord._occupancy_mode = "home"

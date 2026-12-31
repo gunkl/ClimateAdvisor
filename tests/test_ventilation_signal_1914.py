@@ -225,14 +225,14 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
 
     monkeypatch.setattr(coord_mod.dt_util, "now", lambda: snap.now)
     none = _coordinator(config={})
-    none._timeline_ventilation_plan(snap)
-    assert none._ventilation_plan is None and none.ventilation_recommendation() is None
+    none.outdoor_air.plan_ventilation(snap)
+    assert none.outdoor_air._ventilation_plan is None and none.ventilation_recommendation() is None
     assert none.planned_ventilation_hours() == []
     c = _coordinator(bypass_state="on")
-    c._timeline_ventilation_plan(snap)
-    assert c._ventilation_plan is not None and c._ventilation_plan.running is True
+    c.outdoor_air.plan_ventilation(snap)
+    assert c.outdoor_air._ventilation_plan is not None and c.outdoor_air._ventilation_plan.running is True
     c.hass.states.get.assert_called_with(_BYPASS)
-    plan_spans = c._ventilation_plan.spans()
+    plan_spans = c.outdoor_air._ventilation_plan.spans()
     assert plan_spans != []
     planned = c.planned_ventilation_hours()
     # the recommendation's periods, plus the hour now because outdoor-air mode is on (it carries on this hour)
@@ -251,17 +251,22 @@ def test_coordinator_plans_only_with_the_setting_and_reads_the_bypass_state(monk
 def test_coordinator_learning_plan_has_no_hours_and_a_failure_keeps_the_last_plan(monkeypatch) -> None:
     snap = _snap(k_bypass=None)
     from custom_components.climate_advisor import coordinator as coord_mod
+    from custom_components.climate_advisor import outdoor_air_live
 
     monkeypatch.setattr(coord_mod.dt_util, "now", lambda: snap.now)
     c = _coordinator(bypass_state=None)
-    c._timeline_ventilation_plan(snap)
-    assert c._ventilation_plan is not None and not c._ventilation_plan.ready and not c._ventilation_plan.running
+    c.outdoor_air.plan_ventilation(snap)
+    assert (
+        c.outdoor_air._ventilation_plan is not None
+        and not c.outdoor_air._ventilation_plan.ready
+        and not c.outdoor_air._ventilation_plan.running
+    )
     assert c.planned_ventilation_hours() == []
     assert c.ventilation_recommendation().reason == "learning"  # type: ignore[union-attr]
-    kept = c._ventilation_plan
-    monkeypatch.setattr(coord_mod, "evaluate_ventilation", MagicMock(side_effect=RuntimeError("boom")))
-    c._timeline_ventilation_plan(snap)  # never raises
-    assert c._ventilation_plan is kept
+    kept = c.outdoor_air._ventilation_plan
+    monkeypatch.setattr(outdoor_air_live, "evaluate_ventilation", MagicMock(side_effect=RuntimeError("boom")))
+    c.outdoor_air.plan_ventilation(snap)  # never raises
+    assert c.outdoor_air._ventilation_plan is kept
 
 
 # ---------------------------------------------------------------------------

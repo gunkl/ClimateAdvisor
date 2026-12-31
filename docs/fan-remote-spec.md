@@ -323,7 +323,7 @@ its pre-existing level.
 owner safety rules: (1) the whole-house fan never runs on a sealed house (off within 30 s), and
 (2) WHF and HVAC are mutually exclusive, the occupant's newest action wins. A running RF-timer
 fan on a sealed house is stopped by the WHF safety enforcer
-(`AutomationEngine._enforce_whf_safety_locked`), which calls
+(`whf_safety.enforce_locked`), which calls
 `fan_owner.deactivate(safety=True)`: that call skips the RF-timer-absolute guard above, ends the fan
 override (`fan_owner.remote_timer_hours` is cleared with it) and its fan-owned grace, and logs an
 INFO `WHF safety stop sending plain turn_off` line (one per attempt) plus a `whf_safety_stop` event. No other path may stop an

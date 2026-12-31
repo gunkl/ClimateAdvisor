@@ -61,6 +61,7 @@ custom_components/climate_advisor/
 ├── automation.py        # HVAC service calls, door/window pause, occupancy
 ├── engine_part.py       # EnginePart and EngineHost: one subject of the automation engine in its own file; docs/zone-parts-spec.md, Engine parts
 ├── fan_owner.py         # The fan (engine slot `fan_owner`): every command to it, who runs it, its holds and minimum hourly run
+├── whf_safety_enforcer.py # The whole-house fan's safety check (engine slot `whf_safety`): the check, the stop and its release
 ├── comfort_band.py      # The temperature range the house is held to: select_comfort_band() / resolve_active_band(), the awake and peak edges, the safe limits (moved out of automation.py; none of these five files may import it)
 ├── current_hold.py      # What the thermostat is held to now: CurrentHold / TouBankHold, the hold sentences, active_thresholds_for() (Issues #1404, #1345)
 ├── pre_cool.py          # Overnight pre-cool: target, trend modifier and trigger time

@@ -119,6 +119,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | Slot on the engine | Module | Owns |
 |---|---|---|
 | `fan_owner` | `fan_owner.py` | The fan: every command to it, who runs it, the occupant's own changes, the minimum hourly run, holds after a stop, the blower's test minutes |
+| `whf_safety` | `whf_safety_enforcer.py` | The whole-house fan's safety check: when it runs, what it stops, when heating and cooling may come back |
 
 ## One-way and two-way doors
 

@@ -1621,26 +1621,26 @@ def test_cooling_stays_locked_during_a_fire_on_the_other_source():
 
 
 def test_the_whf_fireplace_stop_still_fires_with_two_thermostats(monkeypatch):
-    from custom_components.climate_advisor import automation as am
+    from custom_components.climate_advisor import whf_safety_enforcer as wse
 
     engine, hass, scheduler = _steer_engine(selection="both")
     hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "idle"})
     engine.set_fireplace_state(lock=True, circulating=False)
     seen: list = []
-    real = am.decide_whf_safety
+    real = wse.decide_whf_safety
 
     def spy(inputs):
         decision = real(inputs)
         seen.append(decision.action)
         return decision
 
-    monkeypatch.setattr(am, "decide_whf_safety", spy)
+    monkeypatch.setattr(wse, "decide_whf_safety", spy)
     engine.config["fan_mode"] = "whole_house_fan"
     engine.config["fan_entity"] = "fan.whf"
     hass.states.async_set("fan.whf", "on", {})
     engine.fan_owner.override_active = True
-    _run(scheduler, engine.enforce_whf_safety("test"))
-    assert seen and seen[-1] is am.WhfSafetyAction.STOP_FIREPLACE
+    _run(scheduler, engine.whf_safety.enforce("test"))
+    assert seen and seen[-1] is wse.WhfSafetyAction.STOP_FIREPLACE
 
 
 # ---- review 3: the zone-wide guard reads ----------------------------------------------------------------------------
@@ -1666,16 +1666,16 @@ def test_the_fan_restriction_sees_the_split_cooling_by_hand():
 
 
 def test_the_observe_only_notice_reads_the_split_cooling_by_hand(monkeypatch):
-    from custom_components.climate_advisor import automation as am
+    from custom_components.climate_advisor import whf_safety_enforcer as wse
 
     engine, hass, scheduler, _ = _engine(selection="main", main="heat")
     hass.states.async_set(MAIN, "heat", {"hvac_modes": BOILER_MODES, "hvac_action": "idle"})
     hass.states.async_set(SECOND, "cool", {"hvac_modes": SPLIT_MODES, "hvac_action": "cooling"})
     assert engine.climate_entity == MAIN
     seen: list = []
-    real = am.decide_whf_safety
-    monkeypatch.setattr(am, "decide_whf_safety", lambda inputs: (seen.append(inputs.thermostat_mode), real(inputs))[1])
-    _run(scheduler, engine._observe_only_whf_notice("test"))
+    real = wse.decide_whf_safety
+    monkeypatch.setattr(wse, "decide_whf_safety", lambda inputs: (seen.append(inputs.thermostat_mode), real(inputs))[1])
+    _run(scheduler, engine.whf_safety._observe_only_whf_notice("test"))
     assert seen == ["cool"]
 
 

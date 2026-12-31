@@ -479,7 +479,7 @@ async def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_for_ten_minut
         assert not _ca_fan(house.calls[calls_before:], "turn_on")
         assert [t for t in times if 60 <= t < 300] == [], f"fan commands during the give-up hold: {times}"
         assert len(fan_cmds) <= 6, times
-        assert ae._whf_restore_pending is True and ae.fan_owner.pre_fan_hvac_mode is not None
+        assert ae.whf_safety.restore_pending is True and ae.fan_owner.pre_fan_hvac_mode is not None
         # the occupant finally switches it off at the wall: the gated release runs once
         calls_mark = len(house.calls)
         house.fan.press(False)
@@ -494,7 +494,7 @@ async def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_for_ten_minut
             and c.data.get("hvac_mode") in ("cool", "heat", "heat_cool", "auto")
         ]
         assert restores, "the held thermostat mode was never given back once the fan really stopped"
-        assert ae._whf_restore_pending is False and ae.fan_owner.pre_fan_hvac_mode is None
+        assert ae.whf_safety.restore_pending is False and ae.fan_owner.pre_fan_hvac_mode is None
     finally:
         await _wind_down(house)
 

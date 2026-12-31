@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from .fan_fsm import FanFsmEventKind, FanFsmInputs, FanTransition
     from .nat_vent_fsm import NatVentFsmInputs
     from .override_grace_fsm import OverrideGraceFsmEventKind
+    from .whf_safety_enforcer import WhfSafetyEnforcer
 
 from .engine_inputs import (
     EngineFacts,
@@ -239,9 +240,6 @@ class FanOwnerHost(EngineHost):
     def arm_post_fan_setpoint_verify(self, slot: str) -> None:
         self._engine._arm_post_fan_setpoint_verify(slot)
 
-    def arm_whf_restore_pending(self, *, fan_already_off: bool, verify_timer: bool) -> None:
-        self._engine._arm_whf_restore_pending(fan_already_off=fan_already_off, verify_timer=verify_timer)
-
     def build_nat_vent_fsm_inputs(
         self, *, now: datetime, indoor: float | None, outdoor: float | None, paused_by_door: bool | None
     ) -> NatVentFsmInputs:
@@ -308,16 +306,6 @@ class FanOwnerHost(EngineHost):
 
     def end_economizer_session_for_stopped_fan(self, trigger: str, cause: str) -> None:
         self._engine._end_economizer_session_for_stopped_fan(trigger, cause)
-
-    async def enforce_whf_safety(self, trigger: str) -> FanCommandResult | None:
-        return await self._engine.enforce_whf_safety(trigger)
-
-    async def enforce_whf_safety_locked(
-        self, trigger: str, *, sealed_confirmed: bool, assume_running: bool
-    ) -> FanCommandResult | None:
-        return await self._engine._enforce_whf_safety_locked(
-            trigger, sealed_confirmed=sealed_confirmed, assume_running=assume_running
-        )
 
     async def exit_nat_vent(self, *, reason: str | i18n.Msg, set_outdoor_exit_time: bool = False) -> FanCommandResult:
         return await self._engine._exit_nat_vent(reason=reason, set_outdoor_exit_time=set_outdoor_exit_time)
@@ -483,9 +471,6 @@ class FanOwnerHost(EngineHost):
     def request_refresh(self) -> Any | None:
         return self._engine._request_refresh_callback
 
-    def request_whf_safety_check(self, trigger: str) -> None:
-        self._engine.request_whf_safety_check(trigger)
-
     def resolve_override_grace_fsm_state(self, *, kind: OverrideGraceFsmEventKind) -> None:
         self._engine._resolve_override_grace_fsm_state(kind=kind)
 
@@ -525,31 +510,12 @@ class FanOwnerHost(EngineHost):
     def tp(self, value_f: float | None) -> i18n.Temp:
         return self._engine._tp(value_f)
 
-    def whf_hvac_restore_deferred(self) -> bool:
-        return self._engine._whf_hvac_restore_deferred()
-
-    def whf_physically_running_for_safety(self) -> bool:
-        return self._engine._whf_physically_running_for_safety()
-
-    @property
-    def whf_restore_pending(self) -> bool:
-        return self._engine._whf_restore_pending
-
-    def whf_start_blocked_by_sealed_house(self) -> bool:
-        return self._engine._whf_start_blocked_by_sealed_house()
-
-    @property
-    def whf_stop_gave_up_at(self) -> datetime | None:
-        return self._engine._whf_stop_gave_up_at
-
-    def whf_stop_hold_active(self, now: datetime) -> bool:
-        return self._engine._whf_stop_hold_active(now)
-
-    def whf_stop_in_flight(self) -> float | None:
-        return self._engine._whf_stop_in_flight()
-
     def zone_guard_state(self) -> Any:
         return self._engine.zone_guard_state()
+
+    @property
+    def whf_safety(self) -> WhfSafetyEnforcer:
+        return self._engine.whf_safety
 
 
 class FanOwner(EnginePart):
@@ -1902,7 +1868,7 @@ class FanOwner(EnginePart):
         if (
             outcome in (FanCycleOutcome.ACTIVATE_ALWAYS_ON, FanCycleOutcome.ACTIVATE_WITH_OFF_TIMER)
             and self.host.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) == FAN_MODE_WHOLE_HOUSE
-            and self.host.whf_start_blocked_by_sealed_house()
+            and self.host.whf_safety.start_blocked_by_sealed_house()
         ):
             self._defer_min_runtime_cycle("house sealed, whole-house fan runs only with a door/window open")
             return
@@ -2374,7 +2340,7 @@ class FanOwner(EnginePart):
                 # (zero configured sensors, an unknown sensor inside its 60 s benefit of the doubt),
                 # fall through to the normal re-arm.
                 if (
-                    await self.host.enforce_whf_safety_locked(
+                    await self.host.whf_safety.enforce_locked(
                         "restart_reconcile", sealed_confirmed=True, assume_running=True
                     )
                     is not None
@@ -3049,8 +3015,8 @@ class FanOwner(EnginePart):
         """End the occupant's older fan override once rule 2's stop for their newer HVAC change has gone out.
 
         Issue #1204 (owner decision A3). The one place for all four ``_stand_down_whf_for_override_conflict()``
-        callers, and for the WHF safety enforcer's rule-2 stop (``_after_whf_safety_stop()``). The fan is off, so
-        its override is over: left armed, the fan card read "off (manual override)" for 3 h or more (Manual
+        callers, and for the WHF safety enforcer's rule-2 stop (``whf_safety._after_whf_safety_stop()``). The fan is
+        off, so its override is over: left armed, the fan card read "off (manual override)" for 3 h or more (Manual
         Change Pause 0) or about 25 min past the run's own deadline (pause 900 s). Reason
         ``whf_safety_stop`` (a listed P4 fan ending), keep_grace semantics: the grace is never cancelled here, since
         the occupant's HVAC change is what it protects next. Unlike ``end_fan_override_and_grace()`` this does not
@@ -3105,7 +3071,7 @@ class FanOwner(EnginePart):
             # Clearing the fan override now would leave its grace "orphaned": manual_changes.check_orphaned_grace()
             # would force-cancel it and, through the override/grace FSM, drop a pending thermostat confirmation too.
             # The grace expires on its own and ends the fan override with it. Issue #1204: the rule-2 (mutex) caller,
-            # _after_whf_safety_stop(), then ends the override itself and ends the grace on purpose.
+            # whf_safety._after_whf_safety_stop(), then ends the override itself and ends the grace on purpose.
             _LOGGER.debug(
                 "WHF safety stop: fan override left to expire with its grace (shared grace) role=%s", self.host.role
             )
@@ -3657,9 +3623,9 @@ class FanOwner(EnginePart):
         if self.fan_physically_on_for_release():
             _LOGGER.debug("WHF release-and-reclassify skipped (%s) — fan still physically on", reason)
             return
-        if self.host.whf_restore_pending:
-            # Issue #1176: a sealed-house safety stop owns this release (``_complete_whf_safety_release``), which
-            # waits for the fan to be confirmed off and then restores the pre-fan mode and reclassifies.
+        if self.host.whf_safety.restore_pending:
+            # Issue #1176: a sealed-house safety stop owns this release (``whf_safety._complete_whf_safety_release``),
+            # which waits for the fan to be confirmed off and then restores the pre-fan mode and reclassifies.
             _LOGGER.debug("WHF release-and-reclassify skipped (%s) — a safety-stop restore is pending", reason)
             return
 
@@ -3706,8 +3672,8 @@ class FanOwner(EnginePart):
         with ``turn_on``, 5 s, ``turn_off`` -- the ``turn_on`` restarted the fan 29 times in two minutes. It relies
         on the controller firmware making its fan entity follow the remote's real power state (QuietCool firmware
         option 1), so a remote-started fan reads "on" and a plain off is a real, transmitted transition. If it
-        does not, the off transmits nothing and the enforcer reports it (``_alert_whf_stop_failed``); there is no
-        fallback. A stop already converging (``_whf_stop_in_flight``) is not sent again.
+        does not, the off transmits nothing and the enforcer reports it (``whf_safety._alert_whf_stop_failed``); there
+        is no fallback. A stop already converging (``whf_safety.stop_in_flight``) is not sent again.
 
         **Start (``desired_on=True``): the #449 drift correction stays, gated.** A one-way transmitter entity can
         read "on" while the fan is physically off after a wall switch or power loss (the firmware change only
@@ -3750,16 +3716,16 @@ class FanOwner(EnginePart):
             if (
                 not safety
                 and ground_truth is True
-                and (self.host.whf_restore_pending or self.host.whf_stop_hold_active(dt_util.now()))
-                and self.host.whf_start_blocked_by_sealed_house()
+                and (self.host.whf_safety.restore_pending or self.host.whf_safety.stop_hold_active(dt_util.now()))
+                and self.host.whf_safety.start_blocked_by_sealed_house()
             ):
                 _LOGGER.info(
                     "WHF control stop skipped: sealed-house stop episode owns the fan hold_active=%s reason=%s",
-                    self.host.whf_stop_gave_up_at is not None,
+                    self.host.whf_safety.stop_gave_up_at is not None,
                     reason,
                 )
                 return False
-            in_flight = self.host.whf_stop_in_flight()
+            in_flight = self.host.whf_safety.stop_in_flight()
             if in_flight is not None:
                 _LOGGER.info(
                     "WHF control stop skipped: already stopping in_flight_s=%.1f window_s=%.0f control=%s reason=%s",
@@ -3773,7 +3739,7 @@ class FanOwner(EnginePart):
             return True
 
         # ---- start ----
-        if self.host.whf_start_blocked_by_sealed_house():
+        if self.host.whf_safety.start_blocked_by_sealed_house():
             _LOGGER.warning(
                 "WHF control start refused: house sealed, never turn_on into a sealed house reason=%s role=%s",
                 reason,
@@ -3866,7 +3832,7 @@ class FanOwner(EnginePart):
                         # Treat it as the occupant's fan-off it is -- Issue #1205's fan-off pause starts.
                         self.on_fan_turned_off(fan_before="on", fan_after="off")
                     return
-                if self.host.whf_start_blocked_by_sealed_house():
+                if self.host.whf_safety.start_blocked_by_sealed_house():
                     _LOGGER.warning(
                         "WHF forced start abandoned: house sealed, no turn_on into a sealed house reason=%s role=%s",
                         reason,
@@ -4090,7 +4056,7 @@ class FanOwner(EnginePart):
             return FanCommandResult.SUPPRESSED, "fan switch ignored the on-command"
         # Issue #1144 rule 1 (entry gate): never START the whole-house fan on a sealed house. Zero configured sensors ->
         # the rule does not apply. With BOTH the blower leg still runs (``activate`` skips the WHF leg only).
-        if fan_mode == FAN_MODE_WHOLE_HOUSE and self.host.whf_start_blocked_by_sealed_house():
+        if fan_mode == FAN_MODE_WHOLE_HOUSE and self.host.whf_safety.start_blocked_by_sealed_house():
             if acting:
                 _LOGGER.info(
                     "Fan activation refused: house sealed, whole-house fan never starts with every door/window "
@@ -4145,7 +4111,7 @@ class FanOwner(EnginePart):
         if _refusal is not None:
             return _refusal[0]
         # Issue #1144 rule 1 with BOTH: the sealed house refuses only the whole-house leg; the blower leg runs.
-        _skip_whf_leg = fan_mode == FAN_MODE_BOTH and self.host.whf_start_blocked_by_sealed_house()
+        _skip_whf_leg = fan_mode == FAN_MODE_BOTH and self.host.whf_safety.start_blocked_by_sealed_house()
         if _skip_whf_leg:
             _LOGGER.info(
                 "WHF leg skipped: house sealed, whole-house fan never starts with every door/window closed "
@@ -4421,7 +4387,7 @@ class FanOwner(EnginePart):
         # case the event-driven handle_all_doors_windows_closed() path was ever missed
         # (a race, a dropped/coalesced sensor event). Worst-case latency is this timer's
         # own 5-minute cadence; a no-op whenever any monitored sensor is open.
-        await self.host.enforce_whf_safety("backstop")
+        await self.host.whf_safety.enforce("backstop")
         # Issue #423: self-healing physical-state check — if active is stale (e.g.
         # from a reconcile that "adopted" a fan that was never actually turned on),
         # correct it here so fan_thermostat_check()/nat_vent_temperature_check() below see
@@ -4851,19 +4817,19 @@ class FanOwner(EnginePart):
         if release_suppression is None:
             release_suppression = restore_hvac
         _arm_release_after_stop = False
-        if (restore_hvac or release_suppression) and self.host.whf_hvac_restore_deferred():
+        if (restore_hvac or release_suppression) and self.host.whf_safety.restore_deferred():
             # Issue #1215 (Rule 2): the one gated release owns this restore; it waits for the fan to read off.
             _LOGGER.info(
                 "HVAC restore deferred to the sealed-house release: reason=%s restore_pending=%s fan_on=%s",
                 reason,
-                self.host.whf_restore_pending,
+                self.host.whf_safety.restore_pending,
                 self.fan_physically_on_for_release(),
             )
-            # Issue #1271: that release only runs while ``_whf_restore_pending`` is set, and a stop that does not come
-            # from the sealed-house enforcer (a nat-vent exit on a window close, the reconcile, a comfort-floor
+            # Issue #1271: that release only runs while ``whf_safety.restore_pending`` is set, and a stop that does not
+            # come from the sealed-house enforcer (a nat-vent exit on a window close, the reconcile, a comfort-floor
             # exit...) never set it: the fan stopped and the thermostat stayed suppressed for hours. When THIS call
             # goes on to stop the fan, it arms the release itself (below, once the stop is out).
-            _arm_release_after_stop = not self.host.whf_restore_pending and self.pre_fan_hvac_mode is not None
+            _arm_release_after_stop = not self.host.whf_safety.restore_pending and self.pre_fan_hvac_mode is not None
             restore_hvac = False
             release_suppression = False
         if restore_hvac and self.host.manual_change_protected():
@@ -4946,7 +4912,7 @@ class FanOwner(EnginePart):
         # Issue #1144: a safety stop keys this guard on the fan's PHYSICAL state. An override-only
         # fan (manual/RF press) has ``active=False`` while it physically runs; reading only
         # the flag made every stand-down against it a silent no-op.
-        _safety_fan_physically_on = safety and self.host.whf_physically_running_for_safety()
+        _safety_fan_physically_on = safety and self.host.whf_safety.physically_running()
         if not self.active and not _safety_fan_physically_on:
             if release_suppression and self.pre_fan_hvac_mode is not None:
                 _restore_mode = self.pre_fan_hvac_mode
@@ -5058,7 +5024,7 @@ class FanOwner(EnginePart):
                 # Issue #1271 mirror: no command is needed because the flag already reads off, yet the fan still reads
                 # physically on (a stop already in flight, or an off whose power reading lags). The restore deferred
                 # above would be stranded the same way once that reading flips: hand it to the gated release.
-                self.host.arm_whf_restore_pending(fan_already_off=False, verify_timer=True)
+                self.host.whf_safety.arm_restore_pending(fan_already_off=False, verify_timer=True)
             if ends_economizer:
                 self.host.end_economizer_session_for_stopped_fan("deactivate_fan", "fan_already_off")  # Issue #1705
             return FanCommandResult.ALREADY_IN_STATE
@@ -5251,7 +5217,7 @@ class FanOwner(EnginePart):
             if _arm_release_after_stop:
                 # Issue #1271: the restore deferred above now belongs to the gated release. Its verify timer (the
                 # sealed-house stop's own) re-asks it if the power reading never changes after this stop.
-                self.host.arm_whf_restore_pending(fan_already_off=False, verify_timer=True)
+                self.host.whf_safety.arm_restore_pending(fan_already_off=False, verify_timer=True)
             # Issue #327 / Issue #996: only cancel the thermostatic backstop when this
             # deactivation actually ends WHF's ownership/session (release_suppression=True).
             # Mid-session nat-vent cycling-off (nat_vent_temperature_check(), restore_hvac=False,
@@ -5350,7 +5316,7 @@ class FanOwner(EnginePart):
         occupant's own thermostat blower (an HVAC-fan override) is left alone.
         """
         # The enforcer reads the fan physically, so it also catches a WHF running without an override flag.
-        self.host.request_whf_safety_check("fireplace_on")
+        self.host.whf_safety.request_check("fireplace_on")
         if self.override_active:
             return not self.override_is_hvac_fan
         if self.host.natural_vent_active:

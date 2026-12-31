@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import automation, fan_owner, shutdown_guard
+from custom_components.climate_advisor import automation, fan_owner, shutdown_guard, whf_safety_enforcer
 from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.whf_safety_decision import SensorReading, WhfSafetySnapshot
 
@@ -40,7 +40,7 @@ class Home:
         monkeypatch.setattr(automation.dt_util, "as_local", lambda value: value)
         monkeypatch.setattr(automation.dt_util, "parse_datetime", datetime.fromisoformat)
         monkeypatch.setattr(shutdown_guard, "async_call_later", self._later)
-        for module in (automation, fan_owner):
+        for module in (automation, fan_owner, whf_safety_enforcer):
             monkeypatch.setattr(module, "callback", lambda fn: fn)
         hass = MagicMock()
         hass.states.get = self.states.get
@@ -60,7 +60,7 @@ class Home:
         self.payloads: list[tuple[str, dict[str, Any]]] = []
         self.engine._emit_event_callback = self._event
         self.engine._any_monitored_sensor_open = lambda: True
-        self.engine._whf_start_blocked_by_sealed_house = lambda: False
+        self.engine.whf_safety.start_blocked_by_sealed_house = lambda: False
         self.engine._fan_start_blind = lambda: False
 
     def measured(self, *, fan_on: bool | None, window_open: bool, on_for: float | None = 600.0, **more: Any) -> None:
@@ -69,9 +69,9 @@ class Home:
         self.fan_on = fan_on
         self.snapshot = {"fan_on_for_s": on_for, "sensors": (SensorReading(is_open=window_open),), **more}
         engine.fan_owner.physical_state = lambda: self.fan_on
-        engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(fan_on=self.fan_on, **self.snapshot)
+        engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(fan_on=self.fan_on, **self.snapshot)
         engine._any_monitored_sensor_open = lambda: self.snapshot["sensors"][0].is_open
-        engine.__dict__.pop("_whf_start_blocked_by_sealed_house", None)
+        engine.whf_safety.__dict__.pop("start_blocked_by_sealed_house", None)
 
     def _event(self, name: str, payload: dict[str, Any]) -> None:
         self.events.append(name)

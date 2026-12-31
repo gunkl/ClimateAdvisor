@@ -423,7 +423,9 @@ class TestRule2SafetyStopInTheStartupWindowEndsTheFanOverride:
         for k, v in flags.items():
             setattr(engine, k, v)
         engine._spawn_whf_task = lambda c: c.close()
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=False, reason="r", trigger="thermostat_mode")
+        engine.whf_safety._after_whf_safety_stop(
+            FanCommandResult.EXECUTED, sealed=False, reason="r", trigger="thermostat_mode"
+        )
         return engine
 
     def test_nothing_protected_ends_the_fan_override_and_its_grace(self):
@@ -449,7 +451,7 @@ class TestRule2SafetyStopInTheStartupWindowEndsTheFanOverride:
         engine._grace_active = True
         engine._grace_protects_override = True
         engine._spawn_whf_task = lambda c: c.close()
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=True, reason="r", trigger="tick")
+        engine.whf_safety._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=True, reason="r", trigger="tick")
         assert engine.fan_owner.override_active is False and engine._grace_active is False
         assert [d["reason"] for t, d in engine.seen if t == "grace_cancelled"] == ["whf_safety_stop"]
 

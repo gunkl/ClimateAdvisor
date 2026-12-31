@@ -356,7 +356,7 @@ class TestStuckGraceAndTimers:
     def test_request_whf_safety_check_failures_never_raise(self, caplog):
         coord = _coord()
         coord.whf_safety._overlap_for_s = MagicMock(side_effect=RuntimeError("boom"))
-        coord.automation_engine.request_whf_safety_check = MagicMock(side_effect=RuntimeError("boom"))
+        coord.automation_engine.whf_safety.request_check = MagicMock(side_effect=RuntimeError("boom"))
         with caplog.at_level(logging.WARNING):
             coord.whf_safety.request_check("fan_entity")
         assert "WHF safety check request failed" in caplog.text

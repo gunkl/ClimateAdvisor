@@ -233,6 +233,7 @@ custom_components.climate_advisor.watch_live
 custom_components.climate_advisor.weather_live
 custom_components.climate_advisor.week_schedule
 custom_components.climate_advisor.whf_safety_decision
+custom_components.climate_advisor.whf_safety_enforcer
 custom_components.climate_advisor.whf_safety_live
 custom_components.climate_advisor.whf_signal
 custom_components.climate_advisor.window_advice_live

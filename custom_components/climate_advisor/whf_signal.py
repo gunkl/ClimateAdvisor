@@ -124,11 +124,11 @@ class WhfSignalFacts:
     """The answers the signal is made of, each from the existing function named.
 
     fireplace           -> ``_fireplace_lock`` (the fire refusal of ``fan_owner.fan_start_refusal``)
-    windows_closed      -> ``_whf_start_blocked_by_sealed_house()`` or no monitored door/window open
+    windows_closed      -> ``whf_safety.start_blocked_by_sealed_house()`` or no monitored door/window open
     window_settling     -> ``_no_live_open_sensor_for_start()`` (open only by a dark sensor or one inside its delay)
     indoor_known        -> not ``_fan_start_blind()``
     occupant_thermostat -> the occupant's protected thermostat change (``_manual_override_active``)
-    fan_running         -> Climate Advisor's fan or the fan read running (``_whf_physically_running_for_safety()``)
+    fan_running         -> Climate Advisor's fan or the fan read running (``whf_safety.physically_running()``)
     outdoor_air_blocked -> ``outdoor_air_blocked()`` (the user's "Outdoor air not suitable" entity, #1867)
     humid_blocks        -> ``humid_air_verdict().blocks`` (start-only, #1691)
     nat_vent_session    -> a nat-vent session is live (``nat_vent`` is then the session's own tick, else the start

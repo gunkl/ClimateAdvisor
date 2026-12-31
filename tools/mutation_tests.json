@@ -14,7 +14,8 @@
       "record_text.py",
       "schedule_times.py",
       "shutdown_guard.py",
-      "time_utils.py"
+      "time_utils.py",
+      "whf_safety_enforcer.py"
     ]
   },
   "extra": {

@@ -78,7 +78,7 @@ async def test_closing_the_window_on_nat_vent_gives_the_ac_back_once_the_fan_sto
             raise _OccupantOutcomeViolated(
                 "the window was closed, the whole-house fan stopped, and the AC never came back "
                 f"(restores={restores!r}, whf_owns_hvac={ae.fan_owner.owns_hvac()}, "
-                f"restore_pending={ae._whf_restore_pending}, pre_fan_mode={ae.fan_owner.pre_fan_hvac_mode})"
+                f"restore_pending={ae.whf_safety.restore_pending}, pre_fan_mode={ae.fan_owner.pre_fan_hvac_mode})"
             )
         if off_at is not None:
             waited = (restores[0].at - off_at).total_seconds()

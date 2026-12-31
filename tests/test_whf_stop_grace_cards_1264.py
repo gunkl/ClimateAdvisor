@@ -86,6 +86,6 @@ class TestSealedStopOfAFanThatAlreadyReadsOff:
         assert engine._grace_active is False, "the grace ran on for the rest of the timer over a fan that was off"
         assert engine.fan_owner.override_active is False
         push.assert_called()
-        assert not getattr(engine, "_whf_safety_stop_times", []), (
+        assert not getattr(engine.whf_safety, "_whf_safety_stop_times", []), (
             "no command went out: not a stop for the oscillation alert"
         )

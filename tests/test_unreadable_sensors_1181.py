@@ -576,7 +576,7 @@ def _precool_engine(coord) -> AutomationEngine:
     from tests.test_savings_ceiling_guard_1093 import _make_engine
 
     engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=list(coord.openings.sensors))
-    engine._whf_safety_snapshot_callback = coord.whf_safety.snapshot
+    engine.whf_safety.snapshot_source = coord.whf_safety.snapshot
     engine._sensor_check_callback = coord.openings.any_open
     return engine
 
@@ -614,7 +614,10 @@ class TestPreCoolArmsWhenTheFanCannotRun:
             coord = _reading_coordinator({WINDOW: (state, _NOW - timedelta(seconds=age))}, started_s_ago=3600.0)
             engine = _precool_engine(coord)
             with patch.object(coordinator_module.dt_util, "utcnow", return_value=_NOW):
-                assert engine._whf_house_sealed_with_known_sensors() is engine._whf_start_blocked_by_sealed_house()
+                assert (
+                    engine.whf_safety.house_sealed_with_known_sensors()
+                    is engine.whf_safety.start_blocked_by_sealed_house()
+                )
 
 
 # ---------------------------------------------------------------------------
@@ -676,7 +679,7 @@ def _fan_engine(*, fan_on: bool | None = True):
     )
     world = {"fan_on": fan_on}
     engine.fan_owner.physical_state = lambda: world["fan_on"]
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=world["fan_on"], fan_on_for_s=300.0, sensors=(CLOSED,)
     )
     engine._sensor_check_callback = lambda: False
@@ -688,7 +691,7 @@ def _fan_engine(*, fan_on: bool | None = True):
 
 
 def _enforce(engine, trigger="tick"):
-    return asyncio.run(engine.enforce_whf_safety(trigger))
+    return asyncio.run(engine.whf_safety.enforce(trigger))
 
 
 def _restored_cool(engine) -> bool:
@@ -706,7 +709,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         assert engine.fan_owner.pre_fan_hvac_mode == "cool", (
             "the WHF released the thermostat while the fan was still on"
         )
-        assert engine._whf_safety_release_blocked() is True
+        assert engine.whf_safety._whf_safety_release_blocked() is True
 
     def test_once_the_fan_reads_off_the_thermostat_is_given_back_exactly_once(self, clock):
         engine, world = _fan_engine(fan_on=True)
@@ -714,9 +717,9 @@ class TestRestoreWaitsForTheFanToReadOff:
         engine._reclassify_callback.assert_not_called()
 
         world["fan_on"] = False
-        engine.request_whf_safety_check("fan_entity")  # the fan-state listener's trigger
-        assert engine._whf_safety_queued is True, "a fan that now reads off never reached the release"
-        engine._whf_safety_queued = False
+        engine.whf_safety.request_check("fan_entity")  # the fan-state listener's trigger
+        assert engine.whf_safety._whf_safety_queued is True, "a fan that now reads off never reached the release"
+        engine.whf_safety._whf_safety_queued = False
         clock.advance(2)  # in flight is over (the reading confirmed the stop) but the quiet window is not (#1215)
         _enforce(engine, "fan_entity")
         assert not _restored_cool(engine), "heat/cool came back the moment the fan first read off (#1215 quiet window)"
@@ -728,7 +731,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         engine._reclassify_callback.assert_called_once()
         assert _restored_cool(engine), "the pre-fan mode was not given back once the fan read off"
         assert engine.fan_owner.pre_fan_hvac_mode is None
-        assert engine._whf_restore_pending is False
+        assert engine.whf_safety.restore_pending is False
         _enforce(engine, "tick")
         engine._reclassify_callback.assert_called_once()  # not again
         assert len([c for c in engine._set_hvac_mode.await_args_list if c.args[0] == "cool"]) == 1
@@ -750,7 +753,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         engine._reclassify_callback.assert_called_once()
         assert _restored_cool(engine)
         assert engine.fan_owner.pre_fan_hvac_mode is None
-        assert engine._whf_restore_pending is False
+        assert engine.whf_safety.restore_pending is False
 
     def test_a_command_only_fan_is_released_after_the_verify_window_not_before(self, clock):
         engine, world = _fan_engine(fan_on=None)  # no readable physical state
@@ -758,7 +761,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         assert _enforce(engine) is FanCommandResult.EXECUTED
         assert not _restored_cool(engine)
         engine._reclassify_callback.assert_not_called()
-        assert engine._whf_safety_release_blocked() is True
+        assert engine.whf_safety._whf_safety_release_blocked() is True
 
         _enforce(engine, "tick")  # still inside the verify window
         engine._reclassify_callback.assert_not_called()
@@ -772,8 +775,8 @@ class TestRestoreWaitsForTheFanToReadOff:
     def test_the_verify_check_is_never_coalesced_away(self, clock):
         engine, _world = _fan_engine(fan_on=None)
         _enforce(engine)
-        engine._whf_safety_queued = True  # another check is already queued
-        engine.request_whf_safety_check("stop_verify")
+        engine.whf_safety._whf_safety_queued = True  # another check is already queued
+        engine.whf_safety.request_check("stop_verify")
         assert engine.hass.async_create_task.called, "the verify that ends a command-only wait was dropped"
 
     def test_a_stop_that_does_not_take_keeps_the_hvac_held_until_it_does(self, clock):
@@ -796,7 +799,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         """D1 x D4: dark > 60 s counts closed for the fan (so it stops), but the window it last saw open still
         holds the pause -- the fan's release must not write cooling back into that window."""
         engine, world = _fan_engine(fan_on=True)
-        engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+        engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
             fan_on=world["fan_on"],
             fan_on_for_s=300.0,
             sensors=(SensorReading(is_open=False, unknown_for_s=120.0, stable_for_s=120.0),),
@@ -831,7 +834,7 @@ class TestRestoreWaitsForTheFanToReadOff:
         engine.hass.states.get = MagicMock(
             side_effect=lambda eid: MagicMock(state="on") if eid == "fan.whf" else MagicMock(state="heat")
         )
-        engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+        engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
             fan_on=True, fan_on_for_s=300.0, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
         )
         engine._occupant_hvac_on_at = T0 + timedelta(seconds=5)
@@ -839,4 +842,4 @@ class TestRestoreWaitsForTheFanToReadOff:
         engine.fan_owner.override_active = True
         _enforce(engine)
         assert not _restored_cool(engine)
-        assert engine._whf_restore_pending is False
+        assert engine.whf_safety.restore_pending is False

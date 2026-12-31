@@ -409,10 +409,10 @@ def test_climate_advisor_fan_starts_are_refused_and_its_own_fan_session_is_stopp
     assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
     f.engine._exit_nat_vent.assert_awaited_once()
     # owner ruling 2026-11-13: an occupant's whole-house fan is stopped too (the safety enforcer does it) ...
-    f.engine.request_whf_safety_check = MagicMock()
+    f.engine.whf_safety.request_check = MagicMock()
     f.engine.fan_owner.override_active, f.engine.fan_owner.override_is_hvac_fan = True, False
     assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is True
-    f.engine.request_whf_safety_check.assert_called_with("fireplace_on")
+    f.engine.whf_safety.request_check.assert_called_with("fireplace_on")
     # ... while the occupant's own thermostat blower is left alone
     f.engine.fan_owner.override_is_hvac_fan = True
     assert run_coro(f.engine.fan_owner.stop_for_fireplace()) is False

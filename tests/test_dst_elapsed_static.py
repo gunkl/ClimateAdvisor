@@ -36,7 +36,7 @@ ALLOWED: dict[tuple[str, str, str], str] = {
     ("ai_skills_context.py", "_fetch_github_issues", "now - open_ts"): _MONOTONIC,
     ("ai_skills_context.py", "_fetch_github_issues", "now - closed_ts"): _MONOTONIC,
     ("ai_skills_context.py", "build_override_details_context", "now_local - override_dt"): _ISO,
-    ("automation.py", "_whf_rule2_state_inputs", "now - changed"): _UTC_OR_HA_STATE,
+    ("whf_safety_enforcer.py", "_whf_rule2_state_inputs", "now - changed"): _UTC_OR_HA_STATE,
     ("fan_owner.py", "_log_fan_dry_run", "_now - _last"): _LOG_THROTTLE,
     ("automation.py", "_minutes_since_iso", "now - ts"): _ISO,
     ("automation.py", "minutes_since_mode_set", "now - ts"): _ISO + " (the mode-change ring buffer)",

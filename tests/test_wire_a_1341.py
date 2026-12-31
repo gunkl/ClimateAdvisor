@@ -23,6 +23,7 @@ from custom_components.climate_advisor import automation as auto  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor.record_text import MsgText, msg_of  # noqa: E402
 from custom_components.climate_advisor.whf_safety_decision import WhfSafetyAction, WhfSafetyDecision  # noqa: E402
+from custom_components.climate_advisor.whf_safety_enforcer import WhfSafetyEnforcer  # noqa: E402
 from tools.sim_harness.ha_stubs import set_loaded_zones
 
 
@@ -145,25 +146,25 @@ def _decision(stops_fan: bool) -> WhfSafetyDecision:
 )
 def test_rule2_backstop_row_is_messages_both_sides(stops_fan, action):
     """Mirror pair: the fan-stop and the HVAC-off rows are both messages carrying the decision reason's Msg."""
-    engine = MagicMock()
-    engine._emit_event_callback = None
-    engine._recent_duplicate.return_value = True
+    part = MagicMock()
+    part.host.emit_event = None
+    part.host.recent_duplicate.return_value = True
     snap = MagicMock(fan_on_for_s=1.0)
-    auto.AutomationEngine._announce_whf_rule2_backstop(
-        engine, _decision(stops_fan), trigger="t", snap=snap, climate_state=MagicMock(state="heat")
+    WhfSafetyEnforcer._announce_whf_rule2_backstop(
+        part, _decision(stops_fan), trigger="t", snap=snap, climate_state=MagicMock(state="heat")
     )
-    act, reason = engine._record_action.call_args.args
+    act, reason = part.host.record_action.call_args.args
     assert act == action and msg_of(act) is not None
     assert reason == _decision(stops_fan).reason
     assert msg_of(reason).key == "notify.whf_reason_sealed_stop"
 
 
 def test_stop_failed_row_is_a_message():
-    engine = MagicMock()
-    engine.fan_owner.whf_last_command = ("off", 0, False)
-    engine._recent_duplicate.return_value = True
-    auto.AutomationEngine._alert_whf_stop_failed(engine, trigger="t", attempts=2)
-    act, reason = engine._record_action.call_args.args
+    part = MagicMock()
+    part.host.fan.whf_last_command = ("off", 0, False)
+    part.host.recent_duplicate.return_value = True
+    WhfSafetyEnforcer._alert_whf_stop_failed(part, trigger="t", attempts=2)
+    act, reason = part.host.record_action.call_args.args
     assert act == "Whole-house fan could not be stopped"
     assert msg_of(act).key == "activity.action_whf_stop_failed"
     assert msg_of(reason).key == "notify.whf_stop_failed_detail_control_off"

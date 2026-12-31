@@ -90,7 +90,7 @@ def _make_engine(
     engine._sensor_check_callback = lambda: sensor_open
     # Sealed = the enforcer's snapshot has a reading per configured sensor and none is open (the coordinator's
     # real reading is pinned separately in TestSealedFollowsTheEnforcer, which wires the real helper).
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=None, fan_on_for_s=None, sensors=tuple(SensorReading(is_open=sensor_open) for _ in sensors or [])
     )
     engine.inputs.thermal = {"k_passive": -0.05, "confidence_k_passive": "high", "k_active_cool": -2.0}
@@ -255,9 +255,7 @@ def _wired_whf_engine(states: dict[str, str | None], *, inverted: bool = False):
     coord.hass = MagicMock()
     coord.hass.states.get = _get
     engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=list(states))
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
-        fan_on=None, fan_on_for_s=None, sensors=_readings()
-    )
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(fan_on=None, fan_on_for_s=None, sensors=_readings())
     engine._sensor_check_callback = coord.openings.any_open
     return engine
 
@@ -312,9 +310,9 @@ class TestSealedNeedsKnownClosedSensors:
 
     def test_without_the_callback_wired_the_house_is_not_sealed(self):
         engine = _make_engine(savings=True, fan_mode=FAN_MODE_WHOLE_HOUSE, sensors=self._TWO)
-        engine._whf_safety_snapshot_callback = None
+        engine.whf_safety.snapshot_source = None
         engine._sensor_check_callback = None
-        assert engine._whf_house_sealed_with_known_sensors() is False
+        assert engine.whf_safety.house_sealed_with_known_sensors() is False
 
 
 class TestCeilingThresholdHasOneSource:
@@ -380,7 +378,7 @@ class TestChartForecastReadsTheSameSealedDecision:
         coord_mod = _get_coordinator_module()
         coord = _make_full_chart_coord(daily_forecast_full=None)
         ae = coord.automation_engine
-        ae._whf_house_sealed_with_known_sensors = MagicMock(return_value=sealed)
+        ae.whf_safety.house_sealed_with_known_sensors = MagicMock(return_value=sealed)
         now_p, as_local_p = _patched_dt_util(coord_mod)
         with now_p, as_local_p:
             coord.chart.get_chart_data("24h")

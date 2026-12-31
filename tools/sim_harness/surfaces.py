@@ -454,7 +454,7 @@ def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     threshold = engine._ceiling_threshold(
         # Issue #2004: what the live guard is given (``_resolve_classification_fsm_state``), a comfort period included
         float(comfort_setting(coord.config, "comfort_cool", 75.0)),
-        house_sealed=engine._whf_house_sealed_with_known_sensors(),
+        house_sealed=engine.whf_safety.house_sealed_with_known_sensors(),
     )
     if threshold is None:
         return None  # whole-house-fan mode with a window open / sensor unknown has no ceiling hand-off

@@ -91,7 +91,7 @@ def _engine(*, thermostat_mode: str = "off") -> tuple[AutomationEngine, dict]:
     }
     engine.fan_owner.physical_state = lambda: world["fan_on"]
     engine._sensor_check_callback = lambda: any(s.is_open for s in world["sensors"])
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=world["fan_on"],
         fan_on_for_s=world["fan_on_for_s"],
         sensors=world["sensors"],
@@ -120,7 +120,7 @@ def _notifications(engine):
 
 
 def _run(engine, trigger="tick", **kw):
-    return asyncio.run(engine.enforce_whf_safety(trigger, **kw))
+    return asyncio.run(engine.whf_safety.enforce(trigger, **kw))
 
 
 class TestSealedHouseStop:
@@ -243,7 +243,7 @@ class TestAfterTheStop:
             # Issue #1215: it used to fire at 12 s, before a 15.5 s power-reading lag could ever confirm a stop)
             clock.advance(WHF_STOP_VERIFY_S)
             verify[0][1](clock.now())
-        assert engine._whf_safety_queued is False or engine.hass.async_create_task.called
+        assert engine.whf_safety._whf_safety_queued is False or engine.hass.async_create_task.called
 
         engine.fan_owner.override_active = True
         assert _run(engine, "stop_verify") is FanCommandResult.EXECUTED
@@ -252,7 +252,7 @@ class TestAfterTheStop:
     def test_notify_once_per_episode_and_alert_on_the_third_distinct_stop(self, clock):
         engine, world = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
         for _ in range(3):
             engine.fan_owner.override_active = True
             world["fan_on"] = True
@@ -268,7 +268,7 @@ class TestAfterTheStop:
     def test_retrying_the_same_stop_is_not_counted_as_oscillation(self, clock):
         engine, world = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
         for _ in range(4):  # the fan never goes off between the attempts: one stuck stop, not four presses
             engine.fan_owner.override_active = True
             _run(engine)
@@ -284,7 +284,7 @@ class TestAfterTheStop:
             _run(engine)
         engine.cleanup()
         cancel.assert_called()
-        assert engine._whf_safety_retry_cancel is None
+        assert engine.whf_safety._whf_safety_retry_cancel is None
 
 
 class TestRule2Mutex:
@@ -387,7 +387,7 @@ class TestRule2DuringStartupCoalescing:
         engine, world = _engine(thermostat_mode="cool")
         world["sensors"] = (OPEN,)
         stamp = clock.now() - timedelta(seconds=5)
-        engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+        engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
             fan_on=True, fan_on_for_s=5.0, sensors=(OPEN,), occupant_fan_on_at=stamp
         )
         suppress = AsyncMock()
@@ -410,15 +410,15 @@ class TestRule2DuringStartupCoalescing:
 class TestRequestCoalescing:
     def test_requests_while_one_is_queued_are_dropped(self, clock):
         engine, _ = _engine()
-        engine.request_whf_safety_check("a")
-        engine.request_whf_safety_check("b")
+        engine.whf_safety.request_check("a")
+        engine.whf_safety.request_check("b")
 
         assert engine.hass.async_create_task.call_count == 1
 
     def test_no_task_while_the_fan_is_off(self, clock):
         engine, world = _engine()
         world["fan_on"] = False
-        engine.request_whf_safety_check("tick")
+        engine.whf_safety.request_check("tick")
 
         assert engine.hass.async_create_task.call_count == 0
 
@@ -663,7 +663,7 @@ class TestRule2StateBackstop:
     def test_the_suppression_notice_is_sent_once_per_episode(self, clock):
         engine, world, events = self._overlap_engine(clock, mode_age_s=600.0)
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
         _run(engine)
         engine._last_commanded_hvac_time = None  # the toy thermostat ignored the off; the next tick acts again
         clock.advance(15)
@@ -738,8 +738,10 @@ class TestStopNotificationWording:
     def _message(clock, *, sealed: bool) -> str:
         engine, _ = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=sealed, reason="test", trigger="tick")
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
+        engine.whf_safety._after_whf_safety_stop(
+            FanCommandResult.EXECUTED, sealed=sealed, reason="test", trigger="tick"
+        )
         assert len(sent) == 1, sent
         return sent[0]
 

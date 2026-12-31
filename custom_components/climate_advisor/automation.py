@@ -442,18 +442,8 @@ from .thermostat_recal import ThermostatRecal
 from .time_utils import instant_after, seconds_since
 from .whf_safety_decision import (
     WHF_ACTIVE_HVAC_MODES,
-    WHF_RESTORE_QUIET_S,
-    WHF_STOP_GIVEUP_HOLD_S,
-    WHF_STOP_MAX_RETRIES,
-    WHF_STOP_VERIFY_S,
-    SensorReading,
-    WhfSafetyAction,
-    WhfSafetyDecision,
-    WhfSafetyInputs,
-    WhfSafetySnapshot,
-    decide_whf_safety,
-    house_is_sealed,
 )
+from .whf_safety_enforcer import WhfSafetyEnforcer
 from .zone_part import PartSlot
 
 _LOGGER = logging.getLogger(__name__)
@@ -1038,6 +1028,7 @@ class AutomationEngine:
 
     # The subjects with a file of their own (engine_part.py, docs/zone-parts-spec.md)
     fan_owner = PartSlot(FanOwner)
+    whf_safety = PartSlot(WhfSafetyEnforcer)
 
     # Issue #1756: class-level default so an engine built via object.__new__ (tests) still resolves
     _auto_holds_setpoint: bool = False
@@ -1099,33 +1090,13 @@ class AutomationEngine:
     # Honoured by the same refusal check; separate from _shut_down so a later unload still saves.
     _ha_stopping: bool = False
 
-    # Issue #1144: WHF safety enforcer state. Class-level defaults for engines built via
-    # object.__new__ in tests (the runtime source of truth is whatever the methods assign).
-    _whf_safety_snapshot_callback: Any | None = None
     _spawn_callback: Any | None = None
-    _whf_safety_queued: bool = False
-    _whf_safety_retry_cancel: Any | None = None
-    _whf_safety_verify_cancel: Any | None = None
-    _whf_safety_quiet_cancel: Any | None = None  # Issue #1215: re-asks the HVAC restore after its quiet window
     # When the occupant last turned HVAC on (heat/cool/heat_cool) at the thermostat; None = CA's own
     # commands never count (rule 2 compares OCCUPANT actions only).
     _occupant_hvac_on_at: datetime | None = None
-    _whf_safety_last_stop_at: datetime | None = None
-    _whf_safety_seen_off_since_stop: bool = True
-    # Issue #1176: a sealed-house stop's HVAC restore waits for the fan to read physically off.
-    _whf_restore_pending: bool = False
     _pending_restore: PendingRestore | None = None  # Issue #1308 (set in __init__; default for bare test engines)
     _restore_resend_cancel: Any | None = None
-    _whf_restore_verify_passed: bool = False
-    _whf_stop_attempts: int = 0  # stop commands sent in the current episode (reset when the fan reads off)
-    _whf_stop_gave_up_at: datetime | None = None
-    _whf_stop_failure_alerted: bool = False
-    _whf_off_seen_at: datetime | None = None  # when the fan was first seen physically off since a stop (restore quiet)
-    _whf_safety_unenforceable_logged: bool = False
-    _whf_safety_observe_logged: bool = False
-    _whf_observe_notified: bool = False
     _narrow_sleep_vent_logged_on: str | None = None  # Issue #1514: the night the narrow-band note was logged
-    _whf_observe_rule2_notified: bool = False  # Issue #1288: observe-only rule-2 notice sent for this overlap
 
     # Issue #1049: class-level defaults for attributes first read by the climate-command
     # helpers below, so engines built via object.__new__ (skipping __init__) still work.
@@ -2186,7 +2157,6 @@ class AutomationEngine:
         # side — no fan equivalent, asymmetric by design).
         self._last_fan_active: str | None = None  # ISO timestamp
         self._last_natvent_active: str | None = None  # ISO timestamp
-        self._whf_restore_for_fireplace = False  # Issue #1545: the pending gated release follows a fireplace stop
         # Issue #1128 (Step 3): household-promise command journal hook. Set by the coordinator to a
         # sync callable(domain, service, data, kind); called ONLY for commands that really go out
         # (below the shut-down latch and the observe-only gate). Never allowed to affect a command.
@@ -2851,7 +2821,7 @@ class AutomationEngine:
             recent_command=callbacks.is_recent_fan_command,
         )
         self._reclassify_callback = callbacks.reclassify
-        self._whf_safety_snapshot_callback = callbacks.get_whf_safety_snapshot
+        self.whf_safety.wire(snapshot_source=callbacks.get_whf_safety_snapshot)
         self._spawn_callback = callbacks.spawn
 
     async def _notify(
@@ -9496,7 +9466,7 @@ class AutomationEngine:
                 # Issue #1144: this early return used to be the whole story. A fan that
                 # _exit_nat_vent() could not stop (an RF-timer override blocks its deactivation, or the
                 # toggle floor deferred it) kept running for up to 5 minutes against a sealed house.
-                await self._enforce_whf_safety_locked("sensor_closed", sealed_confirmed=True)
+                await self.whf_safety.enforce_locked("sensor_closed", sealed_confirmed=True)
                 return
 
             # Fix D (Issue #277): whole-house fan running outside nat-vent must stop
@@ -9509,7 +9479,7 @@ class AutomationEngine:
             # Issue #1144: the sealed-house guard is now the shared WHF safety enforcer. The debounced
             # sensor-closed event already confirmed the close (sealed_confirmed). emit_event=False:
             # this transition is reported via sensor_all_closed above.
-            await self._enforce_whf_safety_locked("sensor_closed", emit_event=False, sealed_confirmed=True)
+            await self.whf_safety.enforce_locked("sensor_closed", emit_event=False, sealed_confirmed=True)
 
             if not self._paused_by_door:
                 # Issue #1132: no pause recorded -> nothing to restore; never let a stale value survive.
@@ -13401,763 +13371,15 @@ class AutomationEngine:
             return bool(self._sensor_hold_callback())
         return self._any_monitored_sensor_open()
 
-    # ── WHF safety enforcer (Issue #1144) ──────────────────────────────────────────────────────
-    # Owner rules: (1) the whole-house fan never runs on a sealed house -- off within 30 s even under a
-    # manual or RF override; (2) WHF and HVAC are mutually exclusive, the occupant's newest action wins.
-    # The decision is the pure whf_safety_decision.decide_whf_safety() over ground truth; this block is
-    # its shell. It replaces _enforce_sealed_house_whf_guard() (event-driven only: a fan switched on
-    # while the house was already sealed fired none of its three triggers), the hand-written restart copy
-    # in fan_owner._reconcile_locked(), and the fan-stopping half of the override-conflict stand-down.
-
-    def _whf_start_blocked_by_sealed_house(self) -> bool:
-        """Rule 1 entry gate: True when Climate Advisor must not START the whole-house fan.
-
-        The same ``house_is_sealed`` definition the stop decision uses (at least one sensor configured, none
-        open; an unreadable one counts open for 60 s). Zero configured sensors: never blocks.
-        """
-        return house_is_sealed(self._whf_safety_snapshot().sensors)
-
-    def _whf_physically_running_for_safety(self) -> bool:
-        """Whether the whole-house fan is physically running, for a safety stop's idempotency check.
-
-        Ground truth when readable; when it is not (command-only install, unavailable entity) the
-        override flag is the best remaining evidence. ``fan_owner.active`` is deliberately NOT consulted:
-        a safety stop exists to catch the fan CA does not own.
-        """
-        # Issue #1215: inside the convergence window of Climate Advisor's own stop the lagging reading still says
-        # "on". That is the stop working, not a fan to stop again (a second command here restarted the fan).
-        if self._whf_stop_in_flight() is not None:
-            return False
-        cb = self.fan_owner.physical_state
-        if cb is not None:
-            physical = cb()
-            if physical is not None:
-                return physical is True
-        return bool(self.fan_owner.override_active)
-
-    def _whf_hvac_restore_deferred(self) -> bool:
-        """True while a WHF stop's HVAC restore belongs to the ONE gated release (Issue #1215, Rule 2).
-
-        Every HVAC restore after a whole-house-fan stop must go through ``_complete_whf_safety_release``: while a
-        sealed-house stop's release is pending, or the house is sealed and the fan still reads physically on, no
-        other path (the untracked-fan reconcile, a nat-vent exit, a deferred closed-window exit) may write the
-        pre-fan mode back or release the suppression. Otherwise a fan that cannot be stopped runs beside a restored
-        AC (CRITICAL ac_whf_mutex). The gated release itself clears ``_whf_restore_pending`` first and runs only
-        once the fan reads physically off, so it is never blocked by this.
-        """
-        fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
-        if fan_mode not in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
-            return False
-        if self._whf_restore_pending:
-            return True
-        return self.fan_owner.fan_physically_on_for_release() and self._whf_start_blocked_by_sealed_house()
-
-    def _whf_stop_in_flight(self) -> float | None:
-        """Seconds since Climate Advisor's own WHF stop while it is still converging, else None (Issue #1215)."""
-        return self.fan_owner.whf_command_in_flight("off")
-
-    def _note_whf_fan_read_off(self) -> None:
-        """The fan reads physically off: the stop episode (attempts, give-up, failure report) is over (Issue #1215)."""
-        self._whf_safety_seen_off_since_stop = True
-        self._whf_stop_attempts = 0
-        self._whf_stop_gave_up_at = None
-        self._whf_stop_failure_alerted = False
-
-    def _reset_whf_stop_episode(self) -> None:
-        """End the stop episode: attempts, give-up hold and failure report start fresh (Issue #1215)."""
-        self._whf_stop_attempts = 0
-        self._whf_stop_gave_up_at = None
-        self._whf_stop_failure_alerted = False
-
-    def _whf_stop_hold_active(self, now: datetime) -> bool:
-        """True while the enforcer is holding off after giving up on a stop (Issue #1215)."""
-        gave_up = self._whf_stop_gave_up_at
-        if gave_up is None:
-            return False
-        try:
-            if seconds_since(gave_up, now=now) < WHF_STOP_GIVEUP_HOLD_S:
-                return True
-        except TypeError:
-            pass
-        self._whf_stop_gave_up_at = None  # hold over: the next stop starts a fresh episode
-        self._whf_stop_attempts = 0
-        self._whf_stop_failure_alerted = False
-        return False
-
-    def _whf_safety_snapshot(self) -> WhfSafetySnapshot:
-        """Ground-truth snapshot: from the coordinator callback, else from the bare engine callbacks."""
-        cb = self._whf_safety_snapshot_callback
-        if cb is not None:
-            snap = cb()
-            if isinstance(snap, WhfSafetySnapshot):
-                return snap
-        physical = self.fan_owner.physical_state() if self.fan_owner.physical_state else None
-        sensors: tuple[SensorReading, ...] = ()
-        if self._sensor_check_callback is not None:
-            sensors = (SensorReading(is_open=bool(self._sensor_check_callback())),)
-        return WhfSafetySnapshot(fan_on=physical, fan_on_for_s=None, sensors=sensors)
-
-    def request_whf_safety_check(self, trigger: str) -> None:
-        """Queue a WHF safety check from synchronous code (listeners, timers). Coalesced.
-
-        Triggers arriving while a check is already queued are dropped: the queued check reads live
-        ground truth when it runs, so it covers them. A trigger arriving while a check is running
-        queues the next one, which waits on the decision lock.
-        """
-        # The post-stop verify is never coalesced away: it is what ends a command-only fan's wait (Issue #1176).
-        if _latched(self) or (self._whf_safety_queued and trigger != "stop_verify"):
-            return
-        if self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED) not in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
-            return
-        # Cheap pre-gate (no task for the common case): nothing to enforce while the fan is off. Ground
-        # truth when readable, else Climate Advisor's own flags (the unenforceable-install fallback).
-        physical = self.fan_owner.physical_state() if self.fan_owner.physical_state else None
-        if physical is False:
-            self._note_whf_fan_read_off()
-        # Issue #1215: one stop at a time. While Climate Advisor's own stop is converging (the power reading lags the
-        # command) or the enforcer is holding after giving up, every trigger (the fan entity flipping because of OUR
-        # command, the tick, the settle timer) would only re-decide the same stop.
-        if self._whf_stop_in_flight() is not None or self._whf_stop_hold_active(dt_util.now()):
-            return
-        # A sealed-house stop whose HVAC restore is still waiting needs the check to run even though the fan
-        # now reads off (that reading is what releases it) -- Issue #1176.
-        if not self._whf_restore_pending and (
-            physical is False or (physical is None and not (self.fan_owner.active or self.fan_owner.override_active))
-        ):
-            return
-        self._whf_safety_queued = True
-        self._spawn_whf_task(self._run_whf_safety_check(trigger))
+    def forget_occupant_hvac_on(self) -> None:
+        """The heating or cooling the occupant switched on has ended: nothing left to compare the fan with."""
+        self._occupant_hvac_on_at = None
 
     def _spawn_whf_task(self, coro: Any) -> Any:
         """Start a WHF safety coroutine as a config-entry task when the coordinator supplied a spawner."""
         if self._spawn_callback is not None:
             return self._spawn_callback(coro)
         return self.hass.async_create_task(coro)  # fallback: no coordinator (tests, shadow engine)
-
-    async def _run_whf_safety_check(self, trigger: str) -> None:
-        self._whf_safety_queued = False
-        try:
-            await self.enforce_whf_safety(trigger)
-        except Exception:
-            _LOGGER.warning("WHF safety check failed: trigger=%s role=%s", trigger, self.role, exc_info=True)
-
-    async def enforce_whf_safety(self, trigger: str, *, sealed_confirmed: bool = False) -> FanCommandResult | None:
-        """Public entry: take the decision lock, then run the check. Not for callers already under the lock."""
-        if _latched(self):
-            return None
-        async with self._decision_pass("enforce_whf_safety"):
-            return await self._enforce_whf_safety_locked(trigger, sealed_confirmed=sealed_confirmed)
-
-    def _cancel_whf_safety_timers(self) -> None:
-        for attr in (
-            "_whf_safety_retry_cancel",
-            "_whf_safety_verify_cancel",
-            "_whf_safety_quiet_cancel",
-        ):
-            cancel = getattr(self, attr, None)
-            if cancel:
-                cancel()
-                setattr(self, attr, None)
-
-    def _schedule_whf_safety_timer(self, attr: str, delay_s: float, trigger: str) -> None:
-        """Arm (replacing) a one-shot that re-runs the check. Always @callback (creates a task)."""
-        previous = getattr(self, attr, None)
-        if previous:
-            previous()
-
-        @callback
-        def _fire(_now: Any) -> None:
-            setattr(self, attr, None)
-            self.request_whf_safety_check(trigger)
-
-        setattr(self, attr, _call_later(self, delay_s, _fire))
-
-    async def _enforce_whf_safety_locked(
-        self,
-        trigger: str,
-        *,
-        emit_event: bool = True,
-        sealed_confirmed: bool = False,
-        assume_running: bool = False,
-    ) -> FanCommandResult | None:
-        """Run the WHF safety decision and act on it. Caller holds the decision lock.
-
-        Returns the stop's ``FanCommandResult`` when a stop was attempted, else None (nothing to do,
-        deferred, or HVAC suppressed instead). ``assume_running`` is for the restart reconcile, which
-        has already established the fan is running even when ground truth is unreadable.
-        """
-        if _latched(self):
-            return None
-        fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
-        if fan_mode not in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH):
-            return None
-
-        if self.dry_run:
-            # Observe-only (the occupant switched automation off): Climate Advisor sends no commands, so it
-            # never stops the fan (owner decision 2026-10-31) -- it tells the occupant once per sealed episode.
-            if not self._whf_safety_observe_logged:
-                self._whf_safety_observe_logged = True
-                _LOGGER.info(
-                    "WHF safety: automation is off (observe-only), no fan command is sent; the occupant is"
-                    " notified instead if the fan runs on a sealed house (trigger=%s)",
-                    trigger,
-                )
-            await self._observe_only_whf_notice(trigger)
-            return None
-        self._whf_safety_observe_logged = False
-        # Automation is on: the enforcer acts, so both observe-only notices re-arm for the next time it is switched
-        # off. Issue #1720 (mirror of #1718): the rule-2 flag was left set here, so after an observe-only overlap
-        # notice, a re-enable and a later observe-only overlap, the occupant was not told again.
-        self._whf_observe_notified = False
-        self._whf_observe_rule2_notified = False
-
-        snap = self._whf_safety_snapshot()
-        if snap.fan_on is False:
-            self._note_whf_fan_read_off()
-        if self._whf_restore_pending:
-            # Issue #1176: the HVAC restore of an earlier sealed-house stop is waiting for the fan to read off.
-            if trigger == "stop_verify":
-                self._whf_restore_verify_passed = True
-            await self._complete_whf_safety_release(trigger=trigger)
-        climate_state = self.zone_guard_state()  # Issue #1546: every source counts
-        thermostat_mode = climate_state.state if climate_state else None
-        if thermostat_mode not in WHF_ACTIVE_HVAC_MODES:
-            self._occupant_hvac_on_at = None  # the occupant's HVAC-on ended; nothing left to compare
-        if snap.fan_on is None and not self._whf_safety_unenforceable_logged:
-            self._whf_safety_unenforceable_logged = True
-            _LOGGER.info(
-                "WHF safety: fan state not readable (command-only install or unavailable entity) --"
-                " enforcement falls back to Climate Advisor's own override flags; a fan it cannot see"
-                " cannot be stopped (trigger=%s)",
-                trigger,
-            )
-        decision = decide_whf_safety(
-            WhfSafetyInputs(
-                fan_mode=fan_mode,
-                fan_on=snap.fan_on,
-                fan_believed_on=bool(self.fan_owner.active or self.fan_owner.override_active or assume_running),
-                fan_on_for_s=snap.fan_on_for_s,
-                sensors=snap.sensors,
-                sealed_confirmed=sealed_confirmed,
-                thermostat_mode=thermostat_mode,
-                occupant_fan_on_at=self.fan_owner.occupant_fan_on_at() or snap.occupant_fan_on_at,
-                occupant_hvac_on_at=self._occupant_hvac_on_at or snap.occupant_hvac_on_at,
-                whf_owns_hvac=self.fan_owner.owns_hvac(),
-                stop_in_flight_for_s=self._whf_stop_in_flight(),
-                fireplace_on=getattr(self, "_fireplace_lock", False) is True,
-                **self._whf_rule2_state_inputs(climate_state, snap),
-            )
-        )
-
-        # Nothing to stop any more (a window opened, the fan is off): the stop episode, if any, is over.
-        if (
-            decision.action in (WhfSafetyAction.NONE, WhfSafetyAction.DEFER)
-            and not decision.in_flight
-            and not decision.sealed
-        ):
-            self._reset_whf_stop_episode()
-
-        if decision.stale_sensor_count and decision.action is not WhfSafetyAction.NONE:
-            self._alert_whf_stale_sensors(snap, decision.stale_sensor_count)
-
-        if decision.action is WhfSafetyAction.NONE:
-            _LOGGER.debug(
-                "WHF safety check: no action: reason=%s trigger=%s fan_on=%s", decision.reason, trigger, snap.fan_on
-            )
-            return None
-
-        if decision.action is WhfSafetyAction.DEFER:
-            _LOGGER.info(
-                "WHF safety check deferred: reason=%s trigger=%s retry_in_s=%.1f fan_on_for_s=%s",
-                decision.reason,
-                trigger,
-                decision.retry_in_s or 0.0,
-                snap.fan_on_for_s,
-            )
-            self._schedule_whf_safety_timer("_whf_safety_retry_cancel", (decision.retry_in_s or 0.0) + 0.5, "settle")
-            return None
-
-        if decision.action is WhfSafetyAction.SUPPRESS_HVAC:
-            if decision.backstop:
-                self._announce_whf_rule2_backstop(decision, trigger=trigger, snap=snap, climate_state=climate_state)
-                await self.fan_owner.suppress_hvac(reason=_R("reason_whf_rule2_backstop"), resend=True)
-                return None
-            else:
-                _LOGGER.warning(
-                    "WHF safety: suppressing HVAC: reason=%s trigger=%s thermostat_mode=%s",
-                    decision.reason,
-                    trigger,
-                    thermostat_mode,
-                )
-            await self.fan_owner.suppress_hvac(reason=_R("reason_whf_suppress_newest_wins"))
-            return None
-
-        # STOP_SEALED / STOP_MUTEX_FAN / STOP_FIREPLACE
-        sealed = decision.action is WhfSafetyAction.STOP_SEALED
-        fireplace = decision.action is WhfSafetyAction.STOP_FIREPLACE
-        if decision.backstop:
-            self._announce_whf_rule2_backstop(decision, trigger=trigger, snap=snap, climate_state=climate_state)
-        if fireplace:
-            reason_text = _R("reason_fireplace_fan_stop")
-        else:
-            reason_text = _R("reason_whf_stop_sealed" if sealed else "reason_whf_stop_hvac_on")
-        now = dt_util.now()
-        if self._whf_stop_hold_active(now):
-            _LOGGER.debug("WHF safety stop: held after giving up, next attempt later (trigger=%s)", trigger)
-            return None
-        attempt = self._whf_stop_attempts + 1
-        if attempt > 1:
-            # The previous stop's convergence window has ended and the fan still reads on: judge it.
-            if attempt > 1 + WHF_STOP_MAX_RETRIES:
-                self._give_up_whf_stop(trigger=trigger)
-                return None
-            self._judge_unconverged_whf_stop(trigger=trigger)
-        _LOGGER.info(
-            "WHF safety stop sending plain turn_off: attempt=%d/%d reason=%s trigger=%s sealed=%s fan_on=%s"
-            " control=%s fan_override=%s rf_timer_h=%s nat_vent=%s",
-            attempt,
-            1 + WHF_STOP_MAX_RETRIES,
-            decision.reason,
-            trigger,
-            sealed,
-            snap.fan_on,
-            self.fan_owner.whf_control_state_name(),
-            self.fan_owner.override_active,
-            self.fan_owner.remote_timer_hours,
-            self._natural_vent_active,
-        )
-        _command_before = self.fan_owner.whf_last_command
-        result = await self.fan_owner.deactivate(
-            reason=reason_text,
-            # Owner principle (Issue #1133): no hand-back. A sealed-house stop gives the thermostat back through
-            # the ordinary release path (reclassify: the right mode AND setpoint), but only once the fan reads
-            # physically off (Issue #1176, rule 2: the fan and heating/cooling never run together) -- so here it
-            # neither restores nor releases; ``_complete_whf_safety_release`` does. A mutex stop must NOT restore:
-            # the thermostat is already in the mode the occupant just chose, and a restore would overwrite it.
-            restore_hvac=False,
-            # Issue #1545: a fireplace stop gives the thermostat back like a sealed-house stop (the gated release,
-            # once the fan reads off): the occupant's fan press had suppressed the fire hold's heating.
-            release_suppression=not (sealed or fireplace),
-            emit_event=emit_event,
-            safety=True,
-        )
-        if (
-            result is FanCommandResult.EXECUTED
-            and self.fan_owner.whf_last_command is not _command_before
-            and self.fan_owner.whf_last_command is not None
-            and self.fan_owner.whf_last_command[0] == "off"
-        ):
-            self._whf_stop_attempts = attempt
-        if (sealed or fireplace) and result in (FanCommandResult.EXECUTED, FanCommandResult.ALREADY_IN_STATE):
-            self._whf_restore_for_fireplace = fireplace
-            # Nothing was commanded when the fan was already off, so there is no verify window to wait for.
-            self._arm_whf_restore_pending(fan_already_off=result is FanCommandResult.ALREADY_IN_STATE)
-        if result is FanCommandResult.EXECUTED:
-            self._after_whf_safety_stop(result, sealed=sealed, reason=reason_text, trigger=trigger, fireplace=fireplace)
-        elif (sealed or fireplace) and result is FanCommandResult.ALREADY_IN_STATE:
-            # Issue #1264: the sealed decision says the fan must stop and it already reads off -- the occupant's
-            # fan-on is over either way, so end its override and grace as an executed stop does (no stop is counted:
-            # nothing was commanded). Left alone they ran on for the rest of the timer over a fan that was off.
-            self.fan_owner.end_fan_override_and_grace(reason="whf_safety_stop")
-        if self._whf_restore_pending:
-            await self._complete_whf_safety_release(trigger=trigger)
-        return result
-
-    def _whf_rule2_state_inputs(self, climate_state: Any, snap: WhfSafetySnapshot) -> dict[str, Any]:
-        """The device-state inputs of the rule-2 state backstop (Issue #1288), read from ground truth.
-
-        ``hvac_action`` and the mode's age come from the live thermostat state (``last_changed`` moves with the mode,
-        not with ``hvac_action``); the overlap clock is the coordinator's; the own-off age is Climate Advisor's last
-        HVAC-off command, so the backstop never re-decides an off that is still landing.
-        """
-        now = dt_util.now()
-        mode_for: float | None = None
-        changed = getattr(climate_state, "last_changed", None) if climate_state is not None else None
-        if isinstance(changed, datetime):
-            try:
-                mode_for = max(0.0, (now - changed).total_seconds())
-            except TypeError:
-                mode_for = None
-        own_off_for: float | None = None
-        own_at = getattr(self, "_last_commanded_hvac_time", None)
-        if getattr(self, "_last_commanded_hvac_mode", None) == "off" and isinstance(own_at, datetime):
-            try:
-                own_off_for = max(0.0, seconds_since(own_at, now=now))
-            except TypeError:
-                own_off_for = None
-        attrs = getattr(climate_state, "attributes", None) or {}
-        return {
-            "hvac_action": attrs.get("hvac_action") if hasattr(attrs, "get") else None,
-            "overlap_for_s": snap.overlap_for_s,
-            "thermostat_mode_for_s": mode_for,
-            "own_hvac_off_for_s": own_off_for,
-        }
-
-    def _announce_whf_rule2_backstop(
-        self, decision: WhfSafetyDecision, *, trigger: str, snap: WhfSafetySnapshot, climate_state: Any
-    ) -> None:
-        """WARNING + Activity Record row + event for a rule-2 state-backstop action (Issue #1288).
-
-        The backstop only acts when a press was missed, so it is always worth a WARNING. The occupant notification
-        for a fan stop is the ordinary rule-2 stop notice (``_after_whf_safety_stop``, once per episode); a
-        suppression gets its own notice here, once per 10-minute episode.
-        """
-        stops_fan = decision.action is WhfSafetyAction.STOP_MUTEX_FAN
-        mode = climate_state.state if climate_state is not None else None
-        _LOGGER.warning(
-            "WHF safety: %s -- stopping the %s: trigger=%s thermostat_mode=%s fan_on_for_s=%s role=%s",
-            decision.reason,
-            "whole-house fan" if stops_fan else "heating/cooling",
-            trigger,
-            mode,
-            snap.fan_on_for_s,
-            self.role,
-        )
-        self._record_action(
-            _R("action_whf_stopped_rule2" if stops_fan else "action_hvac_off_whf_running"),
-            msg_text(decision.reason_msg) if decision.reason_msg is not None else decision.reason,
-        )
-        if self._emit_event_callback:
-            self._emit_event_callback(
-                "whf_rule2_backstop",
-                {"stopped": "fan" if stops_fan else "hvac", "trigger": trigger, "thermostat_mode": mode},
-            )
-        if not stops_fan and not self._recent_duplicate("whf_rule2_backstop_hvac", (True,), window_seconds=600):
-            self._notify_whf_safety(i18n.Msg("notify.title.whf_hvac_off"), i18n.Msg("notify.whf_hvac_off"))
-
-    def _arm_whf_restore_pending(self, *, fan_already_off: bool, verify_timer: bool = False) -> None:
-        """Hand a fan stop's HVAC restore to the ONE gated release (``_complete_whf_safety_release``).
-
-        Issues #1176/#1215/#1271. Arms ``_whf_restore_pending`` so the release runs once the fan reads physically off
-        and has stayed off (rule 2). Called after a stop went out: by the sealed-house safety stop, and by
-        ``fan_owner.deactivate`` when it deferred its own restore because the fan still read on (#1271: a nat-vent exit
-        on a window close stopped the fan but nothing was left to release the thermostat). ``fan_already_off``: no
-        command was needed, so there is neither a verify window nor a quiet window to wait for. ``verify_timer``: also
-        schedule the stop's verify re-ask (``_after_whf_safety_stop`` does that itself for the enforcer's stop).
-        """
-        self._whf_restore_pending = True
-        self._whf_restore_verify_passed = fan_already_off
-        if fan_already_off:
-            self._whf_off_seen_at = dt_util.now() - timedelta(seconds=WHF_RESTORE_QUIET_S)
-        else:
-            self._whf_off_seen_at = None
-        self.fan_owner.cancel_fan_thermo_backstop()  # the release this stop used to make also ended the backstop
-        if verify_timer:
-            self._schedule_whf_safety_timer("_whf_safety_verify_cancel", WHF_STOP_VERIFY_S, "stop_verify")
-
-    def _judge_unconverged_whf_stop(self, *, trigger: str) -> None:
-        """A stop's convergence window ended with the fan still on and Climate Advisor about to retry (Issue #1215).
-
-        If the control entity reads off, a plain ``turn_off`` is no transition at all -- on a template fan it
-        transmits nothing -- so the retry cannot be trusted to work: say so, loudly, now. (The retry still goes out;
-        another stack may act on it. It is never an "on" first: that would restart the fan in a sealed house.)
-        """
-        if not self._whf_stop_failure_alerted and self.fan_owner.whf_control_state_is("off"):
-            self._whf_stop_failure_alerted = True
-            self._alert_whf_stop_failed(trigger=trigger, attempts=self._whf_stop_attempts)
-
-    def _give_up_whf_stop(self, *, trigger: str) -> None:
-        """The retries are spent and the fan still runs: report once, then hold off for a while (Issue #1215)."""
-        self._whf_stop_gave_up_at = dt_util.now()
-        if not self._whf_stop_failure_alerted:
-            self._whf_stop_failure_alerted = True
-            self._alert_whf_stop_failed(trigger=trigger, attempts=self._whf_stop_attempts)
-        _LOGGER.warning(
-            "WHF safety stop gave up: attempts=%d hold_s=%.0f trigger=%s control=%s -- the fan is still running on a"
-            " sealed house; no further command for the hold, then a fresh attempt",
-            self._whf_stop_attempts,
-            WHF_STOP_GIVEUP_HOLD_S,
-            trigger,
-            self.fan_owner.whf_control_state_name(),
-        )
-
-    def _alert_whf_stop_failed(self, *, trigger: str, attempts: int) -> None:
-        """WARNING + occupant alert + Activity Record row: the whole-house fan will not stop (Issue #1215).
-
-        The loud half of the firmware-option-1 contract. Climate Advisor stops the fan with a plain ``turn_off``
-        and nothing else; a QuietCool controller whose fan entity does not follow the remote's real power state
-        reads "off" for a fan started from the remote, so that command transmits nothing and the fan keeps running.
-        There is no on-then-off fallback (it restarts the fan in a sealed house); the occupant is told instead.
-        """
-        mem = self.fan_owner.whf_last_command
-        control_was_on = mem[2] if mem is not None and mem[0] == "off" else None
-        if control_was_on is False:
-            detail_msg = i18n.Msg("notify.whf_stop_failed_detail_control_off")
-        else:
-            detail_msg = i18n.Msg("notify.whf_stop_failed_detail_attempts", attempts=max(attempts, 1))
-        detail = i18n.render_en(detail_msg)
-        _LOGGER.warning(
-            "WHF safety stop failed: whole-house fan could not be stopped: %s"
-            " attempts=%d trigger=%s control=%s role=%s",
-            detail,
-            attempts,
-            trigger,
-            self.fan_owner.whf_control_state_name(),
-            self.role,
-        )
-        self._record_action(_R("action_whf_stop_failed"), MsgText(detail_msg))
-        if not self._recent_duplicate("whf_stop_failed", (control_was_on is False,), window_seconds=3600):
-            self._notify_whf_safety(
-                i18n.Msg("notify.title.whf_stop_failed"),
-                i18n.Msg("notify.whf_stop_failed", detail=detail_msg),
-            )
-
-    async def _observe_only_whf_notice(self, trigger: str) -> None:
-        """Observe-only: notify ONCE per sealed-house episode that the whole-house fan is running (Issue #1144).
-
-        The decision is the same pure ``decide_whf_safety`` the enforcer uses (one authoritative definition of
-        "running on a sealed house"); nothing is commanded. The episode re-arms when the fan stops or a door or
-        window opens. The ``whf_sealed_observe_notified`` event lets the sealed-house promise (P9) accept this
-        run as "observe-only and the occupant was told" -- and only this run.
-        """
-        snap = self._whf_safety_snapshot()
-        fan_mode = self.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED)
-        climate_state = self.zone_guard_state()  # Issue #1546: every source counts
-        decision = decide_whf_safety(
-            WhfSafetyInputs(
-                fan_mode=fan_mode,
-                fan_on=snap.fan_on,
-                fan_believed_on=bool(self.fan_owner.active or self.fan_owner.override_active),
-                fan_on_for_s=snap.fan_on_for_s,
-                sensors=snap.sensors,
-                sealed_confirmed=False,
-                thermostat_mode=climate_state.state if climate_state else None,
-                occupant_fan_on_at=None,
-                occupant_hvac_on_at=None,
-                whf_owns_hvac=False,
-                **self._whf_rule2_state_inputs(climate_state, snap),
-            )
-        )
-        if not decision.sealed:
-            # Issue #1718: re-arm BEFORE the rule-2 branch. ``decide_whf_safety`` checks rule 1 (sealed) first, so a
-            # backstop decision is never a sealed house: a window opened while the heat/AC also runs beside the fan
-            # ends the sealed episode like any other open window. Returning early for the backstop (#1288) left the
-            # flag set, and the next sealed episode was silently treated as already notified.
-            if self._whf_observe_notified:
-                _LOGGER.info(
-                    "WHF sealed-house notice re-armed: the fan stopped or a door/window opened role=%s", self.role
-                )
-            self._whf_observe_notified = False
-        if decision.backstop:
-            await self._observe_only_rule2_notice(decision, trigger=trigger)
-            return
-        self._whf_observe_rule2_notified = False
-        if not decision.sealed:
-            return
-        if decision.action is WhfSafetyAction.DEFER:
-            self._schedule_whf_safety_timer("_whf_safety_retry_cancel", (decision.retry_in_s or 0.0) + 0.5, "settle")
-            return
-        if self._whf_observe_notified:
-            return
-        self._whf_observe_notified = True
-        _LOGGER.warning(
-            "WHF safety: fan running on a sealed house but automation is off (observe-only): notifying, not stopping"
-            " trigger=%s role=%s",
-            trigger,
-            self.role,
-        )
-        try:
-            await self._notify(
-                i18n.Msg("notify.whf_observe_sealed"),
-                i18n.Msg("notify.title.whf_observe_sealed"),
-                "invariant_violation",
-                observe_only_ok=True,
-            )
-        except Exception:
-            _LOGGER.warning("WHF observe-only notification failed", exc_info=True)
-            self._whf_observe_notified = False
-            return
-        if self._emit_event_callback:
-            self._emit_event_callback("whf_sealed_observe_notified", {"trigger": trigger})
-
-    async def _observe_only_rule2_notice(self, decision: WhfSafetyDecision, *, trigger: str) -> None:
-        """Observe-only: the fan and heating/cooling run together -- tell the occupant once, command nothing (#1288).
-
-        The mirror of the sealed-house notice above for the rule-2 state backstop. The episode re-arms when either
-        device stops. The ``whf_rule2_observe_notified`` event lets the rule-2 promise (P2) accept this overlap as
-        "observe-only and the occupant was told".
-        """
-        if decision.action is WhfSafetyAction.DEFER:
-            self._schedule_whf_safety_timer("_whf_safety_retry_cancel", (decision.retry_in_s or 0.0) + 0.5, "settle")
-            return
-        if self._whf_observe_rule2_notified:
-            return
-        self._whf_observe_rule2_notified = True
-        _LOGGER.warning(
-            "WHF safety: %s -- automation is off (observe-only): notifying, not stopping trigger=%s role=%s",
-            decision.reason,
-            trigger,
-            self.role,
-        )
-        try:
-            await self._notify(
-                i18n.Msg("notify.whf_observe_rule2"),
-                i18n.Msg("notify.title.whf_observe_rule2"),
-                "invariant_violation",
-                observe_only_ok=True,
-            )
-        except Exception:
-            _LOGGER.warning("WHF observe-only rule-2 notification failed", exc_info=True)
-            self._whf_observe_rule2_notified = False
-            return
-        if self._emit_event_callback:
-            self._emit_event_callback("whf_rule2_observe_notified", {"trigger": trigger})
-
-    def _after_whf_safety_stop(
-        self, result: FanCommandResult, *, sealed: bool, reason: str, trigger: str, fireplace: bool = False
-    ) -> None:
-        """Bookkeeping after a safety stop command went out (owner decisions 4 and 5).
-
-        ``fireplace`` (Issue #1545, owner ruling 2026-11-13): the stop ends the occupant's override and its grace
-        (no manual grace is held for a whole-house fan while a fire burns), and every distinct stop is notified.
-        """
-        now = dt_util.now()
-        if self._natural_vent_active:
-            self._end_nat_vent_session(result)
-        self.fan_owner.end_fan_override_and_grace(reason="whf_safety_stop", keep_grace=not (sealed or fireplace))
-        if fireplace:
-            last = self._whf_safety_last_stop_at
-            # a verify-retry of the same stop (the fan never read off since, within 10 minutes) is not a new stop
-            repeat = (
-                isinstance(last, datetime)
-                and not self._whf_safety_seen_off_since_stop
-                and seconds_since(last, now=now) < 600
-            )
-            self._whf_safety_last_stop_at = now
-            self._whf_safety_seen_off_since_stop = False
-            if not repeat:
-                self._notify_whf_safety(i18n.Msg("notify.title.whf_stopped"), i18n.Msg("notify.whf_stopped_fireplace"))
-            _LOGGER.warning("WHF safety: whole-house fan stopped because a fireplace burns (trigger=%s)", trigger)
-            self._schedule_whf_safety_timer("_whf_safety_verify_cancel", WHF_STOP_VERIFY_S, "stop_verify")
-            return
-        if not sealed and self.fan_owner.override_active:
-            # Issue #1204 mirror of the rule-2 stand-down: the occupant's newer HVAC change won and the fan is off, so
-            # its override is over. ``fan_owner.end_fan_override_and_grace()`` leaves it armed when its grace protects
-            # it and no thermostat change is pending or confirmed yet -- the 300 s start-up coalescing window, where the
-            # occupant's heat/cool is neither -- and the fan card read "off (manual override)" until that grace
-            # ended (hours with an RF timer). End it as the stand-down does, then end the grace if it now protects
-            # nothing (else the orphaned-grace watchdog reaps it with a "Stuck grace" ERROR). A pending or confirmed
-            # change keeps its grace (the watchdog's own predicate decides).
-            self.fan_owner.end_fan_override_for_rule2_stop(result)
-            # bool(): the call above clears the flag; mypy would keep the ``if ... and fan_owner.override_active``
-            # narrowing and call this branch unreachable.
-            if not bool(self.fan_owner.override_active):
-                self._end_grace_left_protecting_nothing("whf_safety_stop")
-        # Sealed: the restore + reclassify waits for the fan to read physically off (Issue #1176); the caller
-        # asks ``_complete_whf_safety_release`` right after this, and the verify below asks again.
-
-        # Stops within 10 minutes of each other belong to one episode: notify once per episode, and count
-        # DISTINCT stops (fan observed off since the previous stop) for the anti-oscillation alert.
-        # A verify-retry of a stop that did not take is not a new stop.
-        last = self._whf_safety_last_stop_at
-        in_episode = isinstance(last, datetime) and seconds_since(last, now=now) < 600
-        distinct = (not in_episode) or self._whf_safety_seen_off_since_stop
-        stops = [t for t in getattr(self, "_whf_safety_stop_times", []) if seconds_since(t, now=now) < 600]
-        if distinct:
-            stops.append(now)
-        self._whf_safety_stop_times = stops
-        self._whf_safety_last_stop_at = now
-        self._whf_safety_seen_off_since_stop = False
-
-        if not in_episode:
-            # Issue #1178: the two stops say different things. A sealed-house stop waits for a window; a rule-2 stop
-            # (the fan and the heating/cooling never run together, the newer action wins) does not.
-            self._notify_whf_safety(
-                i18n.Msg("notify.title.whf_stopped"),
-                i18n.Msg("notify.whf_stopped_sealed" if sealed else "notify.whf_stopped_rule2"),
-            )
-        if len(stops) >= 3 and not self._recent_duplicate(
-            "whf_safety_oscillation", (len(stops) >= 3,), window_seconds=600
-        ):
-            self._notify_whf_safety(
-                i18n.Msg("notify.title.whf_oscillation"),
-                i18n.Msg("notify.whf_oscillation", count=len(stops)),
-            )
-            _LOGGER.warning("WHF safety anti-oscillation alert: stops_in_10min=%d trigger=%s", len(stops), trigger)
-        # A stop that did not take is retried by this verify; the 15 s tick is the second line.
-        self._schedule_whf_safety_timer("_whf_safety_verify_cancel", WHF_STOP_VERIFY_S, "stop_verify")
-
-    def _whf_safety_release_blocked(self) -> bool:
-        """True while a sealed-house stop's HVAC release must keep waiting (Issue #1176, rule 2).
-
-        Blocked while the fan still reads physically on, and -- for a fan whose physical state cannot be read --
-        until the stop's verify window (``WHF_STOP_VERIFY_S``) has passed. False when no such stop is waiting.
-        """
-        if not self._whf_restore_pending:
-            return False
-        if self.fan_owner.fan_physically_on_for_release():
-            self._whf_off_seen_at = None  # on (again): the quiet window starts over when it next reads off
-            return True
-        physical = self.fan_owner.physical_state() if self.fan_owner.physical_state else None
-        if physical is None:
-            return not self._whf_restore_verify_passed
-        # Issue #1215: read off is not yet "stopped for good". Heat/cool waits until the fan has read off for the quiet
-        # window, so a fan that restarts while the stop is still confirming never meets a restored thermostat.
-        return self._whf_restore_quiet_remaining_s() > 0
-
-    def _whf_restore_quiet_remaining_s(self) -> float:
-        """Seconds left of the quiet window after the fan first read physically off following a stop (Issue #1215)."""
-        now = dt_util.now()
-        if self._whf_off_seen_at is None:
-            self._whf_off_seen_at = now
-        try:
-            return max(0.0, WHF_RESTORE_QUIET_S - seconds_since(self._whf_off_seen_at, now=now))
-        except TypeError:
-            return 0.0
-
-    async def _complete_whf_safety_release(self, *, trigger: str) -> bool:
-        """Give the thermostat back after a sealed-house safety stop once the fan is confirmed off (Issue #1176).
-
-        Previously the stop restored HVAC in the same breath as the off command, with no look at whether the
-        fan had actually stopped -- heating or cooling could start under a still-spinning fan. Now the release
-        waits (``_whf_safety_release_blocked``); the verify timer and every fan/tick check re-asks. When it runs
-        it is the same ordinary restore as before (``fan_owner.deactivate`` writes back the pre-fan mode unless the
-        occupant's own change is protected, then the day is reclassified). Returns True when the release ran.
-        """
-        if not self._whf_restore_pending:
-            return False
-        if self._whf_safety_release_blocked():
-            # DEBUG: re-asked on every 15 s tick while a stuck fan keeps reading on (the stop itself is logged).
-            _LOGGER.debug(
-                "WHF safety: HVAC restore held until the fan reads off and stays off"
-                " (trigger=%s fan_physically_on=%s verify_passed=%s quiet_remaining_s=%.1f)",
-                trigger,
-                self.fan_owner.fan_physically_on_for_release(),
-                self._whf_restore_verify_passed,
-                self._whf_restore_quiet_remaining_s() if not self.fan_owner.fan_physically_on_for_release() else -1.0,
-            )
-            if not self.fan_owner.fan_physically_on_for_release() and self.fan_owner.physical_state:
-                _remaining = self._whf_restore_quiet_remaining_s()
-                if _remaining > 0:
-                    self._schedule_whf_safety_timer("_whf_safety_quiet_cancel", _remaining + 0.5, "restore_quiet")
-            return False
-        self._whf_restore_pending = False
-        self._whf_restore_verify_passed = False
-        self._whf_off_seen_at = None
-        # Issue #1181 (owner decision D1): "sealed" here can mean a sensor has been dark for over a minute (the
-        # enforcer then counts it closed so a dead sensor never keeps the fan running). If that sensor last read
-        # OPEN it still holds the door/window pause: release the fan's suppression but write no heat/cool mode;
-        # the reclassify below pauses for the held-open window instead.
-        held_open = self._any_monitored_sensor_holding_open()
-        for_fireplace = getattr(self, "_whf_restore_for_fireplace", False) is True
-        self._whf_restore_for_fireplace = False
-        _LOGGER.info(
-            "WHF safety: fan confirmed off after the %s stop — %s (trigger=%s)",
-            "fireplace" if for_fireplace else "sealed-house",
-            "a door/window is held open, not restoring HVAC" if held_open else "restoring HVAC",
-            trigger,
-        )
-        if self.fan_owner.pre_fan_hvac_mode is not None:
-            await self.fan_owner.deactivate(
-                reason=_R("reason_fireplace_fan_stop" if for_fireplace else "reason_whf_confirmed_off_sealed"),
-                restore_hvac=not held_open,
-                release_suppression=True,
-                emit_event=False,
-                safety=True,
-            )
-        if self._reclassify_callback:
-            self._reclassify_callback()
-        return True
 
     def _end_grace_left_protecting_nothing(self, reason: str, *, remote_timer_hours: float | None = None) -> None:
         """End, on purpose, an override grace that no longer protects anything (Issues #1204 edge, #874, #1222).
@@ -14203,33 +13425,6 @@ class AutomationEngine:
         _LOGGER.debug("Pushing card status after %s ended role=%s", what, self.role)
         if self._push_card_status_callback:
             self._push_card_status_callback()
-
-    def _alert_whf_stale_sensors(self, snap: WhfSafetySnapshot, count: int) -> None:
-        """Alert (once per 6 h per sensor set) that an unavailable sensor is being counted as closed."""
-        names_msg = i18n.Msg("notify.sensor_count", n=count)
-        names = ", ".join(snap.stale_names) if snap.stale_names else i18n.render_en(names_msg)
-        if self._recent_duplicate("whf_stale_sensor", (names,), window_seconds=6 * 3600):
-            return
-        _LOGGER.warning("WHF safety: door/window sensor unavailable > 60 s, counted as closed: sensors=%s", names)
-        self._notify_whf_safety(
-            i18n.Msg("notify.title.whf_stale_sensors"),
-            i18n.Msg(
-                "notify.whf_stale_sensors",
-                names=", ".join(snap.stale_names) if snap.stale_names else names_msg,
-                count=len(snap.stale_names) if snap.stale_names else count,
-            ),
-        )
-
-    def _notify_whf_safety(self, title: str | i18n.Msg, message: str | i18n.Msg) -> None:
-        """Fire-and-forget owner push (a notify failure must never abort a safety stop)."""
-
-        async def _send() -> None:
-            try:
-                await self._notify(message, title, "invariant_violation")
-            except Exception:
-                _LOGGER.warning("WHF safety notification failed: title=%s", i18n.render_en(title), exc_info=True)
-
-        self._spawn_whf_task(_send())
 
     def adopt_nat_vent_session(self) -> None:
         """The fan's reconcile took over a running fan as natural ventilation."""
@@ -14361,7 +13556,7 @@ class AutomationEngine:
 
         Re-enters ``_exit_nat_vent()`` with the ORIGINAL exit's reason and completion event, so the log, the
         Activity Report and the restore/grace behave as that exit would have. Guarded like
-        ``_run_whf_safety_check``: a latched engine does nothing and a failure is logged, never raised.
+        ``whf_safety._run_whf_safety_check``: a latched engine does nothing and a failure is logged, never raised.
         """
         if _latched(self):
             return
@@ -15471,7 +14666,7 @@ class AutomationEngine:
             return None
         indoor = self._get_indoor_temp_f()
         outdoor = self._last_outdoor_temp
-        fan_running = bool(self.fan_owner.active or self._whf_physically_running_for_safety())
+        fan_running = bool(self.fan_owner.active or self.whf_safety.physically_running())
 
         session = bool(self._natural_vent_active)
         if session:
@@ -15516,7 +14711,7 @@ class AutomationEngine:
 
         return WhfSignalFacts(
             fireplace=bool(getattr(self, "_fireplace_lock", False)),
-            windows_closed=self._whf_start_blocked_by_sealed_house() or not self._any_monitored_sensor_open(),
+            windows_closed=self.whf_safety.start_blocked_by_sealed_house() or not self._any_monitored_sensor_open(),
             window_settling=self._no_live_open_sensor_for_start(),
             indoor_known=not self._fan_start_blind(),
             occupant_thermostat=bool(self._manual_override_active),
@@ -17856,29 +17051,6 @@ class AutomationEngine:
         self._arm_comfort_family(resolved_family, now, only_if_changed=True)
         return "heat" if resolved_family == "heating" else "cool"
 
-    def _whf_house_sealed_with_known_sensors(self) -> bool:
-        """True when the whole-house fan cannot run: the enforcer would refuse to start it / stop it as sealed.
-
-        Issue #1093 introduced this as "every sensor reads a real closed state". Issue #1177 (owner decision D3)
-        makes "the fan cannot run" reason enough to pre-cool: it is now the enforcer's OWN predicate
-        (``_whf_start_blocked_by_sealed_house`` -> ``whf_safety_decision.house_is_sealed``): at least one sensor
-        configured and none counts open, where an unreadable sensor counts open for 60 s and closed after. So a
-        dead sensor that stops the fan also arms the ceiling guard, and a sensor that blipped for a few seconds
-        does not. One definition, no parallel copy. (The name is historical.)
-        """
-        return self._whf_start_blocked_by_sealed_house()
-
-    def _whf_unsealed_reason(self) -> str:
-        """Why a WHF/BOTH home is not treated as sealed (log text only; Issue #1093).
-
-        Order matters: no sensors configured, a sensor open, otherwise a sensor whose state cannot be read yet.
-        """
-        if not self.config.get("door_window_sensors"):
-            return "no door/window sensors configured"
-        if self._any_monitored_sensor_open():
-            return "a door/window is open"
-        return "a door/window sensor was unreadable for under a minute"
-
     def _ceiling_threshold(self, comfort_cool: float | None, *, house_sealed: bool = False) -> float | None:
         """Ceiling above which the compressor should take over from fan-assisted cooling.
 
@@ -17895,7 +17067,7 @@ class AutomationEngine:
         stays armed per Issue #249), so the ceiling is a valid handoff signal there.
 
         Issue #1093: that WHF reasoning only holds while a window is open. With ``house_sealed=True``
-        (``_whf_house_sealed_with_known_sensors()``: the enforcer's own "the fan cannot run" predicate,
+        (``whf_safety.house_sealed_with_known_sensors()``: the enforcer's own "the fan cannot run" predicate,
         Issue #1177) the WHF cannot run -- it never runs on a sealed house -- so the home behaves like a
         non-WHF home and gets the same ceiling. Only the ODE ceiling guard passes it; the nat-vent gate
         (``nat_vent_gate.py``, a window-open decision) and the forecast walk keep the archetype-only ``None``.
@@ -17960,7 +17132,7 @@ class AutomationEngine:
             outdoor=self._last_outdoor_temp,
             indoor=self._get_indoor_temp_f(),
             ceiling_threshold=self._ceiling_threshold(
-                comfort_cool, house_sealed=self._whf_house_sealed_with_known_sensors()
+                comfort_cool, house_sealed=self.whf_safety.house_sealed_with_known_sensors()
             ),
             now=dt_util.now(),
             house_stepper=self._control_stepper(),
@@ -18020,7 +17192,7 @@ class AutomationEngine:
             len(predicted_indoor) if predicted_indoor else 0,
             _comfort_cool_cg,
             _ceiling_cg,
-            self._whf_house_sealed_with_known_sensors(),
+            self.whf_safety.house_sealed_with_known_sensors(),
             _outdoor,
             _indoor_cg,
             _k_passive,
@@ -18038,7 +17210,7 @@ class AutomationEngine:
             _LOGGER.debug(
                 "ODE ceiling guard: dormant — no ceiling-based compressor handoff: whole-house-fan archetype"
                 " (WHOLE_HOUSE/BOTH) and the house is not known sealed (%s); free cooling is direction-only",
-                self._whf_unsealed_reason(),
+                self.whf_safety.unsealed_reason(),
             )
             return
         if outcome is OdeCeilingGuardOutcome.DORMANT:
@@ -21084,7 +20256,7 @@ class AutomationEngine:
         self._shut_down = True
         self._cancel_grace_timers()
         self.fan_owner.cleanup()
-        self._cancel_whf_safety_timers()  # Issue #1144
+        self.whf_safety.cancel_timers()  # Issue #1144
         if self._revisit_cancel:
             self._revisit_cancel()
             self._revisit_cancel = None

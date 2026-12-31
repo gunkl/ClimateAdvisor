@@ -309,7 +309,7 @@ def _reaching() -> set[tuple[str, str]]:
     on some path.
 
     A use is followed to its owner: ``self.x``, ``self.<part>.x`` (the engine asks a part), ``self.host.x`` (a part asks
-    its host) and ``self._engine.x`` (a host asks the engine)."""
+    its host), ``self.host.<part>.x`` (a part asks another part) and ``self._engine.x`` (a host asks the engine)."""
     uses: dict[tuple[str, str], set[tuple[str, str]]] = {}
     for name in engine_files():
         tree = ast.parse((_ENGINE_MODULE.parent / name).read_text(encoding="utf-8"))
@@ -317,6 +317,13 @@ def _reaching() -> set[tuple[str, str]]:
         host = next((c.name for c in classes if any(ast.unparse(b) == _ENGINE_HOST for b in c.bases)), "")
         for cls in classes:
             owners = {"self": cls.name, "self.host": host, "self._engine": "AutomationEngine"}
+            owners |= {
+                f"self.host.{fn.name}": ast.unparse(fn.returns)  # ``self.host.fan.x``: a part asks another part
+                for c in classes
+                if c.name == host
+                for fn in c.body
+                if isinstance(fn, ast.FunctionDef) and fn.returns and ast.unparse(fn.returns) in _PART_SLOTS.values()
+            }
             if cls.name == "AutomationEngine":
                 owners |= {f"self.{slot}": part for slot, part in _PART_SLOTS.items()}
             for fn in cls.body:

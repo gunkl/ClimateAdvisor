@@ -21,7 +21,7 @@ Two owner rules, both about the fan's physical state, both enforced from ground 
 
 Templated on ``fan_toggle_rate_limit.py``: a leaf module with no logging, no HA imports and no
 state. Every field on ``WhfSafetyInputs`` corresponds to a value the shell reads; the shell
-(``AutomationEngine._enforce_whf_safety_locked``) owns commands, logging, timers and alerts.
+(``whf_safety.enforce_locked``) owns commands, logging, timers and alerts.
 
 Sensor handling (owner decision 2): a sensor that is unavailable/unknown counts as OPEN for the
 first 60 s (benefit of the doubt, so a restart blip never stops a legitimately running fan) and as

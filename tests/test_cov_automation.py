@@ -525,16 +525,16 @@ class TestObserveOnlyNotices:
     def _engine(self):
         engine, events = _make_engine(config={CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE, CONF_FAN_ENTITY: "fan.whf"})
         engine.dry_run = True
-        engine._whf_observe_notified = False
-        engine._whf_observe_rule2_notified = False
+        engine.whf_safety._whf_observe_notified = False
+        engine.whf_safety._whf_observe_rule2_notified = False
         return engine, events
 
     def test_rule2_notice_failure_rearms_the_episode(self, caplog):
         engine, events = self._engine()
         engine._notify = AsyncMock(side_effect=RuntimeError("notify down"))
         decision = WhfSafetyDecision(WhfSafetyAction.STOP_MUTEX_FAN, "fan and AC together", backstop=True)
-        asyncio.run(engine._observe_only_rule2_notice(decision, trigger="tick"))
-        assert engine._whf_observe_rule2_notified is False
+        asyncio.run(engine.whf_safety._observe_only_rule2_notice(decision, trigger="tick"))
+        assert engine.whf_safety._whf_observe_rule2_notified is False
         assert "rule-2 notification failed" in caplog.text
         assert events == []
 
@@ -543,18 +543,18 @@ class TestObserveOnlyNotices:
         engine._notify = AsyncMock()
         engine._emit_event_callback = None
         decision = WhfSafetyDecision(WhfSafetyAction.STOP_MUTEX_FAN, "fan and AC together", backstop=True)
-        asyncio.run(engine._observe_only_rule2_notice(decision, trigger="tick"))
-        asyncio.run(engine._observe_only_rule2_notice(decision, trigger="tick"))
+        asyncio.run(engine.whf_safety._observe_only_rule2_notice(decision, trigger="tick"))
+        asyncio.run(engine.whf_safety._observe_only_rule2_notice(decision, trigger="tick"))
         assert engine._notify.await_count == 1
-        assert engine._whf_observe_rule2_notified is True
+        assert engine.whf_safety._whf_observe_rule2_notified is True
 
     def test_sealed_notice_failure_rearms_the_episode(self, caplog):
         engine, events = self._engine()
         engine._notify = AsyncMock(side_effect=RuntimeError("notify down"))
         decision = WhfSafetyDecision(WhfSafetyAction.STOP_SEALED, "sealed", sealed=True)
-        with patch.object(_automation_mod, "decide_whf_safety", return_value=decision):
-            asyncio.run(engine._observe_only_whf_notice("tick"))
-        assert engine._whf_observe_notified is False
+        with patch("custom_components.climate_advisor.whf_safety_enforcer.decide_whf_safety", return_value=decision):
+            asyncio.run(engine.whf_safety._observe_only_whf_notice("tick"))
+        assert engine.whf_safety._whf_observe_notified is False
         assert "WHF observe-only notification failed" in caplog.text
         assert [n for n, _ in events if n == "whf_sealed_observe_notified"] == []
 
@@ -565,9 +565,9 @@ class TestObserveOnlyNotices:
         climate.attributes = {"hvac_action": "cooling"}
         engine._last_commanded_hvac_mode = "off"
         engine._last_commanded_hvac_time = datetime(2026, 7, 15, 13, 59, 0)
-        snap = engine._whf_safety_snapshot()
+        snap = engine.whf_safety._whf_safety_snapshot()
         with patch(_DT_NOW, return_value=_NOW):
-            inputs = engine._whf_rule2_state_inputs(climate, snap)
+            inputs = engine.whf_safety._whf_rule2_state_inputs(climate, snap)
         assert inputs["thermostat_mode_for_s"] is None
         assert inputs["own_hvac_off_for_s"] is None
 

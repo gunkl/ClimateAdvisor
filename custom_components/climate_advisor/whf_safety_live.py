@@ -3,7 +3,7 @@
 This part reads the ground truth (the fan's physical state, the doors and windows, the thermostat, and when a person
 turned either of them on) and asks the engine for a check whenever one of them changes, and every 15 seconds while the
 fan runs. The rules are in ``whf_safety_decision``; the engine enforces them and sends the commands
-(``AutomationEngine.request_whf_safety_check``).
+(``automation_engine.whf_safety.request_check``).
 """
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ class WhfSafetyLive(ZonePart):
         except Exception:
             _LOGGER.debug("WHF rule-2 overlap tracking failed", exc_info=True)
         try:
-            self.host.decide_sync(engine.request_whf_safety_check, trigger)
+            self.host.decide_sync(engine.whf_safety.request_check, trigger)
         except Exception:
             _LOGGER.warning("WHF safety check request failed: trigger=%s", trigger, exc_info=True)
 

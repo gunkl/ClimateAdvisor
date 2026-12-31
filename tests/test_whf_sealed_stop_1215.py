@@ -56,6 +56,7 @@ from custom_components.climate_advisor.whf_safety_decision import (
     WhfSafetySnapshot,
     decide_whf_safety,
 )
+from custom_components.climate_advisor.whf_safety_enforcer import WhfSafetyEnforcer
 
 T0 = datetime(2026, 11, 1, 15, 12, 14, tzinfo=UTC)
 ON_LAG_S = 5.5  # production: 15:12:30.135 turn_on -> 15:12:35.622 detect on
@@ -203,7 +204,7 @@ def _engine(plant: _Plant, fan_mode: str, clock: _Clock, *, hvac: bool = False) 
 
     engine.fan_owner.physical_state = _physical
     engine._sensor_check_callback = lambda: False  # every door and window closed
-    engine._whf_safety_snapshot_callback = lambda: (
+    engine.whf_safety.snapshot_source = lambda: (
         plant.settle(),
         WhfSafetySnapshot(
             fan_on=plant.physical_on,
@@ -289,7 +290,7 @@ async def _episode(
     async def _drive() -> None:
         seen = (plant.control, plant.physical_on)
         t0 = clock.now()
-        await engine.enforce_whf_safety(
+        await engine.whf_safety.enforce(
             "sensor_closed" if route != "rf_press_sealed" else "fan_entity", sealed_confirmed=route != "rf_press_sealed"
         )
         settled = route != "rf_press_sealed"
@@ -299,14 +300,14 @@ async def _episode(
             plant.settle()
             if not settled and (clock.now() - t0).total_seconds() >= 10.5:
                 settled = True
-                await engine.enforce_whf_safety("settle")
+                await engine.whf_safety.enforce("settle")
             now_seen = (plant.control, plant.physical_on)
             if now_seen != seen:
                 seen = now_seen
-                await engine.enforce_whf_safety("fan_entity")
+                await engine.whf_safety.enforce("fan_entity")
             if clock.now() >= next_tick:
                 next_tick += timedelta(seconds=15)
-                await engine.enforce_whf_safety("tick")
+                await engine.whf_safety.enforce("tick")
             await clock.fire_due()  # the verify / quiet-window / forced-start timers
             if hook is not None:
                 await hook(clock, engine, plant)
@@ -390,7 +391,7 @@ def test_a_fan_that_restarts_during_the_quiet_window_is_never_met_by_a_restored_
     plant.control, plant.physical_on, plant.physical_since = "on", True, clock.now()
     plant.physical_log.append((clock.now(), True))
     assert clock.restores == [], "restored inside the quiet window"
-    assert engine._whf_safety_release_blocked() is True
+    assert engine.whf_safety._whf_safety_release_blocked() is True
 
 
 # ---- Step 1/2: old firmware -> loud, never an "on" first --------------------------------------------------------
@@ -409,7 +410,7 @@ def test_old_firmware_a_plain_off_that_transmits_nothing_is_reported_loudly_and_
     assert warnings, "no WARNING for a stop that cannot take effect"
     assert "control entity already reads off (firmware may not reflect remote power state)" in warnings[0].getMessage()
     assert [a for a in alerts if "could not be stopped" in a[0]], f"no occupant alert: {alerts}"
-    assert engine._whf_stop_failure_alerted is True
+    assert engine.whf_safety._whf_stop_failure_alerted is True
 
 
 def test_old_firmware_after_the_retries_the_enforcer_holds_off_and_then_tries_again(clock) -> None:
@@ -432,7 +433,7 @@ def test_old_firmware_after_the_retries_the_enforcer_holds_off_and_then_tries_ag
 async def _episode_with_alerts(clock, route, alerts, **kw):
     """``_episode`` with the occupant alert path captured (patched on the class so the engine built inside sees it)."""
     with patch.object(
-        AutomationEngine,
+        WhfSafetyEnforcer,
         "_notify_whf_safety",
         autospec=True,
         side_effect=lambda self, title, message: alerts.append((i18n.render_en(title), i18n.render_en(message))),
@@ -446,7 +447,7 @@ def test_a_ca_start_is_not_undone_by_a_re_entry_inside_the_spin_up_lag(clock) ->
     plant = _Plant(clock, control="off", physical_on=False, on_for_s=600.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     engine._sensor_check_callback = lambda: True  # a window is open: CA may start the fan
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
     )
     assert _run(engine.fan_owner.activate(reason="nat_vent")) is not FanCommandResult.SUPPRESSED
@@ -466,7 +467,7 @@ def test_a_start_over_a_stale_on_entity_forces_a_real_transition_but_never_into_
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     sensors = [SensorReading(is_open=True, stable_for_s=3600.0)]
     engine._sensor_check_callback = lambda: True
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=tuple(sensors)
     )
 
@@ -537,17 +538,17 @@ def test_the_pure_decision_leaves_a_converging_stop_alone_and_stops_again_after_
 def test_the_stop_memory_is_one_predicate_and_confirms_on_the_first_physical_off(clock) -> None:
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=300.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
-    assert engine._whf_stop_in_flight() is None
+    assert engine.whf_safety.stop_in_flight() is None
     _run(engine.fan_owner.deactivate(reason="t", restore_hvac=False, safety=True))
     clock.advance(5)
-    assert engine._whf_stop_in_flight() == pytest.approx(5.0)
-    assert engine._whf_physically_running_for_safety() is False, "inside the window the lag is not a running fan"
+    assert engine.whf_safety.stop_in_flight() == pytest.approx(5.0)
+    assert engine.whf_safety.physically_running() is False, "inside the window the lag is not a running fan"
     assert engine.fan_owner.last_whf_command_direction() == "off"
     clock.advance(OFF_LAG_S - 5 + 0.1)  # the power reading catches up (inside the window): confirmed
-    assert engine._whf_stop_in_flight() is None
+    assert engine.whf_safety.stop_in_flight() is None
     plant.physical_on = True  # and a later 'on' is a real change, not lag
-    assert engine._whf_stop_in_flight() is None
-    assert engine._whf_physically_running_for_safety() is True
+    assert engine.whf_safety.stop_in_flight() is None
+    assert engine.whf_safety.physically_running() is True
 
 
 def test_the_stop_window_ends_and_the_command_direction_ages_out(clock) -> None:
@@ -556,9 +557,9 @@ def test_the_stop_window_ends_and_the_command_direction_ages_out(clock) -> None:
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     engine.fan_owner._record_whf_command("off", control_was_on=True)
     clock.advance(WHF_STOP_CONVERGE_WINDOW_S - 1)
-    assert engine._whf_stop_in_flight() is not None
+    assert engine.whf_safety.stop_in_flight() is not None
     clock.advance(2)
-    assert engine._whf_stop_in_flight() is None
+    assert engine.whf_safety.stop_in_flight() is None
     assert engine.fan_owner.last_whf_command_direction() == "off"
     clock.advance(30)
     assert engine.fan_owner.last_whf_command_direction() is None
@@ -586,18 +587,18 @@ def test_mirror_a_window_opening_during_a_stop_ends_the_episode_and_nothing_is_r
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=300.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     sensors = [SensorReading(is_open=False, stable_for_s=3600.0)]
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=300.0, sensors=tuple(sensors)
     )
-    _run(engine.enforce_whf_safety("sensor_closed", sealed_confirmed=True))
+    _run(engine.whf_safety.enforce("sensor_closed", sealed_confirmed=True))
     assert plant.count("turn_off") == 1
     clock.advance(5)
     sensors[:] = [SensorReading(is_open=True, stable_for_s=1.0)]  # the occupant opens a window again
     plant.pending = None  # the fan ignored the stop and is still running: with a window open that is allowed
     clock.advance(WHF_STOP_CONVERGE_WINDOW_S)
-    _run(engine.enforce_whf_safety("stop_verify"))
+    _run(engine.whf_safety.enforce("stop_verify"))
     assert plant.count("turn_off") == 1 and plant.count("turn_on") == 0
-    assert engine._whf_stop_attempts == 0 and engine._whf_stop_failure_alerted is False
+    assert engine.whf_safety.stop_attempts == 0 and engine.whf_safety._whf_stop_failure_alerted is False
 
 
 # ---- Rule 2: every HVAC restore after a WHF stop goes through the ONE gated release ------------------------------
@@ -626,7 +627,7 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     async def _go():
         hook, state = await _reconcile_hook_factory(360.0)
         with patch.object(
-            AutomationEngine,
+            WhfSafetyEnforcer,
             "_notify_whf_safety",
             autospec=True,
             side_effect=lambda self, title, message: alerts.append((i18n.render_en(title), i18n.render_en(message))),
@@ -651,7 +652,7 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     assert engine.fan_owner.pre_fan_hvac_mode == "cool", (
         "the suppression must survive: nothing may release it under a running fan"
     )
-    assert engine._whf_restore_pending is True
+    assert engine.whf_safety.restore_pending is True
     assert plant.count("turn_on") == 0
     times = [(t - T0).total_seconds() for t, _ in plant.commands]
     # 3 enforcer attempts in the first ~45 s, then the 300 s hold: no command at all from 60 s to the hold's end,
@@ -665,19 +666,19 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     async def _after():
         for _ in range(40):
             clock.advance(1)
-            await engine.enforce_whf_safety("tick")
+            await engine.whf_safety.enforce("tick")
             await clock.fire_due()
 
     _run(_after())
     assert len(clock.restores) == 1 and clock.restore_fan_on == [False], (clock.restores, clock.restore_fan_on)
-    assert engine.fan_owner.pre_fan_hvac_mode is None and engine._whf_restore_pending is False
+    assert engine.fan_owner.pre_fan_hvac_mode is None and engine.whf_safety.restore_pending is False
 
 
 def _forced_start_engine(clock):
     plant = _Plant(clock, control="on", physical_on=False, on_for_s=3600.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     engine._sensor_check_callback = lambda: True
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
     )
     return plant, engine

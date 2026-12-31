@@ -1376,7 +1376,7 @@ class TestSealedHouseWhfGuard:
         closed -- the enforcer must still turn the fan off, bypassing the Issue #486 absolute-override guard."""
         engine = self._engine_with_active_override(sensor_open=False)
 
-        result = asyncio.run(engine.enforce_whf_safety("test"))
+        result = asyncio.run(engine.whf_safety.enforce("test"))
 
         assert result is FanCommandResult.EXECUTED
         assert self._fan_off_calls(engine), "WHF must be turned off once all sensors close, even under an override"
@@ -1386,7 +1386,7 @@ class TestSealedHouseWhfGuard:
         """Must not fight a legitimate, still-justified WHF session."""
         engine = self._engine_with_active_override(sensor_open=True)
 
-        result = asyncio.run(engine.enforce_whf_safety("test"))
+        result = asyncio.run(engine.whf_safety.enforce("test"))
 
         assert result is None
         engine.hass.services.async_call.assert_not_called()
@@ -1454,7 +1454,7 @@ class TestSealedHouseWhfGuard:
         engine = self._engine_with_active_override(sensor_open=False)
         engine.fan_owner.remote_timer_hours = None
 
-        result = asyncio.run(engine.enforce_whf_safety("tick"))
+        result = asyncio.run(engine.whf_safety.enforce("tick"))
 
         assert result is FanCommandResult.EXECUTED
         assert self._fan_off_calls(engine)
@@ -1464,7 +1464,7 @@ class TestSealedHouseWhfGuard:
         engine = self._engine_with_active_override(sensor_open=False)
         engine._sensor_check_callback = None
 
-        assert asyncio.run(engine.enforce_whf_safety("tick")) is None
+        assert asyncio.run(engine.whf_safety.enforce("tick")) is None
         engine.hass.services.async_call.assert_not_called()
 
 
@@ -4975,7 +4975,7 @@ class TestCommandWhfControlEntity:
         """Issue #1215: the 5 s second step re-checks the gates; the house sealed meanwhile -> no turn_on."""
         engine = self._engine(control_state="off", ground_truth=False)
         engine.fan_owner.active = True
-        engine._whf_start_blocked_by_sealed_house = MagicMock(return_value=True)
+        engine.whf_safety.start_blocked_by_sealed_house = MagicMock(return_value=True)
         engine.fan_owner.deactivate = AsyncMock()
         asyncio.run(engine.fan_owner._finish_forced_whf_start("fan.whf", "fan", "drift"))
         assert not [c for c in engine.hass.services.async_call.call_args_list if c.args[1] == "turn_on"]

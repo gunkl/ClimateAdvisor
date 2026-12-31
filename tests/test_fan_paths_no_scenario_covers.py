@@ -387,7 +387,7 @@ def test_observe_only_logs_what_it_would_do_once_in_half_an_hour(monkeypatch, ca
 def test_the_reason_a_house_is_not_called_sealed(monkeypatch, sensors, window_open, why):
     home = Home(monkeypatch, door_window_sensors=sensors)
     home.engine._any_monitored_sensor_open = lambda: window_open
-    assert why in home.engine._whf_unsealed_reason()
+    assert why in home.engine.whf_safety.unsealed_reason()
 
 
 # ---- a start or stop that waits for the five-minute floor

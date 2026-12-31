@@ -79,8 +79,8 @@ class FanLimitsHost(EngineHost):
     def natural_vent(self) -> NaturalVentilation:
         return self._engine.natural_vent
 
-    async def notify(self, message: str | i18n.Msg, title: str | i18n.Msg, notification_type: str) -> None:
-        await self._engine._notify(message, title, notification_type)
+    async def notify(self, message: str | i18n.Msg, title: str | i18n.Msg, kind: str) -> None:
+        await self._engine._notify(message, title, kind)
 
     @property
     def request_refresh(self) -> Any | None:

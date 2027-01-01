@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, other {# 個感測器}}",
   "notify.stall_diag": "溫控器模式{mode}，目前操作{action}",
   "notify.stall_message": "室內溫度比您的舒適溫度範圍（{edge}）{direction, select, heat {低} other {高}} {gap}，而{direction, select, heat {暖氣} other {冷氣}}已經 {hours, plural, other {# 小時}}沒有運轉（{diag}）。",
+  "notify.stall_refused_message": "室內溫度比您的舒適溫度範圍（{edge}）{direction, select, heat {低} other {高}} {gap}，且溫控器已拒絕 Climate Advisor 的指令 {minutes} 分鐘。請在溫控器上或其專用應用程式中將它開啟。",
   "notify.title.blind_alert": "Climate Advisor：風扇運轉中，但沒有溫度讀數",
   "notify.title.blind_recovered": "Climate Advisor：室內溫度讀數已恢復",
   "notify.title.blind_stopped": "Climate Advisor：已關閉通風風扇",

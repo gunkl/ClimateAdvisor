@@ -43,6 +43,7 @@ Q_MODE_KWARG_IGNORED = "mode_kwarg_ignored"
 Q_REJECTS_SETPOINT_WHILE_OFF = "rejects_setpoint_while_off"
 Q_NETATMO_LIKE = "netatmo_like"
 Q_IGNORES_OFF = "ignores_off"
+Q_REFUSES_HEAT_FROM_OFF = "refuses_heat_from_off"
 
 # What "one native step" means for setpoint_quantized: a whole degree F, half a degree C (the common thermostat steps).
 NATIVE_STEP = {"fahrenheit": 1.0, "celsius": 0.5}
@@ -128,6 +129,16 @@ PROFILES: dict[str, DeviceProfile] = {
             (1756,),
             (TIER_FAKEHASS, TIER_REALHA),
             {"quirks": (Q_NETATMO_LIKE,)},
+        ),
+        DeviceProfile(
+            "restarts_only_with_turn_on",
+            DEVICE_THERMOSTAT,
+            "auto_holds_setpoint, and from Off the thermostat refuses heat and a setpoint (Netatmo's 403); only "
+            "climate.turn_on starts it, back on its own schedule temperature (62 F).",
+            (2170,),
+            (TIER_FAKEHASS, TIER_REALHA),
+            {"quirks": (Q_REFUSES_HEAT_FROM_OFF,)},
+            includes=("auto_holds_setpoint",),
         ),
         DeviceProfile(
             "setpoint_readback_drift",
@@ -361,6 +372,7 @@ class ResolvedProfiles:
             sim.set_setpoint_drift(offset, delay)
         if Q_NETATMO_LIKE in t.get("quirks", ()):
             sim.set_netatmo_like(True)
+            sim.set_refuses_heat_from_off(Q_REFUSES_HEAT_FROM_OFF in t.get("quirks", ()))
             sim._hvac_mode = type(sim._hvac_mode)("auto")  # the valve reports its schedule mode
             sim.async_write_ha_state()
 

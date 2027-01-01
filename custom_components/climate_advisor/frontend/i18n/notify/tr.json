@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# sensör} other {# sensör}}",
   "notify.stall_diag": "termostat modu {mode}, eylem {action}",
   "notify.stall_message": "Ev konfor aralığınızın ({edge}) {gap} {direction, select, heat {altında} other {üstünde}} ve {direction, select, heat {ısıtma} other {soğutma}} {hours, plural, one {# saattir} other {# saattir}} çalışmıyor ({diag}).",
+  "notify.stall_refused_message": "Ev konfor aralığınızın ({edge}) {gap} {direction, select, heat {altında} other {üstünde}} ve termostat {minutes} dakikadır Climate Advisor komutlarını reddediyor. Termostatın üzerinden veya kendi uygulamasından açın.",
   "notify.title.blind_alert": "Climate Advisor: fan sıcaklık okuması olmadan çalışıyor",
   "notify.title.blind_recovered": "Climate Advisor: iç sıcaklık yeniden kullanılabilir",
   "notify.title.blind_stopped": "Climate Advisor: havalandırma fanı kapatıldı",

@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, other {#个传感器}}",
   "notify.stall_diag": "恒温器模式{mode}，动作{action}",
   "notify.stall_message": "室温{direction, select, heat {低于} other {高于}}您的舒适范围（{edge}）{gap}，{direction, select, heat {供暖} other {制冷}}已{hours, plural, other {#小时}}未运行（{diag}）。",
+  "notify.stall_refused_message": "室温{direction, select, heat {低于} other {高于}}您的舒适范围（{edge}）{gap}，且恒温器已拒绝 Climate Advisor 的命令{minutes}分钟。请在恒温器上或其自带应用中将其开启。",
   "notify.title.blind_alert": "Climate Advisor：风扇在无温度读数时运行",
   "notify.title.blind_recovered": "Climate Advisor：室内温度已恢复",
   "notify.title.blind_stopped": "Climate Advisor：换气风扇已关闭",

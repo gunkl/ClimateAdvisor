@@ -186,6 +186,8 @@ class _Rig:
         ae._hvac_write_record = None
         ae._hvac_cmd_fail_announced = None
         ae._hvac_cmd_fail_mode = None
+        ae._hvac_cmd_fail_since = None
+        ae.refused_for_s = types.MethodType(AutomationEngine.refused_for_s, ae)  # Issue #2170
         # Real deadband values per day type (config defaults: hot/cold 5 F, others 2 F).
         ae.heat_or_cool.comfort_deadband_for_day_type = lambda dt: 5.0 if dt in ("hot", "cold") else 2.0
         coord.automation_engine = ae

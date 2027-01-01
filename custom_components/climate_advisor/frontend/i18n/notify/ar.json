@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, zero {# مستشعر} one {مستشعر واحد} two {مستشعران} few {# مستشعرات} many {# مستشعرًا} other {# مستشعر}}",
   "notify.stall_diag": "وضع الثرموستات {mode}، الإجراء {action}",
   "notify.stall_message": "المنزل {direction, select, heat {أبرد} other {أدفأ}} من نطاق الراحة ({edge}) بمقدار {gap}، ولم يتم تشغيل {direction, select, heat {التدفئة} other {التبريد}} منذ {hours, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتين} few {# ساعات} many {# ساعة} other {# ساعة}} ({diag}).",
+  "notify.stall_refused_message": "المنزل {direction, select, heat {أبرد} other {أدفأ}} من نطاق الراحة ({edge}) بمقدار {gap}، والثرموستات يرفض أوامر Climate Advisor منذ {minutes} دقيقة. شغّله من الثرموستات نفسه أو من تطبيقه الخاص.",
   "notify.title.blind_alert": "Climate Advisor: المروحة تعمل دون قراءة لدرجة الحرارة",
   "notify.title.blind_recovered": "Climate Advisor: عادت درجة الحرارة الداخلية",
   "notify.title.blind_stopped": "Climate Advisor: تم إيقاف مروحة التهوية",

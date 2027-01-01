@@ -902,6 +902,9 @@ class TimeOfUseLive(ZonePart):
             return
         if self.host.starting_up("time-of-use bank check"):
             return
+        if self.host.engine.refusals_say_wait(now):  # Issue #2170
+            _LOGGER.debug("Time-of-use bank check skipped: the thermostat keeps refusing commands")
+            return
         self.resolve()
         await self.async_apply_bank()
         self.host.refresh_cards()

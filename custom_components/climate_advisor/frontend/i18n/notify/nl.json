@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# sensor} other {# sensoren}}",
   "notify.stall_diag": "thermostaatmodus {mode}, actie {action}",
   "notify.stall_message": "Het huis zit {gap} {direction, select, heat {onder} other {boven}} je comfortbereik ({edge}) en de {direction, select, heat {verwarming} other {koeling}} draait al {hours, plural, one {# uur} other {# uur}} niet ({diag}).",
+  "notify.stall_refused_message": "Het huis zit {gap} {direction, select, heat {onder} other {boven}} je comfortbereik ({edge}) en de thermostaat weigert de opdrachten van Climate Advisor al {minutes} minuten. Zet hem aan op de thermostaat of in de eigen app.",
   "notify.title.blind_alert": "Climate Advisor: ventilator draait zonder temperatuurmeting",
   "notify.title.blind_recovered": "Climate Advisor: binnentemperatuur weer beschikbaar",
   "notify.title.blind_stopped": "Climate Advisor: ventilatieventilator uitgezet",

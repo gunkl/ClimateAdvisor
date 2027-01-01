@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# Sensor} other {# Sensoren}}",
   "notify.stall_diag": "Thermostatmodus {mode}, Aktion {action}",
   "notify.stall_message": "Das Haus liegt {gap} {direction, select, heat {unter} other {über}} deinem Komfortbereich ({edge}), und {direction, select, heat {die Heizung} other {die Kühlung}} lief seit {hours, plural, one {# Stunde} other {# Stunden}} nicht ({diag}).",
+  "notify.stall_refused_message": "Das Haus liegt {gap} {direction, select, heat {unter} other {über}} deinem Komfortbereich ({edge}), und das Thermostat lehnt die Befehle von Climate Advisor seit {minutes} Minuten ab. Schalte es am Thermostat oder in seiner eigenen App ein.",
   "notify.title.blind_alert": "Climate Advisor: Ventilator läuft ohne Temperaturwert",
   "notify.title.blind_recovered": "Climate Advisor: Innentemperatur wieder verfügbar",
   "notify.title.blind_stopped": "Climate Advisor: Lüftungsventilator ausgeschaltet",

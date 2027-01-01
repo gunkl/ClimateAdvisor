@@ -44,6 +44,10 @@ QUIRK_MODE_KWARG_IGNORED = "mode_kwarg_ignored"
 QUIRK_REJECTS_SETPOINT_WHILE_OFF = "rejects_setpoint_while_off"
 QUIRK_IGNORES_OFF = "ignores_off"
 NETATMO_BOOST_F = 86.0  # 30 C
+# Issue #2170: while off, ``set_hvac_mode(heat)`` and ``set_temperature`` are refused; ``turn_on`` starts the thermostat
+# on its own schedule (``auto`` at NETATMO_SCHEDULE_F).
+QUIRK_REFUSES_HEAT_FROM_OFF = "refuses_heat_from_off"
+NETATMO_SCHEDULE_F = 62.0
 
 # Issue #1310: the FakeHass thermostat's own start/stop deadband (F), the real-HA sim thermostat's default
 # (``ca_dev_thermostat_sim`` DEFAULT_DEADBAND_HEAT_F / DEFAULT_DEADBAND_COOL_F).
@@ -504,6 +508,16 @@ class _FakeServices:
                         "Cannot set temperature while the thermostat is off (sensi_like quirk)"
                     )
                 return  # non-blocking: HA logs and swallows; state unchanged
+        if (
+            domain == "climate"
+            and (service == "set_temperature" or (service == "set_hvac_mode" and data.get("hvac_mode") == "heat"))
+            and self.has_quirk(data.get("entity_id"), QUIRK_REFUSES_HEAT_FROM_OFF)
+        ):
+            existing = self._states.get(self._first_entity(data["entity_id"]) or "")
+            if existing is not None and existing.state == "off":
+                if blocking:
+                    raise FakeHomeAssistantError("403 - Forbidden - the thermostat refuses to start from Off")
+                return  # non-blocking: HA logs and swallows; state unchanged
         delays = {"set_temperature": self._echo_delay_s, "set_hvac_mode": self._mode_echo_delay_s}.get(service, {})
         delay = delays.get(self._first_entity(data.get("entity_id")), 0.0)
         if delay > 0 and domain == "climate" and self._defer is not None:
@@ -588,7 +602,9 @@ class _FakeServices:
                     attrs["target_temp_high"] = self._quantize(entity_id, data["target_temp_high"])
             elif service == "set_fan_mode" and "fan_mode" in data:
                 attrs["fan_mode"] = data["fan_mode"]
-            if service in ("set_hvac_mode", "set_temperature"):
+            elif service == "turn_on" and self.has_quirk(entity_id, QUIRK_REFUSES_HEAT_FROM_OFF):
+                state_str, attrs["temperature"] = "auto", NETATMO_SCHEDULE_F
+            if service in ("set_hvac_mode", "set_temperature", "turn_on"):
                 self._derive_hvac_action(entity_id, old_mode, state_str, attrs)
         elif domain in ("fan", "switch"):
             if service == "turn_on":

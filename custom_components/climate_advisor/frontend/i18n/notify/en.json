@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# sensor} other {# sensors}}",
   "notify.stall_diag": "thermostat mode {mode}, action {action}",
   "notify.stall_message": "The house is {gap} {direction, select, heat {below} other {above}} your comfort band ({edge}) and the {direction, select, heat {heating} other {cooling}} hasn't run for {hours, plural, one {# hour} other {# hours}} ({diag}).",
+  "notify.stall_refused_message": "The house is {gap} {direction, select, heat {below} other {above}} your comfort band ({edge}), and the thermostat has refused Climate Advisor's commands for {minutes} minutes. Turn it on at the thermostat or in its own app.",
   "notify.title.blind_alert": "Climate Advisor: fan running without a temperature reading",
   "notify.title.blind_recovered": "Climate Advisor: indoor temperature is back",
   "notify.title.blind_stopped": "Climate Advisor: ventilation fan turned off",

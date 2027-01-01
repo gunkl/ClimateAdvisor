@@ -362,3 +362,16 @@ def _i18n_strict_each_test(_i18n_strict_session):
         i18n.reset_catalogs()
         i18n.load_catalogs()
     yield
+
+
+@pytest.fixture(scope="module")
+def outdoor_limits_act_at_once():
+    """For tests of what an outdoor limit DOES: it engages on the first reading, without the hour of Issue #2170.
+
+    The hour itself is tested in ``test_outdoor_limit_and_refusals_2170.py``.
+    """
+    from custom_components.climate_advisor import automation  # noqa: PLC0415
+
+    with pytest.MonkeyPatch.context() as patcher:
+        patcher.setattr(automation, "LOCKOUT_ENGAGE_HOLD_S", 0)
+        yield

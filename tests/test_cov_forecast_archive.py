@@ -41,7 +41,7 @@ def test_load_unexpected_error_starts_fresh(tmp_path, monkeypatch, caplog) -> No
 
 def test_load_of_only_expired_snapshots_logs_zero(tmp_path, caplog) -> None:
     old = (datetime.now(UTC) - timedelta(days=4000)).isoformat(timespec="minutes")
-    arch = ForecastArchive(tmp_path)
+    arch = ForecastArchive(tmp_path, max_days=365)
     arch._path.write_text(json.dumps({"snapshots": [{"i": old, "s": "nws", "h0": old, "t": [60.0]}]}))
     with caplog.at_level(logging.INFO, logger=fa.__name__):
         arch.load()

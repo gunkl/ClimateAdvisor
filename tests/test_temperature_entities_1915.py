@@ -176,6 +176,24 @@ def test_the_entry_update_listener_applies_the_temperatures():
     assert coord.config["sleep_heat"] == 62.0
 
 
+def test_resubmitting_saved_sleep_temperature_leaves_reload_repairs_alone(monkeypatch):
+    """A second Submit changes nothing. It must neither request a reload nor clear a pending one."""
+    registry = MagicMock()
+    monkeypatch.setattr(config_flow, "ir", registry)
+    hass = MagicMock()
+    entry = MagicMock(data=dict(_CFG))
+    saved = {**_CFG, "sleep_heat": 63.0}
+
+    config_flow.commit_zone_settings(hass, entry, saved)
+    entry.data = hass.config_entries.async_update_entry.call_args.kwargs["data"]
+    assert entry.data["sleep_heat"] == 63.0
+    registry.async_create_issue.assert_not_called()
+
+    config_flow.commit_zone_settings(hass, entry, dict(entry.data))
+    registry.async_create_issue.assert_not_called()
+    registry.async_delete_issue.assert_not_called()
+
+
 def test_a_configure_save_of_only_temperatures_needs_no_reload():
     assert set(TEMPERATURE_SETTING_KEYS) <= config_flow.LIVE_SETTING_KEYS
     hass = MagicMock()

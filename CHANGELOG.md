@@ -3,6 +3,16 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.37] — 2027-01-01
+
+### Internal
+- **#2169: Tests no longer fail because a year has passed.** Some tests write fixed 2026 dates into the chart and forecast histories, which drop anything older than a year. Two had started to fail in the nightly run, and more would have followed. Nothing changes in how your home is heated or cooled.
+
+## [1.1.36] — 2027-01-01
+
+### Fixed
+- Fix #2162: Submitting unchanged zone settings no longer asks you to reload Climate Advisor. Any earlier reload request stays visible.
+
 ## [1.1.35] — 2026-12-31
 
 ### Internal

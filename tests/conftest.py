@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import os
 import sys
 from pathlib import Path
@@ -32,11 +33,44 @@ apply_host_time_zone()
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor import process_offload  # noqa: E402
+from custom_components.climate_advisor.chart_log import ChartStateLog  # noqa: E402
 from custom_components.climate_advisor.classifier import ForecastSnapshot  # noqa: E402
+from custom_components.climate_advisor.const import (  # noqa: E402
+    CHART_LOG_MAX_DAYS,
+    FORECAST_ARCHIVE_MAX_DAYS,
+    V4_ARCHIVE_MAX_DAYS,
+)
+from custom_components.climate_advisor.emitter_archive import EmitterArchive  # noqa: E402
+from custom_components.climate_advisor.forecast_archive import ForecastArchive  # noqa: E402
+from custom_components.climate_advisor.v4_archive import V3Archive, V4Archive  # noqa: E402
 
 # The unit tier runs worker jobs in a thread for speed and determinism; test_process_offload_1722.py
 # exercises real processes explicitly via mode="process".
 process_offload.default_mode = "thread"
+
+
+def _keep_fixed_dates() -> None:
+    """Issue #2169: a history made without ``max_days`` keeps everything in the unit tests.
+
+    The real limits (365 and 400 days) count back from today's date, so a test that writes a fixed date would start
+    failing a year later. A test of the limit itself passes ``max_days``. The real limits are checked here first.
+    """
+    long_limit = 365 * 100
+    for cls, real in (
+        (ChartStateLog, CHART_LOG_MAX_DAYS),
+        (ForecastArchive, FORECAST_ARCHIVE_MAX_DAYS),
+        (V4Archive, V4_ARCHIVE_MAX_DAYS),
+        (V3Archive, V4_ARCHIVE_MAX_DAYS),
+        (EmitterArchive, V4_ARCHIVE_MAX_DAYS),
+    ):
+        now_set = inspect.signature(cls).parameters["max_days"].default
+        if now_set == long_limit:
+            continue  # a test that imports from this file loads it a second time
+        assert now_set == real == cls.__init__.__defaults__[0]
+        cls.__init__.__defaults__ = (long_limit, *cls.__init__.__defaults__[1:])
+
+
+_keep_fixed_dates()
 
 
 @pytest.fixture(autouse=True)

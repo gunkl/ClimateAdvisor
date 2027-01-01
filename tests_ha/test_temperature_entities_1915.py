@@ -175,6 +175,9 @@ async def test_a_configure_change_updates_the_entity_without_a_reload(make_house
     assert float(house.state(_entity_id(house, "sleep_heat")).state) == 63.0
     assert _reload_notice(house) is None, "a temperature change in Configure applies live"
 
+    await _setpoints_step(house, {**values, "sleep_heat": 63.0})
+    assert _reload_notice(house) is None, "submitting the same setpoints again needs no reload"
+
 
 async def test_celsius_round_trip_never_drifts(make_house):
     house = await _house(make_house, units="metric", ca_config={"comfort_heat": 70.0, "comfort_cool": 76.0})

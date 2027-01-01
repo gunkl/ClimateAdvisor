@@ -17,8 +17,8 @@ from unittest.mock import patch
 
 import pytest
 
-from custom_components.climate_advisor.automation import ComfortBand
 from custom_components.climate_advisor.classifier import DayClassification
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from tests.test_mode_change_clock import _make_engine
 
 _CFG = {
@@ -214,7 +214,7 @@ class TestPreCoolRowQuotesArmedBand1120:
 
     def test_pre_cool_that_was_not_sent_is_not_remembered(self):
         engine = self._hot_tomorrow_engine()
-        engine._whf_owns_hvac = lambda: True  # the fan owns the thermostat: the write is blocked
+        engine.fan_owner.owns_hvac = lambda: True  # the fan owns the thermostat: the write is blocked
         with self._at(3, 0):
             asyncio.run(engine.handle_pre_cool(75.0, False))
             engine._append_mode_change("cool", "heat", "user")

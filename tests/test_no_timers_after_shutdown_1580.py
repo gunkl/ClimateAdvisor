@@ -14,8 +14,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from custom_components.climate_advisor import automation, coordinator
-from tests.helpers.part_files import zone_files
+from custom_components.climate_advisor import coordinator, shutdown_guard
+from tests.helpers.part_files import engine_files, zone_files
 from tools.sim_harness.build_engine import build_headless_engine
 
 ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
@@ -45,7 +45,7 @@ def test_a_write_resuming_after_shutdown_arms_no_setpoint_check(latch_mid_write)
         assert "_schedule_check" in armed, armed
 
 
-@pytest.mark.parametrize("module", [automation, coordinator])
+@pytest.mark.parametrize("module", [shutdown_guard, coordinator])
 def test_a_latched_instance_arms_nothing_and_gets_a_safe_handle(module, monkeypatch):
     armed = []
     monkeypatch.setattr(module, "async_call_later", lambda hass, d, fn: armed.append(fn) or (lambda: None))
@@ -73,7 +73,7 @@ def test_a_latched_coordinator_arms_no_point_in_time_timer(monkeypatch):
 _DIRECT_TIMERS = {"early_start_live.py", "arrival_window_live.py"}
 
 
-@pytest.mark.parametrize("path", ["automation.py", *(f for f in zone_files() if f not in _DIRECT_TIMERS)])
+@pytest.mark.parametrize("path", [*engine_files(), *(f for f in zone_files() if f not in _DIRECT_TIMERS)])
 def test_every_timer_goes_through_the_latch_guard(path):
     """A new ``async_call_later`` / ``async_track_point_in_time`` call outside the guard would bring the bug back."""
     tree = ast.parse((ROOT / path).read_text(encoding="utf-8"))

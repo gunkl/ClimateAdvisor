@@ -70,7 +70,7 @@ def _blower_press_grace(engine) -> None:
     _forecast_peak_ahead(engine)
     engine._grace_active = True
     engine._last_grace_trigger = "fan_manual_override"
-    engine._fan_override_is_hvac_fan = True
+    engine.fan_owner.override_is_hvac_fan = True
     engine._last_resume_source = "automation"
 
 
@@ -199,7 +199,7 @@ class TestReactivationAfterActivePauseTakesPausedBranch:
         engine._emit_event_callback = lambda name, data: events.append(name)
         engine.inputs.hourly_forecast = []  # the forecast peak that caused the pause has passed
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-            _run(engine.check_natural_vent_conditions())
+            _run(engine.natural_vent.check_natural_vent_conditions())
         return events
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -211,7 +211,7 @@ class TestReactivationAfterActivePauseTakesPausedBranch:
         events = self._reactivate(engine)
         assert "nat_vent_reactivated_while_paused" in events, "the paused-by-door reactivation branch must run"
         assert "sensor_opened" not in events, "the idle-open re-entry must not have handled it"
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
         assert engine._pre_pause_mode is None
@@ -224,7 +224,7 @@ class TestReactivationAfterActivePauseTakesPausedBranch:
         assert engine._paused_with_hvac_already_off is True
         events = self._reactivate(engine)
         assert "nat_vent_reactivated_while_paused" not in events
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 class TestGraceExpiryKeepsActivePauseSubstate:

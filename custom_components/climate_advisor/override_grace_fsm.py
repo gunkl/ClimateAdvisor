@@ -97,8 +97,8 @@ class OverrideGraceFsmEventKind(Enum):
     # Issue #661: distinct from OVERRIDE_DETECTED. That kind models the
     # thermostat-mode/setpoint override path, which genuinely routes through
     # start_override_confirmation()'s disabled-vs-pending branch. Fan overrides
-    # (handle_fan_manual_override()) never touch that machinery at all — they set
-    # _fan_override_active and start a protecting grace directly and
+    # (fan_owner.handle_fan_manual_override()) never touch that machinery at all — they set
+    # fan_owner.override_active and start a protecting grace directly and
     # unconditionally, every time, regardless of origin state. Landing this on
     # the same OVERRIDE_DETECTED kind made _land_after_detection()'s confirm-delay
     # model misfire for the fan path (it would model a PENDING confirmation that
@@ -141,7 +141,7 @@ class OverrideGraceFsmInputs:
       manual_override_active   -> self._manual_override_active
       manual_override_mode      -> self._manual_override_mode
       manual_override_source    -> self._manual_override_source
-      fan_override_active       -> self._fan_override_active
+      fan_override_active       -> fan_owner.override_active
       current_setpoint_f        -> to_fahrenheit(thermostat's live "temperature" attribute)
       target_setpoint_f         -> band.floor/ceiling from select_comfort_band() for
                                    classification's mode
@@ -479,7 +479,7 @@ def transition(current_state: OverrideGraceLifecycleState, event: OverrideGraceF
     ``FAN_OVERRIDE_DETECTED`` (Issue #661) and ``UNPROTECTED_GRACE_STARTED`` (Issue #672)
     are both handled here, before the state-based dispatch, rather than inside any of the
     three ``_transition_from_*`` functions: both are fully idempotent and unconditional on
-    origin state in production (``handle_fan_manual_override()`` always lands on
+    origin state in production (``fan_owner.handle_fan_manual_override()`` always lands on
     ``ACTIVE_PROTECTING_OVERRIDE``; ``_legacy_set_grace_flags()`` — the "every other
     trigger" flag-write ``_start_grace_period()`` always performs — always lands on
     ``ACTIVE_UNPROTECTED`` for a non-protecting trigger), so there is no state-dependent

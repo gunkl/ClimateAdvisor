@@ -372,7 +372,7 @@ def _rollout_with_sleep_loop(
     ``targets`` (Issue #1838: a remote main sensor steers all day) names, per step, the node the loop steers on (None:
     the loop is not in play that step); it replaces ``target_j`` / ``in_window``. A step where the steered node changes
     (the bedtime / wake handover between the main and the sleep sensor) starts the loop again from offset 0, as the
-    live context exit and entry do (``AutomationEngine._sync_remote_context``).
+    live context exit and entry do (``SetpointSteering._sync_remote_context``).
     """
     h, m, b = h0, m0, list(b0)
     previous_j: int | None = None
@@ -3155,7 +3155,7 @@ def _carried_words(f: Mapping[str, Any]) -> str:
 def in_sleep_window(local: datetime, sleep_time: str | None, wake_time: str | None) -> bool:
     """True when ``local`` is inside the ``sleep_time`` -> ``wake_time`` ("HH:MM") window.
 
-    Same semantics as ``automation._in_sleep_window`` (this module may not import it: it is hass-free): the window
+    Same semantics as ``schedule_times._in_sleep_window`` (this module may not import it: it is hass-free): the window
     wraps midnight when bedtime is after wake time, does not wrap when bedtime is after midnight, equal or
     malformed times are an empty window. A test pins the two together. With an awake schedule (Issue #2008) both are
     the whole week as one text and the night of ``local``'s own date answers (``schedule_times.sleep_window_times``).

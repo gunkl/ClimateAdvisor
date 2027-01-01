@@ -53,14 +53,14 @@ door/window lifecycle (Issue #631's "communicating automata" design) — legacy
 flag-derived today, unchanged in shape once door/window gets its own FSM.
 
 **Override/grace awareness (Issue #687, Phase 2a).** ``override_active``
-(``AutomationEngine._fan_override_active`` or ``_manual_override_active``) and
+(``fan_owner.override_active`` or ``_manual_override_active``) and
 ``grace_active`` (``AutomationEngine._grace_active``) are now read inputs too.
 While either is true, both ``_transition_from_inactive()`` and
 ``_transition_from_active()`` short-circuit straight to ``INACTIVE`` before any
 gate/exit math runs. This mirrors production's real guarding, but split across
-two different call sites, not one: ``_activate_fan()``'s own early return
+two different call sites, not one: ``fan_owner.activate()``'s own early return
 ("Fan override active — skipping fan activation") checks only
-``_fan_override_active``; the ``_grace_active`` guard is separately enforced in
+``fan_owner.override_active``; the ``_grace_active`` guard is separately enforced in
 ``check_natural_vent_conditions()``. Previously the FSM had no way to see
 either flag and would report ``ACTIVE_FULL_GATE`` for the full duration of a
 manual override/grace window while production correctly stayed inactive —
@@ -167,7 +167,7 @@ class NatVentFsmInputs:
     now: datetime
     # Default False (rather than requiring every existing construction site to be
     # updated) is a deliberate choice: automation.py's own
-    # ``_build_nat_vent_fsm_inputs()`` construction site is out of scope for this
+    # ``natural_vent.build_nat_vent_fsm_inputs()`` construction site is out of scope for this
     # fix (Issue #687, Phase 2a is confined to nat_vent_fsm.py + how
     # coordinator.py feeds it — see that issue's scope note). A default lets this
     # dataclass change land without touching production automation.py logic;
@@ -177,14 +177,14 @@ class NatVentFsmInputs:
     grace_active: bool = False
     # Issue #1205 / #134: the OCCUPANT's fan-off hold is in force (``fan_off`` trigger, #1006). The
     # #134 overheat exception exists for CA's OWN graces; it must never override the person's off. Set from
-    # ``AutomationEngine._fan_off_hold_active()`` by the production input builder (never by hand). The hold has its
+    # ``fan_owner.off_hold_active()`` by the production input builder (never by hand). The hold has its
     # own deadline and outlives the grace timer when a thermostat override replaces it (Issue #1205).
     fan_off_hold_active: bool = False
     # Issue #698 (Phase 2d): the live fan-hardware on/off flag (AutomationEngine's
-    # ``_fan_active``) -- distinct from the session flag ``_natural_vent_active``
+    # ``fan_owner.active``) -- distinct from the session flag ``natural_vent.active``
     # this FSM's states already model. Default False mirrors ``override_active``/
     # ``grace_active``'s own non-breaking-default precedent: only
-    # ``nat_vent_temperature_check()``'s FSM-authoritative branch (the one caller
+    # ``natural_vent.nat_vent_temperature_check()``'s FSM-authoritative branch (the one caller
     # that needs mid-session cycling decisions) passes a real value; every other
     # existing call site's inputs are unaffected by this field, since
     # ``decide_nat_vent_cycling()`` is only reached when the exit chain returns
@@ -193,7 +193,7 @@ class NatVentFsmInputs:
     # ``NatVentTransition.fan_should_be_active`` at all.
     fan_hardware_active: bool = False
     # Issue #714: distinct from override_active above (which OR's in
-    # _fan_override_active and carries no mode information) -- this pair is
+    # fan_owner.override_active and carries no mode information) -- this pair is
     # specifically the HVAC-mode override the manual-override-vs-nat-vent mutex
     # needs (NatVentExitInputs.manual_override_active/manual_override_mode). A
     # bare fan-on override doesn't set an HVAC mode and must not trip this check.
@@ -373,8 +373,8 @@ def _transition_from_active(current_state: NatVentLifecycleState, event: NatVent
     # Issue #687 (Phase 2a): a manual override or grace period wins over everything
     # else in this function, including the lockout-recognition check right below it.
     # Mirrors production's real guarding, split across two call sites: override
-    # is _activate_fan()'s own early return ("Fan override active — skipping fan
-    # activation"); grace is enforced separately in check_natural_vent_conditions()
+    # is fan_owner.activate()'s own early return ("Fan override active — skipping fan
+    # activation"); grace is enforced separately in natural_vent.check_natural_vent_conditions()
     # WITH its Issue #134 overheat-during-grace exception, modeled here via
     # _grace_blocks_natvent() (Issue #706, closes #688). Placed first, before any
     # other branch.
@@ -397,7 +397,7 @@ def _transition_from_active(current_state: NatVentLifecycleState, event: NatVent
     # no way to reach PAUSED_REACTIVATION_LOCKOUT/INACTIVE (2026-08-17). Provably inert on
     # the live authoritative escalation path (automation.py's soft-start upgrade check) —
     # production's real flags never present natural_vent_active=True simultaneously with an
-    # active lockout (_exit_nat_vent() always clears the former before/as part of setting
+    # active lockout (natural_vent.exit_nat_vent() always clears the former before/as part of setting
     # the field that drives the latter) — this only ever fires for the separately-tracked,
     # staleness-prone coordinator diagnostic state.
     inputs = event.inputs
@@ -425,7 +425,7 @@ def _transition_from_active(current_state: NatVentLifecycleState, event: NatVent
         # Issue #698 (Phase 2d): the session continues -- now also decide whether the
         # fan HARDWARE should be on or off this tick (thermostat-style cycling around
         # the comfort midpoint). Only reached once the exit chain has cleared, mirroring
-        # nat_vent_temperature_check()'s own priority order (hard-floor/exit checks
+        # natural_vent.nat_vent_temperature_check()'s own priority order (hard-floor/exit checks
         # first, cycling second) -- decide_nat_vent_cycling() does not re-check any exit
         # condition itself (see its own docstring).
         cycling_decision = decide_nat_vent_cycling(_cycling_inputs(event.inputs))
@@ -541,8 +541,8 @@ def transition(current_state: NatVentLifecycleState, event: NatVentFsmEvent) -> 
     live-inputs snapshot, return the next state (and why).
 
     Dispatches to the exit chain while active, the entry/soft-start gates
-    while inactive or locked-out — mirrors ``check_natural_vent_conditions()``'s
-    own top-level ``if self._natural_vent_active:`` branch, the one structural
+    while inactive or locked-out — mirrors ``natural_vent.check_natural_vent_conditions()``'s
+    own top-level ``if natural_vent.active:`` branch, the one structural
     decision every real call site already makes.
     """
     if current_state in (NatVentLifecycleState.ACTIVE_FULL_GATE, NatVentLifecycleState.ACTIVE_SOFT_START):

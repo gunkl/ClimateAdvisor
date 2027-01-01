@@ -116,21 +116,21 @@ def _make_coord(*, fan_command_time=None):
     ae.is_paused_by_door = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
-    ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
+    ae.natural_vent.active = False
+    ae.fan_owner.override_active = False
     ae._temp_command_pending = False
-    ae._fan_command_time = fan_command_time
+    ae.fan_owner.command_time = fan_command_time
     ae._hvac_command_time = None
     ae._temp_command_time = None
     ae._recent_fan_command_context_ids = []  # Issue #482/#561: event.context provenance
-    ae.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae.reconcile_fan_on_startup = AsyncMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.reconcile = AsyncMock()
     coord.automation_engine = ae
 
     from custom_components.climate_advisor.classifier import DayClassification
@@ -213,7 +213,7 @@ class TestFanCommandGuard:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_stale_fan_command_allows_override_detection(self):
         """fan_command_time=45 s ago → fan_mode changes → override correctly detected.
@@ -223,7 +223,7 @@ class TestFanCommandGuard:
         """
         stale_time = _NOW - timedelta(seconds=45)
         coord = _make_coord(fan_command_time=stale_time)
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
 
         old_state = _make_state("cool", fan_mode="auto")
         new_state = _make_state("cool", fan_mode="on")
@@ -232,7 +232,7 @@ class TestFanCommandGuard:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_none_fan_command_time_allows_override_detection(self):
         """fan_command_time=None → override correctly detected (guard inactive at startup).
@@ -249,7 +249,7 @@ class TestFanCommandGuard:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_recent_deactivation_echo_not_detected_as_override(self):
         """fan_command_time=now (deactivation) → fan_mode on→auto echo → NOT override.
@@ -259,7 +259,7 @@ class TestFanCommandGuard:
         re-enable the fan and prevent the occupant from sleeping quietly.
         """
         coord = _make_coord(fan_command_time=_NOW)
-        coord.automation_engine._fan_active = True  # CA had fan on
+        coord.automation_engine.fan_owner.active = True  # CA had fan on
 
         old_state = _make_state("cool", fan_mode="on")
         new_state = _make_state("cool", fan_mode="auto")
@@ -268,7 +268,7 @@ class TestFanCommandGuard:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 class TestFanEntityChangedGuard:
@@ -281,13 +281,13 @@ class TestFanEntityChangedGuard:
         must not be treated as a manual override.
         """
         coord = _make_coord(fan_command_time=_NOW)
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
 
         event = _make_fan_entity_event("off", "on")
         with _fixed_now(_NOW):
             asyncio.run(coord.fan.async_entity_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_stale_fan_command_fan_entity_override_detected(self):
         """fan_command_time=45 s ago → fan entity on → override correctly detected.
@@ -297,25 +297,25 @@ class TestFanEntityChangedGuard:
         """
         stale_time = _NOW - timedelta(seconds=45)
         coord = _make_coord(fan_command_time=stale_time)
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
 
         event = _make_fan_entity_event("off", "on")
         with _fixed_now(_NOW):
             asyncio.run(coord.fan.async_entity_changed(event))
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_the_fan_turning_on_22s_after_ca_turn_off_is_the_occupant_not_an_echo(self):
         """Issue #1215: only a transition the same way as CA's last command is its lagging echo. The fan turning ON
         seconds after CA's stop is the occupant at the remote (15:07), so it is an override, not swallowed."""
         coord = _make_coord(fan_command_time=_NOW - timedelta(seconds=22))
-        coord.automation_engine._fan_active = False
-        coord.automation_engine.last_whf_command_direction = MagicMock(return_value="off")
+        coord.automation_engine.fan_owner.active = False
+        coord.automation_engine.fan_owner.last_whf_command_direction = MagicMock(return_value="off")
 
         with _fixed_now(_NOW):
             asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("off", "on")))
 
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_a_promise_reading_is_taken_at_every_fan_transition(self):
         """Issue #1215: P9 needs a reading AT the transition to measure a sealed-house run (87 s vs 177 s)."""
@@ -327,15 +327,15 @@ class TestFanEntityChangedGuard:
 
     def test_the_lagging_off_reading_after_ca_turn_off_is_still_its_echo(self):
         coord = _make_coord(fan_command_time=_NOW - timedelta(seconds=15))
-        coord.automation_engine._fan_active = True
-        coord.automation_engine.on_fan_turned_off = MagicMock()
-        coord.automation_engine.last_whf_command_direction = MagicMock(return_value="off")
+        coord.automation_engine.fan_owner.active = True
+        coord.automation_engine.fan_owner.on_fan_turned_off = MagicMock()
+        coord.automation_engine.fan_owner.last_whf_command_direction = MagicMock(return_value="off")
 
         with _fixed_now(_NOW):
             asyncio.run(coord.fan.async_entity_changed(_make_fan_entity_event("on", "off")))
 
-        coord.automation_engine.on_fan_turned_off.assert_not_called()
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.on_fan_turned_off.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 class TestDualEntityTransmitterIsNotAnOccupantWitness:
@@ -357,7 +357,7 @@ class TestDualEntityTransmitterIsNotAnOccupantWitness:
         coord = _make_coord(fan_command_time=None)
         coord.config["fan_entity"] = "fan.whf"
         coord.config["fan_state_entity"] = "binary_sensor.whf_power"
-        coord.automation_engine.on_fan_turned_off = MagicMock()
+        coord.automation_engine.fan_owner.on_fan_turned_off = MagicMock()
         return coord
 
     def _run(self, coord, event):
@@ -366,43 +366,43 @@ class TestDualEntityTransmitterIsNotAnOccupantWitness:
 
     def test_example_a_firmware_flips_the_entity_off_after_a_failed_start_no_hold(self):
         coord = self._dual()
-        coord.automation_engine._fan_active = True  # CA started the fan; the power never came on
+        coord.automation_engine.fan_owner.active = True  # CA started the fan; the power never came on
         self._run(coord, self._event("fan.whf", "on", "off"))
-        coord.automation_engine.on_fan_turned_off.assert_not_called()
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.on_fan_turned_off.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_example_b_a_brief_on_flicker_from_a_lagging_off_no_override(self):
         coord = self._dual()
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         self._run(coord, self._event("fan.whf", "off", "on"))
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_a_wall_switch_off_seen_only_on_the_power_entity_starts_the_hold(self):
         coord = self._dual()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         self._run(coord, self._event("binary_sensor.whf_power", "on", "off"))
-        coord.automation_engine.on_fan_turned_off.assert_called_once()
+        coord.automation_engine.fan_owner.on_fan_turned_off.assert_called_once()
 
     def test_the_power_entity_turning_on_is_an_occupant_press(self):
         coord = self._dual()
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         self._run(coord, self._event("binary_sensor.whf_power", "off", "on"))
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_single_entity_install_is_unchanged(self):
         coord = _make_coord(fan_command_time=None)
         coord.config["fan_entity"] = "fan.whf"  # no fan_state_entity
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         self._run(coord, self._event("fan.whf", "off", "on"))
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
     def test_state_entity_equal_to_the_fan_entity_is_not_dual(self):
         coord = _make_coord(fan_command_time=None)
         coord.config["fan_entity"] = "fan.whf"
         coord.config["fan_state_entity"] = "fan.whf"
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         self._run(coord, self._event("fan.whf", "off", "on"))
-        coord.automation_engine.handle_fan_manual_override.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 class TestPostStartupUntrackedFanReconcile:
@@ -436,7 +436,7 @@ class TestPostStartupUntrackedFanReconcile:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_awaited_once_with(
+        coord.automation_engine.fan_owner.reconcile.assert_awaited_once_with(
             indoor=72.0,
             outdoor=65.0,
             thermostat_fan_running=True,
@@ -453,12 +453,12 @@ class TestPostStartupUntrackedFanReconcile:
         the fan off.
         """
         coord = _make_coord()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         event = self._make_fan_action_event(old_action="idle", new_action="fan")
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_not_awaited()
+        coord.automation_engine.fan_owner.reconcile.assert_not_awaited()
 
     def test_fan_action_already_fan_no_retriggering(self):
         """hvac_action fan→fan (steady-state) → no reconcile triggered.
@@ -471,7 +471,7 @@ class TestPostStartupUntrackedFanReconcile:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_not_awaited()
+        coord.automation_engine.fan_owner.reconcile.assert_not_awaited()
 
     def test_fan_action_with_fan_mode_change_skips_reconcile(self):
         """hvac_action idle→fan AND fan_mode auto→on in same event → no reconcile.
@@ -493,7 +493,7 @@ class TestPostStartupUntrackedFanReconcile:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_not_awaited()
+        coord.automation_engine.fan_owner.reconcile.assert_not_awaited()
 
     def test_fan_action_start_with_pending_ca_command_skips_reconcile(self):
         """hvac_action idle→fan while a CA fan command is still in flight → no reconcile
@@ -506,12 +506,12 @@ class TestPostStartupUntrackedFanReconcile:
         fan back off, undoing the cycling decision CA just made.
         """
         coord = _make_coord()
-        coord.automation_engine._fan_command_pending = True
+        coord.automation_engine.fan_owner.command_pending = True
         event = self._make_fan_action_event(old_action="idle", new_action="fan")
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_not_awaited()
+        coord.automation_engine.fan_owner.reconcile.assert_not_awaited()
 
     def test_fan_action_start_with_recent_ca_command_skips_reconcile(self):
         """hvac_action idle→fan within 30s of a CA fan command (pending already cleared)
@@ -522,7 +522,7 @@ class TestPostStartupUntrackedFanReconcile:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_not_awaited()
+        coord.automation_engine.fan_owner.reconcile.assert_not_awaited()
 
     def test_fan_action_start_with_stale_ca_command_still_triggers_reconcile(self):
         """hvac_action idle→fan more than 30s after any CA fan command → reconcile still
@@ -533,7 +533,7 @@ class TestPostStartupUntrackedFanReconcile:
         with _fixed_now(_NOW):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_awaited_once()
+        coord.automation_engine.fan_owner.reconcile.assert_awaited_once()
 
 
 # ---------------------------------------------------------------------------
@@ -579,9 +579,9 @@ class TestDeriveThermostatFanRunningForReconcile:
         coord.config[CONF_FAN_MODE] = FAN_MODE_WHOLE_HOUSE
         coord.fan.physical_state = MagicMock(return_value=None)
         ae = coord.automation_engine
-        ae._fan_active = fan_active
-        ae._fan_override_active = override
-        ae._pending_override_rearm_end = rearm_end
+        ae.fan_owner.active = fan_active
+        ae.fan_owner.override_active = override
+        ae.fan_owner.pending_override_rearm_end = rearm_end
         return coord
 
     def test_command_only_mode_never_reads_the_blower_as_the_whf(self):
@@ -640,7 +640,7 @@ class TestReconcileSite3ArchetypeAware:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_awaited_once_with(
+        coord.automation_engine.fan_owner.reconcile.assert_awaited_once_with(
             indoor=72.0,
             outdoor=65.0,
             thermostat_fan_running=False,
@@ -660,7 +660,7 @@ class TestReconcileSite3ArchetypeAware:
 
         asyncio.run(coord._async_thermostat_changed(event))
 
-        coord.automation_engine.reconcile_fan_on_startup.assert_awaited_once_with(
+        coord.automation_engine.fan_owner.reconcile.assert_awaited_once_with(
             indoor=72.0,
             outdoor=65.0,
             thermostat_fan_running=True,

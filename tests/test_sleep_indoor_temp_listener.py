@@ -45,12 +45,12 @@ def _make_coord(*, sleep_time: str = "22:30", wake_time: str = "06:30") -> Magic
     }
 
     ae = MagicMock()
-    ae._natural_vent_active = True
-    ae._fan_active = False
-    ae.nat_vent_temperature_check = AsyncMock()
-    ae.fan_thermostat_check = AsyncMock()
-    ae.comfort_family_temperature_check = AsyncMock()
-    ae.remote_offset_check = AsyncMock()  # Issue #1194 (a): the sleep listener also drives the outer loop
+    ae.natural_vent.active = True
+    ae.fan_owner.active = False
+    ae.natural_vent.nat_vent_temperature_check = AsyncMock()
+    ae.natural_vent.fan_thermostat_check = AsyncMock()
+    ae.heat_or_cool.comfort_family_temperature_check = AsyncMock()
+    ae.steering.remote_offset_check = AsyncMock()  # Issue #1194 (a): the sleep listener also drives the outer loop
     coord.automation_engine = ae
 
     coord.readings.indoor_temp = MagicMock(return_value=66.0)
@@ -79,8 +79,8 @@ class TestSleepIndoorTempListener:
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_during_sleep):
             asyncio.run(coord._on_sleep_indoor_temp_changed(MagicMock()))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_called_once()
-        passed_temp = coord.automation_engine.nat_vent_temperature_check.call_args[0][0]
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_called_once()
+        passed_temp = coord.automation_engine.natural_vent.nat_vent_temperature_check.call_args[0][0]
         assert passed_temp == 66.0
 
     def test_no_op_outside_sleep_window(self):
@@ -93,20 +93,20 @@ class TestSleepIndoorTempListener:
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_during_day):
             asyncio.run(coord._on_sleep_indoor_temp_changed(MagicMock()))
 
-        coord.automation_engine.nat_vent_temperature_check.assert_not_called()
+        coord.automation_engine.natural_vent.nat_vent_temperature_check.assert_not_called()
 
     def test_reactive_checks_share_single_resolved_indoor_value(self):
         """_async_run_temp_reactive_checks() must resolve indoor exactly once and
         reuse it for all three checks (Issue #964 DRY requirement — previously two
         of the three checks independently re-derived their own, inconsistent value)."""
         coord = _make_coord()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         _during_sleep = datetime(2026, 9, 22, 2, 0)
 
         with patch("custom_components.climate_advisor.coordinator.dt_util.now", return_value=_during_sleep):
             asyncio.run(coord._on_sleep_indoor_temp_changed(MagicMock()))
 
         assert coord.readings.indoor_temp.call_count == 1
-        assert coord.automation_engine.nat_vent_temperature_check.call_args[0][0] == 66.0
-        assert coord.automation_engine.fan_thermostat_check.call_args[1]["indoor"] == 66.0
-        assert coord.automation_engine.comfort_family_temperature_check.call_args[0][0] == 66.0
+        assert coord.automation_engine.natural_vent.nat_vent_temperature_check.call_args[0][0] == 66.0
+        assert coord.automation_engine.natural_vent.fan_thermostat_check.call_args[1]["indoor"] == 66.0
+        assert coord.automation_engine.heat_or_cool.comfort_family_temperature_check.call_args[0][0] == 66.0

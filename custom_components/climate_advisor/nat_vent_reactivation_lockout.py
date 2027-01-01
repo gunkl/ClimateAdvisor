@@ -4,7 +4,7 @@ Guards against rapid re-activation flapping right after an exit that arms
 `_nat_vent_outdoor_exit_time` (originally only the outdoor-warm-rise exit; as
 of Issue #641/#696/#755/#739/#959 also ceiling-threshold,
 comfort-floor (both its `_exit_nat_vent()`-routed fast-path twin and, as of
-#739, `check_natural_vent_conditions()`'s own direct-`_deactivate_fan()`
+#739, `check_natural_vent_conditions()`'s own direct-`fan_owner.deactivate()`
 branch), and fan_thermostat_check()'s STOP_COOLED_TO_FLOOR exits — see
 `_exit_nat_vent()` call sites in `automation.py` for the current, authoritative
 list, since it has grown more than once and this docstring should not be
@@ -12,7 +12,7 @@ trusted as the enumeration).
 
 Issue #739: `check_natural_vent_conditions()`'s own `COMFORT_FLOOR` branch was
 the last unarmed comfort-floor exit — it bypasses `_exit_nat_vent()` entirely
-(direct `_deactivate_fan()` call, per that branch's own Issue #620 note), so it
+(direct `fan_owner.deactivate()` call, per that branch's own Issue #620 note), so it
 never set this field even after #696/#755 fixed the two `_exit_nat_vent()`-
 routed comfort-floor twins on the same "self-complementary at a fixed reading"
 reasoning. Confirmed live on 2026-08-22: this exit fired with a monitored
@@ -45,7 +45,7 @@ the #696 fix and their exemptions do hold, each for its own distinct reason —
 different branch of the exit lifecycle than the pause branch this lockout
 protects.
 
-`reconcile_fan_on_startup` was ALSO believed exempt at that time, on the claim
+`fan_owner.reconcile` was ALSO believed exempt at that time, on the claim
 that it "runs at most once per restart/30-min backstop, structurally
 incapable of sub-minute repeats." Issue #790 found that claim false: 2 of its
 4 real trigger sites (`thermostat_state_change`, `post_grace_expiry`) are
@@ -77,7 +77,7 @@ def is_reactivation_locked_out(
     now: datetime,
     lockout_seconds: float,
 ) -> bool:
-    """Pure reimplementation of the lockout check inside check_natural_vent_conditions().
+    """Pure reimplementation of the lockout check inside natural_vent.check_natural_vent_conditions().
 
     Returns True (locked out — do not reactivate yet) only when a prior
     outdoor-warm exit was recorded AND the configured lockout window hasn't

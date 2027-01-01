@@ -30,19 +30,25 @@ class _Threads:
         self.seen.setdefault(what, set()).add(threading.get_ident())
 
 
-class _Engine:
+class _HeatOrCool:
     def __init__(self, threads: _Threads) -> None:
         self._t = threads
-
-    @property
-    def comfort_mode_changes(self) -> list[dict[str, Any]]:
-        self._t.note("comfort_mode_changes")
-        return [{"ts": "2026-11-18T10:00:00+00:00", "to_mode": "cool"}]
 
     @property
     def comfort_holds(self) -> list[dict[str, Any]]:
         self._t.note("comfort_holds")
         return []
+
+
+class _Engine:
+    def __init__(self, threads: _Threads) -> None:
+        self._t = threads
+        self.heat_or_cool = _HeatOrCool(threads)
+
+    @property
+    def comfort_mode_changes(self) -> list[dict[str, Any]]:
+        self._t.note("comfort_mode_changes")
+        return [{"ts": "2026-11-18T10:00:00+00:00", "to_mode": "cool"}]
 
 
 class _PromiseStats(dict):

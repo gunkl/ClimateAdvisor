@@ -36,7 +36,10 @@ def _v4_src(confidence: str) -> SimpleNamespace:
 
 def _guard_decision(engine):
     curve = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])
-    with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+    with (
+        patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+    ):
         mock_dt.now.return_value = _NOW
         return engine._resolve_classification_fsm_state(
             classification=_make_warm_off_classification(), predicted_indoor=curve
@@ -108,7 +111,10 @@ def test_no_fit_primary_does_not_read_v3s_hot_curve_in_the_guard() -> None:
     src = SimpleNamespace(v4=SimpleNamespace(store=SimpleNamespace(v4_model=None), fit_running=False))
     engine._control_model_provider = lambda base: pe.control_model(src, {"primary_engine": "v4"}, base)
     hot = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])  # v3 curve of the same cycle
-    with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+    with (
+        patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+        patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+    ):
         mock_dt.now.return_value = _NOW
         decision = engine._resolve_classification_fsm_state(
             classification=_make_warm_off_classification(), predicted_indoor=hot
@@ -289,8 +295,8 @@ def test_a_device_reporting_neither_is_trusted_after_our_accepted_bank_write() -
 
 
 def test_apply_tou_schedule_records_an_accepted_bank_write_only() -> None:
-    from custom_components.climate_advisor.automation import HvacCommandResult  # noqa: PLC0415
     from custom_components.climate_advisor.const import OCCUPANCY_HOME  # noqa: PLC0415
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult  # noqa: PLC0415
 
     for result, recorded in ((HvacCommandResult.EXECUTED, True), (HvacCommandResult.FAILED, False), (None, False)):
         c = _coordinator(_BANKING, _NOW)

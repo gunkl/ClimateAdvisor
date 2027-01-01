@@ -154,9 +154,9 @@ async def test_the_heating_group_steers_by_day_to_the_cap_and_the_signals_follow
     assert _raises(house, first, plain) == [plain + 2.0, plain + 4.0]
     await house.advance(minutes=30)
     assert _raises(house, first, plain) == [plain + 2.0, plain + 4.0], "stepped past the +4 F cap"
-    status = engine.remote_offset_state()
+    status = engine.steering.remote_offset_state()
     assert status is not None and status.context == "rooms", "Status must name the rooms"
-    view = engine.room_steering_view()
+    view = engine.steering.room_steering_view()
     assert view.heating.used_ids == ("a" * 32, "b" * 32) and view.heating.average_f == pytest.approx(64.0)
     signals = _signals(house)
     assert signals["active"] == "on" and signals["priority"] == "heating" and signals["heat_demand"] == "on"
@@ -187,7 +187,7 @@ async def test_spring_upstairs_hot_downstairs_cold_the_armed_direction_wins(make
     signals = _signals(house)
     assert signals["priority"] == "heating"
     assert signals["cool_demand"] == "on", "the hot upstairs still shows its demand for the damper automation"
-    assert engine.room_steering_view().cooling.average_f == pytest.approx(80.0)
+    assert engine.steering.room_steering_view().cooling.average_f == pytest.approx(80.0)
 
 
 # ---------------------------------------------------------------------------------------------- the "when" options
@@ -217,11 +217,13 @@ async def test_while_in_use_follows_the_occupancy_sensor(make_house) -> None:
     assert _raises(house, first, plain), "the room is in use: it steers"
     house.hass.states.async_set(OCC, "off", {"device_class": "occupancy"})
     await house.advance(seconds=75)
-    assert engine.room_steering_view().heating.active_ids == (), "the room left: it stops steering"
+    assert engine.steering.room_steering_view().heating.active_ids == (), "the room left: it stops steering"
     # Issue #1587 (steps 2-3): one in-use rule everywhere: an occupancy sensor that cannot be read counts as in use.
     house.hass.states.async_set(OCC, "unavailable", {})
     await house.advance(seconds=75)
-    assert engine.room_steering_view().heating.active_ids == ("a" * 32,), "an unreadable in-use sensor counts as in use"
+    assert engine.steering.room_steering_view().heating.active_ids == ("a" * 32,), (
+        "an unreadable in-use sensor counts as in use"
+    )
 
 
 async def test_during_sleep_steers_only_in_the_sleep_window(make_house) -> None:
@@ -230,7 +232,7 @@ async def test_during_sleep_steers_only_in_the_sleep_window(make_house) -> None:
     first = len(house.calls)
     await house.advance(minutes=15)
     assert not _raises(house, first, plain), "14:00 is outside the sleep window"
-    assert engine.room_steering_view().heating.active_ids == ()
+    assert engine.steering.room_steering_view().heating.active_ids == ()
 
 
 async def test_a_bedroom_sensor_keeps_the_night_and_the_rooms_wait(make_house) -> None:
@@ -243,7 +245,7 @@ async def test_a_bedroom_sensor_keeps_the_night_and_the_rooms_wait(make_house) -
         start=datetime(2026, 1, 15, 22, 0, tzinfo=UTC),
     )
     await house.advance(minutes=5)
-    status = engine.remote_offset_state()
+    status = engine.steering.remote_offset_state()
     assert status is not None and status.context == "sleep", "the bedroom sensor must keep the sleep window"
     assert _signals(house)["active"] == "off"
 
@@ -254,15 +256,15 @@ async def test_away_and_the_fire_hold_stand_the_rooms_down(make_house) -> None:
     await house.advance(minutes=12)
     assert house.thermostat.setpoint_f == plain + 4.0, "precondition: steering at the cap"
     engine.fireplace_hold_active = lambda: True  # the fire hold is a gate reason like any other (#1545)
-    gate, reason = engine._remote_offset_gate_and_reason()
+    gate, reason = engine.steering._remote_offset_gate_and_reason()
     assert reason == "fireplace"
-    view = engine.room_steering_view()
+    view = engine.steering.room_steering_view()
     assert not view.active and view.priority == "none" and view.gate_reason == "fireplace"
     del engine.fireplace_hold_active
     engine.set_occupancy_mode("away")
-    gate, reason = engine._remote_offset_gate_and_reason()
+    gate, reason = engine.steering._remote_offset_gate_and_reason()
     assert reason == "away"
-    assert not engine.room_steering_view().active
+    assert not engine.steering.room_steering_view().active
 
 
 async def test_observe_only_publishes_but_never_steers(make_house) -> None:
@@ -327,7 +329,7 @@ async def test_the_sleep_sensor_becomes_the_bedroom_room_and_keeps_the_old_key(m
     (room,) = data["rooms"]
     assert room["sensor"] == BEDROOM and room["drives"] == "both" and room["when"] == "sleep"
     assert len(room["id"]) == 32
-    assert engine._steering_room_list() == [], "the bedroom room is the sleep sensor, not room steering"
+    assert engine.steering._steering_room_list() == [], "the bedroom room is the sleep sensor, not room steering"
     assert _entity_id(house, "sensor", "steering_priority") is None, "no steering entities for the bedroom alone"
     # A second setup changes nothing (the list already agrees with the key).
     assert await house.hass.config_entries.async_reload(house.ca_entry.entry_id)
@@ -494,7 +496,7 @@ async def test_two_zones_only_the_zone_with_steering_rooms_is_steered(make_house
         assert await hass.config_entries.async_setup(zone2.entry_id)
         await house.advance(minutes=12)
         engine2 = zone2.runtime_data.automation_engine
-        assert engine2.remote_offset_state() is None
+        assert engine2.steering.remote_offset_state() is None
         up_plain = engine2._remote_target_f
         assert up_plain is not None
         assert not _raises(house, mark, float(up_plain), upstairs), "zone 2 inherited zone 1's rooms"
@@ -598,14 +600,14 @@ async def test_with_a_remote_main_sensor_the_colder_of_it_and_the_heating_group_
         main_sensor_location="remote",
     )
     await house.advance(minutes=12)
-    status = engine.remote_offset_state()
+    status = engine.steering.remote_offset_state()
     assert status is not None and status.context == "rooms"
     assert status.remote_value_f == pytest.approx(64.0), "the colder of the group and the main sensor"
     _set(house, DOWN_A, "75.0")
     _set(house, DOWN_B, "75.0")
     _set(house, MAIN, "69.0")
     await house.advance(seconds=75)
-    status = engine.remote_offset_state()
+    status = engine.steering.remote_offset_state()
     assert status is not None and status.remote_value_f == pytest.approx(69.0), "now the main sensor is colder"
 
 
@@ -635,12 +637,12 @@ async def test_the_entities_read_defined_values_before_the_first_snapshot_and_af
             assert entity.is_on is False and entity.extra_state_attributes == {}
     publisher._snapshot = good
     # A failing read keeps the last values and warns once.
-    original = engine.room_steering_view
-    engine.room_steering_view = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
+    original = engine.steering.room_steering_view
+    engine.steering.room_steering_view = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
     assert publisher.refresh() is good
     assert publisher.refresh() is good
     assert caplog.text.count("Room steering snapshot failed") == 1
-    engine.room_steering_view = original
+    engine.steering.room_steering_view = original
     # Removing a listener twice is harmless.
     remove = publisher.async_add_listener(lambda: None)
     remove()
@@ -719,9 +721,9 @@ async def test_a_silent_room_sensor_stops_steering_after_the_freshness_window(ma
 
     house, engine, _plain = await _winter_house(make_house, [_room("a", "Living", DOWN_A, drives="heat")])
     await house.advance(minutes=12)
-    assert engine.room_steering_view().heating.used_ids == ("a" * 32,)
+    assert engine.steering.room_steering_view().heating.used_ids == ("a" * 32,)
     await house.advance(minutes=REMOTE_OFFSET_FRESHNESS_MINUTES)  # no report since the seed
-    view = engine.room_steering_view()
+    view = engine.steering.room_steering_view()
     assert view.heating.active_ids == ("a" * 32,) and view.heating.used_ids == (), "a silent sensor does not steer"
     assert view.heating.average_f is None and not view.active
 
@@ -730,41 +732,41 @@ async def test_an_implausible_room_reading_is_ignored(make_house) -> None:
     house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
     _set(house, DOWN_A, "-40.0")
     await house.advance(seconds=75)
-    heating = engine.room_steering_view().heating
+    heating = engine.steering.room_steering_view().heating
     assert heating.used_ids == ("b" * 32,) and heating.average_f == pytest.approx(65.0), "-40 F is a broken sensor"
 
 
 async def test_steering_is_not_active_while_the_thermostat_is_off(make_house) -> None:
     house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
     await house.advance(minutes=12)
-    assert engine.room_steering_view().active
+    assert engine.steering.room_steering_view().active
     # Read the view against a thermostat that is off, without Climate Advisor reacting to the change first.
     house.hass.states.async_set("climate.off_twin", "off", {})
-    engine._steering_thermostat = lambda: "climate.off_twin"
+    engine.steering.steering_thermostat = lambda: "climate.off_twin"
     try:
-        view = engine.room_steering_view()
+        view = engine.steering.room_steering_view()
     finally:
-        del engine._steering_thermostat
+        del engine.steering.steering_thermostat
     assert not view.active and view.priority == "none" and view.offset_f == 0.0
-    assert engine.room_steering_view().active, "heating again: steering"
+    assert engine.steering.room_steering_view().active, "heating again: steering"
 
 
 async def test_one_zone_update_reads_the_rooms_once_for_all_five_entities(make_house) -> None:
     house, engine, _plain = await _winter_house(make_house, DOWNSTAIRS)
     calls = 0
-    original = engine.room_steering_view
+    original = engine.steering.room_steering_view
 
     def _counting():
         nonlocal calls
         calls += 1
         return original()
 
-    engine.room_steering_view = _counting
+    engine.steering.room_steering_view = _counting
     try:
         house.coordinator.async_update_listeners()
         assert calls == 1
     finally:
-        engine.room_steering_view = original
+        engine.steering.room_steering_view = original
 
 
 async def test_the_signals_follow_a_change_of_the_second_thermostat(make_house) -> None:

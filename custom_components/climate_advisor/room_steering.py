@@ -4,7 +4,7 @@ Occupant view: in Configure -> Rooms a room can be set to **drive** heating, coo
 **on a schedule**, **during sleep** or **while its occupancy sensor says the room is in use**. A room without these
 settings keeps giving advice only (its demand and delta sensors), exactly as before.
 
-How the rooms steer (the engine side is ``AutomationEngine._room_steering_context``): the rooms that drive heating and
+How the rooms steer (the engine side is ``SetpointSteering._room_steering_context``): the rooms that drive heating and
 are active now form the **heating group**, the rooms that drive cooling form the **cooling group**, and each group's
 readings are averaged. While Climate Advisor heats, the heating group steers; while it cools, the cooling group steers.
 Which of the two that is never comes from the rooms: the zone's main sensor keeps making every comfort decision

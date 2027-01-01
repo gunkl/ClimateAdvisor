@@ -19,11 +19,8 @@ import logging
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.automation import (
-    AutomationEngine,
-    ClimateCallOutcome,
-    HvacCommandResult,
-)
+from custom_components.climate_advisor.automation import AutomationEngine, ClimateCallOutcome
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from custom_components.climate_advisor.incident_payload import build_incident_payload, is_climate_validation_error
 
 AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
@@ -131,7 +128,7 @@ class TestHvacCommandResult:
 
     def test_whf_blocked(self):
         engine = _make_engine()
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         assert asyncio.run(engine._set_hvac_mode("heat", reason="t")) is HvacCommandResult.WHF_BLOCKED
 
     def test_failed(self):
@@ -241,7 +238,10 @@ class TestPayloadUnits:
         engine._setpoint_reject_streak = 1  # next rejection is the 2nd -> nudge
 
         with (
-            patch.object(automation_module, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                side_effect=lambda h, d, cb: captured.append((d, cb)),
+            ),
             patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))
@@ -297,7 +297,10 @@ class TestWriteSeqBumpedByModeCommand:
         captured: list = []
 
         with (
-            patch.object(automation_module, "async_call_later", side_effect=lambda h, d, cb: captured.append((d, cb))),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                side_effect=lambda h, d, cb: captured.append((d, cb)),
+            ),
             patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         ):
             asyncio.run(engine._set_temperature(72.0, reason="t", mode="heat"))

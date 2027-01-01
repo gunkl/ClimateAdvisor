@@ -7,10 +7,10 @@ function to derive the current one — no new state is stored anywhere.
 
 Unlike nat-vent (4 states across 2 flags with independent meaning), the
 economizer's 2 flags are fully redundant with each other in every real
-construction site in ``automation.py`` — ``self._economizer_active`` is always
-set/cleared in lockstep with ``self._economizer_phase`` leaving/entering
+construction site in ``window_cooling.py`` — ``running`` is always
+set/cleared in lockstep with ``phase`` leaving/entering
 ``"inactive"`` (confirmed by reading every write site in
-``check_window_cooling_opportunity()``/``_deactivate_economizer()``: the two
+``window_cooling.check()``/``window_cooling.end()``: the two
 fields are never set independently). So this module models a single 3-value
 enum derived primarily from ``economizer_phase``, with ``economizer_active``
 read defensively (same "derive from every flag, don't just trust one" caution
@@ -36,8 +36,8 @@ class EconomizerLifecycleInputs:
     """Every flag the derivation reads — explicit, nothing hidden.
 
     Field-by-field correspondence to the real ``AutomationEngine`` attributes:
-      economizer_active  -> self._economizer_active
-      economizer_phase   -> self._economizer_phase ("inactive"/"cool-down"/"maintain")
+      economizer_active  -> window_cooling.running
+      economizer_phase   -> window_cooling.phase ("inactive"/"cool-down"/"maintain")
     """
 
     economizer_active: bool

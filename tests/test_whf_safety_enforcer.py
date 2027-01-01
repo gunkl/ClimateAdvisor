@@ -26,6 +26,7 @@ from custom_components.climate_advisor.const import (
     FAN_MODE_HVAC,
     FAN_MODE_WHOLE_HOUSE,
 )
+from custom_components.climate_advisor.fan_owner import FanOwner
 from custom_components.climate_advisor.whf_safety_decision import (
     WHF_STOP_VERIFY_S,
     SensorReading,
@@ -81,16 +82,16 @@ def _engine(*, thermostat_mode: str = "off") -> tuple[AutomationEngine, dict]:
     )
     # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
     # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-    engine._fan_start_blind = lambda: False
+    engine.fan_limits.fan_start_blind = lambda: False
     world = {
         "fan_on": True,
         "fan_on_for_s": 300.0,
         "sensors": (CLOSED,),
         "stale_names": (),
     }
-    engine._get_fan_physical_state_callback = lambda: world["fan_on"]
+    engine.fan_owner.physical_state = lambda: world["fan_on"]
     engine._sensor_check_callback = lambda: any(s.is_open for s in world["sensors"])
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=world["fan_on"],
         fan_on_for_s=world["fan_on_for_s"],
         sensors=world["sensors"],
@@ -119,27 +120,27 @@ def _notifications(engine):
 
 
 def _run(engine, trigger="tick", **kw):
-    return asyncio.run(engine.enforce_whf_safety(trigger, **kw))
+    return asyncio.run(engine.whf_safety.enforce(trigger, **kw))
 
 
 class TestSealedHouseStop:
     def test_fan_on_a_sealed_house_is_stopped_and_its_override_and_grace_end(self, clock):
         engine, _ = _engine()
-        engine._fan_override_active = True
-        engine._fan_override_time = engine._whf_press_time = clock.now().isoformat()
-        engine._fan_remote_timer_hours = 2.0  # RF timer: absolute against routine automation, not against safety
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = engine.fan_owner.whf_press_time = clock.now().isoformat()
+        engine.fan_owner.remote_timer_hours = 2.0  # RF timer: absolute against routine automation, not against safety
 
         result = _run(engine)
 
         assert result is FanCommandResult.EXECUTED
         assert len(_fan_off(engine)) == 1
-        assert engine._fan_override_active is False, "a safety stop ends the fan override"
-        assert engine._fan_remote_timer_hours is None
+        assert engine.fan_owner.override_active is False, "a safety stop ends the fan override"
+        assert engine.fan_owner.remote_timer_hours is None
 
     def test_stop_inside_the_300s_toggle_window_still_executes(self, clock):
         engine, _ = _engine()
-        engine._fan_override_active = True
-        engine._fan_toggle_command_time = clock.now() - timedelta(seconds=20)
+        engine.fan_owner.override_active = True
+        engine.fan_owner.fan_toggle_command_time = clock.now() - timedelta(seconds=20)
 
         assert _run(engine) is FanCommandResult.EXECUTED
         assert len(_fan_off(engine)) == 1
@@ -147,14 +148,14 @@ class TestSealedHouseStop:
     def test_homekit_on_off_on_each_press_is_stopped(self, clock):
         """The HomeKit-style on/off/on: CA's own stop stamps the toggle time; the next stop is not deferred."""
         engine, world = _engine()
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         assert _run(engine) is FanCommandResult.EXECUTED
         clock.advance(5)
         world["fan_on"] = False
         assert _run(engine) is None
         clock.advance(5)
         world["fan_on"] = True  # pressed again, 10 s after our own stop
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
 
         assert _run(engine) is FanCommandResult.EXECUTED
         assert len(_fan_off(engine)) == 2
@@ -178,7 +179,7 @@ class TestSealedHouseStop:
     def test_settle_a_fan_that_just_came_on_is_not_stopped_yet_then_is(self, clock):
         engine, world = _engine()
         world["fan_on_for_s"] = 3.0
-        with patch("custom_components.climate_advisor.automation.async_call_later") as later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as later:
             later.return_value = MagicMock()
             assert _run(engine) is None
             assert not _fan_off(engine), "stopped inside the 10 s settle"
@@ -204,7 +205,7 @@ class TestSealedHouseStop:
     def test_command_only_install_without_flags_does_nothing(self, clock):
         engine, world = _engine()
         world["fan_on"] = None
-        engine._get_fan_physical_state_callback = lambda: None
+        engine.fan_owner.physical_state = lambda: None
 
         assert _run(engine) is None
         assert not _fan_off(engine)
@@ -213,28 +214,28 @@ class TestSealedHouseStop:
 class TestAfterTheStop:
     def test_nat_vent_cannot_restart_the_fan_until_a_window_opens(self, clock):
         engine, world = _engine()
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         _run(engine)
         world["fan_on"] = False
         world["sensors"] = (CLOSED,)
 
-        result = asyncio.run(engine._activate_fan(reason="nat-vent test"))
+        result = asyncio.run(engine.fan_owner.activate(reason="nat-vent test"))
         assert result is FanCommandResult.SUPPRESSED, "CA restarted the fan on a sealed house after a safety stop"
 
         world["sensors"] = (OPEN,)
         engine._sensor_check_callback = lambda: True
-        assert asyncio.run(engine._activate_fan(reason="nat-vent test")) is not FanCommandResult.SUPPRESSED
+        assert asyncio.run(engine.fan_owner.activate(reason="nat-vent test")) is not FanCommandResult.SUPPRESSED
 
     def test_a_failed_stop_is_verified_and_retried(self, clock):
         engine, world = _engine()
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         timers: list = []
 
         def _later(hass, delay, fn):
             timers.append((delay, fn))
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
             assert _run(engine) is FanCommandResult.EXECUTED
             verify = [t for t in timers if t[0] == WHF_STOP_VERIFY_S]
             assert verify, f"no verify-and-retry timer armed after the stop: {[t[0] for t in timers]}"
@@ -242,18 +243,18 @@ class TestAfterTheStop:
             # Issue #1215: it used to fire at 12 s, before a 15.5 s power-reading lag could ever confirm a stop)
             clock.advance(WHF_STOP_VERIFY_S)
             verify[0][1](clock.now())
-        assert engine._whf_safety_queued is False or engine.hass.async_create_task.called
+        assert engine.whf_safety._whf_safety_queued is False or engine.hass.async_create_task.called
 
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         assert _run(engine, "stop_verify") is FanCommandResult.EXECUTED
         assert len(_fan_off(engine)) == 2
 
     def test_notify_once_per_episode_and_alert_on_the_third_distinct_stop(self, clock):
         engine, world = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
         for _ in range(3):
-            engine._fan_override_active = True
+            engine.fan_owner.override_active = True
             world["fan_on"] = True
             assert _run(engine) is FanCommandResult.EXECUTED
             clock.advance(30)
@@ -267,9 +268,9 @@ class TestAfterTheStop:
     def test_retrying_the_same_stop_is_not_counted_as_oscillation(self, clock):
         engine, world = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(title))
         for _ in range(4):  # the fan never goes off between the attempts: one stuck stop, not four presses
-            engine._fan_override_active = True
+            engine.fan_owner.override_active = True
             _run(engine)
             clock.advance(12)
 
@@ -279,25 +280,25 @@ class TestAfterTheStop:
         engine, world = _engine()
         world["fan_on_for_s"] = 3.0
         cancel = MagicMock()
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=cancel):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=cancel):
             _run(engine)
         engine.cleanup()
         cancel.assert_called()
-        assert engine._whf_safety_retry_cancel is None
+        assert engine.whf_safety._whf_safety_retry_cancel is None
 
 
 class TestRule2Mutex:
     def test_occupant_heat_after_an_override_only_fan_stops_the_fan(self, clock):
         engine, world = _engine(thermostat_mode="heat")
         world["sensors"] = (OPEN,)
-        engine._fan_override_active = True
-        engine._fan_override_time = engine._whf_press_time = clock.now().isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = engine.fan_owner.whf_press_time = clock.now().isoformat()
         engine._grace_active = True  # the fan override's grace, shared with the HVAC change in the field
         engine._grace_protects_override = True
         clock.advance(60)
         engine._occupant_hvac_on_at = clock.now()  # the occupant sets heat a minute later
 
-        with patch.object(AutomationEngine, "_occupant_fan_on_at", return_value=T0):
+        with patch.object(FanOwner, "occupant_fan_on_at", return_value=T0):
             result = _run(engine, "thermostat_mode")
 
         assert result is FanCommandResult.EXECUTED
@@ -305,7 +306,7 @@ class TestRule2Mutex:
         # Issue #1204 mirror: the fan is off, so its override ends (it used to stay armed and the fan card read
         # "off (manual override)" until the grace ended). Nothing pending or confirmed is left for the grace to
         # protect (the start-up coalescing shape), so it ends on purpose instead of being reaped as "Stuck grace".
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is False
 
     @pytest.mark.parametrize("protected", ["_override_confirm_pending", "_manual_override_active"])
@@ -313,8 +314,8 @@ class TestRule2Mutex:
         """Control for the mirror: the occupant's own HVAC change still has its grace after the fan is stopped."""
         engine, world = _engine(thermostat_mode="heat")
         world["sensors"] = (OPEN,)
-        engine._fan_override_active = True
-        engine._fan_override_time = engine._whf_press_time = clock.now().isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = engine.fan_owner.whf_press_time = clock.now().isoformat()
         engine._grace_active = True
         engine._grace_protects_override = True
         clock.advance(60)
@@ -325,10 +326,10 @@ class TestRule2Mutex:
         else:
             engine._override_confirm_mode = "heat"
 
-        with patch.object(AutomationEngine, "_occupant_fan_on_at", return_value=T0):
+        with patch.object(FanOwner, "occupant_fan_on_at", return_value=T0):
             assert _run(engine, "thermostat_mode") is FanCommandResult.EXECUTED
 
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is True, "the occupant's HVAC change keeps its grace"
 
     def test_1205_mode_to_mode_override_keeps_the_fan_run_and_the_mutex_still_stops_the_whf(self, clock):
@@ -337,16 +338,16 @@ class TestRule2Mutex:
         the newer heat/cool -- and it still can, because the fan run is still known."""
         engine, world = _engine(thermostat_mode="heat")
         world["sensors"] = (OPEN,)
-        engine._fan_override_active = True
-        engine._fan_override_time = engine._whf_press_time = clock.now().isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = engine.fan_owner.whf_press_time = clock.now().isoformat()
         engine._manual_override_active = True
         engine._manual_override_mode = "off"
         clock.advance(60)
 
         engine._replace_thermostat_override(reason="new_override_during_grace", clear_fan=False)  # Fix D
         engine._occupant_hvac_on_at = clock.now()  # the new mode is heat, set after the fan press
-        assert engine._fan_override_active is True
-        with patch.object(AutomationEngine, "_occupant_fan_on_at", return_value=T0):
+        assert engine.fan_owner.override_active is True
+        with patch.object(FanOwner, "occupant_fan_on_at", return_value=T0):
             result = _run(engine, "thermostat_mode")
 
         assert result is FanCommandResult.EXECUTED
@@ -355,11 +356,11 @@ class TestRule2Mutex:
     def test_occupant_fan_after_armed_heat_suppresses_hvac(self, clock):
         engine, world = _engine(thermostat_mode="heat")
         world["sensors"] = (OPEN,)
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         suppress = AsyncMock()
-        engine._suppress_hvac_for_whf = suppress
+        engine.fan_owner.suppress_hvac = suppress
 
-        with patch.object(AutomationEngine, "_occupant_fan_on_at", return_value=T0):
+        with patch.object(FanOwner, "occupant_fan_on_at", return_value=T0):
             result = _run(engine, "fan_entity")
 
         assert result is None
@@ -369,7 +370,7 @@ class TestRule2Mutex:
     def test_ca_own_hvac_command_is_not_an_occupant_action(self, clock):
         engine, world = _engine(thermostat_mode="cool")
         world["sensors"] = (OPEN,)
-        engine._fan_active = True  # CA's own fan session; no occupant HVAC stamp exists
+        engine.fan_owner.active = True  # CA's own fan session; no occupant HVAC stamp exists
 
         assert _run(engine) is None
         assert not _fan_off(engine)
@@ -386,11 +387,11 @@ class TestRule2DuringStartupCoalescing:
         engine, world = _engine(thermostat_mode="cool")
         world["sensors"] = (OPEN,)
         stamp = clock.now() - timedelta(seconds=5)
-        engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+        engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
             fan_on=True, fan_on_for_s=5.0, sensors=(OPEN,), occupant_fan_on_at=stamp
         )
         suppress = AsyncMock()
-        engine._suppress_hvac_for_whf = suppress
+        engine.fan_owner.suppress_hvac = suppress
 
         assert _run(engine, "fan_entity") is None
         suppress.assert_awaited_once()
@@ -400,7 +401,7 @@ class TestRule2DuringStartupCoalescing:
         engine, world = _engine(thermostat_mode="cool")
         world["sensors"] = (OPEN,)
         suppress = AsyncMock()
-        engine._suppress_hvac_for_whf = suppress
+        engine.fan_owner.suppress_hvac = suppress
 
         assert _run(engine, "fan_entity") is None
         suppress.assert_not_awaited()
@@ -409,15 +410,15 @@ class TestRule2DuringStartupCoalescing:
 class TestRequestCoalescing:
     def test_requests_while_one_is_queued_are_dropped(self, clock):
         engine, _ = _engine()
-        engine.request_whf_safety_check("a")
-        engine.request_whf_safety_check("b")
+        engine.whf_safety.request_check("a")
+        engine.whf_safety.request_check("b")
 
         assert engine.hass.async_create_task.call_count == 1
 
     def test_no_task_while_the_fan_is_off(self, clock):
         engine, world = _engine()
         world["fan_on"] = False
-        engine.request_whf_safety_check("tick")
+        engine.whf_safety.request_check("tick")
 
         assert engine.hass.async_create_task.call_count == 0
 
@@ -440,18 +441,18 @@ class TestEntryGate:
     def test_whf_only_install_refuses_to_start_on_a_sealed_house(self, clock):
         engine, world = _engine()
         world["fan_on"] = False
-        result = asyncio.run(engine._activate_fan(reason="nat-vent"))
+        result = asyncio.run(engine.fan_owner.activate(reason="nat-vent"))
         assert result is FanCommandResult.SUPPRESSED
         assert not _fan_on_calls(engine), "CA started the whole-house fan on a sealed house"
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
 
     def test_whf_starts_once_a_window_is_open(self, clock):
         engine, world = _engine()
         world["fan_on"] = False
         world["sensors"] = (OPEN,)
-        result = asyncio.run(engine._activate_fan(reason="nat-vent"))
+        result = asyncio.run(engine.fan_owner.activate(reason="nat-vent"))
         assert result is FanCommandResult.EXECUTED
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
 
     def test_zero_configured_sensors_means_the_rule_does_not_apply(self, clock):
         # Issue #1200: a whole-house fan with zero door/window sensors is an unsupported configuration;
@@ -459,19 +460,19 @@ class TestEntryGate:
         engine, world = _engine()
         world["fan_on"] = False
         world["sensors"] = ()
-        assert asyncio.run(engine._activate_fan(reason="nat-vent")) is FanCommandResult.EXECUTED
+        assert asyncio.run(engine.fan_owner.activate(reason="nat-vent")) is FanCommandResult.EXECUTED
 
     def test_an_unreadable_sensor_gets_sixty_seconds_of_benefit_of_the_doubt(self, clock):
         engine, world = _engine()
         world["fan_on"] = False
         world["sensors"] = (SensorReading(is_open=False, unknown_for_s=30.0),)
-        assert asyncio.run(engine._activate_fan(reason="nat-vent")) is FanCommandResult.EXECUTED
+        assert asyncio.run(engine.fan_owner.activate(reason="nat-vent")) is FanCommandResult.EXECUTED
 
     def test_both_mode_sealed_skips_only_the_whf_leg_and_keeps_the_blower(self, clock):
         engine, world = _engine()
         engine.config[CONF_FAN_MODE] = FAN_MODE_BOTH
         world["fan_on"] = False
-        result = asyncio.run(engine._activate_fan(reason="min_runtime_cycle"))
+        result = asyncio.run(engine.fan_owner.activate(reason="min_runtime_cycle"))
         assert result is FanCommandResult.EXECUTED
         assert not _fan_on_calls(engine), "the whole-house fan leg ran on a sealed house"
         assert _blower_calls(engine), "the HVAC blower leg was locked out (phase-1 side effect)"
@@ -480,7 +481,7 @@ class TestEntryGate:
         engine, world = _engine()
         engine.config[CONF_FAN_MODE] = FAN_MODE_HVAC
         world["fan_on"] = False
-        result = asyncio.run(engine._activate_fan(reason="economizer"))
+        result = asyncio.run(engine.fan_owner.activate(reason="economizer"))
         assert result is FanCommandResult.EXECUTED
         assert _blower_calls(engine)
 
@@ -494,10 +495,10 @@ class TestEntryGate:
             timers.append(delay)
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
-            asyncio.run(engine._fan_cycle_on())
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
+            asyncio.run(engine.fan_owner._cycle_on())
         assert not _fan_on_calls(engine)
-        assert engine._fan_min_runtime_active is False
+        assert engine.fan_owner.min_runtime_active is False
         assert timers, "the cycle must retry later, not stop forever"
 
     def test_min_runtime_cycle_runs_when_a_window_is_open(self, clock):
@@ -509,10 +510,10 @@ class TestEntryGate:
         # static "on" modelled an entity that disagrees with an off fan, i.e. the #449 drift, which now correctly
         # starts with an off and finishes the turn_on 5 s later.)
         engine.hass.states.get("fan.whf").state = "off"
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
-            asyncio.run(engine._fan_cycle_on())
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
+            asyncio.run(engine.fan_owner._cycle_on())
         assert _fan_on_calls(engine)
-        assert engine._fan_min_runtime_active is True
+        assert engine.fan_owner.min_runtime_active is True
 
 
 class TestObserveOnly:
@@ -521,7 +522,7 @@ class TestObserveOnly:
     def _observe_engine(self):
         engine, world = _engine()
         engine.dry_run = True
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         events: list = []
         engine._emit_event_callback = lambda t, p: events.append((t, p))
         return engine, world, events
@@ -534,11 +535,11 @@ class TestObserveOnly:
             timers.append(delay)
             return MagicMock()
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_later):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_later):
             assert _run(engine) is None
         assert not _fan_off(engine)
         assert 12.0 not in timers, "observe-only must not arm a verify-and-retry timer"
-        assert engine._fan_override_active is True, "observe-only must not touch the occupant's override"
+        assert engine.fan_owner.override_active is True, "observe-only must not touch the occupant's override"
 
     def test_a_sealed_running_fan_notifies_exactly_once_per_episode_and_emits_the_marker(self, clock):
         engine, world, events = self._observe_engine()
@@ -608,7 +609,7 @@ class TestObserveOnly:
 
     def test_automation_on_still_stops_the_fan_and_sends_no_observe_marker(self, clock):
         engine, world = _engine()
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         events: list = []
         engine._emit_event_callback = lambda t, p: events.append(t)
         _run(engine)
@@ -629,7 +630,7 @@ class TestRule2StateBackstop:
         world["fan_on_for_s"] = 120.0
         world["overlap_for_s"] = 12.0
         if owned:
-            engine._pre_fan_hvac_mode = "heat"  # a WHF session already owns (suppressed) the thermostat
+            engine.fan_owner.pre_fan_hvac_mode = "heat"  # a WHF session already owns (suppressed) the thermostat
         events: list = []
         engine._emit_event_callback = lambda t, p: events.append((t, p))
         return engine, world, events
@@ -655,14 +656,14 @@ class TestRule2StateBackstop:
         engine, world, events = self._overlap_engine(clock, mode_age_s=600.0)
         assert _run(engine) is None
         assert len(self._hvac_off(engine)) == 1, "the off must be re-sent although a session owns the thermostat"
-        assert engine._pre_fan_hvac_mode == "heat", "the captured pre-fan mode is kept"
+        assert engine.fan_owner.pre_fan_hvac_mode == "heat", "the captured pre-fan mode is kept"
         assert not _fan_off(engine)
         assert [p["stopped"] for t, p in events if t == "whf_rule2_backstop"] == ["hvac"]
 
     def test_the_suppression_notice_is_sent_once_per_episode(self, clock):
         engine, world, events = self._overlap_engine(clock, mode_age_s=600.0)
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
         _run(engine)
         engine._last_commanded_hvac_time = None  # the toy thermostat ignored the off; the next tick acts again
         clock.advance(15)
@@ -674,7 +675,7 @@ class TestRule2StateBackstop:
     def test_below_the_overlap_threshold_nothing_is_sent_yet(self, clock):
         engine, world, events = self._overlap_engine(clock, mode_age_s=30.0)
         world["overlap_for_s"] = 3.0
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
             assert _run(engine) is None
         assert not _fan_off(engine) and not self._hvac_off(engine)
 
@@ -711,13 +712,13 @@ class TestOnlyAWholeHouseFanPressIsAnOccupantWhfAction:
     def _press(self, clock, *, hvac_fan):
         engine, _ = _engine()
         engine._start_grace_period = MagicMock()
-        engine._suppress_hvac_for_whf = AsyncMock()
+        engine.fan_owner.suppress_hvac = AsyncMock()
         engine.hass.async_create_task = MagicMock(side_effect=_consume)
         with patch(
             "custom_components.climate_advisor.automation.dt_util.parse_datetime", side_effect=datetime.fromisoformat
         ):
-            engine.handle_fan_manual_override("auto", "on", hvac_fan=hvac_fan)
-            engine._stamp = engine._occupant_fan_on_at()
+            engine.fan_owner.handle_fan_manual_override("auto", "on", hvac_fan=hvac_fan)
+            engine._stamp = engine.fan_owner.occupant_fan_on_at()
         return engine
 
     def test_a_whole_house_fan_press_is_stamped(self, clock):
@@ -726,7 +727,7 @@ class TestOnlyAWholeHouseFanPressIsAnOccupantWhfAction:
 
     def test_a_thermostat_blower_press_is_not(self, clock):
         engine = self._press(clock, hvac_fan=True)
-        assert engine._fan_override_active is True
+        assert engine.fan_owner.override_active is True
         assert engine._stamp is None
 
 
@@ -737,8 +738,10 @@ class TestStopNotificationWording:
     def _message(clock, *, sealed: bool) -> str:
         engine, _ = _engine()
         sent: list[str] = []
-        engine._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=sealed, reason="test", trigger="tick")
+        engine.whf_safety._notify_whf_safety = lambda title, message: sent.append(i18n.render_en(message))
+        engine.whf_safety._after_whf_safety_stop(
+            FanCommandResult.EXECUTED, sealed=sealed, reason="test", trigger="tick"
+        )
         assert len(sent) == 1, sent
         return sent[0]
 

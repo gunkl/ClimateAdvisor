@@ -92,7 +92,7 @@ async def _house_with_fan_off_hold(make_house, fan: str, start: datetime, caplog
         await house.occupant_sets_fan_mode("auto")
     t_off = dt_util.utcnow()
     await _steps(house, 10)
-    assert engine._last_grace_trigger == "fan_off" and engine._fan_off_hold_until is not None
+    assert engine._last_grace_trigger == "fan_off" and engine.fan_owner.off_hold_until is not None
     local = dt_util.as_local(t_off)
     assert local.tzinfo is not None and str(local.tzinfo) == _LA, "precondition: the house runs in Los Angeles"
     return house, engine, t_off
@@ -103,7 +103,7 @@ async def _house_with_fan_off_hold(make_house, fan: str, start: datetime, caplog
 async def test_fan_off_hold_lasts_one_real_hour(make_house, fan, start, caplog) -> None:
     house, engine, t_off = await _house_with_fan_off_hold(make_house, fan, start, caplog)
 
-    end = engine._fan_off_hold_until
+    end = engine.fan_owner.off_hold_until
     assert abs((end - (t_off + timedelta(seconds=_HOUR_S))).total_seconds()) < 30, f"hold ends at {end}"
     stored = datetime.fromisoformat(engine._grace_end_time)
     assert stored.utcoffset() == timedelta(0), f"grace_end_time must be a UTC instant, got {engine._grace_end_time}"
@@ -112,10 +112,10 @@ async def test_fan_off_hold_lasts_one_real_hour(make_house, fan, start, caplog) 
     )
 
     await house.advance(seconds=_HOUR_S - 90)  # ~ 80 s before the end
-    assert engine._fan_off_hold_active(), "the occupant's hour is not over: the fan must still be held off"
+    assert engine.fan_owner.off_hold_active(), "the occupant's hour is not over: the fan must still be held off"
     assert not _ca_starts(house, fan)[1:], "CA must not have started the fan again inside the hour"
     await house.advance(seconds=180)  # ~ 100 s after the end
-    assert not engine._fan_off_hold_active(), "the hour is over: the hold must have lapsed"
+    assert not engine.fan_owner.off_hold_active(), "the hour is over: the hold must have lapsed"
     await house.close()
 
 
@@ -130,8 +130,8 @@ async def test_restart_mid_hold_keeps_the_same_real_end(make_house, fan, start, 
     restarted = house.coordinator.automation_engine
 
     assert restarted._grace_active and restarted._last_grace_trigger == "fan_off"
-    assert restarted._fan_off_hold_until is not None
-    assert abs((restarted._fan_off_hold_until - true_end).total_seconds()) < 30
+    assert restarted.fan_owner.off_hold_until is not None
+    assert abs((restarted.fan_owner.off_hold_until - true_end).total_seconds()) < 30
     remaining = (true_end - dt_util.utcnow()).total_seconds()
     assert restarted._grace_duration_seconds == pytest.approx(remaining, abs=30), "~50 real minutes remain"
     await house.close()

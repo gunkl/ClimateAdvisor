@@ -301,7 +301,7 @@ class TestVacationReachesTheThermostat:
         [({}, (59.0, 83.0)), ({"vacation_heat": 55.0, "vacation_cool": 88.0}, (55.0, 88.0))],
     )
     def test_engine_band(self, extra, expected):
-        from custom_components.climate_advisor.automation import select_comfort_band
+        from custom_components.climate_advisor.comfort_band import select_comfort_band
         from custom_components.climate_advisor.const import OCCUPANCY_VACATION
 
         band = select_comfort_band(

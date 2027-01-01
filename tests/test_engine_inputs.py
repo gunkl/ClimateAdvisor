@@ -181,7 +181,7 @@ def test_the_veto_gets_the_peak_passed_in_not_a_lookup():
     engine = _make_engine(indoor=72.0)
     engine._inputs = _RaisingSource()
     with engine.decision_facts(EngineFacts(as_of=NOW, forecast_peak_2h=91.0)):
-        veto = engine._build_nat_vent_start_veto_inputs(now=NOW, indoor=75.0, outdoor=65.0)
+        veto = engine.natural_vent._build_nat_vent_start_veto_inputs(now=NOW, indoor=75.0, outdoor=65.0)
     assert veto.forecast_peak_2h == 91.0
 
 
@@ -225,7 +225,7 @@ def test_soft_start_and_tou_read_the_passed_snapshot():
         engine.decision_facts(facts),
     ):
         assert engine._active_tou_av_window().expansion_f == 3.0
-        inputs = engine._build_nat_vent_fsm_inputs(now=NOW, indoor=75.0, outdoor=70.0)
+        inputs = engine.natural_vent.build_nat_vent_fsm_inputs(now=NOW, indoor=75.0, outdoor=70.0)
     assert (inputs.outdoor_today_peak, inputs.outdoor_sample_count) == (85.0, 20)
 
 
@@ -233,11 +233,11 @@ def test_control_model_and_swing_read_the_model_accessor():
     engine = _make_engine(indoor=72.0)
     engine.inputs.thermal = {"confidence": "high", "k_passive": -0.3, "swing_cool_f": 1.2}
     assert engine._control_model()["k_passive"] == -0.3
-    assert engine._remote_swing_f("cool") == 1.2
-    assert engine._model_confidence_for_log() == "high"
+    assert engine.steering.remote_swing_f("cool") == 1.2
+    assert engine.heat_or_cool._model_confidence_for_log() == "high"
     engine.inputs.thermal = {"confidence": "low", "k_passive": -0.1}
     assert engine._control_model()["k_passive"] == -0.1
-    assert engine._model_confidence_for_log() == "low"
+    assert engine.heat_or_cool._model_confidence_for_log() == "low"
 
 
 def test_control_model_provider_gets_the_owners_model_as_base():
@@ -275,22 +275,38 @@ def test_a_coordinator_decision_reads_only_the_facts_it_passed_in():
     coord._outdoor_temp_history = [("a", 70.0), ("b", 77.0)]
     ae._inputs = _RaisingSource()
     seen: list = []
-    real = ae._build_nat_vent_start_veto_inputs
+    real = ae.natural_vent._build_nat_vent_start_veto_inputs
 
     def _spy(**kw):
         out = real(**kw)
         seen.append(out.forecast_peak_2h)
         return out
 
-    ae._build_nat_vent_start_veto_inputs = _spy
-    decide_sync(coord, ae._nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0)
+    ae.natural_vent._build_nat_vent_start_veto_inputs = _spy
+    decide_sync(coord, ae.natural_vent.nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0)
     assert seen == [90]
     ts = dt_util.now() + timedelta(hours=1)  # the "Next Automation" prediction: facts as of the asked time
     decide_sync(
-        coord, ae._nat_vent_start_decision, NAT_VENT_START_WINDOW_OPEN, indoor=75.0, outdoor=65.0, at=ts, facts_at=ts
+        coord,
+        ae.natural_vent.nat_vent_start_decision,
+        NAT_VENT_START_WINDOW_OPEN,
+        indoor=75.0,
+        outdoor=65.0,
+        at=ts,
+        facts_at=ts,
     )
     assert seen[-1] == forecast_peak_next_2h(coord.weather.hourly, ts)
-    asyncio.run(decide(coord, ae.check_natural_vent_conditions))  # a whole async entry point, no lookup either
+    asyncio.run(
+        decide(coord, ae.natural_vent.check_natural_vent_conditions)
+    )  # a whole async entry point, no lookup either
+
+
+def test_the_humid_air_question_reads_only_the_facts_it_passed_in():
+    """The limits on the fan are a part of their own: the coordinator's facts must reach the engine through it."""
+    coord = _coordinator()
+    ae = coord.automation_engine
+    ae._inputs = _RaisingSource()
+    assert decide_sync(coord, ae.fan_limits.humid_air_verdict).blocks is False
 
 
 def test_recorded_outdoor_reading_reaches_the_soft_start_peak():
@@ -310,32 +326,32 @@ def test_recorded_outdoor_reading_reaches_the_soft_start_peak():
 # --------------------------------------------------------------------- engine-owned writes go through methods
 def test_note_methods_write_the_engines_own_state():
     engine = _make_engine(indoor=72.0)
-    engine.note_equipment_ran("heat", NOW)
-    engine.note_equipment_ran("cool", NOW + timedelta(minutes=1))
-    assert engine._last_hvac_heating_active == NOW.isoformat()
-    assert engine._last_hvac_cooling_active == (NOW + timedelta(minutes=1)).isoformat()
+    engine.heat_or_cool.note_equipment_ran("heat", NOW)
+    engine.heat_or_cool.note_equipment_ran("cool", NOW + timedelta(minutes=1))
+    assert engine.heat_or_cool._last_hvac_heating_active == NOW.isoformat()
+    assert engine.heat_or_cool._last_hvac_cooling_active == (NOW + timedelta(minutes=1)).isoformat()
 
     later = NOW + timedelta(hours=1)
-    engine._fan_active = True
-    engine._natural_vent_active = False
-    engine.note_cycle_activity("Heating", later)
-    assert engine._last_hvac_heating_active == later.isoformat()
-    assert engine._last_fan_active == later.isoformat()
-    assert engine._last_natvent_active is None
-    engine.note_cycle_activity("idle", later + timedelta(hours=1))
-    assert engine._last_hvac_heating_active == later.isoformat()  # idle stamps no compressor
+    engine.fan_owner.active = True
+    engine.natural_vent.active = False
+    engine.heat_or_cool.note_cycle_activity("Heating", later)
+    assert engine.heat_or_cool._last_hvac_heating_active == later.isoformat()
+    assert engine.heat_or_cool._last_fan_active == later.isoformat()
+    assert engine.heat_or_cool._last_natvent_active is None
+    engine.heat_or_cool.note_cycle_activity("idle", later + timedelta(hours=1))
+    assert engine.heat_or_cool._last_hvac_heating_active == later.isoformat()  # idle stamps no compressor
 
 
 def test_fan_and_lifecycle_methods():
     engine = _make_engine(indoor=72.0)
-    engine._fan_active, engine._fan_on_since = True, NOW.isoformat()
-    engine.clear_stale_hvac_fan_flag()
-    assert engine._fan_active is False and engine._fan_on_since == NOW.isoformat()
-    engine._fan_active = True
-    engine.clear_stale_fan_ownership()
-    assert engine._fan_active is False and engine._fan_on_since is None
-    engine.note_observed_fan_origin("post_heat_tail")
-    assert engine._observed_fan_origin_hint == "post_heat_tail"
+    engine.fan_owner.active, engine.fan_owner.on_since = True, NOW.isoformat()
+    engine.fan_owner.clear_stale_hvac_fan_flag()
+    assert engine.fan_owner.active is False and engine.fan_owner.on_since == NOW.isoformat()
+    engine.fan_owner.active = True
+    engine.fan_owner.clear_stale_fan_ownership()
+    assert engine.fan_owner.active is False and engine.fan_owner.on_since is None
+    engine.fan_owner.note_observed_fan_origin("post_heat_tail")
+    assert engine.fan_owner._observed_fan_origin_hint == "post_heat_tail"
     assert engine._shut_down is False and engine._ha_stopping is False
     engine.mark_ha_stopping()
     engine.latch_shutdown()

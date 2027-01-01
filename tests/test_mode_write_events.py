@@ -129,9 +129,9 @@ def _set_indoor(engine: AutomationEngine, value: float) -> None:
 def _stamp_ran(engine: AutomationEngine, direction: str, ago_min: float, now: datetime) -> None:
     iso = (now - timedelta(minutes=ago_min)).isoformat()
     if direction == "heat":
-        engine._last_hvac_heating_active = iso
+        engine.heat_or_cool._last_hvac_heating_active = iso
     else:
-        engine._last_hvac_cooling_active = iso
+        engine.heat_or_cool._last_hvac_cooling_active = iso
 
 
 def _apply(engine: AutomationEngine, clock: _Clock, day: str, indoor: float | None = None) -> None:
@@ -297,9 +297,9 @@ class TestComfortSwitchHeld:
 
     def test_debug_row_clears_as_soon_as_the_hold_ends(self):
         engine, clock = self._held_scene()
-        assert engine._last_comfort_hold is not None
+        assert engine.heat_or_cool._last_comfort_hold is not None
         _apply(engine, clock, "mild", 71.0)  # back inside the band: no longer holding
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_a_new_hold_after_recovery_is_announced_again(self):
         engine, clock = self._held_scene()
@@ -317,8 +317,8 @@ class TestComfortSwitchHeld:
                 clock.advance(minutes=1)
                 _apply(engine, clock, "mild", indoor)
         assert len(_events(engine, "comfort_switch_held")) == 1
-        assert len(engine.comfort_holds) == 1, "re-entries within 10 min reopen the previous episode"
-        assert engine.comfort_holds[0]["end_ts"] is None
+        assert len(engine.heat_or_cool.comfort_holds) == 1, "re-entries within 10 min reopen the previous episode"
+        assert engine.heat_or_cool.comfort_holds[0]["end_ts"] is None
         held_infos = [
             r for r in caplog.records if "Comfort edge switch held" in r.getMessage() and r.levelname == "INFO"
         ]
@@ -343,7 +343,7 @@ class TestComfortFamilySwitchFromUnknown:
         assert rows[0]["from_family"] == "unknown"
         assert rows[0]["resolved_family"] == "heating"
         assert rows[0]["breach"] is True
-        assert engine._last_comfort_switch["from"] == "unknown"
+        assert engine.heat_or_cool._last_comfort_switch["from"] == "unknown"
 
     def test_known_prior_family_is_labelled(self):
         engine = _make_engine(indoor=75.0, mode="heat")
@@ -378,7 +378,7 @@ class TestHoldEpisodes:
 
     def test_episode_opens_with_candidate_tolerance_and_confidence(self):
         engine, clock = self._held(confidence="medium")
-        holds = engine.comfort_holds
+        holds = engine.heat_or_cool.comfort_holds
         assert len(holds) == 1
         h = holds[0]
         assert h["start_ts"] == clock.now.isoformat()
@@ -396,48 +396,48 @@ class TestHoldEpisodes:
         return engine, clock
 
     def test_zone_is_recorded_from_the_decision(self):
-        assert self._held()[0].comfort_holds[0]["zone"] == "breach"  # 67.0 is below the 68 floor
+        assert self._held()[0].heat_or_cool.comfort_holds[0]["zone"] == "breach"  # 67.0 is below the 68 floor
         engine, _ = self._held_at(69.0)  # inside the band, near the floor
-        assert engine.comfort_holds[0]["zone"] == "margin"
-        assert engine.comfort_holds[0]["max_depth_f"] == pytest.approx(0.0)
+        assert engine.heat_or_cool.comfort_holds[0]["zone"] == "margin"
+        assert engine.heat_or_cool.comfort_holds[0]["max_depth_f"] == pytest.approx(0.0)
 
     def test_margin_episode_escalates_to_breach_and_never_downgrades(self):
         engine, clock = self._held_at(69.0)
         clock.advance(minutes=2)
         _apply(engine, clock, "mild", 67.0)  # now a real breach, same episode
-        assert len(engine.comfort_holds) == 1 and engine.comfort_holds[0]["zone"] == "breach"
+        assert len(engine.heat_or_cool.comfort_holds) == 1 and engine.heat_or_cool.comfort_holds[0]["zone"] == "breach"
         clock.advance(minutes=2)
         _apply(engine, clock, "mild", 69.0)  # back to margin: the breach stays recorded
-        assert engine.comfort_holds[0]["zone"] == "breach"
-        assert engine.comfort_holds[0]["max_depth_f"] == pytest.approx(1.0)
+        assert engine.heat_or_cool.comfort_holds[0]["zone"] == "breach"
+        assert engine.heat_or_cool.comfort_holds[0]["max_depth_f"] == pytest.approx(1.0)
 
     def test_restored_unzoned_episode_with_depth_is_not_downgraded_to_margin(self):
         engine, clock = self._held_at(67.0)  # breach, depth 1.0
-        engine._comfort_hold_episode["zone"] = None  # as if restored from before zones were recorded
+        engine.heat_or_cool._comfort_hold_episode["zone"] = None  # as if restored from before zones were recorded
         clock.advance(minutes=2)
         _apply(engine, clock, "mild", 69.0)  # next reading is margin (depth 0.0), same episode
-        assert len(engine.comfort_holds) == 1
-        assert engine.comfort_holds[0]["zone"] == "breach"
-        assert engine.comfort_holds[0]["max_depth_f"] == pytest.approx(1.0)
+        assert len(engine.heat_or_cool.comfort_holds) == 1
+        assert engine.heat_or_cool.comfort_holds[0]["zone"] == "breach"
+        assert engine.heat_or_cool.comfort_holds[0]["max_depth_f"] == pytest.approx(1.0)
 
     def test_zone_survives_a_restart_and_old_rows_load_as_none(self):
         engine, _ = self._held_at(69.0)
         fresh = _make_engine(indoor=70.0, mode="off")
         fresh.restore_state(json.loads(json.dumps(engine.get_serializable_state())))
-        assert fresh.comfort_holds[0]["zone"] == "margin"
+        assert fresh.heat_or_cool.comfort_holds[0]["zone"] == "margin"
         legacy = _make_engine(indoor=67.0, mode="cool")
-        legacy._restore_comfort_holds(
+        legacy.heat_or_cool._restore_comfort_holds(
             [{"start_ts": _T0.isoformat(), "end_ts": None, "candidate_family": "heating", "max_depth_f": 1.0}]
         )
-        assert legacy.comfort_holds[0]["zone"] is None
-        legacy._restore_comfort_holds(
+        assert legacy.heat_or_cool.comfort_holds[0]["zone"] is None
+        legacy.heat_or_cool._restore_comfort_holds(
             [{"start_ts": _T0.isoformat(), "candidate_family": "heating", "zone": "sideways"}]
         )
-        assert legacy.comfort_holds[0]["zone"] is None
+        assert legacy.heat_or_cool.comfort_holds[0]["zone"] is None
 
     def test_unknown_or_missing_model_confidence_is_none(self):
-        assert self._held()[0].comfort_holds[0]["model_confidence"] is None
-        assert self._held(confidence="bogus")[0].comfort_holds[0]["model_confidence"] is None
+        assert self._held()[0].heat_or_cool.comfort_holds[0]["model_confidence"] is None
+        assert self._held(confidence="bogus")[0].heat_or_cool.comfort_holds[0]["model_confidence"] is None
 
     def test_max_depth_follows_the_deepest_reading_of_the_episode(self):
         engine, clock = self._held()
@@ -445,7 +445,7 @@ class TestHoldEpisodes:
         _apply(engine, clock, "mild", 66.0)  # depth 2 == tolerance, still a hold
         clock.advance(minutes=5)
         _apply(engine, clock, "mild", 66.8)
-        holds = engine.comfort_holds
+        holds = engine.heat_or_cool.comfort_holds
         assert len(holds) == 1
         assert holds[0]["max_depth_f"] == pytest.approx(2.0)
 
@@ -453,7 +453,7 @@ class TestHoldEpisodes:
         engine, clock = self._held()
         clock.advance(minutes=10)
         _apply(engine, clock, "mild", 71.0)
-        h = engine.comfort_holds[0]
+        h = engine.heat_or_cool.comfort_holds[0]
         assert h["end_reason"] == "recovered"
         assert h["end_ts"] == clock.now.isoformat()
         assert engine._test_state.state == "cool"
@@ -463,23 +463,23 @@ class TestHoldEpisodes:
         clock.advance(minutes=10)
         _apply(engine, clock, "mild", 65.0)  # depth 3 > tolerance 2 -> heat at once
         assert engine._test_state.state == "heat"
-        assert engine.comfort_holds[0]["end_reason"] == "switched"
+        assert engine.heat_or_cool.comfort_holds[0]["end_reason"] == "switched"
 
     def test_switched_when_the_window_lapses(self):
         engine, clock = self._held()
         clock.advance(minutes=90)  # cool ran 40 min before t0; now 130 min ago -> window (120) lapsed
         _apply(engine, clock, "mild", 67.0)
         assert engine._test_state.state == "heat"
-        assert engine.comfort_holds[0]["end_reason"] == "switched"
+        assert engine.heat_or_cool.comfort_holds[0]["end_reason"] == "switched"
 
     def test_lapsed_when_the_selector_stops_holding_without_a_switch_or_recovery(self):
         engine, clock = self._held()
         clock.advance(minutes=5)
-        engine._natural_vent_active = True  # nat-vent now owns the HVAC: the selector steps aside
+        engine.natural_vent.active = True  # nat-vent now owns the HVAC: the selector steps aside
         _apply(engine, clock, "mild", 67.0)
-        h = engine.comfort_holds[0]
+        h = engine.heat_or_cool.comfort_holds[0]
         assert h["end_reason"] == "lapsed"
-        assert engine._last_comfort_hold is None
+        assert engine.heat_or_cool._last_comfort_hold is None
 
     def test_a_second_hold_after_the_first_ended_is_a_second_episode(self):
         engine, clock = self._held()
@@ -487,14 +487,14 @@ class TestHoldEpisodes:
         _apply(engine, clock, "mild", 71.0)
         clock.advance(minutes=11)  # beyond the 10-minute merge window: a second episode
         _apply(engine, clock, "mild", 67.0)
-        holds = engine.comfort_holds
+        holds = engine.heat_or_cool.comfort_holds
         assert [h["end_reason"] for h in holds] == ["recovered", None]
 
     def test_model_confidence_never_changes_what_the_guard_does(self):
         outcomes = []
         for conf in (None, "none", "low", "high"):
             engine, _ = self._held(confidence=conf)
-            outcomes.append((engine._test_state.state, engine._last_comfort_hold["depth_f"]))
+            outcomes.append((engine._test_state.state, engine.heat_or_cool._last_comfort_hold["depth_f"]))
         assert len(set(outcomes)) == 1
 
 
@@ -519,8 +519,8 @@ class TestHoldLogPersistence:
         clock.advance(minutes=11)
         _apply(engine, clock, "mild", 67.0)  # opens a second (beyond the merge window)
         fresh = self._roundtrip(engine)
-        assert fresh.comfort_holds == engine.comfort_holds
-        assert [h["end_reason"] for h in fresh.comfort_holds] == ["recovered", None]
+        assert fresh.heat_or_cool.comfort_holds == engine.heat_or_cool.comfort_holds
+        assert [h["end_reason"] for h in fresh.heat_or_cool.comfort_holds] == ["recovered", None]
 
     def test_an_open_episode_straddling_a_restart_is_continued_not_duplicated(self):
         engine, clock = self._held()
@@ -528,15 +528,15 @@ class TestHoldLogPersistence:
         fresh._test_state.state = "cool"
         _stamp_ran(fresh, "cool", 40.0, clock.now)
         _apply(fresh, clock, "mild", 66.5)  # the same hold, after the restart
-        assert len(fresh.comfort_holds) == 1
-        assert fresh.comfort_holds[0]["max_depth_f"] == pytest.approx(1.5)
+        assert len(fresh.heat_or_cool.comfort_holds) == 1
+        assert fresh.heat_or_cool.comfort_holds[0]["max_depth_f"] == pytest.approx(1.5)
         clock.advance(minutes=5)
         _apply(fresh, clock, "mild", 71.0)
-        assert fresh.comfort_holds[0]["end_reason"] == "recovered"
+        assert fresh.heat_or_cool.comfort_holds[0]["end_reason"] == "recovered"
 
     def test_cap_is_enforced_when_logging_and_when_restoring(self):
         engine = _make_engine(indoor=67.0, mode="cool")
-        engine._restore_comfort_holds(
+        engine.heat_or_cool._restore_comfort_holds(
             [
                 {
                     "start_ts": (_T0 + timedelta(minutes=i)).isoformat(),
@@ -550,13 +550,16 @@ class TestHoldLogPersistence:
                 for i in range(COMFORT_HOLD_LOG_CAP + 25)
             ]
         )
-        assert len(engine.comfort_holds) == COMFORT_HOLD_LOG_CAP
-        assert engine.comfort_holds[-1]["start_ts"] == (_T0 + timedelta(minutes=COMFORT_HOLD_LOG_CAP + 24)).isoformat()
+        assert len(engine.heat_or_cool.comfort_holds) == COMFORT_HOLD_LOG_CAP
+        assert (
+            engine.heat_or_cool.comfort_holds[-1]["start_ts"]
+            == (_T0 + timedelta(minutes=COMFORT_HOLD_LOG_CAP + 24)).isoformat()
+        )
         clock = _Clock(_T0 + timedelta(days=1))
         _stamp_ran(engine, "cool", 40.0, clock.now)
         _apply(engine, clock, "mild", 67.0)  # one more episode
-        assert len(engine.comfort_holds) == COMFORT_HOLD_LOG_CAP
-        assert engine.comfort_holds[-1]["end_ts"] is None
+        assert len(engine.heat_or_cool.comfort_holds) == COMFORT_HOLD_LOG_CAP
+        assert engine.heat_or_cool.comfort_holds[-1]["end_ts"] is None
 
     @pytest.mark.parametrize(
         "bad",
@@ -570,12 +573,12 @@ class TestHoldLogPersistence:
     )
     def test_garbage_is_dropped_never_raised(self, bad):
         engine = _make_engine(indoor=67.0, mode="cool")
-        engine._restore_comfort_holds(bad)
-        assert engine.comfort_holds == []
+        engine.heat_or_cool._restore_comfort_holds(bad)
+        assert engine.heat_or_cool.comfort_holds == []
 
     def test_types_are_validated_per_field(self):
         engine = _make_engine(indoor=67.0, mode="cool")
-        engine._restore_comfort_holds(
+        engine.heat_or_cool._restore_comfort_holds(
             [
                 {
                     "start_ts": _T0.isoformat(),
@@ -588,6 +591,6 @@ class TestHoldLogPersistence:
                 }
             ]
         )
-        h = engine.comfort_holds[0]
+        h = engine.heat_or_cool.comfort_holds[0]
         assert h["end_reason"] is None and h["max_depth_f"] is None and h["tolerance_f"] is None
         assert h["model_confidence"] is None

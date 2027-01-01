@@ -687,15 +687,15 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
     assert stepper is not None and stepper.step_heat is not None
     assert _first_setback_at(house) is None  # the comfort setpoint until the setback
     reads: list[tuple[datetime, float]] = []  # (check time, the room's reading) at every five-minute check
-    real_check = coord.automation_engine.maybe_stop_heating_early
+    real_check = coord.automation_engine.radiator.maybe_stop_heating_early
 
     async def _watch(now, outdoor_at=None):
         indoor = coord.automation_engine._get_indoor_temp_f()
-        if indoor is not None and not coord.automation_engine.stop_early_active(now):
+        if indoor is not None and not coord.automation_engine.radiator.stop_early_active(now):
             reads.append((now, float(indoor)))
         return await real_check(now, outdoor_at)
 
-    monkeypatch.setattr(coord.automation_engine, "maybe_stop_heating_early", _watch)
+    monkeypatch.setattr(coord.automation_engine.radiator, "maybe_stop_heating_early", _watch)
     await _run_to(house, _BEDTIME + timedelta(minutes=10))
     stopped = _first_setback_at(house)
     assert stopped is not None, _plan_commands(house)
@@ -709,7 +709,7 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
 
     def _coast_at(read: tuple[datetime, float]) -> float:
         when, indoor = read
-        return engine._early_stop_minutes(
+        return engine.radiator._early_stop_minutes(
             stepper,
             indoor=indoor,
             comfort_floor=70.0,
@@ -729,7 +729,9 @@ async def test_the_emitter_primary_lowers_the_heating_setpoint_before_bedtime(ra
         if c.service == "set_temperature" and stopped <= c.at < _BEDTIME and c.data.get("temperature") is not None
     ]
     assert after and all(t < 20.0 for t in after), after
-    assert coord.automation_engine.stop_early_active(dt_util.now() - timedelta(minutes=10)) is False  # over at bedtime
+    assert (
+        coord.automation_engine.radiator.stop_early_active(dt_util.now() - timedelta(minutes=10)) is False
+    )  # over at bedtime
 
 
 async def test_a_setpoint_the_occupant_just_set_is_not_overwritten_by_the_early_stop(

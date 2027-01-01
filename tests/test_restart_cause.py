@@ -33,12 +33,12 @@ if "homeassistant" not in sys.modules:
 
 from homeassistant.util import dt as dt_util  # noqa: E402
 
-from custom_components.climate_advisor.automation import _refuse_if_shut_down  # noqa: E402
 from custom_components.climate_advisor.chart_live import ChartLive
 from custom_components.climate_advisor.const import VERSION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.learning import LearningEngine, LearningState  # noqa: E402
 from custom_components.climate_advisor.predictions_live import PredictionsLive
+from custom_components.climate_advisor.shutdown_guard import _refuse_if_shut_down  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -77,8 +77,8 @@ def _make_coord_stub():
     coord.learning.load_state = MagicMock()
 
     coord.automation_engine = MagicMock()
-    coord.automation_engine._natural_vent_active = False
-    coord.automation_engine._fan_override_active = False
+    coord.automation_engine.natural_vent.active = False
+    coord.automation_engine.fan_owner.override_active = False
     coord.automation_engine.cleanup = MagicMock()
 
     coord.day_record.flush_hvac_runtime = MagicMock()
@@ -418,7 +418,7 @@ class TestHomeAssistantStopEndsCommands:
         """A refusal while HA stops is expected; the #1102 WARNING ("stale after reload/unload") is a leak tripwire."""
         engine = types.SimpleNamespace(_ha_stopping=True, climate_entity="climate.thermostat")
 
-        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.automation"):
+        with caplog.at_level(logging.DEBUG, logger="custom_components.climate_advisor.shutdown_guard"):
             assert _refuse_if_shut_down(engine, "send notification 'x'") is True
 
         refusals = [r for r in caplog.records if "send notification" in r.getMessage()]

@@ -46,7 +46,7 @@ def _make_coordinator(config: dict, *, day_type: str = "warm") -> object:
     coord.config = config
     coord.automation_engine = MagicMock()
     coord.automation_engine._occupancy_mode = "home"
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     # Issue #1054: the coordinator delegates band resolution to the engine -- bind the REAL resolver.
     coord.automation_engine.config = config
     coord.automation_engine._resolved_comfort_band = types.MethodType(

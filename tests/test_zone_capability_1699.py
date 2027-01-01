@@ -17,7 +17,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from custom_components.climate_advisor import zone_capability as zc
-from custom_components.climate_advisor.automation import HvacCommandResult, hvac_outcome_label
 from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.comfort_family_decision import ComfortFamilyInputs, decide_comfort_family
 from custom_components.climate_advisor.comfort_family_fsm import (
@@ -28,6 +27,7 @@ from custom_components.climate_advisor.comfort_family_fsm import (
     ComfortFamilyState,
     transition,
 )
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult, hvac_outcome_label
 from tools.sim_harness.build_engine import build_headless_engine
 from tools.sim_harness.run_production import run_production_scenario
 
@@ -312,7 +312,7 @@ class TestBackstop:
     def test_zone_with_neither_family_turns_the_thermostat_off(self, config, modes, live, outdoor):
         """Neither side available: the thermostat is not left running the locked mode -- it is switched Off."""
         engine, hass, scheduler, _ = _engine(config, state=live, modes=modes)
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         with scheduler.installed():
             if outdoor is not None:
@@ -324,7 +324,7 @@ class TestBackstop:
 
     def test_zone_with_neither_family_already_off_writes_nothing(self):
         engine, hass, scheduler, _ = _engine({"hvac_season": "cool_only"}, state="off", modes=("off", "heat"))
-        from custom_components.climate_advisor.automation import ComfortBand
+        from custom_components.climate_advisor.comfort_band import ComfortBand
 
         with scheduler.installed():
             asyncio.run(engine._apply_comfort_band(ComfortBand(64.4, 71.6, "floor", "t"), reason="t"))
@@ -811,7 +811,9 @@ def test_engine_relock_waits_for_the_mode_switch_dwell():
     engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8}, state="heat", indoor=80.0)
 
     def decide(indoor):
-        engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=indoor)
+        engine.heat_or_cool.comfort_family_inputs(
+            "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=indoor
+        )
         return engine._zone_safety_released["cool"]
 
     with scheduler.installed():
@@ -829,7 +831,9 @@ class TestRecordedDecision:
         engine, hass, scheduler, events = _engine({"cool_lockout_outdoor_temp": 60.8}, state="heat", indoor=80.0)
         with scheduler.installed():
             engine.update_outdoor_temp(44.6)
-            engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0)
+            engine.heat_or_cool.comfort_family_inputs(
+                "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0
+            )
             assert engine._zone_safety_released["cool"] is True
             result = asyncio.run(engine._set_hvac_mode("cool", reason="t"))
         assert result is not HvacCommandResult.CAPABILITY_BLOCKED
@@ -850,7 +854,9 @@ class TestRecordedDecision:
         engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8}, indoor=80.0)
         with scheduler.installed():
             engine.update_outdoor_temp(44.6)
-            engine._comfort_family_inputs("cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0)
+            engine.heat_or_cool.comfort_family_inputs(
+                "cool", floor=64.4, ceiling=71.6, now=NOW, day_type="cold", indoor=80.0
+            )
             engine.update_outdoor_temp(70.0)  # lockout releases
             engine.update_outdoor_temp(44.6)  # and engages again: starts locked
         assert engine._zone_safety_released["cool"] is False
@@ -858,7 +864,7 @@ class TestRecordedDecision:
 
 class TestPreCoolHold:
     def test_held_pre_cool_band_ends_when_cool_locks(self):
-        from custom_components.climate_advisor.automation import BAND_CONTEXT_SLEEP, ComfortBand
+        from custom_components.climate_advisor.comfort_band import BAND_CONTEXT_SLEEP, ComfortBand
 
         engine, hass, scheduler, _ = _engine({"cool_lockout_outdoor_temp": 60.8, "wake_time": "06:30"})
         sleep_band = ComfortBand(64.4, 71.6, "ceiling", "sleep", context=BAND_CONTEXT_SLEEP)
@@ -950,7 +956,7 @@ def test_coordinator_runs_the_reactive_check_and_a_refresh_on_a_change():
     engine = coord.automation_engine
     with (
         scheduler.installed(),
-        patch.object(engine, "comfort_family_temperature_check", new=AsyncMock()) as check,
+        patch.object(engine.heat_or_cool, "comfort_family_temperature_check", new=AsyncMock()) as check,
         patch.object(coord, "async_request_refresh", new=AsyncMock()) as refresh,
     ):
         asyncio.run(coord._async_zone_capability_changed())
@@ -1018,11 +1024,11 @@ def test_stranded_restore_records_the_mode_actually_written():
         {"cool_lockout_outdoor_temp": 60.8, "fan_mode": "whole_house_fan", "fan_entity": "fan.whf"}, state="off"
     )
     engine._current_classification = _classification("cold", "heat")
-    engine._pre_fan_hvac_mode = "cool"
-    engine._fan_active = False
+    engine.fan_owner.pre_fan_hvac_mode = "cool"
+    engine.fan_owner.active = False
     with scheduler.installed():
         engine.update_outdoor_temp(44.6)
-        asyncio.run(engine._deactivate_fan(reason="t", restore_hvac=True, release_suppression=True))
+        asyncio.run(engine.fan_owner.deactivate(reason="t", restore_hvac=True, release_suppression=True))
     rows = [p for et, p, _ in events if et == "stranded_hvac_suppression_restored"]
     assert rows and rows[-1]["restore_mode"] == "heat"
     assert "cool" not in [a["data"].get("hvac_mode") for a in _climate_calls(hass)]

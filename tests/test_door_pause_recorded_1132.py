@@ -176,22 +176,22 @@ def _paused_engine(*, entity: str = _SENSOR) -> AutomationEngine:
 def _overridden(engine: AutomationEngine) -> None:
     """The occupant's fan override lands DURING the activation await (the Issue #706 Bug F race), so the
     nat-vent gate passes and the real ``_activate_fan()`` then answers OVERRIDDEN."""
-    real_activate = engine._activate_fan
+    real_activate = engine.fan_owner.activate
 
     async def _override_arrives_mid_await(**kwargs):
-        engine._fan_override_active = True
+        engine.fan_owner.override_active = True
         return await real_activate(**kwargs)
 
-    engine._activate_fan = _override_arrives_mid_await
+    engine.fan_owner.activate = _override_arrives_mid_await
 
 
 def _rate_limited(engine: AutomationEngine) -> None:
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
 
 
 def _reactivate_via_periodic_check(engine: AutomationEngine) -> None:
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY):
-        _run(engine.check_natural_vent_conditions())
+        _run(engine.natural_vent.check_natural_vent_conditions())
 
 
 def _reactivate_via_grace_expiry(engine: AutomationEngine) -> None:
@@ -227,7 +227,7 @@ class TestReactivationClearsPauseOnlyOnFanSuccess:
 
         assert engine._paused_by_door is True, "fan was refused -> no nat-vent session -> the pause must stay"
         assert [f for f in pause_flips if f[0] != f[1]] == [], "a pause that never ended must not log ENDED/STARTED"
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._pre_pause_mode == "cool"
         assert engine._paused_entity is not None
         assert "nat_vent_reactivated_while_paused" not in events
@@ -244,7 +244,7 @@ class TestReactivationClearsPauseOnlyOnFanSuccess:
 
         _SITES[site](engine)
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
         assert "nat_vent_reactivated_while_paused" in events

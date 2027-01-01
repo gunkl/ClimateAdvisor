@@ -157,24 +157,24 @@ def test_a_deferred_reconcile_turn_off_lands_once_the_floor_allows_it():
     co, fh, sch, _ev = _whf_coordinator()
     ae = co.automation_engine
     # #1389's stop 220 s ago started the 5-minute toggle floor.
-    ae._fan_toggle_command_time = sch.now() - timedelta(seconds=220)
+    ae.fan_owner.fan_toggle_command_time = sch.now() - timedelta(seconds=220)
     with sch.installed():
         # Indoor 69.4 is below the 70 comfort floor: the restart reconcile wants the fan off.
         run_coro(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=69.4, outdoor=68.7, thermostat_fan_running=True, any_sensor_open=True, trigger="ha_restart"
             )
         )
         sch.advance_to(sch.now())
         assert not _fan_offs(fh), "the 5-minute floor must still defer the turn-off (control)"
-        assert ae._deferred_reconcile_cancel is not None, "#1390: nothing re-runs the deferred turn-off"
+        assert ae.fan_owner.deferred_reconcile_cancel is not None, "#1390: nothing re-runs the deferred turn-off"
 
         sch.advance_to(sch.now() + timedelta(seconds=90))  # past the floor (300 s since the last toggle)
 
     offs = _fan_offs(fh)
     assert len(offs) == 1, f"#1390: the deferred fan-off never went out (fan left running, unmanaged): {offs}"
-    assert ae._fan_active is False
-    assert ae._deferred_reconcile_cancel is None
+    assert ae.fan_owner.active is False
+    assert ae.fan_owner.deferred_reconcile_cancel is None
 
 
 def test_a_turn_off_that_is_not_deferred_arms_no_retry():
@@ -183,25 +183,25 @@ def test_a_turn_off_that_is_not_deferred_arms_no_retry():
     ae = co.automation_engine
     with sch.installed():
         run_coro(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=69.4, outdoor=68.7, thermostat_fan_running=True, any_sensor_open=True, trigger="ha_restart"
             )
         )
         sch.advance_to(sch.now())
     assert len(_fan_offs(fh)) == 1
-    assert ae._deferred_reconcile_cancel is None
+    assert ae.fan_owner.deferred_reconcile_cancel is None
 
 
 def test_the_retry_is_cancelled_on_unload():
     co, _fh, sch, _ev = _whf_coordinator()
     ae = co.automation_engine
-    ae._fan_toggle_command_time = sch.now() - timedelta(seconds=220)
+    ae.fan_owner.fan_toggle_command_time = sch.now() - timedelta(seconds=220)
     with sch.installed():
         run_coro(
-            ae.reconcile_fan_on_startup(
+            ae.fan_owner.reconcile(
                 indoor=69.4, outdoor=68.7, thermostat_fan_running=True, any_sensor_open=True, trigger="ha_restart"
             )
         )
-        assert ae._deferred_reconcile_cancel is not None
+        assert ae.fan_owner.deferred_reconcile_cancel is not None
         ae.cleanup()
-    assert ae._deferred_reconcile_cancel is None
+    assert ae.fan_owner.deferred_reconcile_cancel is None

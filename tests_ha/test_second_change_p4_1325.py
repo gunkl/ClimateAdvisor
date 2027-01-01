@@ -235,7 +235,9 @@ async def test_remote_timer_change_while_running_the_newer_press_is_protected(ma
     remote("timer_4h")
     await house._drain()
     await _steps(house, 60)
-    assert engine._fan_override_active and engine._fan_remote_timer_hours == 4.0, "precondition: the 4 h timer"
+    assert engine.fan_owner.override_active and engine.fan_owner.remote_timer_hours == 4.0, (
+        "precondition: the 4 h timer"
+    )
     newest = _fan_episodes(house)[-1]
     assert newest.end_ts is None, _fan_episodes(house)
     assert newest.grace_end_ts is not None and (newest.grace_end_ts - newest.start_ts).total_seconds() == 4 * 3600

@@ -26,7 +26,7 @@ from custom_components.climate_advisor import config_flow as cf  # noqa: E402
 from custom_components.climate_advisor import i18n  # noqa: E402
 from custom_components.climate_advisor import zone_capability as zc  # noqa: E402
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS, _fireplace_line  # noqa: E402
-from custom_components.climate_advisor.automation import ComfortBand  # noqa: E402
+from custom_components.climate_advisor.comfort_band import ComfortBand  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     CONF_FIREPLACE_HEAT_HOLD,
     CONFIG_METADATA,
@@ -134,11 +134,11 @@ def test_option_off_mid_fire_heating_follows_the_comfort_range_and_the_rest_of_t
     eng = f.engine
     assert eng._fireplace_lock and not eng.fireplace_hold_active() and eng.fireplace_burning_with_someone_home()
     assert eng._fireplace_heat_cap_f() is None and eng._fireplace_hold_target_f() is None
-    assert eng._remote_offset_gate_and_reason()[1] != "fireplace"  # the fire does not close the offset gate
+    assert eng.steering._remote_offset_gate_and_reason()[1] != "fireplace"  # the fire does not close the offset gate
     # everything else of the fire stays
     cap = eng._zone_capability()
     assert not cap.cool.available and cap.cool.reason == zc.REASON_FIREPLACE
-    assert eng._fan_start_runtime_refusal() == "fireplace on"
+    assert eng.fan_owner.fan_start_runtime_refusal() == "fireplace on"
     assert f.fan_modes() == ["on"], "the blower circulation (#1882) is unchanged"
     assert "fireplace" in f.coord.learning_pause.exclusion()
     # no surface shows a hold
@@ -175,7 +175,7 @@ def test_option_on_mid_fire_holds_heating_at_away_and_says_so(fires):
     st = f.coord.fireplace.status()
     assert st["hold"] and st["held"] == AWAY_HEAT and st["heat_hold_option"] is True
     assert "heating held at the Away range" in _fireplace_line(f.coord)
-    assert f.engine._remote_offset_gate_and_reason()[1] == "fireplace"
+    assert f.engine.steering._remote_offset_gate_and_reason()[1] == "fireplace"
 
 
 @pytest.mark.parametrize("hold", [None, True])

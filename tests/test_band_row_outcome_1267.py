@@ -17,8 +17,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.climate_advisor.ai_skills_context import EVENT_RENDERERS
-from custom_components.climate_advisor.automation import HvacCommandResult
 from custom_components.climate_advisor.const import FAN_MODE_HVAC, FAN_MODE_WHOLE_HOUSE
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 from tests.test_promise_checks import _cold_house, events, hits_for, make_input
 from tests.test_return_home_off_day_1208 import _FANS, _engine_for, _run_at, _setpoints
 
@@ -44,14 +44,14 @@ def _trigger(engine, kind):
 
 
 def _whf_session(engine):
-    engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._pre_fan_hvac_mode = "cool"  # a WHF suppression session owns the thermostat
+    engine.natural_vent.active = True
+    engine.fan_owner.active = True
+    engine.fan_owner.pre_fan_hvac_mode = "cool"  # a WHF suppression session owns the thermostat
     engine._test_state.state = "off"
 
 
 def _blower_session(engine):
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
     engine._test_state.state = "off"
@@ -197,9 +197,9 @@ def test_blocked_then_sent_within_the_dedup_window_gives_two_rows(kind):
     engine = _engine_for("warm", FAN_MODE_WHOLE_HOUSE)
     _whf_session(engine)
     _trigger(engine, kind)
-    engine._natural_vent_active = False
-    engine._fan_active = False
-    engine._pre_fan_hvac_mode = None  # the session ended; the same band is now written
+    engine.natural_vent.active = False
+    engine.fan_owner.active = False
+    engine.fan_owner.pre_fan_hvac_mode = None  # the session ended; the same band is now written
     engine._clock.advance(minutes=2)
     mark = len(engine.hass.services.async_call.call_args_list)
     handler = engine.handle_occupancy_away if kind == "occupancy_setback" else engine.handle_morning_wakeup

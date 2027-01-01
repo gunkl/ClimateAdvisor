@@ -1,6 +1,6 @@
 """Builders for operation-timeline tests (Issue #1230 R3a): a realistic snapshot for any day type.
 
-The band comes from the REAL ``select_comfort_band`` (``automation.band_resolver_for``) and the day type from the REAL
+The band comes from the REAL ``select_comfort_band`` (``comfort_band.band_resolver_for``) and the day type from the REAL
 ``classify_day``, so a test cannot pass against a band or classification the engine would never produce. Only the
 weather and the thermal model are synthetic: a sine day around the requested high/low and zone-1-like learned rates.
 """
@@ -11,8 +11,8 @@ import math
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from custom_components.climate_advisor.automation import band_resolver_for
 from custom_components.climate_advisor.classifier import ForecastSnapshot, classify_day
+from custom_components.climate_advisor.comfort_band import band_resolver_for
 from custom_components.climate_advisor.operation_timeline import TimelineSnapshot
 
 try:

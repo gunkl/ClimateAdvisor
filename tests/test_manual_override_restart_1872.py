@@ -80,7 +80,7 @@ class TestOverrideSurvivesRestartWithWindowOpen:
         assert ae._last_grace_trigger == "override_confirmed"
         assert ae.override_grace_lifecycle_state == (OverrideConfirmState.IDLE, GraceState.ACTIVE_PROTECTING_OVERRIDE)
         assert 5300 <= ae._grace_duration_seconds <= 5400  # the remaining time, not a fresh grace
-        assert ae._natural_vent_active is False
+        assert ae.natural_vent.active is False
         assert _mode_off_calls(fake_hass) == []
 
     def test_orphaned_grace_watchdog_leaves_it_alone(self, mode: str) -> None:
@@ -161,7 +161,7 @@ class TestCoalescingAfterReconnectOnAColdMorning:
         coordinator, fake_hass, scheduler, _log = self._build(hourly=[] if hourly else None)
         with scheduler.installed():
             run_coro(coordinator._do_startup_coalesce())
-        assert coordinator.automation_engine._natural_vent_active is False
+        assert coordinator.automation_engine.natural_vent.active is False
         assert not [c for c in fake_hass.action_log if "fan.whf" in str(c) and "turn_on" in str(c)]
 
 

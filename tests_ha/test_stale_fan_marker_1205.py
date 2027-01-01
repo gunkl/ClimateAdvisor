@@ -126,7 +126,7 @@ async def _ordinary_ca_start(house, fan: str) -> None:
     assert len(_ca_starts(house, fan)) == starts_before + 1, "precondition: an ordinary CA nat-vent start must run"
     assert _fan_on(house, fan)
     engine = house.coordinator.automation_engine
-    assert engine._fan_active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
 
 
 async def _wait_until_start_age(house, fan: str, seconds: float) -> None:
@@ -168,7 +168,7 @@ async def _assert_fan_held_off(
         or not any(_MATCHED_LOG in m for m in messages)
     ):
         problems.append(f"label: expected manual_origin_carryforward/{matched_kind}, got {cancel!r}")
-    if not engine._grace_is_fan_off_grace():
+    if not engine.fan_owner.grace_is_fan_off_grace():
         problems.append(
             f"no fan_off grace (grace_active={engine._grace_active}, trigger={engine._last_grace_trigger!r})"
         )
@@ -184,7 +184,7 @@ async def _assert_fan_held_off(
         if refresh_every_s and held_s % refresh_every_s == 0:
             await house.coordinator.async_refresh()
             await house.advance(seconds=0)
-        if len(_ca_starts(house, fan)) != starts_before or _fan_on(house, fan) or engine._fan_active:
+        if len(_ca_starts(house, fan)) != starts_before or _fan_on(house, fan) or engine.fan_owner.active:
             problems.append(f"CA turned the fan back on {held_s} s into the occupant's hold")
             restarted = True
         if any(n in ("fan_activated", "nat_vent_reactivated_while_paused") for n, _ in house.ca_events[events_before:]):
@@ -223,7 +223,9 @@ async def _first_session_stopped_by_occupant(house, fan: str, caplog, *, off_at_
     await _wait_until_start_age(house, fan, off_at_age)
     await _occupant_off(house, fan)
     await _steps(house, 10)
-    assert engine._grace_is_fan_off_grace(), "precondition: the first off is ordinary and starts a fan-off grace"
+    assert engine.fan_owner.grace_is_fan_off_grace(), (
+        "precondition: the first off is ordinary and starts a fan-off grace"
+    )
     assert not _fan_on(house, fan)
 
 
@@ -248,7 +250,7 @@ async def test_r1_abandoned_deferred_reactivation_then_unrelated_start_off_gets_
     # the toggle floor deferred the reactivation: no new fan start, still paused for the open window
     assert len(_ca_starts(house, fan)) == 1
     assert not _fan_on(house, fan)
-    assert engine._fan_rate_limited_until is not None, "precondition: the reactivation was rate limited"
+    assert engine.fan_owner.rate_limited_until is not None, "precondition: the reactivation was rate limited"
     assert engine._paused_by_door is True
 
     # the window closes before any retry: the deferred start is abandoned and the fan never ran again
@@ -273,14 +275,14 @@ async def test_r2_applied_reactivation_ended_by_ca_then_unrelated_start_off_gets
 
     assert len(_ca_starts(house, fan)) == 2, "precondition: the grace-expiry reactivation was applied"
     assert _fan_on(house, fan)
-    assert engine._fan_active and engine._natural_vent_active
+    assert engine.fan_owner.active and engine.natural_vent.active
 
     # CA itself ends that session when the window closes (past the toggle floor): no occupant off is ever seen
     await _steps(house, _FLOOR_S + 30)
     await house.close_contact("window")
     await _steps(house, 90)
     assert not _fan_on(house, fan), "precondition: CA stopped the fan itself"
-    assert not engine._fan_active and not engine._natural_vent_active
+    assert not engine.fan_owner.active and not engine.natural_vent.active
 
     await _steps(house, 600)
     await _ordinary_ca_start(house, fan)
@@ -302,8 +304,8 @@ async def _restarted_run_after_first_session(house, fan: str, caplog) -> None:
     await _grace_expires_with_window_open(house)
     assert len(_ca_starts(house, fan)) == 2, "precondition: the grace-expiry reactivation was applied"
     assert _fan_on(house, fan)
-    assert engine._fan_manual_origin_unclosed is True
-    assert engine._fan_manual_origin_run == engine._fan_on_since
+    assert engine.fan_owner.fan_manual_origin_unclosed is True
+    assert engine.fan_owner.fan_manual_origin_run == engine.fan_owner.on_since
 
 
 @pytest.mark.parametrize("fan", _FANS)
@@ -319,7 +321,7 @@ async def test_a4_grace_expiry_restart_then_its_own_off_is_held_and_labelled(mak
     mark = await _occupant_turns_off_running_fan(house, fan, caplog)
 
     await _assert_fan_held_off(house, fan, caplog, mark, matched_kind="restart")
-    assert house.coordinator.automation_engine._fan_manual_origin_unclosed is False, "one-shot: consumed"
+    assert house.coordinator.automation_engine.fan_owner.fan_manual_origin_unclosed is False, "one-shot: consumed"
 
 
 # ---------------------------------------------------------------------------
@@ -335,15 +337,15 @@ async def test_ca_cycle_off_on_inside_a_marked_run_off_is_held_with_the_plain_la
     house = await _house(make_house, fan, caplog)
     engine = house.coordinator.automation_engine
     await _restarted_run_after_first_session(house, fan, caplog)
-    marked_run = engine._fan_on_since
+    marked_run = engine.fan_owner.on_since
 
     await _steps(house, _FLOOR_S + 30)
     await house.close_contact("window")  # CA's own stop of the marked run
     await _steps(house, 90)
-    assert not _fan_on(house, fan) and not engine._fan_active
+    assert not _fan_on(house, fan) and not engine.fan_owner.active
     await _steps(house, 600)
     await _ordinary_ca_start(house, fan)  # CA's new run
-    assert engine._fan_on_since != marked_run
+    assert engine.fan_owner.on_since != marked_run
 
     # off at +200 s, grace 120 s: the grace ends past the 300 s toggle floor, so CA's restart is immediate
     await _wait_until_start_age(house, fan, 200)
@@ -358,7 +360,7 @@ async def test_ca_cycle_off_on_inside_a_marked_run_off_is_held_with_the_plain_la
     starts_before = len(_ca_starts(house, fan))
     await _grace_expires_with_window_open(house)
     assert len(_ca_starts(house, fan)) == starts_before + 1, "precondition: CA restarted the fan after the hold"
-    assert engine._fan_manual_origin_unclosed is True
+    assert engine.fan_owner.fan_manual_origin_unclosed is True
     mark = await _occupant_turns_off_running_fan(house, fan, caplog)
     await _assert_fan_held_off(house, fan, caplog, mark, matched_kind="restart")
 
@@ -379,7 +381,7 @@ async def test_a3_deferred_then_applied_restart_then_its_own_off_is_held_and_lab
     await _first_session_stopped_by_occupant(house, fan, caplog, off_at_age=140)
     await _grace_expires_with_window_open(house)
     assert len(_ca_starts(house, fan)) == 1 and not _fan_on(house, fan)
-    assert engine._fan_rate_limited_until is not None, "precondition: the reactivation was deferred"
+    assert engine.fan_owner.rate_limited_until is not None, "precondition: the reactivation was deferred"
     assert engine._paused_by_door is True
     # Issue #1142 D7: the blower's thermostat is held Off while it ventilates, so after the first session the pause is
     # the idle shape (HVAC already off) for BOTH fans; before, only the whole-house fan left it off.
@@ -391,8 +393,8 @@ async def test_a3_deferred_then_applied_restart_then_its_own_off_is_held_and_lab
             break
         await house.advance(seconds=10)
     assert len(_ca_starts(house, fan)) == 2, "precondition: the deferred restart applied"
-    assert _fan_on(house, fan) and engine._fan_active
-    assert engine._fan_manual_origin_unclosed is True, "the pending fact was promoted to the run-bound marker"
+    assert _fan_on(house, fan) and engine.fan_owner.active
+    assert engine.fan_owner.fan_manual_origin_unclosed is True, "the pending fact was promoted to the run-bound marker"
 
     mark = await _occupant_turns_off_running_fan(house, fan, caplog)
 
@@ -417,15 +419,15 @@ async def _manual_no_timer_fan_on_then_default_grace_expires(house, fan: str) ->
         await _steps(house, 10)
         await house.open("window")
     await _steps(house, 10)
-    assert engine._fan_override_active and engine._grace_active, "precondition: the manual no-timer override"
-    assert engine._fan_remote_timer_hours is None
+    assert engine.fan_owner.override_active and engine._grace_active, "precondition: the manual no-timer override"
+    assert engine.fan_owner.remote_timer_hours is None
     for _ in range(30):
         if not engine._grace_active:
             break
         await house.advance(seconds=10)
     assert not engine._grace_active, "precondition: the default grace expired"
-    assert _fan_on(house, fan) and engine._fan_active and engine._natural_vent_active, "CA kept the running fan"
-    assert engine._fan_manual_origin_unclosed is True
+    assert _fan_on(house, fan) and engine.fan_owner.active and engine.natural_vent.active, "CA kept the running fan"
+    assert engine.fan_owner.fan_manual_origin_unclosed is True
 
 
 @pytest.mark.parametrize("fan", _FANS)
@@ -449,7 +451,7 @@ async def test_a1_a2_manual_no_timer_fan_on_default_grace_expires_then_off_is_he
         await _occupant_off(house, fan)
     await _steps(house, 10)
 
-    assert engine._fan_manual_origin_unclosed is False, "one-shot: consumed"
+    assert engine.fan_owner.fan_manual_origin_unclosed is False, "one-shot: consumed"
     await _assert_fan_held_off(house, fan, caplog, mark, matched_kind="takeover" if fan == "whf" else "restart")
 
 
@@ -486,17 +488,17 @@ async def test_selected_remote_timer_ending_on_schedule_starts_no_hold(make_hous
     await house._drain()
     await house.occupant_presses_fan(True)
     await _steps(house, 30)
-    assert engine._fan_override_active and engine._fan_remote_timer_hours == 1.0, "precondition: a 1 h timer"
+    assert engine.fan_owner.override_active and engine.fan_owner.remote_timer_hours == 1.0, "precondition: a 1 h timer"
 
     while engine._grace_active:
         await house.advance(seconds=30)
-    assert engine._timer_boundary_settle_until is not None, "precondition: the settle window is armed"
+    assert engine.fan_owner.timer_boundary_settle_until is not None, "precondition: the settle window is armed"
     await house.advance(seconds=30)  # the hardware timer's own off lands a few seconds after CA's clock
     await house.occupant_presses_fan(False)
     await _steps(house, 10)
 
     assert _last_cancel(house)["trigger"] == "timer_boundary_settle"
-    assert not engine._grace_is_fan_off_grace(), "a timer ending on schedule is not a person: no hold"
+    assert not engine.fan_owner.grace_is_fan_off_grace(), "a timer ending on schedule is not a person: no hold"
 
 
 @pytest.mark.parametrize("fan", _FANS)
@@ -515,7 +517,7 @@ async def test_default_expiry_reconcile_turn_off_is_cas_own_off_and_starts_no_ho
         await _steps(house, 10)
         await house.open("window")
     await _steps(house, 10)
-    assert engine._fan_override_active and engine._grace_active
+    assert engine.fan_owner.override_active and engine._grace_active
     house.set_outdoor(88.0, high_f=92.0, low_f=70.0)  # nat-vent no longer warranted when the grace expires
     for _ in range(30):
         if not engine._grace_active:
@@ -527,7 +529,7 @@ async def test_default_expiry_reconcile_turn_off_is_cas_own_off_and_starts_no_ho
         assert any("decision=turn-off" in r.getMessage() for r in caplog.records), "the reconcile turned the fan off"
     assert not _fan_on(house, fan), "CA stopped the unwarranted fan itself"
     assert "fan_cancel" not in [n for n, _ in house.ca_events]
-    assert not engine._grace_is_fan_off_grace()
+    assert not engine.fan_owner.grace_is_fan_off_grace()
 
 
 # ---------------------------------------------------------------------------
@@ -559,7 +561,7 @@ async def test_134_hot_house_does_not_override_the_occupants_fan_off_hold(make_h
 
     await _assert_fan_held_off(house, fan, caplog, mark, refresh_every_s=30)
 
-    assert engine._grace_is_fan_off_grace()
+    assert engine.fan_owner.grace_is_fan_off_grace()
     assert _fan_on(house, fan) is False
 
 
@@ -589,8 +591,8 @@ async def test_whf_hot_day_thermostat_off_after_the_fan_off_keeps_the_fan_off_fo
     await _wait_until_start_age(house, fan, _FLOOR_S + 20)
     await _occupant_off(house, fan)
     await _steps(house, 10)
-    assert engine._grace_is_fan_off_grace(), "precondition: the off started the fan-off grace"
-    hold_end = engine._fan_off_hold_until
+    assert engine.fan_owner.grace_is_fan_off_grace(), "precondition: the off started the fan-off grace"
+    hold_end = engine.fan_owner.off_hold_until
     assert hold_end is not None
 
     # The day turns hot with cooler air outside. The person closes the window: Climate Advisor resumes the cooling
@@ -604,7 +606,7 @@ async def test_whf_hot_day_thermostat_off_after_the_fan_off_keeps_the_fan_off_fo
     await house.advance(seconds=0)
     assert engine._current_classification.day_type == "hot", engine._current_classification.day_type
     assert house.thermostat.mode == "cool", "precondition: with the window shut the cooling is back on"
-    assert engine._fan_off_hold_active() and not _fan_on(house, fan)
+    assert engine.fan_owner.off_hold_active() and not _fan_on(house, fan)
 
     # They set the thermostat Off; two minutes later it is confirmed as an override and its grace replaces the
     # fan-off grace. Then they open the window again: the hot house wants the fan, cooler air is outside.
@@ -613,7 +615,7 @@ async def test_whf_hot_day_thermostat_off_after_the_fan_off_keeps_the_fan_off_fo
     assert engine._override_confirm_pending, "precondition: the Off is awaiting confirmation"
     await _steps(house, 130)
     assert engine._manual_override_active and engine._manual_override_mode == "off"
-    assert engine._last_grace_trigger == "override_confirmed" and not engine._grace_is_fan_off_grace()
+    assert engine._last_grace_trigger == "override_confirmed" and not engine.fan_owner.grace_is_fan_off_grace()
     # a hot afternoon with cooler air outside: the window-cooling economizer wants the fan (it has no override check)
     house.set_outdoor(66.0, high_f=86.0, low_f=58.0)
     house.set_indoor(84.0)
@@ -631,7 +633,7 @@ async def test_whf_hot_day_thermostat_off_after_the_fan_off_keeps_the_fan_off_fo
         if held_s % 30 == 0:  # the real coordinator cycle runs the nat-vent and economizer checks
             await house.coordinator.async_refresh()
             await house.advance(seconds=0)
-        if len(_ca_starts(house, fan)) != starts_before or _fan_on(house, fan) or engine._fan_active:
+        if len(_ca_starts(house, fan)) != starts_before or _fan_on(house, fan) or engine.fan_owner.active:
             problems.append(f"CA turned the fan back on {held_s} s after the window opened, inside the hold")
         if any(n in ("fan_activated", "nat_vent_reactivated_while_paused") for n, _ in house.ca_events[events_before:]):
             problems.append(f"a fan start was recorded {held_s} s into the hold")
@@ -639,14 +641,14 @@ async def test_whf_hot_day_thermostat_off_after_the_fan_off_keeps_the_fan_off_fo
         raise _OccupantOutcomeViolated("; ".join(problems))
 
     assert held_s >= 120, "the window must have been open for a real stretch of the hold"
-    assert engine._fan_off_hold_active() and engine._fan_off_hold_until == hold_end
-    assert not engine._grace_is_fan_off_grace()
+    assert engine.fan_owner.off_hold_active() and engine.fan_owner.off_hold_until == hold_end
+    assert not engine.fan_owner.grace_is_fan_off_grace()
     assert any("Fan-off hold continues past override_confirmed grace" in r.getMessage() for r in caplog.records)
 
     # the hold's own deadline passes: it ends and is logged, and CA starts the fan within one coordinator cycle.
     # That proves the house wanted the fan all along, so a hold that ended early would have started it inside the hold.
     await _steps(house, 30)
-    assert not engine._fan_off_hold_active()
+    assert not engine.fan_owner.off_hold_active()
     assert any("Fan-off hold ended: reason=expired" in r.getMessage() for r in caplog.records)
     await house.advance(seconds=_FLOOR_S)
     await house.coordinator.async_refresh()
@@ -673,8 +675,8 @@ async def test_hvac_fan_run_survives_thermostat_off_then_heat(make_house, caplog
     await _steps(house, 150)  # more than 120 s after CA's own thermostat commands
     await house.occupant_sets_fan_mode("on")
     await _steps(house, 20)
-    assert engine._fan_override_active, "precondition: the blower press is the occupant's fan run"
-    run_end = engine._fan_override_until
+    assert engine.fan_owner.override_active, "precondition: the blower press is the occupant's fan run"
+    run_end = engine.fan_owner.override_until
     assert run_end is not None
     await house.occupant_sets_thermostat(mode="off")
     await _steps(house, 150)
@@ -686,8 +688,8 @@ async def test_hvac_fan_run_survives_thermostat_off_then_heat(make_house, caplog
     assert any("New mode change during active override grace" in r.getMessage() for r in caplog.records), (
         "precondition: the coordinator's mode-to-mode path ran"
     )
-    assert engine._fan_override_active, "the replaced thermostat override must not end the occupant's blower run"
-    assert engine._fan_override_until == run_end
+    assert engine.fan_owner.override_active, "the replaced thermostat override must not end the occupant's blower run"
+    assert engine.fan_owner.override_until == run_end
 
 
 # ---------------------------------------------------------------------------
@@ -713,12 +715,12 @@ async def test_a3_active_pause_hold_refuses_the_start_then_the_deferred_restart_
     await _steps(house, 20)
     await _occupant_off(house, fan)
     await _steps(house, 10)
-    assert engine._grace_is_fan_off_grace(), "precondition: the occupant's off started the fan-off hold"
+    assert engine.fan_owner.grace_is_fan_off_grace(), "precondition: the occupant's off started the fan-off hold"
     assert not _fan_on(house, fan) and not _ca_starts(house, fan)
 
     await house.open("window")
     await _steps(house, 50)  # past the 30 s debounce, inside the 120 s hold
-    assert engine._grace_is_fan_off_grace(), "precondition: still inside the hold"
+    assert engine.fan_owner.grace_is_fan_off_grace(), "precondition: still inside the hold"
     assert engine._paused_by_door is True and not _ca_starts(house, fan), "the hold refused the start"
     assert engine._paused_with_hvac_already_off is False, "ACTIVE pause: the armed thermostat was interrupted"
     assert engine._pre_pause_mode == "cool"
@@ -730,6 +732,6 @@ async def test_a3_active_pause_hold_refuses_the_start_then_the_deferred_restart_
             break
         await house.advance(seconds=10)
     assert len(_ca_starts(house, fan)) == 1, "the paused-branch reactivation started the fan after the hold"
-    assert _fan_on(house, fan) and engine._fan_active and engine._natural_vent_active
+    assert _fan_on(house, fan) and engine.fan_owner.active and engine.natural_vent.active
     assert engine._paused_by_door is False, "the pause cleared when the session took over"
     assert house.thermostat.mode == "off", "and the thermostat stays Off while it ventilates"

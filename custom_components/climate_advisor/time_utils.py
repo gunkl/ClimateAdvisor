@@ -30,8 +30,8 @@ fails on a new raw ``now - self._x`` elapsed pattern.
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, tzinfo
-from typing import cast
+from datetime import UTC, datetime, timedelta, tzinfo
+from typing import Any, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -95,3 +95,16 @@ def aware_le(a: datetime, b: datetime) -> bool:
         return a <= b
     except TypeError:
         return dt_util.as_local(a) <= dt_util.as_local(b)
+
+
+def _parse_iso_utc(value: Any) -> datetime | None:
+    """An ISO timestamp as an aware datetime (naive read as UTC), or None when unparseable."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    # Issue #1872 (review A5): in UTC, so arithmetic between two stamps is real elapsed time across a DST change
+    # (two datetimes sharing one zoneinfo subtract as wall-clock time).
+    return parsed.astimezone(UTC) if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)

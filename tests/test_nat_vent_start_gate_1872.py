@@ -158,7 +158,7 @@ class TestEngineWindowOpen:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert [d for n, d in events if n == "nat_vent_no_cooling_day_skip"]
 
@@ -166,22 +166,22 @@ class TestEngineWindowOpen:
         """Fix B: 69.6 is below the 70 point a session would switch the fan off at."""
         engine = _incident_engine(hourly=None)
         _open(engine)
-        assert engine._natural_vent_active is False and engine._paused_by_door is True
+        assert engine.natural_vent.active is False and engine._paused_by_door is True
 
     def test_mild_day_pre_cool_still_starts(self) -> None:
         """69.5 indoor (below the cycle-off point), 60 outdoor, an 85 °F day coming: the pre-cool starts."""
         engine = _incident_engine(hourly=_hourly(85.0, first_two_hours=62.0), indoor=69.5, outdoor=60.0, mode="cool")
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
     def test_recent_heating_blocks_without_forecast(self) -> None:
         engine = _incident_engine(hourly=None, indoor=70.5, outdoor=55.0)
-        engine.note_heating_state(True, _DAY - timedelta(minutes=50))
-        engine.note_heating_state(False, _DAY - timedelta(minutes=20))
+        engine.radiator.note_heating_state(True, _DAY - timedelta(minutes=50))
+        engine.radiator.note_heating_state(False, _DAY - timedelta(minutes=20))
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         payloads = [d for n, d in events if n == "nat_vent_recent_heat_skip"]
         assert payloads and payloads[0]["heating_minutes"] == 30
 
@@ -189,19 +189,19 @@ class TestEngineWindowOpen:
 class TestHeatingRuns:
     def test_minutes_in_window_counts_overlap_and_open_run(self) -> None:
         engine = _incident_engine(hourly=None)
-        engine.note_heating_state(True, _DAY - timedelta(hours=4))
-        engine.note_heating_state(False, _DAY - timedelta(hours=2, minutes=30))  # 30 min inside the 3 h window
-        engine.note_heating_state(True, _DAY - timedelta(minutes=10))  # still running
-        assert engine.heating_minutes_in_window(_DAY) == pytest.approx(40.0)
+        engine.radiator.note_heating_state(True, _DAY - timedelta(hours=4))
+        engine.radiator.note_heating_state(False, _DAY - timedelta(hours=2, minutes=30))  # 30 min inside the 3 h window
+        engine.radiator.note_heating_state(True, _DAY - timedelta(minutes=10))  # still running
+        assert engine.radiator.heating_minutes_in_window(_DAY) == pytest.approx(40.0)
 
     def test_runs_survive_a_restart_and_an_open_run_closes_at_last_seen(self) -> None:
         engine = _incident_engine(hourly=None)
-        engine.note_heating_state(True, _DAY - timedelta(minutes=60))
-        engine._last_hvac_heating_active = (_DAY - timedelta(minutes=20)).isoformat()
+        engine.radiator.note_heating_state(True, _DAY - timedelta(minutes=60))
+        engine.heat_or_cool._last_hvac_heating_active = (_DAY - timedelta(minutes=20)).isoformat()
         state = engine.get_serializable_state()
         fresh = _incident_engine(hourly=None)
         fresh.restore_state(state)
-        assert fresh.heating_minutes_in_window(_DAY) == pytest.approx(40.0)
+        assert fresh.radiator.heating_minutes_in_window(_DAY) == pytest.approx(40.0)
 
 
 class TestHeatingWindowAcrossDst:
@@ -215,8 +215,8 @@ class TestHeatingWindowAcrossDst:
         tz = ZoneInfo("America/Los_Angeles")
         now = datetime.fromisoformat(when_utc).astimezone(tz)  # 02:30 local after the clock change
         engine = _incident_engine(hourly=None)
-        engine.note_heating_state(True, now - timedelta(hours=5))  # heating the whole time, 5 real hours
-        assert engine.heating_minutes_in_window(now) == pytest.approx(180.0)
+        engine.radiator.note_heating_state(True, now - timedelta(hours=5))  # heating the whole time, 5 real hours
+        assert engine.radiator.heating_minutes_in_window(now) == pytest.approx(180.0)
 
 
 def test_away_thresholds_use_the_setback_ceiling() -> None:

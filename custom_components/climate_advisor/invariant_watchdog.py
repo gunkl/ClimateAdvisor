@@ -6,12 +6,12 @@ explicit list of absolute system states, each checked by a pure function over
 bookkeeping (override flags, grace flags, session flags). Ground truth is the point: the
 2026-08-22 incident that motivated this module (Issue #739/#748 — the AC and the
 whole-house fan running simultaneously) happened while CA's own internal bookkeeping
-(``_fan_override_active``, ``_fan_remote_timer_hours``) was entirely self-consistent. Only a
+(``fan_owner.override_active``, ``fan_owner.remote_timer_hours``) was entirely self-consistent. Only a
 check that ignores that bookkeeping and reads the physical world directly can catch the next
 bug of this shape, whatever its internal cause turns out to be.
 
 This module detects and alerts only. It never issues a corrective command — the automation
-engine's own command-layer fixes (e.g. ``_deactivate_fan()``/``_suppress_hvac_for_whf()``)
+engine's own command-layer fixes (e.g. ``fan_owner.deactivate()``/``fan_owner.suppress_hvac()``)
 are the sole enforcement path for the invariants checked here. A violation firing after such
 a fix has landed is itself a signal that something new needs investigating, not something to
 silently paper over with a second, independent enforcement path (this codebase has been bitten

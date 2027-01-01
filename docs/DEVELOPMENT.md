@@ -26,7 +26,7 @@ Home Assistant is covered in [SSH Setup](SSH-SETUP.md).
 | Where do the README's test badges come from? | `badges.yml` runs both tiers with coverage and JUnit XML once a day (07:37 UTC) and by hand; `tools/badges.py` turns the reports and the real-HA ledger into shields.io endpoint JSON on the `badges` branch. The nightly badge is GitHub's workflow status. Issue #1343. | [§Test badges](DEVELOPMENT.md#test-badges) |
 | How do I keep a module's coverage from failing the coverage ratchet? | CI job `coverage` combines both tiers' coverage and fails when a module drops below its floor in `tools/coverage_floors.json` (or a new module is under 95 %). Raise floors with `python tools/coverage_ratchet.py update reports/coverage.json`. Issue #1644. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
 | How do I pass the strict-typing check? | CI job `typing` runs strict mypy (Home Assistant's settings, `[tool.mypy]`); modules in `.strict-typing` must stay clean, newly clean and new modules must be listed. Run `uv run --locked --only-group test-ha python tools/typing_ratchet.py [--update]`. Issue #1645. | [§Coverage and typing ratchets](DEVELOPMENT.md#coverage-and-typing-ratchets) |
-| How do I find out whether the tests would notice a wrong decision in `automation.py` or `classifier.py`, and what do I do about a surviving mutant? | `mutation.yml` runs weekly (Sunday 02:11 UTC): `classifier.py` in full, `automation.py` in 74 fixed slices of at most about 1,000 source lines, 8 a week (every function within 10 weeks, functions changed in the last 7 days first). A *surviving mutant* is a changed decision no test noticed: add the missing assertion, or, only if no input can tell the two apart, waive it in `tools/mutation_waivers.json` with a reason (`tools/mutation_ratchet.py waive`). Report only until `tools/mutation_floors.json` has `"enforce": true`. Linux only; locally `py -3 scripts/devenv.py run -- python tools/mutation_run.py --module classifier`. Issue #1972. | [§Mutation testing](DEVELOPMENT.md#mutation-testing) |
+| How do I find out whether the tests would notice a wrong decision in the engine (`automation.py` and the files that took code out of it) or `classifier.py`, and what do I do about a surviving mutant? | `mutation.yml` runs weekly (Sunday 02:11 UTC): `classifier.py` in full, the engine in 74 fixed slices of at most about 1,000 source lines, 8 a week (every function within 10 weeks, functions changed in the last 7 days first). A *surviving mutant* is a changed decision no test noticed: add the missing assertion, or, only if no input can tell the two apart, waive it in `tools/mutation_waivers.json` with a reason (`tools/mutation_ratchet.py waive`). Report only until `tools/mutation_floors.json` has `"enforce": true`. Linux only; locally `py -3 scripts/devenv.py run -- python tools/mutation_run.py --module classifier`. Issue #1972. | [§Mutation testing](DEVELOPMENT.md#mutation-testing) |
 | What must a PR carry besides code? | A version bump in `const.py` and `manifest.json`, a `CHANGELOG.md` entry and a `fix_history.jsonl` entry added with `tools/add_fix_entry.py`. `tests/test_version_sync.py` checks that the two versions match. | [§Before Submitting Changes](DEVELOPMENT.md#before-submitting-changes) |
 | What is the correct sequence for adding a new module? | Create the module in `custom_components/climate_advisor/` and a matching `tests/test_<module>.py`. Add any new HA submodule to `_HA_MODULES` in `tools/sim_harness/ha_stubs.py`, then run the full unit tier. | [§Adding a New Module](DEVELOPMENT.md#adding-a-new-module) |
 
@@ -520,9 +520,14 @@ the ratchet locally before pushing.
 
 Issue #1972. Line and branch coverage show that the tests *ran* the code, not that they would *fail* if it were wrong
 (the point of the "never mirror the logic under test" rule, Issue #434). Mutation testing measures that for the two
-modules that make the decisions, `classifier.py` and `automation.py`: [mutmut](https://github.com/boxed/mutmut) 3 changes
+modules that make the decisions, `classifier.py` and the engine: [mutmut](https://github.com/boxed/mutmut) 3 changes
 one operator, constant or call in a function (a *mutant*) and re-runs the unit tests that cover that function. A test
 failure means the mutant is *caught*; a pass means it *survived*: a wrong decision the tests would let through.
+
+"The engine" is `automation.py` and every file that took code out of it (`comfort_band.py`, `current_hold.py`,
+`pre_cool.py`, `shutdown_guard.py` and so on). The list is `"modules"` in `tools/mutation_tests.json`; `setup.cfg` repeats
+it for mutmut and a guard test compares the two. A file split off from the engine is added to both; its functions keep
+their slices and so their floors; a method that goes to another class has a new name, so it lands in another slice.
 
 **What runs, weekly** (`.github/workflows/mutation.yml`, Sunday 02:11 UTC, or by hand: Actions -> Weekly mutation
 testing -> Run workflow). The choice is `tools/mutation_plan.py`, a pure function of the date and the git history (no
@@ -531,25 +536,25 @@ stored state):
 | Job | Functions | When |
 |---|---|---|
 | `classifier` | all of `classifier.py` (about 320 mutants) | every week |
-| `automation-sNN` | `automation.py` is cut into 74 fixed slices: a function's slice is `sha256(name) mod 74`, so it never moves when other code changes. Week `w` (whole weeks since 2026-01-05) runs the 8 slices starting at `8w` (mod 74), as a matrix of 8 jobs | eight slices a week: **every function is mutated within 10 weeks**; 58-974 source lines per slice, average 330 (`python tools/mutation_plan.py rotation`) |
+| `automation-sNN` | the engine is cut into 74 fixed slices: a function's slice is `sha256(name) mod 74`, so it never moves when other code changes or when it goes to another of the engine's files. Week `w` (whole weeks since 2026-01-05) runs the 8 slices starting at `8w` (mod 74), as a matrix of 8 jobs | eight slices a week: **every function is mutated within 10 weeks**; 58-992 source lines per slice, average 355 (`python tools/mutation_plan.py rotation`) |
 | `automation-changed` | the functions whose code (compared as syntax trees) differs from the last commit at least 7 days old, plus new ones; up to 1,000 source lines, smallest first (the rest wait for the rotation) | every week there is a change; they are the first thing checked |
 
 Each job is its own runner (limit 300 minutes of the hosted 360). Sizing: about 11 s per mutant with one child process and about 1.3 mutants per source line, so a job capped at 1,000 source lines needs about 238 minutes with one child and about 80 with the three the workflow uses. A weekly run is at most 10 jobs (8 slices, the changed functions, `classifier`). It runs only the unit-test files that import its
 module (`tools/mutation_tests.py` computes them, so a new test that imports `classifier` joins by itself), minus the
 files in `tools/mutation_tests.json` that cannot run against a mutated tree, each with its reason: tests that read the
 production source with `inspect.getsource` or name the module's file, and the golden/pending scenario runners. Any other
-test that reads `automation.py` or `classifier.py` as text is given the real file instead of the mutated copy
+test that reads one of the mutated files as text is given the real file instead of the mutated copy
 (`tools/mutation_real_source.py`, installed by `tests/conftest.py`; Issue #2101), so it needs no entry. A guard test fails if an excluded file is still
 selected or an exclusion no longer matches anything. mutmut first runs those files once to record which tests cover
 which function, then runs per mutant only the tests that cover that function; the real-HA tier is not part of it.
-mutmut makes every mutant of a file before it runs any, which does not fit in memory for the whole of `automation.py`, so
+mutmut makes every mutant of a file before it runs any, which does not fit in memory for the whole engine, so
 `tools/mutation_plan.py prepare` switches off (`# pragma: no mutate block`) every function the job does not own, in the
-job's throwaway checkout; `mutation_run.py` puts the file back afterwards. A mutant that hangs is stopped after
+job's throwaway checkout; `mutation_run.py` puts the files back afterwards. A mutant that hangs is stopped after
 (seconds its covering tests took + 5) x 1 x 2 CPU seconds (`timeout_multiplier`/`timeout_constant` in `setup.cfg`).
 `slice=all` on a manual run plans all 74 slices at once, the quickest way to a baseline.
 
 **Report first, then ratchet.** Each run writes the step summary and the `mutation-report` artifact: catch rate per unit
-(`classifier.py`, `automation.py#NN`, `automation.py` for the changed job), and the surviving mutants grouped by
+(`classifier.py`, `automation.py#NN` for slice NN of the engine, `automation.py` for the changed job), and the surviving mutants grouped by
 function. The catch rate is caught / (caught + survived + no tests + suspicious), less waived mutants. Until
 `tools/mutation_floors.json` says `"enforce": true` the run only reports. To switch on the ratchet:
 

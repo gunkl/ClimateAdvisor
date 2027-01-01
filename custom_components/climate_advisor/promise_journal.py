@@ -947,9 +947,9 @@ def engine_comfort_target_f(engine: Any) -> float | None:
     """The comfort target behind the thermostat's setpoint while the remote loop holds an offset (Issue #1678).
 
     The ONE reader production's promise reading and the simulation adapter share (``Reading.comfort_target_f``):
-    ``AutomationEngine.remote_comfort_target_f()``; None when there is no engine, no offset or the read fails.
+    ``SetpointSteering.remote_comfort_target_f()``; None when there is no engine, no offset or the read fails.
     """
-    getter = getattr(engine, "remote_comfort_target_f", None)
+    getter = getattr(getattr(engine, "steering", None), "remote_comfort_target_f", None)
     if not callable(getter):
         return None
     try:

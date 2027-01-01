@@ -2,7 +2,7 @@
 
 Assembles the pieces Phase 1 (``fan_lifecycle.py``, the composed 5-axis
 ``FanLifecycleState``) and Phase 2 (``fan_toggle_rate_limit.py``, now delegated
-to from the ``_resolve_fan_fsm_state`` path in ``automation.py``) built, plus 4 other
+to from the ``fan_owner.resolve_fan_fsm_state`` path in ``fan_owner.py``) built, plus 4 other
 pre-existing pure decision modules, into one explicit ``(state, event) ->
 Transition`` function, mirroring ``nat_vent_fsm.py``/``override_grace_fsm.py``'s
 shape:
@@ -32,11 +32,11 @@ proven elsewhere (same scoping discipline ``nat_vent_fsm.py``'s test file
 documents for itself).
 
 **Wired into production as of Issue #731 Phase 5.** ``automation.py``'s real
-fan/WHF entry points dispatch through ``_resolve_fan_fsm_state()`` — including
-``_activate_fan``, ``_deactivate_fan``, ``handle_fan_manual_override``,
-``clear_fan_override``, ``on_fan_turned_off``,
-``_clear_fan_flags_and_start_grace``, ``_fan_cycle_on``/``_fan_cycle_off``,
-``_reconcile_fan_physical_drift``, ``_thermo_backstop_task``,
+fan/WHF entry points dispatch through ``fan_owner.resolve_fan_fsm_state()`` — including
+``fan_owner.activate``, ``fan_owner.deactivate``, ``fan_owner.handle_fan_manual_override``,
+``fan_owner.clear_fan_override``, ``fan_owner.on_fan_turned_off``,
+``fan_owner._clear_fan_flags_and_start_grace``, ``fan_owner._cycle_on``/``fan_owner._cycle_off``,
+``fan_owner._reconcile_physical_drift``, ``fan_owner._thermo_backstop_task``,
 ``fan_thermostat_check``, and the former ``_resolve_whf_hvac_suppression()``
 call sites (that function was deleted and absorbed into the dispatcher).
 **Graduated to sole implementation as of Issue #757 Step 2.** The legacy
@@ -44,7 +44,7 @@ non-FSM closures at each of the 17 real call sites (and the
 ``_fan_fsm_authoritative`` flag that gated between them) were removed once the
 FSM path had been production-authoritative since Phase 5 with zero divergence
 proven against the full golden+pending scenario corpus —
-``_resolve_fan_fsm_state()`` now always runs this module's ``transition()``.
+``fan_owner.resolve_fan_fsm_state()`` now always runs this module's ``transition()``.
 Two kinds (``STARTUP_RECONCILE``, ``USER_FAN_OFF``) are deliberately never
 dispatched; see their own inline comments in ``automation.py`` for why.
 
@@ -58,7 +58,7 @@ genuinely-separate controller; fan/WHF's FSM dispatch happens entirely inside
 the same ``AutomationEngine`` instance already, so the marginal value was
 judged lower at the time. (3) Why does it matter now? The classification
 pipeline (Issue #735's Phase 3, in the strangler-fig completion program) reads
-``_whf_owns_hvac()`` — if fan/WHF transitions never reach
+``fan_owner.owns_hvac()`` — if fan/WHF transitions never reach
 ``lifecycle_dispatcher.event_log``, the cross-lifecycle audit trail is
 incomplete for exactly the subsystems most likely to interact. (4) Why not
 wire it now? Doing so needs new ``LifecycleEventType`` members (or a decision
@@ -126,13 +126,13 @@ own read of the real call sites, the 16 event kinds split into two groups:
    only inform a downstream decision the real production method makes with
    additional context (HVAC suppression release, nat-vent exit routing,
    event-type selection) this FSM's 5 composed axes cannot represent without
-   duplicating logic that belongs to ``_exit_nat_vent()``/``_deactivate_fan()``
+   duplicating logic that belongs to ``_exit_nat_vent()``/``fan_owner.deactivate()``
    instead.
 
 **Cross-lifecycle input — ``natural_vent_active`` is a plain boolean, not
 nat-vent's own ``NatVentLifecycleState`` object (Issue #530).** Several real
-fan-subsystem methods (``_release_whf_and_reclassify()``'s guard, most
-notably) read ``self._natural_vent_active`` as a simple flag-ownership check
+fan-subsystem methods (``fan_owner.release_hvac_and_reclassify()``'s guard, most
+notably) read ``natural_vent.active`` as a simple flag-ownership check
 ("does the nat-vent session still own this fan"), not as a state-composition
 input the way ``paused_by_door``/``natural_vent_active`` feed
 ``door_window_fsm.py``. Reading a plain bool here — rather than importing
@@ -181,32 +181,32 @@ class FanFsmEventKind(Enum):
     see module docstring's "Dispatch direction" note).
 
     16 members, one per real call site read in full for this phase:
-      ACTIVATE_REQUESTED          -> _activate_fan()
-      DEACTIVATE_REQUESTED        -> _deactivate_fan()
-      STARTUP_RECONCILE           -> reconcile_fan_on_startup() (3 flag-write sites)
-      MANUAL_OVERRIDE_DETECTED    -> handle_fan_manual_override()
-      OVERRIDE_CLEARED            -> clear_fan_override()
-      USER_FAN_OFF                -> on_fan_turned_off()
-      TIMER_BOUNDARY_SETTLE       -> on_fan_turned_off()'s RF-timer-boundary
+      ACTIVATE_REQUESTED          -> fan_owner.activate()
+      DEACTIVATE_REQUESTED        -> fan_owner.deactivate()
+      STARTUP_RECONCILE           -> fan_owner.reconcile() (3 flag-write sites)
+      MANUAL_OVERRIDE_DETECTED    -> fan_owner.handle_fan_manual_override()
+      OVERRIDE_CLEARED            -> fan_owner.clear_fan_override()
+      USER_FAN_OFF                -> fan_owner.on_fan_turned_off()
+      TIMER_BOUNDARY_SETTLE       -> fan_owner.on_fan_turned_off()'s RF-timer-boundary
                                       coalesce branch (Issue #530) — kept distinct
                                       from USER_FAN_OFF because it deliberately
                                       does NOT start a fresh fan-off grace and
-                                      may route through _exit_nat_vent() instead
-                                      of _clear_fan_flags_and_start_grace()
-      FLAGS_CLEARED_FOR_GRACE     -> _clear_fan_flags_and_start_grace()
-      MIN_RUNTIME_CYCLE_ON        -> _fan_cycle_on()
-      MIN_RUNTIME_CYCLE_OFF       -> _fan_cycle_off()
-      MIN_RUNTIME_CYCLE_STOPPED   -> _stop_fan_min_runtime_cycles()
-      DRIFT_TICK                  -> _reconcile_fan_physical_drift()
-      THERMO_BACKSTOP_TICK        -> _thermo_backstop_task() /
-                                      _start_fan_thermo_backstop() /
-                                      _cancel_fan_thermo_backstop()
-      THERMOSTAT_CHECK_TICK       -> fan_thermostat_check()
-      WHF_SUPPRESSION_REQUESTED   -> _suppress_hvac_for_whf() (via
+                                      may route through natural_vent.exit_nat_vent() instead
+                                      of fan_owner._clear_fan_flags_and_start_grace()
+      FLAGS_CLEARED_FOR_GRACE     -> fan_owner._clear_fan_flags_and_start_grace()
+      MIN_RUNTIME_CYCLE_ON        -> fan_owner._cycle_on()
+      MIN_RUNTIME_CYCLE_OFF       -> fan_owner._cycle_off()
+      MIN_RUNTIME_CYCLE_STOPPED   -> fan_owner.stop_min_runtime_cycles()
+      DRIFT_TICK                  -> fan_owner._reconcile_physical_drift()
+      THERMO_BACKSTOP_TICK        -> fan_owner._thermo_backstop_task() /
+                                      fan_owner.start_fan_thermo_backstop() /
+                                      fan_owner.cancel_fan_thermo_backstop()
+      THERMOSTAT_CHECK_TICK       -> natural_vent.fan_thermostat_check()
+      WHF_SUPPRESSION_REQUESTED   -> fan_owner.suppress_hvac() (via
                                       _resolve_whf_hvac_suppression())
-      WHF_RELEASE_REQUESTED       -> _release_whf_and_reclassify() (via
+      WHF_RELEASE_REQUESTED       -> fan_owner.release_hvac_and_reclassify() (via
                                       _resolve_whf_hvac_suppression()) — also
-                                      covers _deactivate_fan()'s two release
+                                      covers fan_owner.deactivate()'s two release
                                       branches, which call the same dispatcher
     """
 
@@ -241,11 +241,11 @@ class FanFsmInputs:
     for the ``FanLifecycleInputs``-shared fields matches ``fan_lifecycle.py``'s
     own docstring exactly (not repeated here). Additional fields below:
 
-      last_toggle_command_time -> self._fan_toggle_command_time (fan_toggle_rate_limit.py)
+      last_toggle_command_time -> fan_owner.fan_toggle_command_time (fan_toggle_rate_limit.py)
       toggle_min_interval_s     -> const.py FAN_MIN_TOGGLE_INTERVAL_S (fan_toggle_rate_limit.py)
-      recent_fan_command         -> self._is_recent_fan_command_callback(...) (fan_drift_reconciliation.py)
-      physical_state_available    -> bool(self._get_fan_physical_state_callback) (fan_drift_reconciliation.py)
-      physical_on                  -> self._get_fan_physical_state_callback() (fan_drift_reconciliation.py)
+      recent_fan_command         -> fan_owner.recent_command(...) (fan_drift_reconciliation.py)
+      physical_state_available    -> bool(fan_owner.physical_state) (fan_drift_reconciliation.py)
+      physical_on                  -> fan_owner.physical_state() (fan_drift_reconciliation.py)
       fan_min_runtime_minutes       -> config CONF_FAN_MIN_RUNTIME_PER_HOUR (desired_state.py cycle fns)
       fan_running                    -> self._fan_running (desired_state.decide_fan_thermo_backstop)
       indoor, outdoor                 -> live sensor reads (fan_thermostat_decision.py)
@@ -400,7 +400,7 @@ def _thermostat_check_inputs(inputs: FanFsmInputs) -> FanThermostatInputs:
 
 
 def _transition_on_activate_requested(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_activate_fan(): the rate-limit backstop is the only decision this FSM
+    """fan_owner.activate(): the rate-limit backstop is the only decision this FSM
     can see at this call site (the override/disabled/dry-run/idempotency guards
     ahead of it in the real method are all cheap precondition checks the shell
     keeps — same scoping ``fan_thermostat_decision.py``'s own docstring
@@ -454,7 +454,7 @@ def _transition_on_activate_requested(current_state: FanLifecycleState, event: F
 
 
 def _transition_on_deactivate_requested(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_deactivate_fan(): mirror of _transition_on_activate_requested() for the
+    """fan_owner.deactivate(): mirror of _transition_on_activate_requested() for the
     opposite direction — see that function's docstring for the shared rationale."""
     inputs = event.inputs
     if inputs.rate_limit_bypass:
@@ -501,11 +501,11 @@ def _transition_on_deactivate_requested(current_state: FanLifecycleState, event:
 
 
 def _transition_on_drift_tick(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_reconcile_fan_physical_drift(): unlike the two rate-limit kinds above,
+    """fan_owner._reconcile_physical_drift(): unlike the two rate-limit kinds above,
     this decision DOES directly determine the physical axis — the pure
     function's own ``next_tick_count`` (RESET/CORRECT -> 0, AWAITING ->
     incremented, NOOP -> unchanged) and, for CORRECT, ``fan_active`` flipping
-    False are exactly what ``_clear_fan_flags_and_start_grace()`` applies in
+    False are exactly what ``fan_owner._clear_fan_flags_and_start_grace()`` applies in
     the real method — so the effective inputs substitute both.
     """
     inputs = event.inputs
@@ -536,7 +536,7 @@ def _transition_on_drift_tick(current_state: FanLifecycleState, event: FanFsmEve
 
 
 def _transition_on_min_runtime_cycle_on(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_fan_cycle_on(): ACTIVATE_ALWAYS_ON/ACTIVATE_WITH_OFF_TIMER both set
+    """fan_owner._cycle_on(): ACTIVATE_ALWAYS_ON/ACTIVATE_WITH_OFF_TIMER both set
     fan_active=True and fan_min_runtime_active=True in the real method — the
     only two outcomes this FSM projects onto the composed state. DISABLED/
     OVERRIDE_SUSPENDED/RETRY_LATER change nothing (the real method's own
@@ -577,7 +577,7 @@ def _transition_on_min_runtime_cycle_on(current_state: FanLifecycleState, event:
 
 
 def _transition_on_min_runtime_cycle_off(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_fan_cycle_off(): should_deactivate=True sets fan_active=False and
+    """fan_owner._cycle_off(): should_deactivate=True sets fan_active=False and
     fan_min_runtime_active=False in the real method (guarded by
     fan_min_runtime_active, matching decide_fan_cycle_off()'s own contract).
     wait_seconds (the next on-phase re-check delay) is always returned by the
@@ -616,7 +616,7 @@ def _transition_on_min_runtime_cycle_off(current_state: FanLifecycleState, event
 
 
 def _transition_on_thermo_backstop_tick(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
-    """_thermo_backstop_task()/_start_fan_thermo_backstop(): the real decision
+    """fan_owner._thermo_backstop_task()/fan_owner.start_fan_thermo_backstop(): the real decision
     (``decide_fan_thermo_backstop()``) only answers "should the 5-minute timer
     re-arm itself" — it reads ``fan_running`` but writes no fan-lifecycle flag
     of its own (timer arm/disarm is not one of the 5 composed axes). ``to_state``
@@ -639,13 +639,13 @@ def _transition_on_thermo_backstop_tick(current_state: FanLifecycleState, event:
 def _transition_on_thermostat_check_tick(current_state: FanLifecycleState, event: FanFsmEvent) -> FanTransition:
     """fan_thermostat_check(): deliberately does NOT project the outcome onto
     ``to_state`` (always ``from_state`` re-derived unchanged). Every non-KEEP
-    outcome in the real method routes through ``_exit_nat_vent()`` or
-    ``_deactivate_fan()`` with additional context this FSM's 5 composed axes
+    outcome in the real method routes through ``natural_vent.exit_nat_vent()`` or
+    ``fan_owner.deactivate()`` with additional context this FSM's 5 composed axes
     cannot represent without duplicating that routing logic here (event-type
     selection between ``nat_vent_outdoor_rise_exit``/``fan_deactivated``/
     ``nat_vent_comfort_floor_exit``, HVAC-restore-vs-pause-for-open-sensor
     decisions, WHF suppression release) — modeling a partial version of that
-    routing would risk silently drifting from ``_exit_nat_vent()``'s own logic,
+    routing would risk silently drifting from ``natural_vent.exit_nat_vent()``'s own logic,
     exactly the "sibling threshold drift" failure mode this codebase has hit
     repeatedly (Issues #400/#402/#417/#456/#458). ``thermostat_outcome`` alone
     is authoritative for what a future wired caller should do next; the actual

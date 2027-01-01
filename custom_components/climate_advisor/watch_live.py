@@ -27,7 +27,6 @@ from typing import TYPE_CHECKING, Any, Final
 from homeassistant.util import dt as dt_util
 
 from . import i18n
-from .automation import hvac_outcome_label
 from .const import (
     AC_WHF_OVERLAP_TOLERANCE_S,
     COMFORT_DEVIATION_FLOOR_F,
@@ -37,6 +36,7 @@ from .const import (
 )
 from .fan_status import is_ca_fan_running
 from .hvac_action import is_hvac_action_active
+from .hvac_command_result import hvac_outcome_label
 from .incident_payload import build_incident_payload
 from .invariant_watchdog import (
     LEVEL_ALERT,
@@ -216,7 +216,7 @@ class WatchLive(ZonePart):
         """Check hard system invariants and alert on any violation (Issue #749).
 
         Detect-and-alert only — never issues a corrective command. The automation
-        engine's own command-layer fixes (e.g. ``_deactivate_fan()``) are the sole
+        engine's own command-layer fixes (e.g. ``fan_owner.deactivate()``) are the sole
         enforcement path for the invariants checked here; see invariant_watchdog.py's
         module docstring for the full rationale. Reads ground truth directly
         (``hvac_action`` from the caller, ``fan.physical_state()`` here) rather than
@@ -648,7 +648,7 @@ class WatchLive(ZonePart):
                     ctx["indoor_source_name"] = name
         except Exception:  # noqa: BLE001 - payload context must never block the incident
             pass
-        getter = getattr(getattr(self.host, "engine", None), "remote_comfort_target_f", None)
+        getter = getattr(getattr(getattr(self.host, "engine", None), "steering", None), "remote_comfort_target_f", None)
         target = getter() if callable(getter) else None
         if isinstance(target, (int, float)) and not isinstance(target, bool):
             ctx["comfort_target_f"] = float(target)
@@ -771,7 +771,7 @@ class WatchLive(ZonePart):
                         "indoor_f": indoor,
                         "outdoor_f": current_data.get("outdoor_temp"),
                         "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (self.host.engine._natural_vent_active if self.host.engine else None),
+                        "nat_vent_active": (self.host.engine.natural_vent.active if self.host.engine else None),
                         **self._thermostat_context(),
                         **self._hysteresis_context("cool"),
                         **self._indoor_context(),
@@ -800,7 +800,7 @@ class WatchLive(ZonePart):
                         "indoor_f": indoor,
                         "outdoor_f": current_data.get("outdoor_temp"),
                         "hvac_mode": current_data.get("hvac_mode"),
-                        "nat_vent_active": (self.host.engine._natural_vent_active if self.host.engine else None),
+                        "nat_vent_active": (self.host.engine.natural_vent.active if self.host.engine else None),
                         **self._thermostat_context(),
                         **self._hysteresis_context("heat"),
                         **self._indoor_context(),
@@ -825,7 +825,7 @@ class WatchLive(ZonePart):
         if _contradiction_mode == "off" and is_hvac_action_active(thermostat.hvac_action):
             # Suppress when CA's own fan activity explains the reading (Issue #458 —
             # is_ca_fan_running() is the single source of truth for this, consolidating
-            # what was a separate ad hoc flag check here). _natural_vent_active is kept
+            # what was a separate ad hoc flag check here). natural_vent.active is kept
             # as an explicit extra condition — it covers the nat-vent-armed-but-idle
             # moment between cycles, a distinct state fan.status() reports as
             # "nat-vent (session active, fan idle)" (not one of the four active values,
@@ -833,11 +833,11 @@ class WatchLive(ZonePart):
             #
             # Consolidating onto is_ca_fan_running() also fixes a second latent gap this
             # issue found: previously a manual fan override confirmed running via physical
-            # state (ae._fan_override_active=True, ae._fan_active=False) was NOT suppressed
+            # state (fan_owner.override_active=True, fan_owner.active=False) was NOT suppressed
             # here, even though ai_skills_activity.py's independent check already treated
             # "running (manual override)" as expected — the two sites had silently
             # disagreed on this case.
-            _ca_fan_running = self.host.engine._natural_vent_active or is_ca_fan_running(fan_status)
+            _ca_fan_running = self.host.engine.natural_vent.active or is_ca_fan_running(fan_status)
             _is_expected_fan = str(thermostat.hvac_action).lower() == "fan" and (
                 _ca_fan_running or self.host.day_record.overrun_fan_linked  # #1512: Off mid-run, overrun
             )

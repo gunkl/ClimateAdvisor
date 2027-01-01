@@ -21,11 +21,15 @@ from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import api as api_mod
 from custom_components.climate_advisor import i18n, status_live
-from custom_components.climate_advisor.automation import (
+from custom_components.climate_advisor.comfort_band import (
     BAND_CONTEXT_AWAY,
     BAND_CONTEXT_COMFORT,
     BAND_CONTEXT_TOU_EXPANSION,
     ComfortBand,
+)
+from custom_components.climate_advisor.const import OCCUPANCY_AWAY
+from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
+from custom_components.climate_advisor.current_hold import (
     CurrentHold,
     TouBankHold,
     hold_after_msg,
@@ -35,8 +39,6 @@ from custom_components.climate_advisor.automation import (
     hold_sentence_msg,
     tou_bank_band,
 )
-from custom_components.climate_advisor.const import OCCUPANCY_AWAY
-from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
 from custom_components.climate_advisor.pre_cool_live import PreCoolLive
 from custom_components.climate_advisor.remote_offset import (
     ClampLimit,
@@ -56,7 +58,7 @@ from custom_components.climate_advisor.status_text import (
     render_text,
     wire_of,
 )
-from tests.helpers.part_files import zone_files
+from tests.helpers.part_files import engine_files, zone_files
 from tests.test_status_sensors import _compute_automation_status, _make_automation_engine
 
 # Issue #1982: the sentences quote Home Assistant's local clock, so these are wall-clock times in the household's zone
@@ -190,7 +192,7 @@ class TestAutomationStatus:
             ({"natural_vent_active": True}, "nat_vent", "nat-vent"),
         ]:
             engine = _make_automation_engine(**kwargs)
-            engine._nat_vent_soft_start = False  # a bare MagicMock attribute would read as truthy
+            engine.natural_vent.soft_start = False  # a bare MagicMock attribute would read as truthy
             status = _compute_automation_status(True, engine)
             assert status == text and code_of(status) == code, (kwargs, status)
         disabled = _compute_automation_status(False, _make_automation_engine())
@@ -236,9 +238,9 @@ class TestAutomationStatus:
         engine = _make_automation_engine(
             grace_active=True, last_resume_source="automation", last_grace_trigger="override_confirmed"
         )
-        engine._fan_off_hold_until = NOW.replace(hour=16)
-        engine._fan_override_until = None
-        engine._fan_override_active = False
+        engine.fan_owner.off_hold_until = NOW.replace(hour=16)
+        engine.fan_owner.override_until = None
+        engine.fan_owner.override_active = False
         status = _compute_automation_status(True, engine, now_dt=NOW)
         assert str(status).count("fan held off until 4:00 PM") == 1
 
@@ -284,7 +286,7 @@ class TestPreCool:
     def _run(self, result):
         coord = MagicMock()
         coord.automation_engine = SimpleNamespace(
-            natural_vent_active=False, handle_pre_cool=AsyncMock(return_value=result)
+            natural_vent=SimpleNamespace(active=False), handle_pre_cool=AsyncMock(return_value=result)
         )
         coord.readings.indoor_temp = MagicMock(return_value=76.0)
         coord.async_refresh = AsyncMock()
@@ -559,15 +561,17 @@ class TestSmallSinks:
 
     def test_comfort_hold_message(self) -> None:
         ae = SimpleNamespace(
-            _last_comfort_hold={
-                "candidate_family": "cooling",
-                "depth_f": 1.5,
-                "tolerance_f": 1.0,
-                "opposite_ran_min_ago": 20,
-                "window_min": 90,
-                "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
-                "zone": "past",
-            }
+            heat_or_cool=SimpleNamespace(
+                last_comfort_hold={
+                    "candidate_family": "cooling",
+                    "depth_f": 1.5,
+                    "tolerance_f": 1.0,
+                    "opposite_ran_min_ago": 20,
+                    "window_min": 90,
+                    "until_ts": NOW.replace(hour=15, minute=10).isoformat(),
+                    "zone": "past",
+                }
+            )
         )
         with patch("custom_components.climate_advisor.coordinator.dt_util.as_local", side_effect=lambda x: x):
             text = status_live.comfort_hold_label(ae, NOW, "fahrenheit")
@@ -601,7 +605,7 @@ class TestSmallSinks:
 _PKG = __import__("pathlib").Path(__file__).resolve().parent.parent / "custom_components" / "climate_advisor"
 _SOURCES = (
     *zone_files(),
-    "automation.py",
+    *engine_files(),
     "api.py",
     "dashboard_api.py",
     "remote_offset.py",

@@ -76,10 +76,10 @@ async def test_positive_control_window_without_manual_change_never_leaves_hvac_o
     await _open_window(house, manual_change=False)
 
     if house.thermostat.mode == "off":
-        assert engine._paused_by_door or engine._natural_vent_active, "HVAC off with no pause and no nat-vent session"
+        assert engine._paused_by_door or engine.natural_vent.active, "HVAC off with no pause and no nat-vent session"
 
     await house.close_contact("window")
     await house.advance(minutes=6)
 
     assert engine._paused_by_door is False
-    assert house.thermostat.mode != "off" or engine._natural_vent_active
+    assert house.thermostat.mode != "off" or engine.natural_vent.active

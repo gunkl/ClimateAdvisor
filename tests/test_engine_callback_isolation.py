@@ -33,8 +33,6 @@ _CALLBACK_ATTRS = (
     "_emit_event_callback",
     "_request_refresh_callback",
     "_post_grace_fan_check_callback",
-    "_get_fan_physical_state_callback",
-    "_is_recent_fan_command_callback",
     "_reclassify_callback",
 )
 
@@ -55,6 +53,7 @@ class TestBackCompatDefault:
         engine = _make_bare_engine()
         for attr in _CALLBACK_ATTRS:
             assert getattr(engine, attr) is None, f"{attr} should default to None"
+        assert engine.fan_owner.physical_state is None and engine.fan_owner.recent_command is None
         assert engine.role == "production"
 
 
@@ -119,8 +118,8 @@ class TestCallbackBundleApplication:
         assert engine._emit_event_callback is _emit
         assert engine._request_refresh_callback is _refresh
         assert engine._post_grace_fan_check_callback is _post_grace
-        assert engine._get_fan_physical_state_callback is _fan_state
-        assert engine._is_recent_fan_command_callback is _recent_fan
+        assert engine.fan_owner.physical_state is _fan_state
+        assert engine.fan_owner.recent_command is _recent_fan
         assert engine._reclassify_callback is _reclassify
         assert engine.role == "shadow"
 
@@ -143,6 +142,7 @@ class TestCallbackBundleApplication:
             if attr == "_emit_event_callback":
                 continue
             assert getattr(engine, attr) is None
+        assert engine.fan_owner.physical_state is None and engine.fan_owner.recent_command is None
 
 
 class TestCoordinatorRefactorIsBehaviorPreserving:
@@ -160,7 +160,7 @@ class TestCoordinatorRefactorIsBehaviorPreserving:
         # attribute doesn't stay identical to coordinator._emit_event here. Every
         # other callback is untouched by that harness step and must still match.
         assert ae._post_grace_fan_check_callback == coordinator.fan.on_grace_ended
-        assert ae._get_fan_physical_state_callback == coordinator.fan.physical_state
-        assert ae._is_recent_fan_command_callback == coordinator.fan.is_recent_command
+        assert ae.fan_owner.physical_state == coordinator.fan.physical_state
+        assert ae.fan_owner.recent_command == coordinator.fan.is_recent_command
         assert ae._reclassify_callback == coordinator.fan.on_release_reclassify
         assert ae._sensor_debounce_pending_callback() == bool(coordinator.openings.open_timers)

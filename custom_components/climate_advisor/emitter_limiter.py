@@ -290,9 +290,10 @@ def coast_adjusted_attr(view: object) -> dict[str, Any] | None:
 
 
 def coast_view_of(coordinator: object) -> dict[str, Any] | None:
-    """``coordinator.automation_engine.coast_adjustment_view()``, or None (alpha off, nothing acting, no engine, or
-    the read failed). The one reader the sensors and the coordinator share."""
-    fn = getattr(getattr(coordinator, "automation_engine", None), "coast_adjustment_view", None)
+    """``coordinator.automation_engine.radiator.coast_adjustment_view()``, or None (alpha off, nothing acting, no
+    engine, or the read failed). The one reader the sensors and the coordinator share."""
+    radiator = getattr(getattr(coordinator, "automation_engine", None), "radiator", None)
+    fn = getattr(radiator, "coast_adjustment_view", None)
     if not callable(fn):
         return None
     try:

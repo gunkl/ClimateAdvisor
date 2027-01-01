@@ -21,9 +21,9 @@ def _coord(*, coalescing=True, fan_active=False, nat_vent=False, last_cmd=None):
     coord = object.__new__(mod.ClimateAdvisorCoordinator)
     coord._startup_coalesce_active = coalescing
     ae = MagicMock()
-    ae._fan_active = fan_active
-    ae._natural_vent_active = nat_vent
-    ae._fan_toggle_command_time = last_cmd
+    ae.fan_owner.active = fan_active
+    ae.natural_vent.active = nat_vent
+    ae.fan_owner.fan_toggle_command_time = last_cmd
     coord.automation_engine = ae
     coord._occupant = coord.whf_safety._occupant_fan_on_at
     return coord
@@ -344,7 +344,7 @@ def _acts(scenario):
                 (str(a["ts"])[11:19], a["domain"], a["service"], a["data"].get("hvac_mode"))
                 for a in session.fake_hass.action_log
             ]
-            return acts, engine._fan_override_active, engine._whf_press_time
+            return acts, engine.fan_owner.override_active, engine.fan_owner.whf_press_time
         finally:
             session.close()
     finally:

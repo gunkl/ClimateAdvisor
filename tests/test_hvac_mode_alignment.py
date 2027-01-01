@@ -14,15 +14,10 @@ import pytest
 
 from custom_components.climate_advisor import ai_skills_context as _ctx
 from custom_components.climate_advisor import automation as automation_module
-from custom_components.climate_advisor.automation import (
-    MODE_ALIGNMENT_RECHECK_S,
-    AutomationEngine,
-    ComfortBand,
-    HvacCommandResult,
-    HvacWriteRecord,
-    hvac_outcome_label,
-)
+from custom_components.climate_advisor.automation import MODE_ALIGNMENT_RECHECK_S, AutomationEngine, HvacWriteRecord
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import OWN_WRITE_ECHO_WINDOW_S
+from custom_components.climate_advisor.hvac_command_result import HvacCommandResult, hvac_outcome_label
 from custom_components.climate_advisor.setpoint_verify_decision import (
     ModeAlignmentOutcome,
     aligned_via_setpoint,
@@ -206,7 +201,7 @@ class _Timers:
 
 def _patched(timers):
     return (
-        patch.object(automation_module, "async_call_later", side_effect=timers),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=timers),
         patch.object(automation_module, "callback", side_effect=lambda fn: fn),
         patch.object(automation_module.dt_util, "now", return_value=NOW),
     )
@@ -296,7 +291,7 @@ class TestReadBackEpisode:
         [
             lambda e: setattr(e, "_manual_override_active", True),
             lambda e: setattr(e, "_override_confirm_pending", True),
-            lambda e: setattr(e, "_whf_owns_hvac", lambda: True),
+            lambda e: setattr(e.fan_owner, "owns_hvac", lambda: True),
         ],
     )
     def test_user_or_fan_owned_thermostat_is_never_reported(self, setup):
@@ -377,7 +372,7 @@ class TestHonestWriteOutcomes:
 
     def test_whf_blocked_is_not_reported_as_applied(self):
         engine = _engine("cool")
-        engine._whf_owns_hvac = lambda: True
+        engine.fan_owner.owns_hvac = lambda: True
         self._band(engine)
         assert self._applied(engine)[0]["outcome"] == "blocked"
 
@@ -397,7 +392,7 @@ class TestHonestWriteOutcomes:
 
     def test_reason_names_the_effective_edge_when_the_family_switch_overrides_the_band(self):
         engine = _engine("cool")
-        engine._resolve_comfort_family_via_fsm = lambda day_mode, **kw: "heat"
+        engine.heat_or_cool.resolve_comfort_family_via_fsm = lambda day_mode, **kw: "heat"
         self._band(engine, active="ceiling")
         payload = self._applied(engine)[0]
         assert payload["active"] == "floor"

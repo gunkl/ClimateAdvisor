@@ -57,7 +57,7 @@ def fan_entity_on(state: Any) -> bool | None:
 
     Issue #1050 (#1048 change 21): the single reading of a fan command entity's state, shared
     by ``coordinator.fan.physical_state()``'s command-entity fallback and
-    ``AutomationEngine``'s command read-back (``_reconcile_fan_physical_drift``).
+    ``AutomationEngine``'s command read-back (``fan_owner._reconcile_physical_drift``).
 
     None means "cannot tell" and callers must NOT treat it as off:
       - ``state`` is None (entity missing), or its state is ``unavailable``/``unknown``
@@ -84,8 +84,8 @@ def resolve_untracked_fan_status(*, recent_fan_command: bool, idle_status: str =
 
     Call only once the caller has already confirmed the raw signal (WHF physical
     entity state, or thermostat fan_mode/hvac_action) looks like "on" and every CA
-    ownership flag that would otherwise explain it (_fan_active, _fan_override_active,
-    and — for the ground-truth-fallback call sites — _natural_vent_active) is False.
+    ownership flag that would otherwise explain it (fan_owner.active, fan_owner.override_active,
+    and — for the ground-truth-fallback call sites — natural_vent.active) is False.
     If CA very recently issued its own off-command, the physical signal simply
     hasn't caught up yet — that's the expected propagation window, not a real
     untracked fan (the OFF-direction mirror of the "active (unconfirmed)" guard
@@ -96,10 +96,10 @@ def resolve_untracked_fan_status(*, recent_fan_command: bool, idle_status: str =
 
     `idle_status` (Issue #955) lets a caller whose "not yet confirmed off" state
     isn't literally "inactive" supply its own correct fallback — e.g. a nat-vent
-    session mid-cycle-off (`_natural_vent_active` still True) should settle back to
+    session mid-cycle-off (`natural_vent.active` still True) should settle back to
     "nat-vent (session active, fan idle)", not "inactive", during the guard window.
     Defaults to "inactive" for the original ground-truth-fallback call sites, where
-    every ownership flag including _natural_vent_active is already False.
+    every ownership flag including natural_vent.active is already False.
     """
     return idle_status if recent_fan_command else "running (untracked)"
 

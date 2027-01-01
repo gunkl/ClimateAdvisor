@@ -79,7 +79,7 @@ def _tick(engine: AutomationEngine, at: datetime = _DAY) -> None:
         patch(f"{_AUTOMATION}.dt_util.now", return_value=at),
         patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
     ):
-        _run(engine.check_natural_vent_conditions())
+        _run(engine.natural_vent.check_natural_vent_conditions())
 
 
 def _re_check(engine: AutomationEngine) -> None:
@@ -96,7 +96,7 @@ def _fan_result(engine: AutomationEngine, result: FanCommandResult) -> None:
     async def _fake(**_kwargs):
         return result
 
-    engine._activate_fan = _fake
+    engine.fan_owner.activate = _fake
 
 
 def _nv_results(events) -> list[str]:
@@ -117,7 +117,7 @@ class TestNoWorkingFanPausesInstead:
         assert engine._test_state.state == "off", "rule 3: HVAC stays off while the window is open"
         assert engine._paused_by_door is True
         assert engine._pre_pause_mode == mode
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert "natural_ventilation" not in _nv_results(events)
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -135,7 +135,7 @@ class TestNoWorkingFanPausesInstead:
         engine.config[CONF_FAN_MODE] = fan_mode
         engine.config["fan_entity"] = "fan.whf"
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -145,7 +145,7 @@ class TestNoWorkingFanPausesInstead:
         _fan_result(engine, FanCommandResult.SUPPRESSED)
         events = _record(engine)
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off"
         assert engine._pre_pause_mode == mode
@@ -158,7 +158,7 @@ class TestNoWorkingFanPausesInstead:
         events = _record(engine)
         _tick(engine)
         assert engine._paused_by_door is True
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert "nat_vent_reactivated_while_paused" not in [n for n, _ in events]
 
     def test_suppressed_fan_command_idle_open_reports_nothing(self):
@@ -167,27 +167,27 @@ class TestNoWorkingFanPausesInstead:
         _fan_result(engine, FanCommandResult.SUPPRESSED)
         events = _record(engine)
         _tick(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert "natural_ventilation" not in _nv_results(events)
 
     def test_disabled_fan_idle_open_starts_nothing(self):
         engine = _no_fan_engine(mode="off")
         events = _record(engine)
         _tick(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert "natural_ventilation" not in _nv_results(events)
 
     def test_disabled_fan_paused_reactivation_keeps_the_pause(self):
         engine = _paused_engine()
         engine.config.pop(CONF_FAN_MODE)
         _tick(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
     def test_disabled_fan_grace_expiry_recheck_repauses(self):
         engine = _no_fan_engine(mode="cool")
         _re_check(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off"
 
@@ -201,31 +201,33 @@ def _live_session_engine(mode: str = "cool") -> AutomationEngine:
     """WHF install, first window opened and nat-vent running with the fan on."""
     engine = _engine(mode=mode)
     _open(engine)
-    assert engine._natural_vent_active is True
-    assert engine._fan_active is True
+    assert engine.natural_vent.active is True
+    assert engine.fan_owner.active is True
     return engine
 
 
 def _fan_cycled_off(engine: AutomationEngine) -> None:
     """Cycling turned the fan off mid-session; the session (and its HVAC suppression) stays live."""
-    engine._fan_active = False
+    engine.fan_owner.active = False
 
 
 def _assert_second_window_keeps_the_session(engine: AutomationEngine, mode: str) -> None:
     """While the second window is open: session intact, rule 2 (no WHF + HVAC together), rule 3 (HVAC off)."""
-    assert engine._natural_vent_active is True, "a second window must not end a live session"
+    assert engine.natural_vent.active is True, "a second window must not end a live session"
     assert engine._test_state.state == "off", "rule 3: HVAC stays off while a window is open"
-    assert not (engine._fan_active and engine._test_state.state != "off"), "rule 2: WHF and HVAC never together"
-    assert engine._pre_fan_hvac_mode == mode, "the WHF suppression record must survive for the close to release"
-    assert engine._whf_owns_hvac() is True
+    assert not (engine.fan_owner.active and engine._test_state.state != "off"), "rule 2: WHF and HVAC never together"
+    assert engine.fan_owner.pre_fan_hvac_mode == mode, (
+        "the WHF suppression record must survive for the close to release"
+    )
+    assert engine.fan_owner.owns_hvac() is True
 
 
 def _assert_closing_restores_hvac(engine: AutomationEngine, mode: str) -> None:
     _close(engine)
     assert engine._test_state.state == mode, "HVAC must not be left stuck off after every window closed"
-    assert engine._whf_owns_hvac() is False, "no stale WHF suppression after every window closed"
-    assert engine._pre_fan_hvac_mode is None
-    assert engine._natural_vent_active is False
+    assert engine.fan_owner.owns_hvac() is False, "no stale WHF suppression after every window closed"
+    assert engine.fan_owner.pre_fan_hvac_mode is None
+    assert engine.natural_vent.active is False
     assert engine._paused_by_door is False
 
 
@@ -234,10 +236,10 @@ class TestSecondWindowKeepsALiveSession:
     def test_second_window_with_a_working_fan_control(self, mode):
         engine = _live_session_engine(mode)
         _open(engine)
-        assert engine._fan_active is True
-        assert engine._natural_vent_active is True
+        assert engine.fan_owner.active is True
+        assert engine.natural_vent.active is True
         assert engine._test_state.state == "off"
-        assert engine._whf_owns_hvac() is True
+        assert engine.fan_owner.owns_hvac() is True
         _assert_closing_restores_hvac(engine, mode)
 
     @pytest.mark.parametrize("mode", ["heat", "cool"])
@@ -245,9 +247,9 @@ class TestSecondWindowKeepsALiveSession:
         """The reviewer's scenario: cycling turned the fan off, the read-back gave up (#1050)."""
         engine = _live_session_engine(mode)
         _fan_cycled_off(engine)
-        engine._fan_readback_gave_up = True
+        engine.fan_owner._fan_readback_gave_up = True
         _open(engine)
-        assert engine._fan_active is False
+        assert engine.fan_owner.active is False
         _assert_second_window_keeps_the_session(engine, mode)
         _assert_closing_restores_hvac(engine, mode)
 
@@ -274,12 +276,12 @@ class TestSecondWindowKeepsALiveSession:
         engine = _engine(mode="cool")
         _fan_result(engine, FanCommandResult.SUPPRESSED)
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off"
         _close(engine)
         assert engine._test_state.state == "cool"
-        assert engine._whf_owns_hvac() is False
+        assert engine.fan_owner.owns_hvac() is False
 
 
 class TestFanClaimOnlyWhenTheFanRan:
@@ -305,7 +307,7 @@ class TestFanClaimOnlyWhenTheFanRan:
 
 
 def _fan_started(engine) -> bool:
-    return engine._natural_vent_active is True
+    return engine.natural_vent.active is True
 
 
 class TestGuardsHoldOnEveryStartSite:
@@ -363,7 +365,7 @@ class TestGuardsHoldOnEveryStartSite:
         """The grace-expiry site used to drop the veto silently (the other start sites log it)."""
         engine = _engine(mode="cool")
         guard(engine)
-        with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.automation"):
+        with caplog.at_level("DEBUG", logger="custom_components.climate_advisor.natural_ventilation"):
             _re_check(engine)
         assert any("not engaged" in r.getMessage() and reason in r.getMessage() for r in caplog.records)
 
@@ -390,8 +392,10 @@ class TestGuardsAreOnlyOnStarts:
         engine = _engine(mode="off")
         _forecast_peak_ahead(engine)
         with patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat):
-            default = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0)
-            guarded = engine._build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0, start_guards=True)
+            default = engine.natural_vent.build_nat_vent_fsm_inputs(now=_DAY, indoor=72.0, outdoor=65.0)
+            guarded = engine.natural_vent.build_nat_vent_fsm_inputs(
+                now=_DAY, indoor=72.0, outdoor=65.0, start_guards=True
+            )
         assert default.start_veto is None
         assert guarded.start_veto is not None
         assert guarded.start_veto.forecast_peak_2h == 95.0
@@ -409,11 +413,9 @@ class TestGuardsAreOnlyOnStarts:
             patch(f"{_AUTOMATION}.dt_util.parse_datetime", side_effect=datetime.fromisoformat),
         ):
             _run(
-                engine.reconcile_fan_on_startup(
-                    indoor=72.0, outdoor=65.0, thermostat_fan_running=True, any_sensor_open=True
-                )
+                engine.fan_owner.reconcile(indoor=72.0, outdoor=65.0, thermostat_fan_running=True, any_sensor_open=True)
             )
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 # ---------------------------------------------------------------------------

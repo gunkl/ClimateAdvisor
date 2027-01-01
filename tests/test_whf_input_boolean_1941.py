@@ -61,10 +61,10 @@ def test_the_helper_is_turned_on_and_off_with_its_own_services() -> None:
     state = MagicMock()
     state.state = "off"
     engine.hass.states.get = MagicMock(return_value=state)
-    engine._get_fan_physical_state_callback = MagicMock(return_value=None)
-    assert asyncio.run(engine._command_whf_control_entity(True, reason="test")) is True
+    engine.fan_owner.physical_state = MagicMock(return_value=None)
+    assert asyncio.run(engine.fan_owner._command_whf_control_entity(True, reason="test")) is True
     state.state = "on"
-    assert asyncio.run(engine._command_whf_control_entity(False, reason="test")) is True
+    assert asyncio.run(engine.fan_owner._command_whf_control_entity(False, reason="test")) is True
     calls = [c.args for c in engine.hass.services.async_call.call_args_list]
     assert calls == [
         ("input_boolean", "turn_on", {"entity_id": _HELPER}),

@@ -549,7 +549,7 @@ def next_automation_label(step: TimelineStep, unit: str, lang: str = "en") -> Ca
 
 def tou_bank_end_label_msg(after: str | i18n.Msg) -> i18n.Msg:
     """The Next Automation label for the end of a time-of-use bank (Issue #1404); ``after`` is the band text that
-    follows it (``automation.hold_after_text()``), so the card says the same as Status and the plan list."""
+    follows it (``current_hold.hold_after_text()``), so the card says the same as Status and the plan list."""
     return i18n.Msg(NEXT_AUTOMATION_LABEL_KEYS["tou_bank_end"], after=after)
 
 

@@ -18,18 +18,8 @@ from homeassistant.util import dt as dt_util
 
 from . import emitter_limiter as el
 from . import i18n, linked_group_live
-from .automation import (
-    ComfortBand,
-    CurrentHold,
-    _in_sleep_window,
-    compute_pre_cool_target,
-    fallback_edges_without_classification,
-    hold_after_msg,
-    hold_sentence_msg,
-    resolve_active_band,
-    tou_bank_band,
-)
 from .chart_setback import linked_band
+from .comfort_band import ComfortBand, fallback_edges_without_classification, resolve_active_band
 from .comfort_periods import comfort_setting, live_periods
 from .const import (
     CONF_NAT_VENT_HYSTERESIS_F,
@@ -40,9 +30,12 @@ from .const import (
     OCCUPANCY_AWAY,
     OCCUPANCY_VACATION,
 )
+from .current_hold import CurrentHold, hold_after_msg, hold_sentence_msg, tou_bank_band
 from .fan_status import is_ca_fan_running
 from .nat_vent_cycling import NatVentBand, nat_vent_band
+from .pre_cool import compute_pre_cool_target
 from .safety_hold import SafetyHold
+from .schedule_times import _in_sleep_window
 from .setpoint_combinations import BAND_LABELS, MIN_HEAT_COOL_GAP_F, WARN_BAND_INVERTED, narrow_band_findings
 from .target_band import band_entry_at, compute_target_band_schedule
 from .temperature import display_temp
@@ -234,7 +227,7 @@ class TargetBandLive(ZonePart):
         """
         if self.host.occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION) or _in_sleep_window(now, self.host.config):
             return None
-        fam = getattr(self.host.engine, "_last_resolved_family", None)
+        fam = self.host.engine.heat_or_cool.last_resolved_family
         return {"heating": "heat", "cooling": "cool"}.get(fam) if isinstance(fam, str) else None
 
     def linked_note(self) -> tuple[str, dict[str, Any]] | None:
@@ -447,10 +440,10 @@ class TargetBandLive(ZonePart):
 
     def _fan_cycling_target(self) -> float:
         """This cycle's real nat-vent-style thermostatic cycling target — the same
-        number ``automation.py``'s live ``nat_vent_temperature_check()`` cycles the
+        number ``automation.py``'s live ``natural_vent.nat_vent_temperature_check()`` cycles the
         fan around — computed unconditionally (Issue #998), independent of whether
         a formal nat-vent *session* is open. ``nat_vent_target_now()`` below wraps
-        this with the ``_natural_vent_active`` gate its own (chart-only) contract
+        this with the ``natural_vent.active`` gate its own (chart-only) contract
         requires; ``effective_target_now()`` calls this directly for any
         physically-running fan mechanism (a manual override or untracked run
         included), since the cycling formula itself doesn't care why the fan is on.
@@ -474,19 +467,19 @@ class TargetBandLive(ZonePart):
 
         Uses the shared ``nat_vent_cycling.compute_nat_vent_target()`` helper (Phase 3a-pre
         DRY consolidation) — the same formula ``automation.py``'s live
-        ``nat_vent_temperature_check()`` decision path uses — rather than re-deriving the
+        ``natural_vent.nat_vent_temperature_check()`` decision path uses — rather than re-deriving the
         comfort-midpoint/sleep-floor math a third time here. Only meaningful while
         ``automation_engine._natural_vent_active`` is True; callers persist ``None``
         otherwise, matching the field's documented semantics in ``chart_log.append()``.
         """
-        if not (self.host.engine and self.host.engine._natural_vent_active):
+        if not (self.host.engine and self.host.engine.natural_vent.active):
             return None
         return self._fan_cycling_target()
 
     def nat_vent_cycling_band(self) -> dict[str, float | None]:
         """Return the WHF fan's on/off cycling band (Issue #400/#402).
 
-        Mirrors automation.py's nat_vent_temperature_check() sleep-window branch exactly,
+        Mirrors automation.py's natural_vent.nat_vent_temperature_check() sleep-window branch exactly,
         so the dashboard always matches the fan's actual cycling behavior. This is the
         single source of truth for the cycling target/on_threshold/off_threshold — extracted
         (Issue #402 follow-up) so the debug state and the main status endpoint both call

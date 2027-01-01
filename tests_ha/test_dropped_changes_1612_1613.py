@@ -79,7 +79,8 @@ def _state(house, engine) -> str:
     return (
         f"thermostat={t.mode} setpoint={t.setpoint_f} fan_mode={t.fan_mode} override={engine._manual_override_active}"
         f"/{engine._manual_override_mode} pending={engine._override_confirm_pending}/{engine._override_confirm_mode}"
-        f" grace={engine._grace_active} paused={engine.is_paused_by_door} fan_override={engine._fan_override_active}"
+        f" grace={engine._grace_active} paused={engine.is_paused_by_door}"
+        f" fan_override={engine.fan_owner.override_active}"
     )
 
 
@@ -109,7 +110,7 @@ async def _during_blower_command(house, engine, occupant) -> None:
 
     async def _cloud_round_trip(fan_mode):
         if not seen:
-            seen["ca_command_pending"] = engine._fan_command_pending
+            seen["ca_command_pending"] = engine.fan_owner.command_pending
             await occupant()
         await real(fan_mode)
 
@@ -282,7 +283,7 @@ async def test_1613_blower_press_inside_the_cycle_write_window_is_detected(make_
     await house.occupant_sets_fan_mode("on")
     # The fan-mode detector also waits out the 120 s "thermostat in CA's last commanded mode" window.
     await house.advance(seconds=130)
-    assert engine._fan_override_active, f"the occupant's blower press was not detected: {_state(house, engine)}"
+    assert engine.fan_owner.override_active, f"the occupant's blower press was not detected: {_state(house, engine)}"
 
 
 # ---------------------------------------------------------------- side effects of CA's own fan command
@@ -297,7 +298,7 @@ async def _fan_only_side_effect(house, engine) -> None:
     async def _side_effect(fan_mode):
         await real(fan_mode)
         if not seen and fan_mode != "auto":
-            seen["pending"] = engine._fan_command_pending
+            seen["pending"] = engine.fan_owner.command_pending
             sim._hvac_mode = HVACMode.FAN_ONLY
             sim.async_write_ha_state()
 
@@ -341,7 +342,7 @@ async def test_setpoint_revert_after_cas_fan_command_is_not_the_occupant(make_ho
     async def _side_effect(fan_mode):
         await real(fan_mode)
         if not seen:
-            seen["pending"] = engine._fan_command_pending
+            seen["pending"] = engine.fan_owner.command_pending
             sim._target_temp = 78.0
             sim.async_write_ha_state()
 

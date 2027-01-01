@@ -215,7 +215,7 @@ async def test_a_high_priority_room_wins_when_the_rooms_disagree(make_house) -> 
     first = len(house.calls)
     await house.advance(minutes=20)
     assert not _raises(house, first, plain), "the warm kids' room (High) wins over the cold kitchen"
-    view = engine.room_steering_view()
+    view = engine.steering.room_steering_view()
     assert view.heating.used_ids == ("a" * 32,) and view.heating.average_f == pytest.approx(71.0)
 
 
@@ -225,7 +225,7 @@ async def test_equal_priorities_are_averaged_as_before(make_house) -> None:
     first = len(house.calls)
     await house.advance(minutes=12)
     assert _raises(house, first, plain), "the 66.5 F average is cold: heating is steered up"
-    assert engine.room_steering_view().heating.average_f == pytest.approx(66.5)
+    assert engine.steering.room_steering_view().heating.average_f == pytest.approx(66.5)
 
 
 async def test_a_room_steers_for_its_own_target(make_house) -> None:
@@ -237,7 +237,7 @@ async def test_a_room_steers_for_its_own_target(make_house) -> None:
     first = len(house.calls)
     await house.advance(minutes=20)
     assert not _raises(house, first, plain)
-    assert engine.room_steering_view().heating.average_f == pytest.approx(plain)
+    assert engine.steering.room_steering_view().heating.average_f == pytest.approx(plain)
 
 
 async def test_an_empty_room_steers_only_once_it_drifts_past_the_margin(make_house) -> None:
@@ -247,7 +247,7 @@ async def test_an_empty_room_steers_only_once_it_drifts_past_the_margin(make_hou
     first = len(house.calls)
     await house.advance(minutes=20)
     assert not _raises(house, first, plain), "an empty room 1.5 F short is not chased"
-    assert engine.room_steering_view().heating.used_ids == ()
+    assert engine.steering.room_steering_view().heating.used_ids == ()
     house.hass.states.async_set(DOWN_A, f"{plain - 4.0:.1f}", _TEMP_F)
     first = len(house.calls)
     await house.advance(minutes=12)

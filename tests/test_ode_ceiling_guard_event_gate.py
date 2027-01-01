@@ -73,7 +73,7 @@ def _make_engine(indoor_f: float = 76.0, comfort_cool: float = 74.0) -> Automati
         config=config,
     )
 
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._paused_by_door = False
     engine._last_outdoor_temp = 90.0
 
@@ -122,7 +122,7 @@ class TestCeilingEscalationEventGate:
         never executed (already reported once by the deferral itself) — no
         nat_vent_ceiling_escalation event should fire."""
         engine = _make_engine()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
 
         events = asyncio.run(_run_guard(engine))
 
@@ -134,7 +134,7 @@ class TestCeilingEscalationEventGate:
         nat_vent_ceiling_escalation must still fire (regression guard for the
         gate itself: it must not become an unconditional suppression)."""
         engine = _make_engine()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
         events = asyncio.run(_run_guard(engine))
 
@@ -150,7 +150,7 @@ class TestCeilingEscalationEventGate:
         RATE_LIMITED_DUP (a repeat), this is new information and must still be
         reported, matching the away-ceiling sibling gates' behavior."""
         engine = _make_engine()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         events = asyncio.run(_run_guard(engine))
 

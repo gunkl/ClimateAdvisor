@@ -158,10 +158,10 @@ class TestBlowerIsNeverARun:
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(8 + 1 / 60), ("heat", "idle"), ("heat", "fan"))
-        rec = coord.automation_engine.reconcile_fan_on_startup
+        rec = coord.automation_engine.fan_owner.reconcile
         assert rec.await_count >= 1
         assert rec.await_args.kwargs["recent_hvac_session_ended"] is True
-        coord.automation_engine.note_observed_fan_origin.assert_any_call("post_heat_tail")
+        coord.automation_engine.fan_owner.note_observed_fan_origin.assert_any_call("post_heat_tail")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -766,8 +766,8 @@ class TestOverrunLinkIsShort:
         _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
         _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
         _fire(coord, _t(8 + 1 / 60), ("heat", "idle"), ("heat", "fan"))
-        coord.automation_engine.note_observed_fan_origin.assert_any_call("post_heat_tail")
-        kw = coord.automation_engine.reconcile_fan_on_startup.await_args.kwargs
+        coord.automation_engine.fan_owner.note_observed_fan_origin.assert_any_call("post_heat_tail")
+        kw = coord.automation_engine.fan_owner.reconcile.await_args.kwargs
         assert kw["recent_hvac_session_ended"] is True and kw["thermostat_blower_phase"] is True
 
     def test_a_fan_seven_minutes_after_the_stop_is_not_the_overrun(self):
@@ -778,7 +778,7 @@ class TestOverrunLinkIsShort:
             _fire(coord, _t(0), ("heat", "idle"), ("heat", "heating"))
             _fire(coord, _t(8), ("heat", "heating"), ("heat", "idle"))
             _fire(coord, _t(15), ("heat", "idle"), ("heat", "fan"))
-        coord.automation_engine.note_observed_fan_origin.assert_called_with("thermostat_schedule")
+        coord.automation_engine.fan_owner.note_observed_fan_origin.assert_called_with("thermostat_schedule")
         assert coord.day_record.overrun_fan_linked is False
 
 
@@ -799,7 +799,7 @@ class TestLeadInBlowerIsNeverAdopted:
             _fire(coord, _t(60), (mode, "idle"), (mode, "fan"))
             if run_follows:
                 _fire(coord, _t(61), (mode, "fan"), (mode, act))
-        rec = coord.automation_engine.reconcile_fan_on_startup
+        rec = coord.automation_engine.fan_owner.reconcile
         assert rec.await_count == 0, "an unowned idle -> fan is not reconciled at once on a reporting thermostat"
         (delay, cb), *_ = [x for x in later if x[0] == 120]
         coord.hass.states.get = MagicMock(return_value=_make_state(mode, act if run_follows else "fan"))
@@ -827,7 +827,7 @@ class TestLeadInBlowerIsNeverAdopted:
             engine = t._engine()
             engine._emit_event_callback = MagicMock()
             asyncio.run(
-                engine.reconcile_fan_on_startup(
+                engine.fan_owner.reconcile(
                     indoor=75.0,
                     outdoor=65.0,
                     thermostat_fan_running=True,
@@ -835,7 +835,7 @@ class TestLeadInBlowerIsNeverAdopted:
                     thermostat_blower_phase=blower_phase,
                 )
             )
-            assert engine._natural_vent_active is adopted
+            assert engine.natural_vent.active is adopted
 
 
 class TestAFanIsNeverInferredToBeARun:
@@ -854,9 +854,9 @@ class TestAFanIsNeverInferredToBeARun:
         coord.observations.start_hvac.reset_mock()
         before = coord.day_record.record.hvac_runtime_minutes
         if ca_fan == "fan":
-            coord.automation_engine._fan_active = True
+            coord.automation_engine.fan_owner.active = True
         elif ca_fan == "nat_vent":
-            coord.automation_engine._natural_vent_active = True
+            coord.automation_engine.natural_vent.active = True
         with patch("custom_components.climate_advisor.coordinator.async_call_later"):
             _fire(coord, _t(60), (mode, "idle"), (mode, "fan"))  # fan "on" on a sunny afternoon / evening
             for minute in range(65, 125, 5):  # an hour of fan, the room moving the mode's way all along

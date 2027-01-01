@@ -143,7 +143,7 @@ class TestEconomizerCoolDown:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -152,8 +152,8 @@ class TestEconomizerCoolDown:
         )
 
         assert result is True
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "cool-down"
         # Issue #264: the #249 comfort band already holds comfort_cool — the economizer no longer
         # flips the HVAC mode/setpoint (that would fight the band). Cool-down now only assists with the fan.
         mode_calls = _get_hvac_mode_calls(engine)
@@ -165,11 +165,11 @@ class TestEconomizerCoolDown:
         """Calling again while still in cool-down doesn't re-issue commands."""
         engine = _make_automation_engine()
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=78.0,  # still above comfort
                 windows_physically_open=True,
@@ -178,7 +178,7 @@ class TestEconomizerCoolDown:
         )
 
         assert result is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.phase == "cool-down"
         engine.hass.services.async_call.assert_not_called()
 
 
@@ -198,7 +198,7 @@ class TestEconomizerDirectionGuard:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=74.5,  # >= indoor; still <= comfort_cool(75)+delta
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -207,7 +207,7 @@ class TestEconomizerDirectionGuard:
         )
 
         assert result is False
-        assert engine._economizer_active is False
+        assert engine.window_cooling.running is False
 
     def test_direction_guard_allows_when_outdoor_cooler(self):
         """Control: same setup but outdoor < indoor → economizer still eligible."""
@@ -215,7 +215,7 @@ class TestEconomizerDirectionGuard:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -224,7 +224,7 @@ class TestEconomizerDirectionGuard:
         )
 
         assert result is True
-        assert engine._economizer_active is True
+        assert engine.window_cooling.running is True
 
 
 # ---------------------------------------------------------------------------
@@ -245,7 +245,7 @@ class TestEconomizerMaintain:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=75.0,
                 windows_physically_open=True,
@@ -254,8 +254,8 @@ class TestEconomizerMaintain:
         )
 
         assert result is True
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "maintain"
         # #249: maintain phase leaves the comfort band armed; no set_hvac_mode("off") call
         mode_calls = _get_hvac_mode_calls(engine)
         assert not any(c[0][2]["hvac_mode"] == "off" for c in mode_calls)
@@ -266,7 +266,7 @@ class TestEconomizerMaintain:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=72.0,
                 windows_physically_open=True,
@@ -275,7 +275,7 @@ class TestEconomizerMaintain:
         )
 
         assert result is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
 
     def test_transition_cooldown_to_maintain(self):
         """Indoor drops from above to at comfort → transitions cool-down → maintain.
@@ -285,11 +285,11 @@ class TestEconomizerMaintain:
         """
         engine = _make_automation_engine()
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=74.0,  # now at/below comfort
                 windows_physically_open=True,
@@ -298,7 +298,7 @@ class TestEconomizerMaintain:
         )
 
         assert result is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
         # #249: maintain phase leaves band armed; no set_hvac_mode("off") on transition
         mode_calls = _get_hvac_mode_calls(engine)
         assert not any(c[0][2]["hvac_mode"] == "off" for c in mode_calls)
@@ -309,7 +309,7 @@ class TestEconomizerMaintain:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=None,
                 windows_physically_open=True,
@@ -318,7 +318,7 @@ class TestEconomizerMaintain:
         )
 
         assert result is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
 
 
 # ---------------------------------------------------------------------------
@@ -334,7 +334,7 @@ class TestEconomizerTimeBounding:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -348,7 +348,7 @@ class TestEconomizerTimeBounding:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -363,7 +363,7 @@ class TestEconomizerTimeBounding:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -371,17 +371,17 @@ class TestEconomizerTimeBounding:
             )
         )
         assert result is False
-        assert engine._economizer_active is False
+        assert engine.window_cooling.running is False
 
     def test_deactivates_when_leaving_time_window(self):
         """Active economizer deactivates when time goes outside window."""
         engine = _make_automation_engine()
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -389,8 +389,8 @@ class TestEconomizerTimeBounding:
             )
         )
         assert result is False
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
 
 # ---------------------------------------------------------------------------
@@ -411,7 +411,7 @@ class TestEconomizerAggressiveSavings:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -420,7 +420,7 @@ class TestEconomizerAggressiveSavings:
         )
 
         assert result is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.phase == "maintain"
         # #249: maintain/savings mode leaves band armed; no set_hvac_mode("off") call
         mode_calls = _get_hvac_mode_calls(engine)
         assert not any(c[0][2]["hvac_mode"] == "off" for c in mode_calls)
@@ -434,7 +434,7 @@ class TestEconomizerAggressiveSavings:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -443,7 +443,7 @@ class TestEconomizerAggressiveSavings:
         )
 
         assert result is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.phase == "cool-down"
         mode_calls = _get_hvac_mode_calls(engine)
         assert not any(c[0][2]["hvac_mode"] == "cool" for c in mode_calls), "economizer must not override the band mode"
 
@@ -461,7 +461,7 @@ class TestEconomizerGuards:
         engine._current_classification = _make_warm_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=68.0,
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -476,7 +476,7 @@ class TestEconomizerGuards:
         engine._current_classification = None
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -491,7 +491,7 @@ class TestEconomizerGuards:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=76.0,
                 windows_physically_open=False,
@@ -506,7 +506,7 @@ class TestEconomizerGuards:
         engine._current_classification = _make_hot_classification()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=79.0,  # 75 + 3 = 78; 79 > threshold
                 indoor_temp=76.0,
                 windows_physically_open=True,
@@ -529,11 +529,11 @@ class TestEconomizerDeactivation:
         engine = _make_automation_engine()
         _paused_off_thermostat(engine)
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=80.0,
                 indoor_temp=76.0,
                 windows_physically_open=True,
@@ -541,19 +541,19 @@ class TestEconomizerDeactivation:
             )
         )
         assert result is False
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
         mode_calls = _get_hvac_mode_calls(engine)
         assert any(c[0][2]["hvac_mode"] == "cool" for c in mode_calls)
 
     def test_deactivates_when_windows_closed(self):
         engine = _make_automation_engine()
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=75.0,
                 windows_physically_open=False,
@@ -561,17 +561,17 @@ class TestEconomizerDeactivation:
             )
         )
         assert result is False
-        assert engine._economizer_active is False
+        assert engine.window_cooling.running is False
 
     def test_deactivates_on_non_hot_reclassification(self):
         """If day reclassifies from HOT to WARM mid-day, economizer stops."""
         engine = _make_automation_engine()
         engine._current_classification = _make_warm_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=70.0,
                 indoor_temp=74.0,
                 windows_physically_open=True,
@@ -579,8 +579,8 @@ class TestEconomizerDeactivation:
             )
         )
         assert result is False
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
 
 # ---------------------------------------------------------------------------
@@ -602,51 +602,51 @@ class TestEconomizerDeactivationRateLimitGuard:
 
     def test_rate_limited_new_preserves_session(self):
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "cool-down"
 
     def test_rate_limited_dup_preserves_session(self):
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_DUP)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "maintain"
 
     def test_executed_clears_session(self):
         """Control: a real fan-off command (EXECUTED) still clears the session
         normally -- proves the guard doesn't just always preserve state."""
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
     def test_already_in_state_clears_session(self):
         """Control: fan already off (ALREADY_IN_STATE) also clears the session --
         not just EXECUTED is treated as "the command reached the fan"."""
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "maintain"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.ALREADY_IN_STATE)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "maintain"
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.ALREADY_IN_STATE)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
     def test_retry_clears_session_once_rate_limit_clears(self):
         """First tick: deferred, session preserved. Second tick (simulating the
@@ -654,19 +654,19 @@ class TestEconomizerDeactivationRateLimitGuard:
         clears the flags -- proves the retry actually happens on a later tick
         rather than the session getting stuck active forever."""
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
-        assert engine._economizer_active is True, "first tick must preserve the session"
-        assert engine._economizer_phase == "cool-down"
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
+        assert engine.window_cooling.running is True, "first tick must preserve the session"
+        assert engine.window_cooling.phase == "cool-down"
 
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
     def test_hvac_resume_runs_unconditionally_regardless_of_fan_result(self):
         """The HVAC-resume block runs every time, independent of whether the fan
@@ -675,12 +675,12 @@ class TestEconomizerDeactivationRateLimitGuard:
         outcome; only the session bookkeeping flags are gated."""
         engine = _make_automation_engine()
         _paused_off_thermostat(engine)
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
         engine._current_classification = _make_hot_classification()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
-        asyncio.run(engine._deactivate_economizer(outdoor_temp=80.0))
+        asyncio.run(engine.window_cooling.end(outdoor_temp=80.0))
 
         mode_calls = _get_hvac_mode_calls(engine)
         assert any(c[0][2]["hvac_mode"] == "cool" for c in mode_calls), (
@@ -703,13 +703,13 @@ class TestEconomizerUnchangedTickNoFlagWrite:
     def test_no_op_tick_does_not_call_apply_fsm_state(self):
         engine = _make_automation_engine()
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
-        engine._apply_economizer_fsm_state = MagicMock()
-        engine._apply_economizer_fsm_state_after_activation = MagicMock()
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
+        engine.window_cooling._apply_economizer_fsm_state = MagicMock()
+        engine.window_cooling._apply_economizer_fsm_state_after_activation = MagicMock()
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=78.0,  # still above comfort -> stays in cool-down, no-op tick
                 windows_physically_open=True,
@@ -718,11 +718,11 @@ class TestEconomizerUnchangedTickNoFlagWrite:
         )
 
         assert result is True
-        engine._apply_economizer_fsm_state.assert_not_called()
-        engine._apply_economizer_fsm_state_after_activation.assert_not_called()
+        engine.window_cooling._apply_economizer_fsm_state.assert_not_called()
+        engine.window_cooling._apply_economizer_fsm_state_after_activation.assert_not_called()
         # Flags are untouched, exactly as they started
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "cool-down"
         engine.hass.services.async_call.assert_not_called()
 
 
@@ -743,12 +743,12 @@ class TestEconomizerMaintainTransitionFanAlreadyActive:
     def test_already_active_fan_applies_real_maintain_state(self):
         engine = _make_automation_engine({CONF_FAN_MODE: FAN_MODE_HVAC})
         engine._current_classification = _make_hot_classification()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
-        engine._fan_active = True  # fan already running from the cool-down phase
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
+        engine.fan_owner.active = True  # fan already running from the cool-down phase
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=72.0,
                 indoor_temp=74.0,  # now at/below comfort -> maintain
                 windows_physically_open=True,
@@ -757,8 +757,8 @@ class TestEconomizerMaintainTransitionFanAlreadyActive:
         )
 
         assert result is True
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "maintain"
 
 
 # ---------------------------------------------------------------------------
@@ -771,8 +771,8 @@ class TestEconomizerSerialization:
 
     def test_phase_included_in_serialization(self):
         engine = _make_automation_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
         state = engine.get_serializable_state()
         assert state["economizer_active"] is True
         assert state["economizer_phase"] == "cool-down"
@@ -786,11 +786,11 @@ class TestEconomizerSerialization:
     def test_restored_from_state(self):
         engine = _make_automation_engine()
         engine.restore_state({"economizer_active": True, "economizer_phase": "maintain"})
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "maintain"
 
     def test_defaults_on_restore(self):
         engine = _make_automation_engine()
         engine.restore_state({})
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"

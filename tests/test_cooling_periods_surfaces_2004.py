@@ -16,9 +16,10 @@ import pytest
 
 from custom_components.climate_advisor import chart_data, window_advice_live, zone_part
 from custom_components.climate_advisor import coordinator as coord_mod
-from custom_components.climate_advisor.automation import AutomationEngine, active_thresholds_for
+from custom_components.climate_advisor.automation import AutomationEngine
 from custom_components.climate_advisor.briefing import generate_briefing
 from custom_components.climate_advisor.comfort_periods import comfort_setting
+from custom_components.climate_advisor.current_hold import active_thresholds_for
 from custom_components.climate_advisor.nat_vent_cycling import nat_vent_band
 from custom_components.climate_advisor.ode_ceiling_guard import (
     OdeCeilingGuardInputs,
@@ -90,12 +91,12 @@ def test_the_check_still_reports_a_wrong_cooling_limit(monkeypatch, unit):
 
 def test_the_check_still_reports_a_display_that_ignores_the_period(monkeypatch):
     """Status showing the normal 76 °F while the period's 73 °F is held is reported."""
-    from custom_components.climate_advisor import automation
+    from custom_components.climate_advisor import current_hold
 
     def stale(coordinator, now=None):
         return {"heat": 68.0, "cool": SAVED_COOL, "context": "comfort", "provisional": False}
 
-    for module in (automation, coord_mod):
+    for module in (current_hold, coord_mod):
         if hasattr(module, "active_thresholds_for"):
             monkeypatch.setattr(module, "active_thresholds_for", stale)
     import custom_components.climate_advisor.api as api
@@ -251,7 +252,7 @@ def test_the_running_house_plans_the_fan_by_the_live_temperatures(monkeypatch, u
         segment = build_segments(snap, now + timedelta(hours=2))[0]
         if not segment.asleep:
             planned, limit = _segment_band(snap, segment)
-            live = self._session.engine._nat_vent_band_now(now)
+            live = self._session.engine.natural_vent.nat_vent_band_now(now)
             assert (planned.on, planned.off) == pytest.approx((live.on, live.off))
             seen.add(limit)
         return real(self, label, now, armed)

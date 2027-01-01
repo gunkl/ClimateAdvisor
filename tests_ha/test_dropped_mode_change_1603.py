@@ -94,7 +94,7 @@ async def _change_during_blower_command(house, engine, target: str) -> None:
 
     async def _cloud_round_trip(fan_mode):
         if not seen:
-            seen["ca_command_pending"] = engine._fan_command_pending
+            seen["ca_command_pending"] = engine.fan_owner.command_pending
             await house.hass.services.async_call(
                 "climate",
                 "set_hvac_mode",

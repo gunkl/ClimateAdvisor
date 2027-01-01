@@ -94,14 +94,14 @@ class TestAppliesInactiveWhenCommandDidNotReachTheFan:
         self, result: FanCommandResult, to_state: NatVentLifecycleState
     ) -> None:
         engine = _make_engine()
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
         engine._paused_by_door = False
 
-        engine._apply_nat_vent_fsm_state_after_activation(to_state, result)
+        engine.natural_vent.apply_nat_vent_fsm_state_after_activation(to_state, result)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
     @pytest.mark.parametrize(
         "result",
@@ -118,13 +118,13 @@ class TestAppliesInactiveWhenCommandDidNotReachTheFan:
         # still drive it to INACTIVE rather than leaving stale True state behind —
         # matches _apply_nat_vent_fsm_state(INACTIVE)'s own unconditional writes.
         engine = _make_engine()
-        engine._natural_vent_active = True
-        engine._nat_vent_soft_start = True
+        engine.natural_vent.active = True
+        engine.natural_vent.soft_start = True
 
-        engine._apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_FULL_GATE, result)
+        engine.natural_vent.apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_FULL_GATE, result)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
 
 
 class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
@@ -142,13 +142,13 @@ class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
     )
     def test_applies_active_full_gate(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
 
-        engine._apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_FULL_GATE, result)
+        engine.natural_vent.apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_FULL_GATE, result)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
 
     @pytest.mark.parametrize(
         "result",
@@ -159,10 +159,10 @@ class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
     )
     def test_applies_active_soft_start(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._natural_vent_active = False
-        engine._nat_vent_soft_start = False
+        engine.natural_vent.active = False
+        engine.natural_vent.soft_start = False
 
-        engine._apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_SOFT_START, result)
+        engine.natural_vent.apply_nat_vent_fsm_state_after_activation(NatVentLifecycleState.ACTIVE_SOFT_START, result)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True

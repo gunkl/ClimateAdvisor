@@ -3,8 +3,9 @@
 
 mutmut's stats run executes the test paths it is given against the mutated tree. Running all of ``tests/`` is slow
 (tens of minutes) and trips on tests that read the source text or replay whole scenario corpora, so each job runs
-the test files that import its module: a mutant in ``classifier.py`` can only be caught by a test that reaches
-``classifier.py``. The choice is computed, not listed by hand, so a new test that imports the module joins by itself.
+the test files that import its module (any of its files, ``"modules"`` in the JSON below): a mutant in
+``classifier.py`` can only be caught by a test that reaches ``classifier.py``. The choice is
+computed, not listed by hand, so a new test that imports the module joins by itself.
 
 ``tools/mutation_tests.json`` holds the exclusions (regex rules over file text and named files), each with a reason.
 
@@ -24,11 +25,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 TESTS = REPO / "tests"
 CONFIG = REPO / "tools" / "mutation_tests.json"
-MODULES = ("classifier", "automation")
 
 
 def load_config(path: Path = CONFIG) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+MODULES = tuple(load_config()["modules"])
 
 
 def imported_names(source: str) -> set[str]:
@@ -55,9 +58,11 @@ def imported_names(source: str) -> set[str]:
 
 
 def candidates(module: str, tests_dir: Path = TESTS) -> list[Path]:
+    """The test files that import any of the module's files."""
+    stems = {f.removesuffix(".py") for f in load_config()["modules"][module]}
     found = []
     for path in sorted(tests_dir.glob("test_*.py")):
-        if module in imported_names(path.read_text(encoding="utf-8", errors="replace")):
+        if stems & imported_names(path.read_text(encoding="utf-8", errors="replace")):
             found.append(path)
     return found
 

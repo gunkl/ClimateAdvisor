@@ -26,7 +26,7 @@ from homeassistant.util import dt as dt_util
 
 from . import heater_power, heating_output, linked_zones, prediction_engines
 from . import ventilation as vent_input  # Issue #1914
-from .automation import ComfortBand, _fan_device_label, tou_bank_band
+from .automation import _fan_device_label
 from .chart_data import (
     actual_lines,
     band_with_commanded_window,
@@ -47,6 +47,7 @@ from .chart_data import (
 from .chart_log import ChartStateLog
 from .chart_setback import SetbackHours, setback_band
 from .classifier import DayClassification
+from .comfort_band import ComfortBand
 from .const import (
     CHART_LOG_MAX_DAYS,
     CONF_FAN_ENTITY,
@@ -62,6 +63,7 @@ from .const import (
     TEMP_SOURCE_WEATHER_SERVICE,
     is_unavailable_state,
 )
+from .current_hold import tou_bank_band
 from .feels_like import feels_like_f, wind_speed_to_mph
 from .humidity_sources import (
     ROLE_INDOOR_DAY,
@@ -102,7 +104,7 @@ def _overcool_target(engine: Any) -> float | None:
     """The comfort target while humid overcool lowers the setpoint (Issue #1694), else None: the same split as the
     remote-sensor offset, so the chart's Target line stays at the room's target and the commanded value is drawn as
     its own series (never a band change). Tolerant of stub engines."""
-    getter = getattr(engine, "overcool_view", None)
+    getter = getattr(getattr(engine, "steering", None), "overcool_view", None)
     if not callable(getter):
         return None
     try:
@@ -315,7 +317,7 @@ class ChartLive(ZonePart):
                 comfort_target=self.comfort_target(),
                 event=event,
                 fan_running=self.host.fan.physically_running(_fan_status),
-                nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
+                nat_vent_active=bool(self.host.engine.natural_vent.active if self.host.engine else False),
                 lower=_lower,
                 upper=_upper,
                 nat_vent_target=self.host.nat_vent_target_now(),
@@ -359,7 +361,7 @@ class ChartLive(ZonePart):
                 comfort_target=self.comfort_target(),
                 event=event,
                 fan_running=self.host.fan.physically_running(),
-                nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
+                nat_vent_active=bool(self.host.engine.natural_vent.active if self.host.engine else False),
                 lower=_band_lower_hac,
                 upper=_band_upper_hac,
                 nat_vent_target=self.host.nat_vent_target_now(),
@@ -421,7 +423,7 @@ class ChartLive(ZonePart):
                     setpoint=_setpoint_f,
                     comfort_target=self.comfort_target(),
                     fan_running=self.host.fan.physically_running(_fan_status_poll),
-                    nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
+                    nat_vent_active=bool(self.host.engine.natural_vent.active if self.host.engine else False),
                     lower=_band_lower_poll,
                     upper=_band_upper_poll,
                     nat_vent_target=self.host.nat_vent_target_now(),
@@ -468,7 +470,7 @@ class ChartLive(ZonePart):
                 comfort_target=self.comfort_target(),
                 event="classification_change",
                 fan_running=self.host.fan.physically_running(_fan_status_cc) if self.host.engine else False,
-                nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
+                nat_vent_active=bool(self.host.engine.natural_vent.active if self.host.engine else False),
                 lower=_band_lower_cc,
                 upper=_band_upper_cc,
                 nat_vent_target=self.host.nat_vent_target_now(),
@@ -506,7 +508,7 @@ class ChartLive(ZonePart):
                 comfort_target=self.comfort_target(),
                 event="override",
                 fan_running=self.host.fan.physically_running(),
-                nat_vent_active=bool(self.host.engine._natural_vent_active if self.host.engine else False),
+                nat_vent_active=bool(self.host.engine.natural_vent.active if self.host.engine else False),
                 lower=_band_lower_ov,
                 upper=_band_upper_ov,
                 nat_vent_target=self.host.nat_vent_target_now(),
@@ -598,7 +600,7 @@ class ChartLive(ZonePart):
         comfort-band change. Read from the engine's one description of the loop, never re-derived.
         """
         engine = self.host.engine
-        getter = getattr(engine, "remote_offset_state", None)
+        getter = getattr(getattr(engine, "steering", None), "remote_offset_state", None)
         if not callable(getter):
             return None
         try:
@@ -651,10 +653,12 @@ class ChartLive(ZonePart):
     def steer_f(self) -> float | None:
         """The rooms' steering offset in force for chart_log's ``steer_f`` (Issue #1903 follow-up), internal F.
 
-        ``AutomationEngine.room_steering_offset_in_force_f``: 0.0 while the rooms hold no offset, None (no key on the
+        ``SetpointSteering.room_steering_offset_in_force_f``: 0.0 while the rooms hold no offset, None (no key on the
         row) for a zone with no steering room or when the engine cannot say. Never raises into a chart row.
         """
-        getter = getattr(getattr(self.host, "engine", None), "room_steering_offset_in_force_f", None)
+        getter = getattr(
+            getattr(getattr(self.host, "engine", None), "steering", None), "room_steering_offset_in_force_f", None
+        )
         if not callable(getter):
             return None
         try:
@@ -669,11 +673,11 @@ class ChartLive(ZonePart):
     def steer_by(self) -> dict[str, Any] | None:
         """Who steered at this row for chart_log's ``steer_by`` (Issue #1930): ``{"ids": [...], "push_f": F}``.
 
-        ``AutomationEngine.steer_by_now``: the rooms steering then, or the bedroom sensor's room at night, and the push
+        ``SetpointSteering.steer_by_now``: the rooms steering then, or the bedroom sensor's room at night, and the push
         (internal F, signed). None (no key on the row) when nobody steered or the engine cannot say. Only well-formed
         values are written. Never raises into a chart row.
         """
-        getter = getattr(getattr(self.host, "engine", None), "steer_by_now", None)
+        getter = getattr(getattr(getattr(self.host, "engine", None), "steering", None), "steer_by_now", None)
         if not callable(getter):
             return None
         try:
@@ -898,7 +902,7 @@ class ChartLive(ZonePart):
         raw_band: list[dict] | None = None,
     ) -> list[dict]:
         """The target band the CHART DRAWS (internal °F), Issue #1404: the band schedule with each time-of-use bank
-        hour drawn as the hold the thermostat is told (``automation.tou_bank_band``: pre-cool ceiling = target,
+        hour drawn as the hold the thermostat is told (``current_hold.tou_bank_band``: pre-cool ceiling = target,
         pre-heat floor = target), the same band Status, the briefing and the thresholds quote.
 
         DISPLAY ONLY. ``target_band.build()`` (``raw_band``) is unchanged and still feeds the prediction curve,
@@ -1120,8 +1124,10 @@ class ChartLive(ZonePart):
             return None, None
 
     def _overcool_commanded_window(self) -> tuple[datetime, float] | None:
-        """``AutomationEngine.overcool_commanded_window()`` (Issue #1694), tolerant of stub engines."""
-        getter = getattr(getattr(self.host, "engine", None), "overcool_commanded_window", None)
+        """``SetpointSteering.overcool_commanded_window()`` (Issue #1694), tolerant of stub engines."""
+        getter = getattr(
+            getattr(getattr(self.host, "engine", None), "steering", None), "overcool_commanded_window", None
+        )
         if not callable(getter):
             return None
         try:
@@ -1568,7 +1574,7 @@ class ChartLive(ZonePart):
         # known now, so the walk holds the current sealed state for every forecast hour; hours where the
         # walk plans a nat-vent/WHF session skip the guard inside walk_forward_regime() (the FSM's
         # WHF-archetype defer). One predicate, one ceiling -- the chart never disagrees with the guard.
-        _house_sealed = bool(_ae and _ae._whf_house_sealed_with_known_sensors())
+        _house_sealed = bool(_ae and _ae.whf_safety.house_sealed_with_known_sensors())
         _ceiling_threshold = _ae._ceiling_threshold(_comfort_cool_raw, house_sealed=_house_sealed) if _ae else None
         # Issue #1230 R6b: with a non-v3 primary the walk mirrors what the decisions read (the primary's path and
         # rates), so the chart's "effective target" never promises a guard escalation the house will not make.
@@ -1585,7 +1591,7 @@ class ChartLive(ZonePart):
             _ae._manual_override_active if _ae else False,
             _ae._manual_override_mode if _ae else None,
             _ceiling_threshold,
-            _ae._natural_vent_active if _ae else False,
+            _ae.natural_vent.active if _ae else False,
             house_stepper=self.host.house_stepper() if _control_path is not None else None,
         )
         # Issue #1544: the chart never shows the zone running a family it does not serve (an AC hour on a

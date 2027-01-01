@@ -92,7 +92,7 @@ class CtxNight(Night):
         self.wait(301)
         want = self.target + self.sign * 4.0
         assert self.sp == want, f"precondition: at the cap {want}, saw {self.sp}: {self.sp_writes()}"
-        assert self.ae._remote_offset_applied_f == pytest.approx(4.0)
+        assert self.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
 
     def defer(self, name: str) -> object:
         """Replace an engine routine (bedtime / wake / classification) by a no-op; returns the original."""
@@ -166,7 +166,7 @@ class TestEntry:
         n.run_to(20, 29, 50)
         mark = len(n.sp_writes())
         n.run_to(20, 31, 30)  # past 20:30: the sleep window is open, the loop has ticked, bedtime has not run
-        assert n.ae._remote_context_key is not None, "precondition: the remote context began"
+        assert n.ae.steering._remote_context_key is not None, "precondition: the remote context began"
         assert n.writes_since(mark) == [], f"the loop acted on the evening target: {n.writes_since(mark)}"
         assert n.sp == n.day
 
@@ -204,14 +204,16 @@ class TestEntry:
         """Left-over raise bookkeeping from an earlier context must not skip or delay the first decision."""
         n = CtxNight(at(20, 28), fan_mode, direction, bedroom_f=IN_BAND_BEDROOM[direction])
         n.ca_writes(n.day, reason="evening band")
-        n.ae._remote_offset_f = 3.0
-        n.ae._remote_raise_at = n.sch.now() - timedelta(seconds=5)
-        n.ae._remote_raise_pending_feedback = True
+        n.ae.steering._remote_offset_f = 3.0
+        n.ae.steering._remote_raise_at = n.sch.now() - timedelta(seconds=5)
+        n.ae.steering._remote_raise_pending_feedback = True
         n.run_to(20, 31, 0)
-        assert n.ae._remote_context_key is not None
-        assert n.ae._remote_raise_pending_feedback is False
-        assert n.ae._remote_raise_at is None or n.ae._remote_raise_at > at(20, 29), "a stale raise clock survived"
-        assert n.ae._remote_offset_f == 0.0, n.ae._remote_offset_f  # fresh: no inherited step
+        assert n.ae.steering._remote_context_key is not None
+        assert n.ae.steering._remote_raise_pending_feedback is False
+        assert n.ae.steering._remote_raise_at is None or n.ae.steering._remote_raise_at > at(20, 29), (
+            "a stale raise clock survived"
+        )
+        assert n.ae.steering._remote_offset_f == 0.0, n.ae.steering._remote_offset_f  # fresh: no inherited step
 
     def test_the_applied_value_is_known_from_the_live_setpoint_after_a_restart_in_the_window(self, fan_mode, direction):
         """A restart left the thermostat at target +/- 4 with no memory: the first decision reads the live setpoint and
@@ -222,8 +224,8 @@ class TestEntry:
         n.fh.states.set(n.ce, gates.FakeState(state=cs.state, attributes={**cs.attributes, "temperature": stale}))
         n.ae._remote_target_f = n.target
         n.ae._remote_target_mode = n.d["mode"]
-        n.ae._remote_target_context = None
-        n.ae._remote_offset_applied_f = None
+        n.ae.steering._remote_target_context = None
+        n.ae.steering._remote_offset_applied_f = None
         n.set_bedroom(n.target)  # in band: the right setpoint is the plain target
         n.wait(400)
         assert n.sp == n.target, f"the stranded offset was not corrected: {n.sp_writes()}"
@@ -255,12 +257,12 @@ class TestExit:
         wake = n.defer("handle_morning_wakeup")
         mark = len(n.sp_writes())
         n.run_to(6, 31, 10)  # the window ended at 06:30:00; the loop has ticked; the wake routine has not run
-        assert n.ae._remote_context_key is None, "precondition: the remote context ended"
+        assert n.ae.steering._remote_context_key is None, "precondition: the remote context ended"
         # The offset is cleared at the moment the context ends, before any next band is composed (the thermostat itself
         # still holds target +/- 4 until a writer lands: that is `applied`, not the loop's offset).
-        assert n.ae._remote_offset_f == 0.0 and n.ae._remote_raise_at is None
-        assert n.ae._remote_raise_pending_feedback is False
-        assert n.ae._remote_offset_applied_f == pytest.approx(4.0)
+        assert n.ae.steering._remote_offset_f == 0.0 and n.ae.steering._remote_raise_at is None
+        assert n.ae.steering._remote_raise_pending_feedback is False
+        assert n.ae.steering._remote_offset_applied_f == pytest.approx(4.0)
         assert n.writes_since(mark) == [], f"the loop wrote ahead of the wake band: {n.writes_since(mark)}"
         n.restore("handle_morning_wakeup", wake)
         n.run_routine(wake, None)
@@ -310,7 +312,7 @@ class TestExit:
         n.cold_bedroom()  # back, and cold
         n.wait(60 * 12)
         assert n.sp == n.target + n.sign * 2.0 or n.sp == n.target + n.sign * 4.0, n.sp_writes()
-        assert n.ae._remote_offset_f <= 4.0 + 1e-6
+        assert n.ae.steering._remote_offset_f <= 4.0 + 1e-6
 
     def test_a_moved_earlier_wake_time_ends_the_context_and_the_loop_clears_it(self, fan_mode, direction):
         """The configured wake time moved earlier while the offset was in force (the wake routine still fires at the
@@ -353,11 +355,11 @@ def _release_override(n: CtxNight) -> None:
 
 
 def _nat_vent_on(n: CtxNight) -> None:
-    n.ae._natural_vent_active = True
+    n.ae.natural_vent.active = True
 
 
 def _nat_vent_off(n: CtxNight) -> None:
-    n.ae._natural_vent_active = False
+    n.ae.natural_vent.active = False
 
 
 def _away_on(n: CtxNight) -> None:
@@ -417,9 +419,11 @@ class TestExitDuringAGate:
         n.run_to(6, 20, 0)
         close(n)
         n.run_to(6, 34, 0)
-        assert n.ae._remote_offset_f == 0.0
-        assert n.ae._remote_raise_at is None and n.ae._remote_raise_pending_feedback is False
-        assert n.ae._remote_offset_applied_f == 0.0, "the loop must not remember an offset it can no longer act on"
+        assert n.ae.steering._remote_offset_f == 0.0
+        assert n.ae.steering._remote_raise_at is None and n.ae.steering._remote_raise_pending_feedback is False
+        assert n.ae.steering._remote_offset_applied_f == 0.0, (
+            "the loop must not remember an offset it can no longer act on"
+        )
 
 
 @pytest.mark.parametrize("direction", HEAT_AND_COOL)
@@ -475,7 +479,7 @@ class TestRestart:
         assert set(n.writes_since(mark)) == {n.target}, (
             f"startup must write the plain sleep target: {n.writes_since(mark)}"
         )
-        assert n.ae._remote_offset_applied_f == 0.0 and n.ae._remote_offset_f == 0.0
+        assert n.ae.steering._remote_offset_applied_f == 0.0 and n.ae.steering._remote_offset_f == 0.0
         n.cold_bedroom()
         n.wait(250)  # still inside the 300 s coalescing window: the loop adds nothing
         assert set(n.writes_since(mark)) == {n.target} and n.loop_writes() == []
@@ -512,7 +516,7 @@ class TestRestart:
         mark = len(n.sp_writes())
         n.run(n.ae.apply_classification(n.ae._current_classification))
         assert n.writes_since(mark) == [n.target]
-        assert n.ae._remote_offset_f == 0.0
+        assert n.ae.steering._remote_offset_f == 0.0
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -531,8 +535,8 @@ class TestExitDuringBackOff:
         n.run_to(6, 20, 0)
         n.cold_bedroom()
         n.run_to(6, 24, 0)
-        assert n.ae._remote_write_failed_at is not None, "precondition: a loop write failed (back-off armed)"
-        failed_at = n.ae._remote_write_failed_at
+        assert n.ae.steering._remote_write_failed_at is not None, "precondition: a loop write failed (back-off armed)"
+        failed_at = n.ae.steering._remote_write_failed_at
         return n, healthy, failed_at
 
     def test_a_wake_write_that_succeeds_ends_the_back_off_and_the_loop_stays_quiet(self, fan_mode, direction):
@@ -540,7 +544,7 @@ class TestExitDuringBackOff:
         n.heal_setpoints(healthy)
         mark = len(n.sp_writes())
         n.run_to(6, 40, 0)
-        assert n.ae._remote_write_failed_at is None
+        assert n.ae.steering._remote_write_failed_at is None
         assert n.distinct_since(mark) == [n.day], f"only the morning band: {n.writes_since(mark)}"
         assert n.loop_writes(at(6, 30)) == []
 
@@ -552,7 +556,7 @@ class TestExitDuringBackOff:
         mark = len(n.sp_writes())
         while n.sch.now() < failed_at + timedelta(seconds=890):
             n.wait(10)
-        assert n.ae._remote_context_key is None, "precondition: the context ended during the back-off"
+        assert n.ae.steering._remote_context_key is None, "precondition: the context ended during the back-off"
         assert n.writes_since(mark) == [], "still backing off (15 minutes after the failure)"
         n.run_to(7, 10, 0)
         assert n.distinct_since(mark) == [n.target], f"one plain write: {n.writes_since(mark)}"
@@ -573,7 +577,7 @@ class TestAnyFutureContext:
         n = CtxNight(at(10, 0), fan_mode, direction, config={"sleep_indoor_temp_entity": BEDROOM})
         state = {"active": False}
         engine = n.ae
-        real = engine._get_indoor_reading
+        real = engine.steering._get_indoor_reading
 
         def reading() -> IndoorTempReading:
             base = real()
@@ -582,7 +586,7 @@ class TestAnyFutureContext:
             value = float(n.fh.states.get(BEDROOM).state)
             return IndoorTempReading(value, BEDROOM, base.primary_value, None, None, "office")
 
-        engine._get_indoor_reading = reading
+        engine.steering._get_indoor_reading = reading
         return n, state
 
     def test_entry_and_exit_work_for_a_context_that_is_not_sleep(self):
@@ -595,8 +599,8 @@ class TestAnyFutureContext:
         assert n.loop_writes() == [], "no remote context yet: no loop writes"
         state["active"] = True  # the office context begins
         n.ca_writes(68.0, reason="office band")
-        assert n.ae._remote_context_key == f"office:{BEDROOM}"
-        assert n.sp == 68.0 and n.ae._remote_offset_f == 0.0, "entry: plain band, offset 0"
+        assert n.ae.steering._remote_context_key == f"office:{BEDROOM}"
+        assert n.sp == 68.0 and n.ae.steering._remote_offset_f == 0.0, "entry: plain band, offset 0"
         n.wait(61)
         assert n.sp == 70.0, f"one fresh decision after the band: {n.sp_writes()[mark:]}"
         n.wait(301)
@@ -606,14 +610,14 @@ class TestAnyFutureContext:
         n.defer("handle_morning_wakeup")
         n.wait(60 * 4)
         assert n.sp == 68.0, f"exit: the loop wrote the plain target once: {n.sp_writes()[mark:]}"
-        assert n.ae._remote_context_key is None
+        assert n.ae.steering._remote_context_key is None
 
     def test_no_sleep_word_in_the_loop_state_machine(self):
         import ast
         import inspect
         import textwrap
 
-        from custom_components.climate_advisor import automation
+        from custom_components.climate_advisor.setpoint_steering import SetpointSteering
 
         for name in (
             "_sync_remote_context",
@@ -622,7 +626,7 @@ class TestAnyFutureContext:
             "_forget_remote_offset",
             "_remote_awaiting_context_band",
         ):
-            tree = ast.parse(textwrap.dedent(inspect.getsource(getattr(automation.AutomationEngine, name))))
+            tree = ast.parse(textwrap.dedent(inspect.getsource(getattr(SetpointSteering, name))))
             for node in ast.walk(
                 tree
             ):  # drop docstrings: the code and its identifiers/strings must carry no context name
@@ -658,7 +662,7 @@ def test_a_loop_check_while_the_bedtime_band_is_in_flight_sends_no_competing_val
         if service == "set_temperature" and not nested["done"]:
             nested["done"] = True
             order.append(("band", data.get("temperature")))
-            await n.ae.remote_offset_check()  # a loop tick while the band's call is in flight
+            await n.ae.steering.remote_offset_check()  # a loop tick while the band's call is in flight
         elif service == "set_temperature":
             order.append(("competing", data.get("temperature")))
         return await orig(domain, service, data, *a, **k)

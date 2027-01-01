@@ -185,9 +185,9 @@ def test_off_after_own_cool_in_a_ca_pause_is_kept_1159(timers, fan_mode, day, in
     e.config.update({CONF_OVERRIDE_CONFIRM_PERIOD: 600, "manual_grace_seconds": 1800, CONF_FAN_MODE: fan_mode})
     if fan_mode == FAN_MODE_WHOLE_HOUSE:
         e.config[CONF_FAN_ENTITY] = "switch.whf"
-    e._natural_vent_active = True
-    e._pre_fan_hvac_mode = "cool"
-    _run(e._exit_nat_vent(reason="indoor reached the comfort floor"))
+    e.natural_vent.active = True
+    e.fan_owner.pre_fan_hvac_mode = "cool"
+    _run(e.natural_vent.exit_nat_vent(reason="indoor reached the comfort floor"))
     assert e._paused_by_door and e._test_state.state == "off" and e._ca_commanded_mode() == "off"
 
     e._test_state.state = "cool"  # the occupant's Cool in CA's pause

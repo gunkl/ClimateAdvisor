@@ -89,19 +89,19 @@ def _make_thermostat_coord(*, hvac_on_since=None):
     ae.is_paused_by_door = False
     ae._hvac_command_pending = False
     ae._manual_override_active = False
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
-    ae._natural_vent_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
+    ae.natural_vent.active = False
     ae._temp_command_pending = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae.reconcile_fan_on_startup = AsyncMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.reconcile = AsyncMock()
     coord.automation_engine = ae
     # Issue #1054: the coordinator delegates band resolution to the engine; a MagicMock engine
     # would hand back MagicMock edges, so give it a concrete flat band from the coordinator config.
-    from custom_components.climate_advisor.automation import ComfortBand as _ComfortBand
+    from custom_components.climate_advisor.comfort_band import ComfortBand as _ComfortBand
 
     ae._resolved_comfort_band = lambda _c, _coord=coord: _ComfortBand(
         floor=_coord.config.get("comfort_heat", 70.0),
@@ -203,13 +203,13 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.day_record._session_mode = None
 
     ae = MagicMock()
-    ae._fan_active = ca_fan_active
-    ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.active = ca_fan_active
+    ae.natural_vent.active = False
+    ae.fan_owner.override_active = False
     ae._last_action_time = None
     ae._last_action_reason = ""
-    ae._fan_override_time = None
-    ae._get_fan_runtime_minutes = MagicMock(return_value=0.0)
+    ae.fan_owner.override_time = None
+    ae.fan_owner.get_fan_runtime_minutes = MagicMock(return_value=0.0)
     # Issue #591: state_contradiction_warning's dedup now lives on the shared
     # AutomationEngine._recent_duplicate() helper — bind the real method so these
     # tests exercise actual dedup logic, not a MagicMock stand-in. `ae` is itself a
@@ -224,7 +224,7 @@ def _make_update_data_coord(*, hvac_mode: str, hvac_action: str, ca_fan_active: 
     coord.automation_engine = ae
     # Issue #1054: the coordinator delegates band resolution to the engine; a MagicMock engine
     # would hand back MagicMock edges, so give it a concrete flat band from the coordinator config.
-    from custom_components.climate_advisor.automation import ComfortBand as _ComfortBand
+    from custom_components.climate_advisor.comfort_band import ComfortBand as _ComfortBand
 
     ae._resolved_comfort_band = lambda _c, _coord=coord: _ComfortBand(
         floor=_coord.config.get("comfort_heat", 70.0),
@@ -482,7 +482,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         """hvac_action='fan' + state='cool', but CA's own fan control explains the
         reading — must NOT start an HVAC observation or runtime timer."""
         coord = _make_thermostat_coord()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="fan")
 
@@ -497,7 +497,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
     def test_ca_fan_active_suppresses_false_heat_session(self):
         """Mirror of the cool case above — heat mode must be protected identically."""
         coord = _make_thermostat_coord()
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         old = _make_state("off", hvac_action="")
         new = _make_state("heat", hvac_action="fan")
 
@@ -528,7 +528,7 @@ class TestIssue986CAFanNotMisreadAsHvacSession:
         real session regardless of CA's fan status — this fix only touches the
         state-based fallback branch, never the hvac_action-confirmed branch."""
         coord = _make_thermostat_coord()
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
         old = _make_state("off", hvac_action="")
         new = _make_state("cool", hvac_action="cooling")
 
@@ -760,7 +760,7 @@ class TestChartLogFanIsRunning:
         _get_coordinator_class()
         coord = _make_thermostat_coord()
         # Simulate fan in "running (untracked)" state — ae._fan_active is False
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         coord.fan.status = MagicMock(return_value="running (untracked)")
 
         # Trigger hvac_action_change: idle → heating crosses the chart_active_actions boundary
@@ -781,7 +781,7 @@ class TestChartLogFanIsRunning:
         """hvac_action_change chart_log write passes fan=False when fan is inactive."""
         _get_coordinator_class()
         coord = _make_thermostat_coord()
-        coord.automation_engine._fan_active = False
+        coord.automation_engine.fan_owner.active = False
         coord.fan.status = MagicMock(return_value="inactive")
 
         old = _make_state("heat", hvac_action="idle")
@@ -865,8 +865,8 @@ class TestFanModeOverrideActiveStillDispatches:
 
     def test_fan_mode_on_to_auto_with_override_active_dispatches_on_fan_turned_off(self):
         coord = _make_thermostat_coord()
-        coord.automation_engine._fan_override_active = True
-        coord.automation_engine._fan_command_time = None
+        coord.automation_engine.fan_owner.override_active = True
+        coord.automation_engine.fan_owner.command_time = None
 
         old = _make_state("cool", hvac_action="cooling")
         old.attributes["fan_mode"] = "on"
@@ -877,15 +877,15 @@ class TestFanModeOverrideActiveStillDispatches:
             mock_dt.now.return_value = datetime(2026, 4, 8, 21, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord.automation_engine.on_fan_turned_off.assert_called_once()
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.on_fan_turned_off.assert_called_once()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_fan_mode_auto_to_on_with_override_active_still_skips(self):
         """Regression guard: the ON-direction re-detection case (a redundant re-announcement
         while already overridden) must remain unaffected — still no dispatch."""
         coord = _make_thermostat_coord()
-        coord.automation_engine._fan_override_active = True
-        coord.automation_engine._fan_command_time = None
+        coord.automation_engine.fan_owner.override_active = True
+        coord.automation_engine.fan_owner.command_time = None
 
         old = _make_state("cool", hvac_action="cooling")
         old.attributes["fan_mode"] = "auto"
@@ -896,8 +896,8 @@ class TestFanModeOverrideActiveStillDispatches:
             mock_dt.now.return_value = datetime(2026, 4, 8, 21, 0, 0)
             asyncio.run(coord._async_thermostat_changed(_make_thermostat_event(old, new)))
 
-        coord.automation_engine.on_fan_turned_off.assert_not_called()
-        coord.automation_engine.handle_fan_manual_override.assert_not_called()
+        coord.automation_engine.fan_owner.on_fan_turned_off.assert_not_called()
+        coord.automation_engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

@@ -34,25 +34,25 @@ def _ventilating(day: str, fan: str, *, sensor_open: bool):
     engine = _engine_for(day, fan)
     engine._clock.advance(hours=1)
     if fan == FAN_MODE_WHOLE_HOUSE:
-        engine._pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
+        engine.fan_owner.pre_fan_hvac_mode = "cool"  # the WHF suppressed a cool-armed thermostat
     engine._last_outdoor_temp = 60.0
     engine._sensor_check_callback = lambda: sensor_open
     engine._sensor_debounce_pending_callback = lambda: False
-    engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = engine._clock.now - timedelta(minutes=20)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
-    engine._nat_vent_exit_candidate_reason = NatVentExitReason.COMFORT_FLOOR
-    engine._nat_vent_exit_candidate_since = engine._clock.now - timedelta(hours=1)  # already sustained
+    engine.natural_vent.active = True
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = engine._clock.now - timedelta(minutes=20)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=400)  # past the 5-minute floor
+    engine.natural_vent._nat_vent_exit_candidate_reason = NatVentExitReason.COMFORT_FLOOR
+    engine.natural_vent._nat_vent_exit_candidate_since = engine._clock.now - timedelta(hours=1)  # already sustained
     engine._test_state.state = "off"
     _set_indoor(engine, _INDOOR)
     return engine
 
 
 _ENTRY = {
-    "slow_loop": lambda e: e.check_natural_vent_conditions(),
-    "temp_check": lambda e: e.nat_vent_temperature_check(_INDOOR, outdoor=60.0),
-    "fan_thermostat_check": lambda e: e.fan_thermostat_check(indoor=_INDOOR, outdoor=60.0, trigger="test"),
+    "slow_loop": lambda e: e.natural_vent.check_natural_vent_conditions(),
+    "temp_check": lambda e: e.natural_vent.nat_vent_temperature_check(_INDOOR, outdoor=60.0),
+    "fan_thermostat_check": lambda e: e.natural_vent.fan_thermostat_check(indoor=_INDOOR, outdoor=60.0, trigger="test"),
 }
 
 
@@ -94,7 +94,7 @@ def test_closed_window_floor_exit_reports_the_armed_family(entry, fan, day):
     seen = _record_emit_order(engine)
     mark = len(engine.hass.services.async_call.call_args_list)
     _run_at(engine, lambda: _ENTRY[entry](engine))
-    assert engine._natural_vent_active is False, "precondition: the exit ran"
+    assert engine.natural_vent.active is False, "precondition: the exit ran"
     assert ("heat", 68.0) in _setpoints(engine, mark), "precondition: the comfort floor was armed"
     (row,) = _floor_rows(engine)
     assert row["hvac_restore"] == {"mode": "heat", "outcome": "sent"}
@@ -117,7 +117,7 @@ def test_open_window_floor_exit_reports_held_not_restored(entry, fan, day):
     engine = _ventilating(day, fan, sensor_open=True)
     mark = len(engine.hass.services.async_call.call_args_list)
     _run_at(engine, lambda: _ENTRY[entry](engine))
-    assert engine._natural_vent_active is False, "precondition: the exit ran"
+    assert engine.natural_vent.active is False, "precondition: the exit ran"
     assert [w for w in _setpoints(engine, mark) if w[0] in ("heat", "cool")] == []
     (row,) = _floor_rows(engine)
     assert row["hvac_restore"]["held_reason"] == "window_open"
@@ -161,9 +161,9 @@ def test_slow_loop_occupant_change_kept_is_reported_held(fan):
 @pytest.mark.parametrize("fan", _FANS)
 def test_deferred_fan_off_reports_pending_then_the_retry_reports_the_restore(fan, sensor_open):
     engine = _ventilating("mild", fan, sensor_open=sensor_open)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)  # inside the 5-minute floor
     _run_at(engine, lambda: _ENTRY["fan_thermostat_check"](engine))
-    assert engine._natural_vent_active is True, "precondition: the fan-off was deferred, the session kept"
+    assert engine.natural_vent.active is True, "precondition: the fan-off was deferred, the session kept"
     (row,) = _floor_rows(engine)
     assert row["hvac_restore"]["held_reason"] == "fan_off_pending"
     _label, settings = EVENT_RENDERERS[_FLOOR_ROW](row, "F")
@@ -171,7 +171,7 @@ def test_deferred_fan_off_reports_pending_then_the_retry_reports_the_restore(fan
     # The floor ends: the retry (the same choke point, same payload) runs the fan-off and reports what it did.
     engine._clock.advance(minutes=5)
     _run_at(engine, lambda: _ENTRY["fan_thermostat_check"](engine))
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
     last = _floor_rows(engine)[-1]
     if sensor_open:
         assert last["hvac_restore"]["held_reason"] == "window_open"
@@ -182,18 +182,18 @@ def test_deferred_fan_off_reports_pending_then_the_retry_reports_the_restore(fan
 def test_deferred_closed_exit_retry_payload_reports_the_real_restore():
     """The scheduled closed-window retry re-enters with the caller's payload: the stale 'pending' is not reused."""
     engine = _ventilating("mild", FAN_MODE_HVAC, sensor_open=False)
-    engine._fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
+    engine.fan_owner.fan_toggle_command_time = engine._clock.now - timedelta(seconds=60)
     payload = {"indoor_temp": _INDOOR, "comfort_heat": 68.0}
     _run_at(
         engine,
-        lambda: engine._exit_nat_vent(reason="test", event_type=_FLOOR_ROW, event_payload=payload),
+        lambda: engine.natural_vent.exit_nat_vent(reason="test", event_type=_FLOOR_ROW, event_payload=payload),
     )
     assert _floor_rows(engine)[-1]["hvac_restore"]["held_reason"] == "fan_off_pending"
     assert "hvac_restore" not in payload, "the caller's payload (kept by the retry) must not carry the stale record"
     engine._clock.advance(minutes=5)
     _run_at(
         engine,
-        lambda: engine._exit_nat_vent(reason="test", event_type=_FLOOR_ROW, event_payload=payload),
+        lambda: engine.natural_vent.exit_nat_vent(reason="test", event_type=_FLOOR_ROW, event_payload=payload),
     )
     assert _floor_rows(engine)[-1]["hvac_restore"] == {"mode": "heat", "outcome": "sent"}
 
@@ -234,7 +234,7 @@ def _open_window(day: str, fan: str, *, settled: bool = True):
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: not settled
     before = engine._test_state.state
-    with patch("custom_components.climate_advisor.automation.async_call_later"):
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, lambda: engine.handle_door_window_open("binary_sensor.window"))
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]
     assert row["result"] == "natural_ventilation", "precondition: ventilation started"
@@ -259,7 +259,7 @@ def test_nat_vent_start_reports_the_thermostat_turned_off(day, fan):
 def test_blower_start_whose_off_failed_says_not_sent():
     from unittest.mock import AsyncMock
 
-    from custom_components.climate_advisor.automation import HvacCommandResult
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     engine = _engine_for("warm", FAN_MODE_HVAC)
     engine._set_hvac_mode = AsyncMock(return_value=HvacCommandResult.FAILED)
@@ -269,7 +269,7 @@ def test_blower_start_whose_off_failed_says_not_sent():
     _set_indoor(engine, 73.0)
     engine._sensor_check_callback = lambda: True
     engine._sensor_debounce_pending_callback = lambda: False
-    with patch("custom_components.climate_advisor.automation.async_call_later"):
+    with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
         _run_at(engine, lambda: engine.handle_door_window_open("binary_sensor.window"))
     (row,) = [d for k, d in engine._events if k == "sensor_opened"]
     assert row["hvac_mode_set"] == {"mode": "off", "outcome": "failed"}
@@ -291,15 +291,15 @@ def test_blower_hold_leaves_a_protected_occupant_change_and_says_so():
     engine._test_state.state = "cool"
     engine._manual_override_active = True
     mark = len(engine.hass.services.async_call.call_args_list)
-    hold = _run_at(engine, engine._apply_nat_vent_hvac_state)
+    hold = _run_at(engine, engine.natural_vent.apply_nat_vent_hvac_state)
     assert _writes(engine, mark) == []
     assert hold.held_reason == "occupant_change"
 
 
 def test_whf_start_without_ownership_reports_fan_not_started():
     engine = _ventilating("warm", FAN_MODE_WHOLE_HOUSE, sensor_open=True)
-    engine._pre_fan_hvac_mode = None  # the fan session took no ownership (e.g. observe-only, #1293)
-    hold = _run_at(engine, engine._apply_nat_vent_hvac_state)
+    engine.fan_owner.pre_fan_hvac_mode = None  # the fan session took no ownership (e.g. observe-only, #1293)
+    hold = _run_at(engine, engine.natural_vent.apply_nat_vent_hvac_state)
     assert hold.held_reason == "fan_not_started"
 
 

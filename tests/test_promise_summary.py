@@ -27,7 +27,7 @@ _ND_ANALYSIS = (_FRONTEND / "nd_analysis.js").read_text(encoding="utf-8")
 def _coord(stats):
     coord = _make_nat_vent_coord_stub(config={})
     coord.watch._stats = stats
-    coord.automation_engine._current_thermostat_family = MagicMock(return_value=None)
+    coord.automation_engine.heat_or_cool.current_thermostat_family = MagicMock(return_value=None)
     return coord
 
 
@@ -97,7 +97,7 @@ class TestPromiseSummaryThroughTheRealApi:
         ae._active_tou_av_window.return_value = TouAvWindow()
         ae._manual_override_active = False
         ae._override_confirm_pending = False
-        ae._fan_override_active = False
+        ae.fan_owner.override_active = False
         ae._pre_condition_achieved = False
         ae.is_paused_by_door = False
         coord.automation_engine = ae

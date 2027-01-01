@@ -261,19 +261,21 @@ def test_the_engine_group_applies_offsets_in_use_and_priority(monkeypatch) -> No
         "binary_sensor.guest": SimpleNamespace(state="off"),
     }
     engine = _engine(rooms, states)
-    reading = engine.room_group_reading("heat")
+    reading = engine.steering.room_group_reading("heat")
     assert reading.used_ids == ("kid",) and reading.average_f == pytest.approx(68.5), "the kid's room (high) wins"
     states["input_boolean.kid"] = SimpleNamespace(state="off")  # the kid left: 68.5 F is inside the 2 F margin
-    reading = engine.room_group_reading("heat")
+    reading = engine.steering.room_group_reading("heat")
     assert reading.used_ids == ("office", "guest"), "the empty guest room is 4 F short, past its margin"
     assert reading.average_f == pytest.approx(65.0)
     states["sensor.guest"] = _state(69.0)
-    assert engine.room_group_reading("heat").used_ids == ("office",)
+    assert engine.steering.room_group_reading("heat").used_ids == ("office",)
     # The cooling group is judged against no target while the loop heats: its empty rooms do not count.
-    assert engine.room_group_reading("cool").used_ids == ()
+    assert engine.steering.room_group_reading("cool").used_ids == ()
     # A custom margin from Room settings.
     engine.config["room_idle_margin_f"] = 0.5
-    assert engine.room_group_reading("heat").used_ids == ("kid",), "1.5 F short is past a 0.5 F margin: high wins again"
+    assert engine.steering.room_group_reading("heat").used_ids == ("kid",), (
+        "1.5 F short is past a 0.5 F margin: high wins again"
+    )
 
 
 # =========================================================================== the tracker and the demand entity

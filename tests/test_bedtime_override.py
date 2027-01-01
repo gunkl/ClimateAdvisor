@@ -285,46 +285,46 @@ class TestMorningWakeupFanOverrideGuard:
         engine = _make_engine()
         engine._occupancy_mode = OCCUPANCY_HOME
         engine._current_classification = _make_classification(hvac_mode="cool")
-        engine._fan_active = True
-        engine._fan_override_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = True
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         with patch.object(engine, "_set_temperature", new_callable=AsyncMock):
             asyncio.run(engine.handle_morning_wakeup())
 
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
     def test_fan_active_without_override_still_deactivates(self):
         """No user override → wakeup still resets a stale overnight fan as before."""
         engine = _make_engine()
         engine._occupancy_mode = OCCUPANCY_HOME
         engine._current_classification = _make_classification(hvac_mode="cool")
-        engine._fan_active = True
-        engine._fan_override_active = False
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         with patch.object(engine, "_set_temperature", new_callable=AsyncMock):
             asyncio.run(engine.handle_morning_wakeup())
 
-        engine._deactivate_fan.assert_called_once()
+        engine.fan_owner.deactivate.assert_called_once()
 
     def test_natural_vent_active_skips_fan_deactivation(self):
         """A CA-managed nat-vent session must also be left alone at wake-up."""
         engine = _make_engine()
         engine._occupancy_mode = OCCUPANCY_HOME
         engine._current_classification = _make_classification(hvac_mode="cool")
-        engine._fan_active = True
-        engine._fan_override_active = False
-        engine._natural_vent_active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
+        engine.natural_vent.active = True
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
 
         with patch.object(engine, "_set_temperature", new_callable=AsyncMock):
             asyncio.run(engine.handle_morning_wakeup())
 
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
 
 # ---------------------------------------------------------------------------

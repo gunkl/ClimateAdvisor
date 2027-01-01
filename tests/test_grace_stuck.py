@@ -96,9 +96,9 @@ def _make_automation_engine_stub() -> AutomationEngine:
     ae._manual_override_mode = None
     ae._manual_override_source = None
     ae._manual_override_time = None
-    ae._natural_vent_active = False
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.natural_vent.active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae.clear_manual_override = MagicMock()
     # Issue #757 Phase 6 Step 3: _resolve_override_grace_fsm_state() is now
     # unconditionally FSM-authoritative, so it always reads these 3 fields via
@@ -168,9 +168,9 @@ def _make_stuck_grace_coord_stub(
     }
 
     ae = MagicMock()
-    ae._natural_vent_active = False
-    ae._fan_active = False
-    ae._fan_override_active = False
+    ae.natural_vent.active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
     ae._override_confirm_pending = False  # Issue #1216: nothing awaiting confirmation
     ae._manual_override_active = manual_override_active
     ae._grace_active = grace_active
@@ -440,7 +440,7 @@ class TestOrphanedGraceDetection:
             grace_active=True,
             grace_end_time="2026-06-12T21:53:00+00:00",
         )
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
         coord.manual_changes.check_orphaned_grace()
@@ -462,7 +462,7 @@ class TestOrphanedGraceDetection:
             grace_active=True,
             grace_end_time="2026-06-12T21:53:00+00:00",
         )
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
         coord.manual_changes.check_orphaned_grace()
@@ -481,7 +481,7 @@ class TestOrphanedGraceDetection:
             grace_active=True,
             grace_end_time="2026-06-12T21:53:00+00:00",
         )
-        coord.automation_engine._fan_override_active = True
+        coord.automation_engine.fan_owner.override_active = True
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
         coord.manual_changes.check_orphaned_grace()
@@ -496,7 +496,7 @@ class TestOrphanedGraceDetection:
             grace_active=False,
             grace_end_time=None,
         )
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
         coord.manual_changes.check_orphaned_grace()
@@ -518,7 +518,7 @@ class TestOrphanedGraceDetection:
             grace_active=True,
             grace_end_time="2026-06-12T21:53:00+00:00",
         )
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
         coord.automation_engine._grace_protects_override = False
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 
@@ -537,7 +537,7 @@ class TestOrphanedGraceDetection:
             grace_active=True,
             grace_end_time="2026-06-12T21:53:00+00:00",
         )
-        coord.automation_engine._fan_override_active = False
+        coord.automation_engine.fan_owner.override_active = False
         coord.automation_engine._grace_protects_override = True
         coord.automation_engine._cancel_grace_timers_action = MagicMock()
 

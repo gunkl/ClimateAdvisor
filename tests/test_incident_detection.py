@@ -61,7 +61,7 @@ def _make_coordinator_stub(config: dict | None = None):
     coord.data = {}
     coord.automation_engine = MagicMock()
     coord.automation_engine._occupancy_mode = "home"
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     coord.automation_engine._manual_override_active = False
 
     # Bind real methods
@@ -194,7 +194,7 @@ class TestComfortViolationIncident:
         alarm exactly as observed in the #411 activity log.
         """
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # Within CONF_NAT_VENT_HYSTERESIS_F (default 1.0F) of the ceiling: 75.5 <= 75+1.0
         coord.readings.indoor_temp.return_value = 75.6
         coord.data = {"outdoor_temp": 72.0, "hvac_mode": "off"}
@@ -217,7 +217,7 @@ class TestComfortViolationIncident:
         deviations WITHIN the designed cycling tolerance, not real comfort failures.
         """
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # Far beyond hysteresis tolerance (default 1.0F): 79 >> 75+1.0
         coord.readings.indoor_temp.return_value = 79.0
         coord.data = {"outdoor_temp": 85.0, "hvac_mode": "off"}
@@ -242,7 +242,7 @@ class TestComfortViolationIncident:
     def test_no_undertemp_incident_when_nat_vent_active_and_deviation_in_tolerance(self) -> None:
         """Same gate applied to the comfort_undertemp (low side) branch."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # Within hysteresis (1.0F) below comfort_heat: 69.5 >= 70-1.0
         coord.readings.indoor_temp.return_value = 69.4
         coord.data = {"outdoor_temp": 60.0, "hvac_mode": "off"}
@@ -262,7 +262,7 @@ class TestComfortViolationIncident:
     def test_undertemp_incident_still_fires_beyond_tolerance_during_nat_vent(self) -> None:
         """A genuine sustained undertemp deviation during nat-vent still fires comfort_undertemp."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # Far below hysteresis tolerance: 65 << 70-1.0
         coord.readings.indoor_temp.return_value = 65.0
         coord.data = {"outdoor_temp": 55.0, "hvac_mode": "off"}
@@ -322,7 +322,7 @@ def _make_boundary_coordinator_stub(config: dict | None = None):
     coord.data = {}
     coord.automation_engine = MagicMock()
     coord.automation_engine._occupancy_mode = "home"
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     coord.automation_engine._manual_override_active = False
 
     coord._emit_event = types.MethodType(ClimateAdvisorCoordinator._emit_event, coord)
@@ -455,7 +455,7 @@ class TestIsNatVentToleratedDeviation:
     def test_false_when_nat_vent_not_active(self) -> None:
         """Nat-vent inactive -> never tolerated, regardless of how close to the band edge."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
         assert coord.comfort_score.nat_vent_tolerates(75.5, 70.0, 75.0) is False
 
     def test_false_when_automation_engine_missing(self) -> None:
@@ -467,33 +467,33 @@ class TestIsNatVentToleratedDeviation:
     def test_true_within_hysteresis_above_ceiling(self) -> None:
         """Nat-vent active, indoor within hysteresis band above comfort_cool -> tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # Default hysteresis 1.0F: comfort_cool(75) + 1.0 = 76 is the tolerated ceiling.
         assert coord.comfort_score.nat_vent_tolerates(75.9, 70.0, 75.0) is True
 
     def test_false_beyond_hysteresis_above_ceiling(self) -> None:
         """Nat-vent active but indoor beyond the hysteresis tolerance -> not tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         assert coord.comfort_score.nat_vent_tolerates(76.5, 70.0, 75.0) is False
 
     def test_true_within_hysteresis_below_floor(self) -> None:
         """Nat-vent active, indoor within hysteresis band below comfort_heat -> tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         # comfort_heat(70) - 1.0 = 69 is the tolerated floor.
         assert coord.comfort_score.nat_vent_tolerates(69.1, 70.0, 75.0) is True
 
     def test_false_beyond_hysteresis_below_floor(self) -> None:
         """Nat-vent active but indoor beyond the hysteresis tolerance below the floor -> not tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         assert coord.comfort_score.nat_vent_tolerates(68.5, 70.0, 75.0) is False
 
     def test_true_within_the_comfort_band_itself(self) -> None:
         """Indoor comfortably within [comfort_heat, comfort_cool] -> trivially tolerated."""
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         assert coord.comfort_score.nat_vent_tolerates(72.0, 70.0, 75.0) is True
 
 
@@ -538,7 +538,7 @@ class TestComfortViolationsMinutesNatVentGate:
         must NOT accumulate.
         """
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         today_record = SimpleNamespace(comfort_violations_minutes=0.0)
 
         self._accumulate(
@@ -559,7 +559,7 @@ class TestComfortViolationsMinutesNatVentGate:
         the gate only suppresses in-tolerance cycling, not real comfort failures.
         """
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = True
+        coord.automation_engine.natural_vent.active = True
         today_record = SimpleNamespace(comfort_violations_minutes=0.0)
 
         self._accumulate(
@@ -580,7 +580,7 @@ class TestComfortViolationsMinutesNatVentGate:
         before the fix — any deviation outside the comfort band accumulates minutes.
         """
         coord = _make_coordinator_stub({"comfort_cool": 75, "comfort_heat": 70})
-        coord.automation_engine._natural_vent_active = False
+        coord.automation_engine.natural_vent.active = False
         today_record = SimpleNamespace(comfort_violations_minutes=0.0)
 
         self._accumulate(
@@ -753,7 +753,7 @@ class TestComfortIncidentThermostatContext:
         return ae
 
     def test_undertemp_incident_carries_thermostat_context(self) -> None:
-        from custom_components.climate_advisor.automation import HvacCommandResult
+        from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
         coord = _make_coordinator_stub({"comfort_heat": 70})
         coord.readings.indoor_temp.return_value = 66.0

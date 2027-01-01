@@ -50,6 +50,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from tools.sim_harness._loop import run_coro
+from tools.sim_harness.engine_flags import engine_flag
 from tools.sim_harness.promise_probe import PromiseProbe
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -383,7 +384,7 @@ def read_briefing(session: Any) -> Shown | None:
     engine is itself awake (not in the sleep window, and not stopped early ahead of bedtime by the Radiator /
     underfloor model: Issue #1775 phase 4b arms the sleep band then) and the day has a heat or cool family.
     """
-    from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
     from custom_components.climate_advisor.temperature import to_fahrenheit  # noqa: PLC0415
 
     coord = session.coordinator
@@ -393,7 +394,7 @@ def read_briefing(session: Any) -> Shown | None:
     if c is None or c.hvac_mode not in ("heat", "cool") or _in_sleep_window(now, cfg):
         return None
     engine = getattr(coord, "automation_engine", None)
-    if engine is not None and engine.stop_early_active(now) is True:
+    if engine is not None and engine.radiator.stop_early_active(now) is True:
         return None
     # The coordinator's own briefing builder (the one the morning send and the drift regeneration use),
     # not a re-assembled generate_briefing() call: the reader must see what the occupant is sent.
@@ -438,7 +439,7 @@ def read_next_action_edges(session: Any, armed: Armed) -> tuple[Shown | None, li
 
 def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     """The ceiling the ODE guard hands off at, when the guard can apply (cooling-family day, occupied, awake)."""
-    from custom_components.climate_advisor.automation import awake_comfort_edges  # noqa: PLC0415
+    from custom_components.climate_advisor.comfort_band import awake_comfort_edges  # noqa: PLC0415
     from custom_components.climate_advisor.comfort_periods import comfort_setting  # noqa: PLC0415
 
     coord = session.coordinator
@@ -453,7 +454,7 @@ def read_ode_ceiling(session: Any, armed: Armed) -> Shown | None:
     threshold = engine._ceiling_threshold(
         # Issue #2004: what the live guard is given (``_resolve_classification_fsm_state``), a comfort period included
         float(comfort_setting(coord.config, "comfort_cool", 75.0)),
-        house_sealed=engine._whf_house_sealed_with_known_sensors(),
+        house_sealed=engine.whf_safety.house_sealed_with_known_sensors(),
     )
     if threshold is None:
         return None  # whole-house-fan mode with a window open / sensor unknown has no ceiling hand-off
@@ -484,9 +485,9 @@ def read_thermostat_hold(session: Any, armed: Armed) -> Shown | None:
         or e._manual_override_active
         or e._grace_active
         or e.is_paused_by_door
-        or e._natural_vent_active
-        or e._economizer_active
-        or getattr(e, "_fan_active", False)
+        or e.natural_vent.active
+        or e.window_cooling.running
+        or getattr(e.fan_owner, "active", False)
         or coord.occupancy.refresh_restore_hold()
         or getattr(e, "_tou_precondition_until", None) is not None
         or (
@@ -589,7 +590,7 @@ def read_fan_cards(session: Any) -> list[str] | None:
     if (
         not bool(coord.config.get("fan_state_feedback", False))
         and physically_on
-        and not any(getattr(ae, f, False) for f in ("_fan_active", "_fan_override_active", "_natural_vent_active"))
+        and not any(engine_flag(ae, f, False) for f in ("_fan_active", "_fan_override_active", "_natural_vent_active"))
     ):
         return None
     problems: list[str] = []
@@ -697,7 +698,7 @@ class SurfaceProbe(PromiseProbe):
 
     def _time_band(self, now: datetime) -> str:
         """ "sleep" while the engine is in its sleep window, else "awake" (the signature's time band)."""
-        from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
+        from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
 
         try:
             return "sleep" if _in_sleep_window(now, self._session.coordinator.config) else "awake"

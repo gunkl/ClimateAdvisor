@@ -141,7 +141,7 @@ class TestArrivingHomeHold:
     def test_nat_vent_with_open_sensor_is_unchanged(self):
         """Nat-vent owns the open window: arrival behaves exactly as before (restore proceeds)."""
         eng, events, _call = _engine(sensor_open=True)
-        eng._natural_vent_active = True
+        eng.natural_vent.active = True
         _home(eng)
         assert "occupancy_restore_deferred" not in _names(events)
         assert "occupancy_comfort_restored" in _names(events)

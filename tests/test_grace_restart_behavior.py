@@ -129,9 +129,9 @@ def _make_thermostat_coord_stub(**ae_overrides):
     ae._hvac_command_pending = False
     ae._manual_override_active = False
     ae._manual_override_mode = None
-    ae._fan_command_pending = False
-    ae._fan_override_active = False
-    ae._fan_active = False
+    ae.fan_owner.command_pending = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.active = False
     ae._temp_command_pending = False
     ae._temp_command_time = None
     ae._last_commanded_hvac_mode = None
@@ -139,9 +139,9 @@ def _make_thermostat_coord_stub(**ae_overrides):
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
     ae.clear_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.natural_vent.active = False
+    ae.fan_owner.override_active = False
     for k, v in ae_overrides.items():
         setattr(ae, k, v)
     coord.automation_engine = ae
@@ -192,8 +192,8 @@ def _make_restore_coord_stub(ae_mock=None):
 
     # Automation engine — real mock with explicit grace fields
     ae = ae_mock if ae_mock is not None else MagicMock()
-    ae._natural_vent_active = False
-    ae._fan_override_active = False
+    ae.natural_vent.active = False
+    ae.fan_owner.override_active = False
     coord.automation_engine = ae
 
     # State/learning stubs
@@ -288,8 +288,8 @@ class TestGraceRestartNoReschedule:
         # We use a real future timestamp so old code would compute remaining > 0.
         future_ts = datetime(2099, 1, 1, 0, 0, 0, tzinfo=UTC).isoformat()
         ae = MagicMock()
-        ae._natural_vent_active = False
-        ae._fan_override_active = False
+        ae.natural_vent.active = False
+        ae.fan_owner.override_active = False
         ae._reschedule_grace_timer = MagicMock()
         ae.clear_manual_override = MagicMock()
 
@@ -326,8 +326,8 @@ class TestGraceRestartNoReschedule:
         """
         past_ts = datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC).isoformat()
         ae = MagicMock()
-        ae._natural_vent_active = False
-        ae._fan_override_active = False
+        ae.natural_vent.active = False
+        ae.fan_owner.override_active = False
         ae._reschedule_grace_timer = MagicMock()
         ae.clear_manual_override = MagicMock()
 

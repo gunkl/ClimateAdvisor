@@ -301,9 +301,9 @@ class TestJournalReadsTheEnginesOwnEventOrder:
         engine = _engine(FAN_MODE_HVAC)
         _protected_setpoint_grace(engine)
         phase1 = list(engine.seen)
-        engine._fan_override_active = True
-        engine._fan_override_is_hvac_fan = True
-        engine._fan_override_time = at(2).isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_is_hvac_fan = True
+        engine.fan_owner.override_time = at(2).isoformat()
         assert engine._start_grace_period_action("manual", trigger="fan_manual_override", duration_override=fan_s)
         phase2 = engine.seen[len(phase1) :]
         engine._any_monitored_sensor_settled_open = lambda: False
@@ -336,9 +336,9 @@ class TestRule2StandDownEndsTheFanOverride:
 
     def _whf_fan_override(self, *, with_grace: bool) -> AutomationEngine:
         engine = _engine(FAN_MODE_WHOLE_HOUSE)
-        engine._fan_override_active = True
-        engine._fan_override_time = T0.isoformat()
-        engine._get_fan_physical_state_callback = lambda: True
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = T0.isoformat()
+        engine.fan_owner.physical_state = lambda: True
         if with_grace:
             assert engine._start_grace_period_action("manual", trigger="fan_manual_override")
             engine._grace_active = True
@@ -349,8 +349,10 @@ class TestRule2StandDownEndsTheFanOverride:
     def test_stand_down_before_the_cool_is_pending_ends_the_fan_override_and_keeps_the_grace(self, with_grace):
         """Nothing pending or confirmed yet: the clear does not depend on the caller's ordering."""
         engine = self._whf_fan_override(with_grace=with_grace)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
-        assert engine._fan_override_active is False
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
+        assert engine.fan_owner.override_active is False
         cleared = [d for t, d in engine.seen if t == "fan_override_cleared"]
         assert [d["reason"] for d in cleared] == ["whf_safety_stop"]
         assert engine._grace_active is with_grace, "keep_grace: the stand-down never cancels a grace"
@@ -360,48 +362,58 @@ class TestRule2StandDownEndsTheFanOverride:
         engine = self._whf_fan_override(with_grace=True)
         engine._manual_override_active = True
         engine._manual_override_mode = "cool"
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
-        assert engine._fan_override_active is False and engine._grace_active is True
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
+        assert engine.fan_owner.override_active is False and engine._grace_active is True
 
     @pytest.mark.parametrize("result", [FanCommandResult.RATE_LIMITED_NEW, FanCommandResult.RATE_LIMITED_DUP])
     def test_a_stop_that_did_not_go_out_keeps_the_fan_override(self, result):
         engine = self._whf_fan_override(with_grace=False)
-        engine._deactivate_fan = AsyncMock(return_value=result)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
-        assert engine._fan_override_active is True
+        engine.fan_owner.deactivate = AsyncMock(return_value=result)
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
+        assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
 
     def test_observe_only_keeps_the_fan_override_because_no_stop_was_sent(self):
         """Dry run: ``_deactivate_fan()`` reports EXECUTED without sending; the occupant's fan is still running."""
         engine = self._whf_fan_override(with_grace=True)
         engine.dry_run = True
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t"))
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source="t")
+        )
         assert not [c for c in engine.hass.services.async_call.call_args_list if c.args[:1] == ("fan",)]
-        assert engine._fan_override_active is True
+        assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
 
     @pytest.mark.parametrize("fan_mode", [FAN_MODE_HVAC, "both"])
     def test_a_newer_blower_override_is_never_ended_by_a_stand_down(self, fan_mode):
         """Fan-identity guard: only a whole-house-fan override is ended; the thermostat's blower never conflicts."""
         engine = _engine(fan_mode)
-        engine._fan_override_active = True
-        engine._fan_override_is_hvac_fan = True
-        engine._fan_override_time = T0.isoformat()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
-        assert engine._fan_override_active is True
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_is_hvac_fan = True
+        engine.fan_owner.override_time = T0.isoformat()
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
+        assert engine.fan_owner.override_active is True
         assert not [t for t, _ in engine.seen if t == "fan_override_cleared"]
 
     def test_a_whf_override_under_both_is_ended(self):
         """Control for the guard: under ``both`` a whole-house-fan press is still the one the stand-down ends."""
         engine = _engine("both")
         engine.config[CONF_FAN_ENTITY] = "fan.attic"
-        engine._fan_override_active = True
-        engine._fan_override_is_hvac_fan = False
-        engine._fan_override_time = T0.isoformat()
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
-        asyncio.run(engine._stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None))
-        assert engine._fan_override_active is False
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_is_hvac_fan = False
+        engine.fan_owner.override_time = T0.isoformat()
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        asyncio.run(
+            engine.natural_vent.stand_down_whf_for_override_conflict(mode="cool", indoor_temp=72.0, event_source=None)
+        )
+        assert engine.fan_owner.override_active is False
 
 
 class TestRule2SafetyStopInTheStartupWindowEndsTheFanOverride:
@@ -415,20 +427,22 @@ class TestRule2SafetyStopInTheStartupWindowEndsTheFanOverride:
 
     def _engine_after_stop(self, **flags) -> AutomationEngine:
         engine = _engine(FAN_MODE_WHOLE_HOUSE)
-        engine._fan_override_active = True
-        engine._fan_override_time = T0.isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = T0.isoformat()
         assert engine._start_grace_period_action("manual", trigger="fan_manual_override")
         engine._grace_active = True
         engine._grace_protects_override = True
         for k, v in flags.items():
             setattr(engine, k, v)
         engine._spawn_whf_task = lambda c: c.close()
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=False, reason="r", trigger="thermostat_mode")
+        engine.whf_safety._after_whf_safety_stop(
+            FanCommandResult.EXECUTED, sealed=False, reason="r", trigger="thermostat_mode"
+        )
         return engine
 
     def test_nothing_protected_ends_the_fan_override_and_its_grace(self):
         engine = self._engine_after_stop()
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert [d["reason"] for t, d in engine.seen if t == "fan_override_cleared"] == ["whf_safety_stop"]
         assert engine._grace_active is False, "a grace protecting nothing would be reaped as a Stuck grace"
         assert [d["reason"] for t, d in engine.seen if t == "grace_cancelled"] == ["whf_safety_stop"]
@@ -436,21 +450,21 @@ class TestRule2SafetyStopInTheStartupWindowEndsTheFanOverride:
     @pytest.mark.parametrize("protected", ["_override_confirm_pending", "_manual_override_active"])
     def test_a_pending_or_confirmed_hvac_change_keeps_its_grace(self, protected):
         engine = self._engine_after_stop(**{protected: True})
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert engine._grace_active is True
         assert not [t for t, _ in engine.seen if t == "grace_cancelled"]
 
     def test_the_sealed_house_stop_is_unchanged(self):
         """Rule 1 keeps its own semantics (the fan-owned grace is cancelled with the override)."""
         engine = _engine(FAN_MODE_WHOLE_HOUSE)
-        engine._fan_override_active = True
-        engine._fan_override_time = T0.isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = T0.isoformat()
         assert engine._start_grace_period_action("manual", trigger="fan_manual_override")
         engine._grace_active = True
         engine._grace_protects_override = True
         engine._spawn_whf_task = lambda c: c.close()
-        engine._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=True, reason="r", trigger="tick")
-        assert engine._fan_override_active is False and engine._grace_active is False
+        engine.whf_safety._after_whf_safety_stop(FanCommandResult.EXECUTED, sealed=True, reason="r", trigger="tick")
+        assert engine.fan_owner.override_active is False and engine._grace_active is False
         assert [d["reason"] for t, d in engine.seen if t == "grace_cancelled"] == ["whf_safety_stop"]
 
 
@@ -470,10 +484,10 @@ class TestKeptGraceThatProtectsNothingEndsOnPurpose:
         assert engine._grace_active is False
         assert [d["reason"] for t, d in engine.seen if t == "grace_cancelled"] == ["override_self_resolved"]
 
-    @pytest.mark.parametrize("still", ["_override_confirm_pending", "_manual_override_active", "_fan_override_active"])
+    @pytest.mark.parametrize("still", ["_override_confirm_pending", "_manual_override_active", "override_active"])
     def test_a_grace_that_still_protects_something_is_kept(self, still):
         engine = self._kept_grace()
-        setattr(engine, still, True)
+        setattr(engine.fan_owner if still == "override_active" else engine, still, True)
         engine._end_grace_left_protecting_nothing("override_self_resolved")
         assert engine._grace_active is True
         assert not [t for t, _ in engine.seen if t == "grace_cancelled"]
@@ -493,15 +507,15 @@ class TestBlowerOffKeepsTheSetpoint:
         _protected_setpoint_grace(engine)
         phases = [(0.5, list(engine.seen))]
         mark = len(engine.seen)
-        engine._fan_override_active = True
-        engine._fan_override_is_hvac_fan = True
-        engine._fan_override_time = at(2).isoformat()
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_is_hvac_fan = True
+        engine.fan_owner.override_time = at(2).isoformat()
         assert engine._start_grace_period_action("manual", trigger="fan_manual_override")
         engine._grace_active = True  # the FSM flag-set runs in the coordinator (same convention as above)
         engine._grace_protects_override = True
         phases.append((2, engine.seen[mark:]))
         mark = len(engine.seen)
-        engine._fan_override_active = False
+        engine.fan_owner.override_active = False
         assert engine._start_grace_period_action("manual", trigger="fan_off", duration_override=fan_off_s)
         phases.append((off_at, engine.seen[mark:]))
         mark = len(engine.seen)

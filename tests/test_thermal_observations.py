@@ -156,8 +156,8 @@ def _make_obs_coord(
 
     # ── automation engine stub ───────────────────────────────────────────────
     ae = MagicMock()
-    ae._fan_active = fan_active
-    ae._natural_vent_active = nat_vent_active
+    ae.fan_owner.active = fan_active
+    ae.natural_vent.active = nat_vent_active
     coord.automation_engine = ae
 
     # ── learning stub ────────────────────────────────────────────────────────
@@ -409,7 +409,7 @@ class TestConcurrentObservations:
             "schema_version": 1,
         }
         # Now fan activates — flip ae._fan_active
-        coord.automation_engine._fan_active = True
+        coord.automation_engine.fan_owner.active = True
 
         dt_mock = _make_dt_mock()
         with patch_zone_clock(dt_mock):
@@ -2303,8 +2303,8 @@ class TestHvacObservationLogging:
         }
 
         ae = MagicMock()
-        ae._fan_active = False
-        ae._natural_vent_active = False
+        ae.fan_owner.active = False
+        ae.natural_vent.active = False
         ae.is_paused_by_door = False
         ae._hvac_command_pending = False
         coord.automation_engine = ae

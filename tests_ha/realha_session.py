@@ -689,7 +689,7 @@ class RealHASession:
             self._report_humidity(event)
             await self._drain()
             # the periodic cycle's nat-vent re-evaluation: a real production trigger the scenario models per tick
-            await engine.check_natural_vent_conditions()
+            await engine.natural_vent.check_natural_vent_conditions()
             predicted = event.get("predicted_indoor")
             if event.get("plan_cycle") and getattr(engine, "_current_classification", None) is not None:
                 # Issue #1230 R6b: the plan cycle (same sequence as run_production's ``plan_cycle``): the primary engine
@@ -710,7 +710,7 @@ class RealHASession:
                 # FakeHass hands the scenario's predicted curve to these two calls; the listener has no such curve
                 new_indoor = float(indoor_f) if indoor_f is not None else None
                 if new_indoor is not None:
-                    await engine.comfort_family_temperature_check(new_indoor, predicted_indoor=predicted)
+                    await engine.heat_or_cool.comfort_family_temperature_check(new_indoor, predicted_indoor=predicted)
                 if getattr(engine, "_current_classification", None) is not None:
                     await engine.apply_classification(
                         engine._current_classification, predicted_indoor=predicted, indoor_temp=new_indoor
@@ -836,7 +836,7 @@ class RealHASession:
                 self._set_indoor(indoor_temp)
             self._report_outdoor(outdoor_temp)
             await self._drain()
-            await engine.check_window_cooling_opportunity(
+            await engine.window_cooling.check(
                 outdoor_temp, indoor_temp, bool(event.get("windows_open", False)), int(event.get("hour", -1))
             )
             return "direct-callback"
@@ -845,7 +845,7 @@ class RealHASession:
             indoor_temp = float(event.get("indoor_temp", event.get("indoor_f", 70.0)))
             self._set_indoor(indoor_temp)
             await self._drain()
-            await engine.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp)
+            await engine.natural_vent.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp)
             return "direct-callback"
 
         if etype == "reconcile_fan_on_startup":
@@ -854,7 +854,7 @@ class RealHASession:
             if event.get("indoor_f") is not None:
                 self._set_indoor(float(event["indoor_f"]))
             await self._drain()
-            await engine.reconcile_fan_on_startup(
+            await engine.fan_owner.reconcile(
                 indoor=engine._get_indoor_temp_f(),
                 outdoor=engine._last_outdoor_temp,
                 thermostat_fan_running=bool(event.get("thermostat_fan_running", False)),
@@ -876,7 +876,7 @@ class RealHASession:
                 fan_mode = str(st.attributes.get("fan_mode", "")) if st else ""
                 action = str(st.attributes.get("hvac_action", "")).lower() if st else ""
                 if action not in ("heating", "cooling"):
-                    await engine.reconcile_fan_on_startup(
+                    await engine.fan_owner.reconcile(
                         indoor=coordinator.readings.indoor_temp(),
                         outdoor=coordinator._last_outdoor_temp,
                         thermostat_fan_running=coordinator.fan.running_for_reconcile(
@@ -888,7 +888,7 @@ class RealHASession:
             return "direct-callback"
 
         if etype == "activate_fan_min_runtime":
-            await engine.start_min_fan_runtime_cycles()
+            await engine.fan_owner.start_min_runtime_cycles()
             return "direct-callback"
 
         if etype == "automation_toggle":

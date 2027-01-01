@@ -63,19 +63,21 @@ class _House:
         self.c._startup_coalesce_active = False
         self.c.thermostat.fan_profile = lambda: None
         self.engine = self.c.automation_engine = MagicMock(
-            _fan_active=False,
-            _fan_override_active=False,
-            _natural_vent_active=False,
-            _fan_min_runtime_active=False,
-            _fan_command_pending=False,
+            fan_owner=MagicMock(
+                active=False,
+                override_active=False,
+                min_runtime_active=False,
+                command_pending=False,
+                command_time=None,
+                on_since=None,
+                rate_limited_until=None,
+            ),
+            natural_vent=MagicMock(active=False),
             _grace_active=False,
-            _fan_command_time=None,
-            _fan_on_since=None,
-            _fan_rate_limited_until=None,
         )
         self.engine.config = self.c.config
-        self.engine.is_thermostat_schedule_blower = lambda: False
-        self.engine.fan_command_context_matches = lambda *_a: False
+        self.engine.fan_owner.is_thermostat_schedule_blower = lambda: False
+        self.engine.fan_owner.fan_command_context_matches = lambda *_a: False
         for part in (self.c.fan, self.c.fan_remote, self.c.whf_safety):
             monkeypatch.setattr(part.host, "call_later", self._call_later)
             monkeypatch.setattr(part.host, "decide_sync", lambda fn, *a, **k: fn(*a, **k))
@@ -167,7 +169,7 @@ def test_a_press_waits_for_the_fan_and_is_dropped_when_it_never_starts(house):
     assert h.c.fan_remote.press_pending and not h.c.fan_remote.burst_open
     h.fire()  # nor did it start before the deadline
     assert not h.c.fan_remote.press_pending
-    h.engine.handle_fan_manual_override.assert_not_called()
+    h.engine.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 def test_the_fan_starting_confirms_the_press_with_its_timer(house):
@@ -177,11 +179,11 @@ def test_the_fan_starting_confirms_the_press_with_its_timer(house):
     h.fire()
     h.states[FAN] = _state("on")
     h.run(h.c.fan.async_entity_changed(_event(_state("off"), _state("on"))))
-    h.engine.handle_fan_manual_override.assert_called_once()
-    assert h.engine.handle_fan_manual_override.call_args.kwargs["duration_override"] == 4 * 3600
+    h.engine.fan_owner.handle_fan_manual_override.assert_called_once()
+    assert h.engine.fan_owner.handle_fan_manual_override.call_args.kwargs["duration_override"] == 4 * 3600
     assert not h.c.fan_remote.press_pending
     h.fire()  # a deadline that fires anyway finds nothing to record
-    h.engine.handle_fan_manual_override.assert_called_once()
+    h.engine.fan_owner.handle_fan_manual_override.assert_called_once()
 
 
 def test_a_second_press_replaces_the_one_that_waits(house):
@@ -199,8 +201,8 @@ def test_a_window_that_collected_nothing_records_nothing(house):
     h.run(h.c.fan_remote._async_flush_burst())
     h.c.fan_remote._burst = fan_remote_live.PendingPress()
     h.run(h.c.fan_remote._async_flush_burst())
-    h.engine.handle_fan_manual_override.assert_not_called()
-    h.engine.handle_fan_speed_observed.assert_not_called()
+    h.engine.fan_owner.handle_fan_manual_override.assert_not_called()
+    h.engine.fan_owner.handle_fan_speed_observed.assert_not_called()
     h.c.async_request_refresh.assert_not_awaited()
 
 
@@ -232,29 +234,29 @@ def test_a_fan_without_feedback_that_is_already_in_the_wanted_state_gets_no_comm
     h.run(h.c.fan.async_assert_command_only())
     h.run(h.c.fan.async_assert_command_only())
     assert [c.args[1] for c in h.c.hass.services.async_call.await_args_list] == ["turn_off"]
-    h.engine._fan_active = True
+    h.engine.fan_owner.active = True
     h.run(h.c.fan.async_assert_command_only())
     assert [c.args[1] for c in h.c.hass.services.async_call.await_args_list] == ["turn_off", "turn_on"]
 
 
 def test_the_end_of_a_grace_leaves_the_fan_alone_while_the_zone_cannot_be_read(house):
     h = house()
-    h.engine.reconcile_fan_on_startup = AsyncMock()
+    h.engine.fan_owner.reconcile = AsyncMock()
     h.states.clear()
     h.c.fan.on_grace_ended()
     h.c.fan.on_deferred_reconcile()
     h.run(h.tasks.pop())
     h.c.automation_engine = None
     h.run(h.c.fan._async_reconcile_after_grace())
-    h.engine.reconcile_fan_on_startup.assert_not_awaited()
+    h.engine.fan_owner.reconcile.assert_not_awaited()
 
 
 def test_a_lost_thermostat_does_not_clear_the_fans_owner(house):
     h = house(**{CONF_FAN_MODE: FAN_MODE_HVAC})
-    h.engine._fan_active = True
+    h.engine.fan_owner.active = True
     h.states.clear()
     h.c.fan.self_heal_ownership()
-    h.engine.clear_stale_fan_ownership.assert_not_called()
+    h.engine.fan_owner.clear_stale_fan_ownership.assert_not_called()
 
 
 def test_a_fan_mode_that_is_off_still_reads_the_blower(house):
@@ -284,7 +286,7 @@ def test_a_running_blower_is_named_by_what_runs_it(house, balancing, schedule, e
     h = house(**{CONF_FAN_MODE: FAN_MODE_HVAC})
     h.states[THERMOSTAT] = _state("cool", hvac_action="fan", fan_mode="on")
     h.c.fireplace.circulating = False
-    h.engine.is_thermostat_schedule_blower = lambda: schedule
+    h.engine.fan_owner.is_thermostat_schedule_blower = lambda: schedule
     h.c.blower_balance_trial_running = lambda: balancing
     assert h.c.fan.status() == expected and h.c.fan.hvac_status() == expected
 
@@ -293,10 +295,10 @@ def test_the_occupants_requests_are_named_until_they_end(house):
     h = house()
     text = h.c.fan.occupant_requests_text
     ends = NOW + timedelta(hours=1)
-    ae = SimpleNamespace(_fan_off_hold_until=ends, _fan_override_until=ends, _fan_override_active=True)
+    ae = SimpleNamespace(fan_owner=SimpleNamespace(off_hold_until=ends, override_until=ends, override_active=True))
     assert text(ae, "thermostat").code == "fan_requests"
     assert text(ae, "fan_off") and text(ae, "fan_manual_override")
-    gone = SimpleNamespace(_fan_off_hold_until=NOW, _fan_override_until=ends.replace(tzinfo=None))
+    gone = SimpleNamespace(fan_owner=SimpleNamespace(off_hold_until=NOW, override_until=ends.replace(tzinfo=None)))
     assert text(gone, "thermostat") == ""  # over, and a time that cannot be compared
 
 
@@ -304,7 +306,7 @@ def test_the_occupants_requests_are_named_until_they_end(house):
     ("change", "expected"),
     [
         ({}, "other"),
-        ({"_fan_active": True}, None),
+        ({"active": True}, None),
         ({"indoor": None}, None),
         ({"indoor": 70.0}, None),
         ({"_fireplace_lock": True}, "fireplace"),
@@ -312,7 +314,7 @@ def test_the_occupants_requests_are_named_until_they_end(house):
         ({"smoke": True}, "outdoor_air"),
         ({"humid": True}, "humid_air"),
         ({"outdoor": 80.0}, "outdoor_warmer"),
-        ({"_fan_rate_limited_until": NOW}, "toggle_floor"),
+        ({"rate_limited_until": NOW}, "toggle_floor"),
         ({"band": None}, None),  # a failing read is not a reason
     ],
 )
@@ -321,16 +323,18 @@ def test_what_keeps_the_window_cooling_fan_off_is_named(house, change, expected)
     ae = h.engine
     house_now = {"indoor": 76.0, "band": SimpleNamespace(on=74.0), "hold": False, "smoke": False, "humid": False}
     house_now |= {"outdoor": 65.0} | change
-    ae._natural_vent_active, ae._fireplace_lock = True, False
+    ae.natural_vent.active, ae._fireplace_lock = True, False
     ae._get_indoor_temp_f = lambda: house_now["indoor"]
-    ae._nat_vent_band_now = lambda: house_now["band"]
-    ae._fan_off_hold_active = lambda: house_now["hold"]
-    ae.outdoor_air_blocked = lambda: house_now["smoke"]
-    ae.humid_air_verdict = lambda: SimpleNamespace(blocks=house_now["humid"])
+    ae.natural_vent.nat_vent_band_now = lambda: house_now["band"]
+    ae.fan_owner.off_hold_active = lambda: house_now["hold"]
+    ae.fan_limits.outdoor_air_blocked = lambda: house_now["smoke"]
+    ae.fan_limits.humid_air_verdict = lambda: SimpleNamespace(blocks=house_now["humid"])
     h.c._last_outdoor_temp = house_now["outdoor"]
     for name, value in change.items():
         if name.startswith("_"):
             setattr(ae, name, value)
+        elif name in ("active", "rate_limited_until"):
+            setattr(ae.fan_owner, name, value)
     assert h.c.fan.nat_vent_held_by() == expected
 
 

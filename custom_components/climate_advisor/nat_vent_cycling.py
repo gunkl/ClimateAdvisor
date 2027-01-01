@@ -39,15 +39,15 @@ from .nat_vent_gate import resolve_comfort_heat
 class NatVentCyclingInputs:
     """Every input the cycling decision may read — explicit, nothing hidden.
 
-    Field-by-field correspondence to ``nat_vent_temperature_check()``:
+    Field-by-field correspondence to ``natural_vent.nat_vent_temperature_check()``:
       indoor, outdoor      -> current_temp / outdoor (caller-sourced, both params)
       comfort_heat_raw     -> config comfort_heat
       sleep_heat           -> config CONF_SLEEP_HEAT, falls back to comfort_heat_raw
       in_sleep_window      -> _in_sleep_window(dt_util.now(), config)
       comfort_cool         -> config comfort_cool
       hysteresis           -> config CONF_NAT_VENT_HYSTERESIS_F
-      fan_hardware_active  -> self._fan_active (the live hardware-on/off flag,
-                               distinct from the session flag _natural_vent_active)
+      fan_hardware_active  -> fan_owner.active (the live hardware-on/off flag,
+                               distinct from the session flag natural_vent.active)
     """
 
     indoor: float | None
@@ -85,7 +85,7 @@ def compute_nat_vent_target(
     Phase 3a-pre).
 
     Previously duplicated independently in two places: the live decision path
-    (``automation.py``'s ``nat_vent_temperature_check()``) and this module's own
+    (``automation.py``'s ``natural_vent.nat_vent_temperature_check()``) and this module's own
     ``decide_nat_vent_cycling()``. Consolidated here the same way Issue #786 consolidated the
     3x-duplicated lead-time formula into ``thermal_lead_time.py`` — one shared pure function,
     both existing call sites migrated onto it, no third independent reimplementation for the
@@ -107,8 +107,8 @@ class NatVentBand:
 
     target        -> the cycling target (``compute_nat_vent_target``)
     off           -> the fan's cycle-off point, and the floor a session may start or re-arm above
-                     (``_nat_vent_reactivation_floor``): ``target - hysteresis`` by day; ``sleep_heat`` in the sleep
-                     window (which is ``target - hysteresis`` there too)
+                     (``natural_vent.nat_vent_reactivation_floor``): ``target - hysteresis`` by day; ``sleep_heat`` in
+                     the sleep window (which is ``target - hysteresis`` there too)
     on            -> the fan's cycle-on point inside a live session: ``target + hysteresis``
     hard_exit     -> the floor that ends a live session (``resolve_hard_exit_floor``; deliberately asymmetric:
                      raw ``comfort_heat`` by day, ``sleep_heat - hysteresis`` at night)
@@ -169,7 +169,7 @@ def nat_vent_band(
 
 
 def decide_nat_vent_cycling(inputs: NatVentCyclingInputs) -> NatVentCyclingDecision:
-    """Pure reimplementation of ``nat_vent_temperature_check()``'s two cycling
+    """Pure reimplementation of ``natural_vent.nat_vent_temperature_check()``'s two cycling
     branches ONLY (automation.py, the code below its hard-floor exit check).
     Same threshold math, same priority (cycle-off checked before cycle-on),
     same outdoor-warm reactivation guard — exists to be differentially
@@ -190,7 +190,7 @@ def decide_nat_vent_cycling(inputs: NatVentCyclingInputs) -> NatVentCyclingDecis
     function's own standalone correctness (direct unit tests call it in
     isolation, without an exit-chain check first) and any future caller that
     doesn't share that same precondition — not because it's expected to fire
-    on the wired ``nat_vent_temperature_check()``/``transition()`` call paths.
+    on the wired ``natural_vent.nat_vent_temperature_check()``/``transition()`` call paths.
     """
     band = nat_vent_band(
         comfort_heat_raw=inputs.comfort_heat_raw,
@@ -204,7 +204,7 @@ def decide_nat_vent_cycling(inputs: NatVentCyclingInputs) -> NatVentCyclingDecis
 
     if inputs.indoor is None:
         # No live reading -- hold the fan in its current state (matches
-        # nat_vent_temperature_check(), which never fires either threshold
+        # natural_vent.nat_vent_temperature_check(), which never fires either threshold
         # branch when current_temp is unavailable -- the caller only invokes
         # this with a real current_temp float, see that method's own
         # signature, but this keeps the pure function total/defensive).

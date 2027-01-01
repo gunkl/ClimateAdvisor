@@ -14,7 +14,6 @@ from typing import Any, Final
 from homeassistant.util import dt as dt_util
 
 from . import zone_capability as zc
-from .automation import _in_sleep_window
 from .comfort_periods import comfort_setting
 from .const import (
     CONF_FAN_MODE,
@@ -35,6 +34,7 @@ from .nat_vent_exit import NatVentExitInputs, NatVentExitReason, decide_nat_vent
 from .nat_vent_gate import NatVentGateInputs, decide_nat_vent_gate
 from .nat_vent_plan import nat_vent_ceiling_breach_reached
 from .ode_ceiling_guard import OdeCeilingGuardInputs, OdeCeilingGuardOutcome, decide_ode_ceiling_guard
+from .schedule_times import _in_sleep_window
 from .swing import measured_swing_f
 from .temperature import convert_delta, display_delta, display_temp
 from .timeline_surfaces import strip_covers
@@ -98,7 +98,7 @@ def band_with_commanded_window(
 ) -> list[dict] | None:
     """``band`` with each entry's ``upper`` lowered to the commanded cool setpoint while ``window`` holds (#1694).
 
-    ``window`` = ``(until, commanded_f)`` from ``AutomationEngine.overcool_commanded_window``: humid overcool tells
+    ``window`` = ``(until, commanded_f)`` from ``SetpointSteering.overcool_commanded_window``: humid overcool tells
     the thermostat a cool setpoint below the band's ceiling until at most ``until``. Only the ODE's copy changes (the
     chart draws ``band`` itself); entries after ``until`` or before ``now`` are left as they are. None/empty in, out.
     """

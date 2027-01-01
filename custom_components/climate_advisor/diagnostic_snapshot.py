@@ -274,7 +274,7 @@ def _control_quality_inputs(coordinator: Any, config: dict[str, Any]) -> dict[st
         engine = getattr(coordinator, "automation_engine", None)
         changes = getattr(engine, "comfort_mode_changes", None)
         history = getattr(coordinator, "_indoor_temp_history", None)
-        holds = getattr(engine, "comfort_holds", None)
+        holds = getattr(getattr(engine, "heat_or_cool", None), "comfort_holds", None)
         return {
             "chart_log": chart_log,
             "now": datetime.now(UTC),

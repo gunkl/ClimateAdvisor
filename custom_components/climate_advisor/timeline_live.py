@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.util import dt as dt_util
 
 from . import i18n, prediction_engines, self_measure, v4_shadow
-from .automation import _in_sleep_window, band_resolver_for, sleep_sensor_counts
 from .classifier import DayClassification, ForecastSnapshot, classify_day
+from .comfort_band import band_resolver_for
 from .comfort_periods import comfort_setting, windows_ahead
 from .const import (
     CONF_FAN_MODE,
@@ -40,6 +40,7 @@ from .const import (
 )
 from .forecast_source import daily_entry_date, first_non_none
 from .indoor_prediction import _build_predicted_indoor_future
+from .indoor_temp import sleep_sensor_counts
 from .operation_timeline import (
     TIMELINE_OUTLOOK_MAX_HOURS,
     TIMELINE_TRIGGER_EVENTS,
@@ -48,7 +49,7 @@ from .operation_timeline import (
 )
 from .operation_timeline import detail_dict as timeline_detail_dict
 from .operation_timeline import to_dict as timeline_to_dict
-from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, schedule_time, sleep_plan
+from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME, _in_sleep_window, schedule_time, sleep_plan
 from .swing import measured_swing_f
 from .temperature import display_temp, to_fahrenheit
 from .time_utils import seconds_since
@@ -64,7 +65,7 @@ from .v4_live import ForecastHost
 from .zone_part import ZonePart
 
 if TYPE_CHECKING:
-    from .automation import ComfortBand
+    from .comfort_band import ComfortBand
     from .coordinator import ClimateAdvisorCoordinator
     from .early_start_live import EarlyStartLive
     from .v4_live import V4Live
@@ -492,7 +493,7 @@ class TimelineLive(ZonePart):
             grace_active=bool(ae._grace_active),
             grace_end=dt_util.parse_datetime(ae._grace_end_time) if isinstance(ae._grace_end_time, str) else None,
             paused_by_door=bool(ae._paused_by_door),
-            nat_vent_active=bool(ae._natural_vent_active),
+            nat_vent_active=bool(ae.natural_vent.active),
             # Issue #1692: the live latch only; Issue #1867: or the user's "Outdoor air not suitable" entity
             humid_air_blocks=self.host.humid_blocks(now) is not None or self.host.outdoor_air_blocked(),
         )

@@ -34,7 +34,7 @@ from tests.test_fan_control import _make_coordinator_for_fan_status
 from tests.test_stale_fan_marker_1205 import _AUTOMATION, _MODES, _Clock, _Home
 
 _SENSOR = "binary_sensor.front_window"
-_AUTOMATION_LOGGER = "custom_components.climate_advisor.automation"
+_AUTOMATION_LOGGER = "custom_components.climate_advisor"
 _cmod = importlib.import_module("custom_components.climate_advisor.coordinator")
 
 
@@ -50,13 +50,13 @@ def clock():
 
 
 def _record(engine) -> tuple:
-    return (engine._fan_rate_limited_direction, engine._fan_rate_limited_until)
+    return (engine.fan_owner.rate_limited_direction, engine.fan_owner.rate_limited_until)
 
 
 def _assert_cleared(engine, why: str) -> None:
-    assert engine._fan_rate_limited_direction is None and engine._fan_rate_limited_until is None, (
-        f"stale deferral record survives {why}: direction={engine._fan_rate_limited_direction!r} "
-        f"until={engine._fan_rate_limited_until!r}"
+    assert engine.fan_owner.rate_limited_direction is None and engine.fan_owner.rate_limited_until is None, (
+        f"stale deferral record survives {why}: direction={engine.fan_owner.rate_limited_direction!r} "
+        f"until={engine.fan_owner.rate_limited_until!r}"
     )
 
 
@@ -70,28 +70,30 @@ def _defer_activation_via_window_open(home: _Home) -> None:
     engine = home.engine
     home.window_open = False
     home.clock.advance(600)
-    engine._fan_toggle_command_time = home.clock.now - timedelta(seconds=30)
+    engine.fan_owner.fan_toggle_command_time = home.clock.now - timedelta(seconds=30)
     home.window_open = True
     asyncio.run(engine.handle_door_window_open(_SENSOR))
     home.drain()
-    assert engine._fan_rate_limited_direction == "activate", "precondition: the window-open start was deferred"
-    assert not engine._fan_active
-    assert engine._fan_manual_origin_pending is None, "precondition: no #1205 pending fact exists on this route"
+    assert engine.fan_owner.rate_limited_direction == "activate", "precondition: the window-open start was deferred"
+    assert not engine.fan_owner.active
+    assert engine.fan_owner._fan_manual_origin_pending is None, (
+        "precondition: no #1205 pending fact exists on this route"
+    )
 
 
 def _run_fan_then_defer_stop(home: _Home) -> None:
     """CA started the fan, then wants it off 60 s later: the toggle floor defers the stop."""
     engine = home.engine
-    asyncio.run(engine._activate_fan(reason="test CA start"))
+    asyncio.run(engine.fan_owner.activate(reason="test CA start"))
     home.drain()
-    engine._fan_toggle_command_time = home.clock.now
-    engine._fan_active = True
+    engine.fan_owner.fan_toggle_command_time = home.clock.now
+    engine.fan_owner.active = True
     home.clock.advance(60)
-    result = asyncio.run(engine._deactivate_fan(reason="test CA stop"))
+    result = asyncio.run(engine.fan_owner.deactivate(reason="test CA stop"))
     home.drain()
     assert result is FanCommandResult.RATE_LIMITED_NEW, f"precondition: stop deferred, got {result}"
-    assert engine._fan_rate_limited_direction == "deactivate"
-    assert engine._fan_manual_origin_pending is None
+    assert engine.fan_owner.rate_limited_direction == "deactivate"
+    assert engine.fan_owner._fan_manual_origin_pending is None
 
 
 def _suffix(home: _Home) -> str:
@@ -137,7 +139,7 @@ def test_occupant_fan_on_clears_a_deferral_of_either_direction(clock, fan_mode, 
     else:
         _run_fan_then_defer_stop(home)
 
-    home.engine.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=home.hvac_fan)
+    home.engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=home.hvac_fan)
     home.drain()
 
     _assert_cleared(home.engine, f"the occupant's fan-on (handle_fan_manual_override), direction={direction}")
@@ -151,7 +153,7 @@ def test_door_pause_ending_clears_an_activate_record_with_no_pending_fact(clock,
     engine = home.engine
     engine._paused_by_door = True  # the pause episode the deferral belonged to
     assert getattr(engine, "_door_pause_hold", 0) == 0
-    assert engine._fan_rate_limited_direction == "activate"
+    assert engine.fan_owner.rate_limited_direction == "activate"
 
     engine._paused_by_door = False  # the real setter: the pause ended
 
@@ -168,7 +170,7 @@ def test_deferred_stop_then_ca_start_already_in_state_clears_deactivate_record(c
     _run_fan_then_defer_stop(home)
     home.clock.advance(30)
 
-    result = asyncio.run(home.engine._activate_fan(reason="test CA wants the fan on again"))
+    result = asyncio.run(home.engine.fan_owner.activate(reason="test CA wants the fan on again"))
     home.drain()
 
     assert result is FanCommandResult.ALREADY_IN_STATE, f"precondition: the start is a no-op, got {result}"
@@ -182,7 +184,7 @@ def test_deferred_start_then_ca_stop_already_in_state_clears_activate_record(clo
     _defer_activation_via_window_open(home)
     home.clock.advance(30)
 
-    result = asyncio.run(home.engine._deactivate_fan(reason="test CA wants the fan off"))
+    result = asyncio.run(home.engine.fan_owner.deactivate(reason="test CA wants the fan off"))
     home.drain()
 
     assert result is FanCommandResult.ALREADY_IN_STATE, f"precondition: the stop is a no-op, got {result}"
@@ -199,12 +201,14 @@ def test_occupant_press_guard_early_return_still_clears_opposite_record(clock):
     home = _Home(FAN_MODE_WHOLE_HOUSE, clock)
     _run_fan_then_defer_stop(home)
     engine = home.engine
-    engine._occupant_fan_action_at = home.clock.now  # a person pressed the remote just now (#1215 settling window)
-    assert engine._occupant_fan_press_blocks_start(FAN_MODE_WHOLE_HOUSE)
-    assert not engine._fan_override_active
-    assert not engine._fan_off_hold_active()
+    engine.fan_owner._occupant_fan_action_at = (
+        home.clock.now
+    )  # a person pressed the remote just now (#1215 settling window)
+    assert engine.fan_owner._occupant_fan_press_blocks_start(FAN_MODE_WHOLE_HOUSE)
+    assert not engine.fan_owner.override_active
+    assert not engine.fan_owner.off_hold_active()
 
-    result = asyncio.run(engine._activate_fan(reason="test CA start during the press settle window"))
+    result = asyncio.run(engine.fan_owner.activate(reason="test CA start during the press settle window"))
     home.drain()
 
     assert result is FanCommandResult.SUPPRESSED, f"precondition: the press guard refused the start, got {result}"
@@ -227,7 +231,7 @@ def test_hours_after_an_abandoned_activation_an_unrelated_start_is_not_a_deferre
     home.window_open = True  # the window is open again, so a whole-house-fan start is allowed
     caplog.clear()
 
-    result = asyncio.run(home.engine._activate_fan(reason="test unrelated start an hour later"))
+    result = asyncio.run(home.engine.fan_owner.activate(reason="test unrelated start an hour later"))
     home.drain()
 
     assert result is FanCommandResult.EXECUTED, f"precondition: the late start ran, got {result}"
@@ -241,12 +245,12 @@ def test_hours_after_an_abandoned_stop_an_unrelated_stop_is_not_a_deferred_one(c
     home = _Home(fan_mode, clock)
     _run_fan_then_defer_stop(home)
     home.clock.advance(30)
-    asyncio.run(home.engine._activate_fan(reason="test CA wants the fan on again"))  # abandons the stop
+    asyncio.run(home.engine.fan_owner.activate(reason="test CA wants the fan on again"))  # abandons the stop
     home.drain()
     home.clock.advance(3600)
     caplog.clear()
 
-    result = asyncio.run(home.engine._deactivate_fan(reason="test unrelated stop an hour later"))
+    result = asyncio.run(home.engine.fan_owner.deactivate(reason="test unrelated stop an hour later"))
     home.drain()
 
     assert result is FanCommandResult.EXECUTED, f"precondition: the late stop ran, got {result}"
@@ -264,12 +268,12 @@ def test_stale_record_does_not_swallow_a_fresh_same_direction_deferral(clock, fa
     engine = home.engine
     _run_fan_then_defer_stop(home)
     home.occupant_turns_fan_off()  # abandons the deferred stop
-    engine._fan_active = True  # the engine adopts a running fan again without any new toggle stamp
+    engine.fan_owner.active = True  # the engine adopts a running fan again without any new toggle stamp
     home.clock.advance(30)
-    assert home.clock.now - engine._fan_toggle_command_time < timedelta(seconds=FAN_MIN_TOGGLE_INTERVAL_S)
+    assert home.clock.now - engine.fan_owner.fan_toggle_command_time < timedelta(seconds=FAN_MIN_TOGGLE_INTERVAL_S)
     caplog.clear()
 
-    result = asyncio.run(engine._deactivate_fan(reason="test second, unrelated stop"))
+    result = asyncio.run(engine.fan_owner.deactivate(reason="test second, unrelated stop"))
     home.drain()
 
     assert result is FanCommandResult.RATE_LIMITED_NEW, f"fresh deferral reported as {result}"
@@ -288,10 +292,10 @@ def test_whf_card_has_no_pending_suffix_after_an_abandoned_activation(clock, aba
     if abandon == "windows_closed":
         home.close_window()
     elif abandon == "occupant_fan_on":
-        home.engine.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=False)
+        home.engine.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on", hvac_fan=False)
         home.drain()
     else:
-        asyncio.run(home.engine._deactivate_fan(reason="test CA wants the fan off"))
+        asyncio.run(home.engine.fan_owner.deactivate(reason="test CA wants the fan off"))
         home.drain()
 
     assert _suffix(home) == "", f"stale card suffix after the start was abandoned ({abandon}): {_suffix(home)!r}"
@@ -334,19 +338,19 @@ def test_reconcile_no_fan_branch_keeps_a_deferred_reactivation_that_is_still_ret
     engine._start_grace_period("automation", "nat_vent_exit_resume")
     remaining = (datetime.fromisoformat(engine._grace_end_time) - home.clock.now).total_seconds()
     home.clock.advance(remaining - 10)
-    engine._fan_toggle_command_time = home.clock.now
+    engine.fan_owner.fan_toggle_command_time = home.clock.now
     home.expire_grace()
-    assert engine._fan_rate_limited_direction == "activate", "precondition: the reactivation was deferred"
-    pending = engine._fan_manual_origin_pending
+    assert engine.fan_owner.rate_limited_direction == "activate", "precondition: the reactivation was deferred"
+    pending = engine.fan_owner._fan_manual_origin_pending
     assert pending is not None, "precondition: the #1205 pending fact was raised"
     assert engine._paused_by_door, "precondition: re-paused for the open window"
-    assert not engine._fan_active and not engine._natural_vent_active
+    assert not engine.fan_owner.active and not engine.natural_vent.active
 
     home.clock.advance(60)  # past the reconcile's own 30 s fresh-command guard, still inside the floor
-    engine._is_recent_fan_command_callback = lambda threshold_seconds=30.0: False
+    engine.fan_owner.recent_command = lambda threshold_seconds=30.0: False
     caplog.clear()
     asyncio.run(
-        engine.reconcile_fan_on_startup(
+        engine.fan_owner.reconcile(
             indoor=72.0,
             outdoor=65.0,
             thermostat_fan_running=False,
@@ -357,15 +361,17 @@ def test_reconcile_no_fan_branch_keeps_a_deferred_reactivation_that_is_still_ret
     home.drain()
     assert "decision=no-fan" in caplog.text, "precondition: the reconcile took the no-fan branch"
 
-    assert engine._fan_rate_limited_direction == "activate", "the reconcile abandoned a start that is still retried"
-    assert engine._fan_manual_origin_pending == pending, "the reconcile dropped the #1205 pending fact"
+    assert engine.fan_owner.rate_limited_direction == "activate", (
+        "the reconcile abandoned a start that is still retried"
+    )
+    assert engine.fan_owner._fan_manual_origin_pending == pending, "the reconcile dropped the #1205 pending fact"
 
     # The floor ends with the window still open: the paused-reactivation retry applies the deferred start.
     home.clock.advance(FAN_MIN_TOGGLE_INTERVAL_S)
-    asyncio.run(engine.check_natural_vent_conditions())
+    asyncio.run(engine.natural_vent.check_natural_vent_conditions())
     home.drain()
-    assert engine._fan_active, "precondition: the deferred reactivation applied"
+    assert engine.fan_owner.active, "precondition: the deferred reactivation applied"
     assert "applying deferred activation" in caplog.text
-    assert engine._fan_manual_origin_unclosed is True, "the restarted run lost its #1205 'restart' marker"
-    assert engine._fan_manual_origin_kind == "restart"
+    assert engine.fan_owner.fan_manual_origin_unclosed is True, "the restarted run lost its #1205 'restart' marker"
+    assert engine.fan_owner._fan_manual_origin_kind == "restart"
     _assert_cleared(engine, "the deferred start applying")

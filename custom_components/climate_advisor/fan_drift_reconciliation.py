@@ -1,8 +1,8 @@
 """Pure decision core for fan physical-state drift reconciliation (Issue #423).
 
 Architecture-reset Step 2 (session state machine slice): pure reimplementation
-of ``_reconcile_fan_physical_drift()``'s decision logic — the 2-tick-confirm
-self-healing check that detects a stale ``_fan_active=True`` with no matching
+of ``fan_owner._reconcile_physical_drift()``'s decision logic — the 2-tick-confirm
+self-healing check that detects a stale ``fan_owner.active=True`` with no matching
 physical fan and corrects it. Mirrors the same pattern as
 ``nat_vent_gate.py``/``fan_thermostat_decision.py``: every field on
 ``FanDriftInputs`` traces to a real read in the production method, and this
@@ -24,7 +24,7 @@ _DRIFT_CONFIRM_TICKS = 2
 
 
 class FanDriftOutcome(Enum):
-    """The three real outcomes _reconcile_fan_physical_drift() can produce."""
+    """The three real outcomes fan_owner._reconcile_physical_drift() can produce."""
 
     RESET = "reset"  # tick count -> 0, no correction (fan inactive / command echo / agrees)
     NOOP = "noop"  # tick count unchanged, no correction (not-applicable archetype / no ground truth)
@@ -37,15 +37,15 @@ class FanDriftInputs:
     """Every input the drift-reconciliation check may read — explicit, nothing hidden.
 
     Field-by-field correspondence to the real code:
-      fan_active               -> self._fan_active
+      fan_active               -> fan_owner.active
       fan_mode                 -> config CONF_FAN_MODE
-      recent_fan_command       -> self._is_recent_fan_command_callback(threshold_seconds=30.0)
-      physical_state_available -> whether self._get_fan_physical_state_callback is set
-      physical_on              -> self._get_fan_physical_state_callback() for WHOLE_HOUSE/BOTH,
+      recent_fan_command       -> fan_owner.recent_command(threshold_seconds=30.0)
+      physical_state_available -> whether fan_owner.physical_state is set
+      physical_on              -> fan_owner.physical_state() for WHOLE_HOUSE/BOTH,
                                    or the thermostat-attribute ground truth (Issue #988) for
                                    FAN_MODE_HVAC — None means no ground truth is available to
                                    compare against (command-only mode, or unresolvable entity)
-      tick_count                -> self._fan_drift_tick_count (persisted across backstop ticks)
+      tick_count                -> fan_owner.fan_drift_tick_count (persisted across backstop ticks)
     """
 
     fan_active: bool
@@ -57,7 +57,7 @@ class FanDriftInputs:
 
 
 def decide_fan_drift_reconciliation(inputs: FanDriftInputs) -> tuple[FanDriftOutcome, int]:
-    """Pure reimplementation of _reconcile_fan_physical_drift()'s decision logic.
+    """Pure reimplementation of fan_owner._reconcile_physical_drift()'s decision logic.
 
     Returns (outcome, next_tick_count). The shell applies outcome-specific side
     effects (RESET/NOOP/AWAITING have none besides the tick-count update;

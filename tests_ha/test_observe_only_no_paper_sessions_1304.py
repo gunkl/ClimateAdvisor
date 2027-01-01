@@ -86,7 +86,7 @@ async def _real_session(house, fan: str) -> None:
     await house.advance(minutes=6)  # past the 300 s start-up window
     await house.open("window")
     await house.advance(seconds=_DEBOUNCE_S + 60)
-    assert engine._natural_vent_active, "precondition: automation on starts a real session"
+    assert engine.natural_vent.active, "precondition: automation on starts a real session"
     assert _fan_running(house, fan), "precondition: the fan really runs"
 
 
@@ -108,12 +108,12 @@ async def test_window_open_starts_no_paper_session(make_house, fan, automation_o
     new_calls = house.calls[calls_before:]
     if automation_on:
         # Control: unchanged -- the session starts, the fan command goes out, the start row is written.
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         assert _ca_fan_calls(new_calls), "automation on: the fan-on command must be sent"
         assert _fan_running(house, fan)
         assert _start_rows(events), "automation on: the ventilation start is recorded"
         return
-    assert engine._natural_vent_active is False, "observe-only recorded a ventilation session it never started"
+    assert engine.natural_vent.active is False, "observe-only recorded a ventilation session it never started"
     assert not _ca_fan_calls(new_calls), "observe-only sent a fan command"
     assert not _fan_running(house, fan), "the fan must stay off"
     assert not _start_rows(events), f"observe-only wrote a ventilation start row: {_start_rows(events)}"
@@ -135,7 +135,7 @@ async def test_real_session_window_close_in_observe_only_is_kept_and_ends_after_
     await house.close_contact("window")
     await house.advance(minutes=20)
 
-    assert engine._natural_vent_active, "observe-only ended on paper a session whose fan is still running"
+    assert engine.natural_vent.active, "observe-only ended on paper a session whose fan is still running"
     assert _fan_running(house, fan), "observe-only must not stop the fan"
     assert not _ca_calls(house.calls[calls_before:]), "observe-only sent a command"
     exit_rows = [n for n, _ in events if n.startswith("nat_vent_") and "exit" in n]
@@ -144,9 +144,9 @@ async def test_real_session_window_close_in_observe_only_is_kept_and_ends_after_
     await house.set_automation(True)
     for _ in range(7):
         await house.advance(minutes=1)
-        if not engine._natural_vent_active:
+        if not engine.natural_vent.active:
             break
-    assert engine._natural_vent_active is False, "re-enable: the session must end for real"
+    assert engine.natural_vent.active is False, "re-enable: the session must end for real"
     assert not _fan_running(house, fan), "re-enable: the fan must really stop behind the closed windows"
     assert not engine._paused_by_door, "nothing is open: no pause"
     await house.advance(minutes=2)

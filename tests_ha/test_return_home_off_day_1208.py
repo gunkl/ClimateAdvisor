@@ -111,7 +111,7 @@ async def test_window_closing_after_an_arrival_during_a_pause_writes_the_comfort
     comfort = float(engine.config["comfort_cool" if expected_mode == "cool" else "comfort_heat"])
     await house.open("window")
     await house.advance(seconds=60 + 120)
-    assert engine._paused_by_door and not engine._natural_vent_active, "precondition: HVAC paused for the window"
+    assert engine._paused_by_door and not engine.natural_vent.active, "precondition: HVAC paused for the window"
     assert house.thermostat.mode == "off"
     await engine.handle_occupancy_home()
     await house.advance(seconds=60)

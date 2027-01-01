@@ -36,7 +36,7 @@ from enum import Enum
 
 
 class FanPhysicalState(Enum):
-    """Ground-truth-adjacent physical state of the fan, per ``_fan_active`` and
+    """Ground-truth-adjacent physical state of the fan, per ``fan_owner.active`` and
     the drift-reconciliation tick counter (``fan_drift_reconciliation.py``)."""
 
     OFF = "off"
@@ -46,7 +46,7 @@ class FanPhysicalState(Enum):
 
 class FanOverrideState(Enum):
     """Whether a manual (physical/RF-remote) fan override is currently active,
-    per ``handle_fan_manual_override()``."""
+    per ``fan_owner.handle_fan_manual_override()``."""
 
     NONE = "none"
     ACTIVE = "active"
@@ -54,8 +54,8 @@ class FanOverrideState(Enum):
 
 
 class FanCyclingState(Enum):
-    """Min-runtime cycling state, per ``_fan_min_runtime_active`` /
-    ``_stop_fan_min_runtime_cycles()``."""
+    """Min-runtime cycling state, per ``fan_owner.min_runtime_active`` /
+    ``fan_owner.stop_min_runtime_cycles()``."""
 
     IDLE = "idle"
     ACTIVE = "active"
@@ -64,7 +64,7 @@ class FanCyclingState(Enum):
 
 class WhfHvacOwnership(Enum):
     """Whether an active WHF session currently owns (suppresses) the thermostat,
-    per ``_whf_owns_hvac()``."""
+    per ``fan_owner.owns_hvac()``."""
 
     NONE = "none"
     SUPPRESSING = "suppressing"
@@ -72,7 +72,7 @@ class WhfHvacOwnership(Enum):
 
 class FanRateLimitState(Enum):
     """Whether the next fan toggle command is currently deferred by the
-    rapid-cycling backstop (the FSM's DEFER_NEW write in ``_activate_fan``/``_deactivate_fan``)."""
+    rapid-cycling backstop (the FSM's DEFER_NEW write in ``fan_owner.activate``/``fan_owner.deactivate``)."""
 
     NOT_DEFERRED = "not_deferred"
     DEFERRED_ACTIVATE = "deferred_activate"
@@ -111,22 +111,22 @@ class FanLifecycleInputs:
     """Every flag the derivation reads — explicit, nothing hidden.
 
     Field-by-field correspondence to the real ``AutomationEngine`` attributes:
-      fan_active              -> self._fan_active
-      fan_drift_tick_count    -> self._fan_drift_tick_count (persisted across
+      fan_active              -> fan_owner.active
+      fan_drift_tick_count    -> fan_owner.fan_drift_tick_count (persisted across
                                   backstop ticks; see fan_drift_reconciliation.py's
                                   FanDriftInputs.tick_count for the same field read
                                   by the drift-reconciliation decision itself)
-      fan_override_active     -> self._fan_override_active
-      fan_remote_timer_hours  -> self._fan_remote_timer_hours (None means either
+      fan_override_active     -> fan_owner.override_active
+      fan_remote_timer_hours  -> fan_owner.remote_timer_hours (None means either
                                   no override, or a non-remote-triggered override —
                                   disambiguated by fan_override_active)
-      fan_min_runtime_active  -> self._fan_min_runtime_active
+      fan_min_runtime_active  -> fan_owner.min_runtime_active
       fan_mode                -> config CONF_FAN_MODE (this module never reads
                                   self.config directly — the caller resolves it)
-      pre_fan_hvac_mode       -> self._pre_fan_hvac_mode (non-None means a WHF
+      pre_fan_hvac_mode       -> fan_owner.pre_fan_hvac_mode (non-None means a WHF
                                   suppression session owns the thermostat)
-      fan_rate_limited_until  -> self._fan_rate_limited_until
-      fan_rate_limited_direction -> self._fan_rate_limited_direction ("activate" /
+      fan_rate_limited_until  -> fan_owner.rate_limited_until
+      fan_rate_limited_direction -> fan_owner.rate_limited_direction ("activate" /
                                   "deactivate", set alongside fan_rate_limited_until)
       now                     -> caller-resolved wall-clock time (this module never
                                   touches dt_util.now(), same convention as
@@ -158,7 +158,7 @@ _FAN_MODE_BOTH = "both"
 
 def _derive_physical(inputs: FanLifecycleInputs) -> FanPhysicalState:
     """Pure reimplementation of the physical-state half of
-    _reconcile_fan_physical_drift()'s ground truth (Issue #423).
+    fan_owner._reconcile_physical_drift()'s ground truth (Issue #423).
 
     fan_drift_tick_count > 0 only while a drift AWAITING confirmation is in
     progress (fan_drift_reconciliation.decide_fan_drift_reconciliation()'s
@@ -176,7 +176,7 @@ def _derive_physical(inputs: FanLifecycleInputs) -> FanPhysicalState:
 
 
 def _derive_override(inputs: FanLifecycleInputs) -> FanOverrideState:
-    """Pure reimplementation of handle_fan_manual_override()'s override bookkeeping."""
+    """Pure reimplementation of fan_owner.handle_fan_manual_override()'s override bookkeeping."""
     if not inputs.fan_override_active:
         return FanOverrideState.NONE
     if inputs.fan_remote_timer_hours is not None:
@@ -185,9 +185,9 @@ def _derive_override(inputs: FanLifecycleInputs) -> FanOverrideState:
 
 
 def _derive_cycling(inputs: FanLifecycleInputs) -> FanCyclingState:
-    """Pure reimplementation of _stop_fan_min_runtime_cycles()/_fan_cycle_on()'s
-    cycling-state bookkeeping. handle_fan_manual_override() always calls
-    _stop_fan_min_runtime_cycles() (clearing fan_min_runtime_active) before
+    """Pure reimplementation of fan_owner.stop_min_runtime_cycles()/fan_owner._cycle_on()'s
+    cycling-state bookkeeping. fan_owner.handle_fan_manual_override() always calls
+    fan_owner.stop_min_runtime_cycles() (clearing fan_min_runtime_active) before
     setting fan_override_active=True, so the two flags are never both True in
     practice — SUSPENDED and ACTIVE are mutually reachable-exclusive, but ACTIVE
     is still checked last here in case that invariant ever loosens."""
@@ -199,7 +199,7 @@ def _derive_cycling(inputs: FanLifecycleInputs) -> FanCyclingState:
 
 
 def _derive_hvac_ownership(inputs: FanLifecycleInputs) -> WhfHvacOwnership:
-    """Pure reimplementation of _whf_owns_hvac() (Issue #392 Fix 1b): WHF/BOTH
+    """Pure reimplementation of fan_owner.owns_hvac() (Issue #392 Fix 1b): WHF/BOTH
     archetype AND an active suppression session (pre_fan_hvac_mode is not None)."""
     if inputs.fan_mode in (_FAN_MODE_WHOLE_HOUSE, _FAN_MODE_BOTH) and inputs.pre_fan_hvac_mode is not None:
         return WhfHvacOwnership.SUPPRESSING
@@ -208,8 +208,8 @@ def _derive_hvac_ownership(inputs: FanLifecycleInputs) -> WhfHvacOwnership:
 
 def _derive_rate_limit(inputs: FanLifecycleInputs) -> FanRateLimitState:
     """Pure reimplementation of the rate-limit bookkeeping set by the
-    FSM's DEFER_NEW write in _activate_fan/_deactivate_fan and cleared by _clear_fan_deferral_record()
-    (Issue #641/#649/#1212)."""
+    FSM's DEFER_NEW write in fan_owner.activate/fan_owner.deactivate and cleared by
+    fan_owner.clear_fan_deferral_record() (Issue #641/#649/#1212)."""
     if inputs.fan_rate_limited_until is None:
         return FanRateLimitState.NOT_DEFERRED
     if inputs.fan_rate_limited_direction == "activate":

@@ -404,6 +404,8 @@ class TestTransitionChangedProperty:
 # "unreachable: <reason>" is for FSM event kinds that exist in the enum but are
 # deliberately never dispatched from a real call site (documented, not silently missing).
 _AUTOMATION_PY = Path(__file__).parent.parent / "custom_components" / "climate_advisor" / "automation.py"
+_FAN_OWNER_PY = _AUTOMATION_PY.with_name("fan_owner.py")
+_VENT_PY = _AUTOMATION_PY.with_name("natural_ventilation.py")
 
 _FAN_FSM_EVENT_KIND_REGISTRY: dict[str, str] = {
     "ACTIVATE_REQUESTED": "reachable",
@@ -474,7 +476,7 @@ class TestFanFsmEventCoverage:
         door/window (dispatched from coordinator.py/api.py via mirror-name-keyed
         dicts), every real fan/WHF dispatch site is a method on AutomationEngine
         itself, so automation.py is the correct — and only — scan target."""
-        src = _AUTOMATION_PY.read_text(encoding="utf-8")
+        src = "".join(p.read_text(encoding="utf-8") for p in (_AUTOMATION_PY, _FAN_OWNER_PY, _VENT_PY))
         for name, classification in _FAN_FSM_EVENT_KIND_REGISTRY.items():
             if classification != "reachable":
                 continue
@@ -489,7 +491,7 @@ class TestFanFsmEventCoverage:
         direct FanFsmEventKind.<X> dispatch reference in automation.py — catches the
         registry claiming a kind is deliberately unwired when a later phase actually
         wired it (the classification going stale in the opposite direction)."""
-        src = _AUTOMATION_PY.read_text(encoding="utf-8")
+        src = "".join(p.read_text(encoding="utf-8") for p in (_AUTOMATION_PY, _FAN_OWNER_PY, _VENT_PY))
         for name, classification in _FAN_FSM_EVENT_KIND_REGISTRY.items():
             if not classification.startswith("unreachable"):
                 continue

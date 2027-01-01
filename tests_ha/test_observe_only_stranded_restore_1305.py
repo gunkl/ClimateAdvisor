@@ -49,15 +49,15 @@ async def _cycled_off_whf_session(make_house):
     await house.advance(seconds=90)
     for _ in range(35):
         await house.advance(seconds=10)  # past the 5-minute fan toggle floor
-    assert ae._fan_active and ae._pre_fan_hvac_mode == "cool", "precondition: the fan holds the AC Off"
+    assert ae.fan_owner.active and ae.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the fan holds the AC Off"
     indoor = 72.0
-    while ae._fan_active and indoor > 70.0:
+    while ae.fan_owner.active and indoor > 70.0:
         indoor -= 0.25
         house.set_indoor(indoor)
         for _ in range(6):
             await house.advance(seconds=10)
-    assert not ae._fan_active and ae._natural_vent_active, "precondition: the fan cycled off, session still open"
-    assert ae._pre_fan_hvac_mode == "cool", "precondition: the fan session still owns the AC"
+    assert not ae.fan_owner.active and ae.natural_vent.active, "precondition: the fan cycled off, session still open"
+    assert ae.fan_owner.pre_fan_hvac_mode == "cool", "precondition: the fan session still owns the AC"
     assert house.thermostat.mode == "off"
     return house, ae
 
@@ -72,12 +72,12 @@ async def test_observe_only_window_close_records_no_restore_and_reenable_restore
     for _ in range(12):
         await house.advance(seconds=10)
 
-    assert not ae._natural_vent_active, "precondition: the window close ended the session"
+    assert not ae.natural_vent.active, "precondition: the window close ended the session"
     assert not _ca_climate(house.calls[calls_before:]), "observe-only sent a thermostat command"
     assert house.thermostat.mode == "off", "observe-only: the thermostat stays where the fan session left it"
     assert not _restore_events(house), "observe-only recorded a restore it never sent"
     # The session is over, so the fan no longer owns the AC (nothing would release it later: #618).
-    assert ae._pre_fan_hvac_mode is None and not ae._whf_owns_hvac()
+    assert ae.fan_owner.pre_fan_hvac_mode is None and not ae.fan_owner.owns_hvac()
 
     # G3/G4: one deliberate action (automation back on) settles to the normal plan.
     await house.set_automation(True)
@@ -99,4 +99,4 @@ async def test_control_automation_on_window_close_restores_and_records(make_hous
     assert house.thermostat.mode == "cool"
     events = _restore_events(house)
     assert len(events) == 1 and events[0]["restore_mode"] == "cool"
-    assert ae._pre_fan_hvac_mode is None
+    assert ae.fan_owner.pre_fan_hvac_mode is None

@@ -21,7 +21,7 @@ Event-type → production-method mapping (mirrors simulate.py process_event):
                             + inject indoor temp via climate entity attribute
                             + IF indoor changed: run_coro(engine.nat_vent_temperature_check())
                               (if nat-vent active) + run_coro(engine.fan_thermostat_check())
-                              (if any CA fan active) + run_coro(engine.comfort_family_temperature_check())
+                              (if any CA fan active) + run_coro(engine.heat_or_cool.comfort_family_temperature_check())
                               (Issue #858, unconditional — the method's own internal gating
                               matches production) — mirrors _async_thermostat_changed's
                               state-listener dispatch (coordinator.py:2837-2862)
@@ -652,7 +652,7 @@ class FakeHassSession:
         state = self.fake_hass.states.get(self.climate_entity)
         action = state.attributes.get("hvac_action") if state is not None else None
         if isinstance(action, str) and action:
-            self.engine.note_heating_state(action.lower() == "heating", self.scheduler.now())
+            self.engine.radiator.note_heating_state(action.lower() == "heating", self.scheduler.now())
 
     def feed(self, event: dict) -> None:
         """Dispatch one event to its production entry point (step 2), then settle (step 3)."""
@@ -1027,7 +1027,7 @@ def _dispatch_event(
         _feed_outdoor_temp(engine, coordinator, outdoor_temp)
         windows_open = bool(event.get("windows_open", False))
         hour = int(event.get("hour", -1))
-        run_coro(engine.check_window_cooling_opportunity(outdoor_temp, indoor_temp, windows_open, hour))
+        run_coro(engine.window_cooling.check(outdoor_temp, indoor_temp, windows_open, hour))
 
     elif etype == "reconcile_fan_on_startup":
         # Step-1 blind-spot closure: no golden previously exercised this real, public
@@ -1048,7 +1048,7 @@ def _dispatch_event(
         if indoor_f is not None:
             _inject_indoor_temp(fake_hass, climate_entity, float(indoor_f))
         run_coro(
-            engine.reconcile_fan_on_startup(
+            engine.fan_owner.reconcile(
                 indoor=engine._get_indoor_temp_f(),
                 outdoor=engine._last_outdoor_temp,
                 thermostat_fan_running=bool(event.get("thermostat_fan_running", False)),
@@ -1097,7 +1097,7 @@ def _dispatch_event(
                 _tick_hvac_action = str(_cs_tick.attributes.get("hvac_action", "")).lower() if _cs_tick else ""
                 if _tick_hvac_action not in ("heating", "cooling"):
                     run_coro(
-                        coordinator.automation_engine.reconcile_fan_on_startup(
+                        coordinator.automation_engine.fan_owner.reconcile(
                             indoor=coordinator.readings.indoor_temp(),
                             outdoor=coordinator._last_outdoor_temp,
                             thermostat_fan_running=coordinator.fan.running_for_reconcile(
@@ -1179,14 +1179,14 @@ def _dispatch_event(
         # the fan (self._fan_active=True) WITHOUT a nat-vent session
         # (self._natural_vent_active stays False), the precondition needed to reach
         # Check 1's STOP_DEACTIVATE branch and Check 2's non-nat-vent floor stop.
-        run_coro(engine.start_min_fan_runtime_cycles())
+        run_coro(engine.fan_owner.start_min_runtime_cycles())
 
     elif etype == "nat_vent_temperature_check":
         # Bug 3 (Issue #321): Dispatch midpoint-cycling re-evaluation to the production engine.
         # Used by nat_vent_thermostat_cycling pending scenario to assert cycling behavior.
         indoor_temp = float(event.get("indoor_temp", event.get("indoor_f", 70.0)))
         _inject_indoor_temp(fake_hass, climate_entity, indoor_temp)
-        run_coro(engine.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp))
+        run_coro(engine.natural_vent.nat_vent_temperature_check(indoor_temp, outdoor=engine._last_outdoor_temp))
 
     elif etype == "external_fan_state_change":
         # Issue #482: models a genuinely external actor changing the configured WHF
@@ -1308,15 +1308,15 @@ def _dispatch_event(
         engine._paused_with_hvac_already_off = False
         engine._paused_entity = None
         engine._paused_since = None
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         # Issue #1513 (test-infrastructure change): the observe-only WHF notice flags are not persisted, so a real
         # restart's new engine starts with both False and notifies again for a fan still running on a sealed house,
         # which opens a fresh P9/P2 notice span after the journal reset. Keeping the old engine's True here modelled a
         # restart production cannot produce: no second notice, so P9 reported a false miss (nightly 42838336649,
         # day 16007000162). Could it hide a real failure? No: a run with no notice at all is still a miss, and the
         # flags are __init__ defaults, which is exactly what production restarts with.
-        engine._whf_observe_notified = False
-        engine._whf_observe_rule2_notified = False
+        engine.whf_safety._whf_observe_notified = False
+        engine.whf_safety._whf_observe_rule2_notified = False
 
     elif etype == "automation_toggle":
         # Issue #1128 I3 (additive): the occupant flips the "automation" switch.  Coordinator mode
@@ -1500,11 +1500,11 @@ def _handle_temp_update(
         and indoor_f is not None
         and (_to_entity_unit(fake_hass, float(indoor_f)) != old_indoor)
     ):
-        if engine._natural_vent_active:
-            run_coro(engine.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
-        if engine._fan_active or engine._natural_vent_active:
+        if engine.natural_vent.active:
+            run_coro(engine.natural_vent.nat_vent_temperature_check(new_indoor, outdoor=engine._last_outdoor_temp))
+        if engine.fan_owner.active or engine.natural_vent.active:
             run_coro(
-                engine.fan_thermostat_check(
+                engine.natural_vent.fan_thermostat_check(
                     indoor=engine._get_indoor_temp_f(),
                     outdoor=engine._last_outdoor_temp,
                     trigger="tick",
@@ -1514,11 +1514,15 @@ def _handle_temp_update(
         # by the same flags production reads" fidelity as the two above —
         # coordinator._async_thermostat_changed's real dispatch to
         # comfort_family_temperature_check() on every current_temperature change.
-        run_coro(engine.comfort_family_temperature_check(new_indoor, predicted_indoor=event.get("predicted_indoor")))
+        run_coro(
+            engine.heat_or_cool.comfort_family_temperature_check(
+                new_indoor, predicted_indoor=event.get("predicted_indoor")
+            )
+        )
 
     # Production: coordinator calls check_natural_vent_conditions() on each update.
     # This is the correct re-evaluation entry point for temperature changes.
-    run_coro(engine.check_natural_vent_conditions())
+    run_coro(engine.natural_vent.check_natural_vent_conditions())
 
     # Issue #236 (ceiling-D): the ODE ceiling guard lives inside apply_classification,
     # which production re-runs every coordinator cycle. The harness models classification

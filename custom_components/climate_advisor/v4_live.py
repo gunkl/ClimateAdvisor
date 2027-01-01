@@ -28,7 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import heater_power, i18n, log_capture, v4_shadow
 from . import ventilation as vent_input  # Issue #1914
 from . import zone_capability as zc
-from .automation import band_resolver_for
+from .comfort_band import band_resolver_for
 from .const import (
     V4_ARCHIVE_SAVE_MIN_INTERVAL_S,
     V4_CONTROL_HORIZON_HOURS,
@@ -877,11 +877,11 @@ class V4Live(ZonePart):
         """The live bedroom loop's facts for the v4 forecasts (Issues #1593, #1616): the engine's loop description
         (``remote_offset_state``, called through ``decide_sync`` so the coordinator's facts are passed in, as every
         engine call from outside automation.py is), its raise clock and measured startup latency. READ-ONLY."""
-        engine = self.host.engine
-        latency = getattr(engine, "_remote_startup_latency_s", None)
+        steering = self.host.engine.steering
+        latency = getattr(steering, "startup_latency_s", None)
         return {
-            "state": self.host.decide_sync(engine.remote_offset_state),
-            "raise_at": getattr(engine, "_remote_raise_at", None),
+            "state": self.host.decide_sync(steering.remote_offset_state),
+            "raise_at": getattr(steering, "raise_at", None),
             "latency_s": latency if isinstance(latency, (int, float)) else None,
         }
 
@@ -889,11 +889,11 @@ class V4Live(ZonePart):
         """The emulated bedroom loop for the v4 display forecast made now (Issue #1593): ``live_loop_emulator``
         on the live loop's facts (``_loop_facts``) and the live loop's own swing. Display only: the emulator moves
         forecast setpoints, never the thermostat."""
-        engine = self.host.engine
+        steering = self.host.engine.steering
         return v4_shadow.live_loop_emulator(
             **self._loop_facts(),
-            swing_heat_f=engine._remote_swing_f("heat"),
-            swing_cool_f=engine._remote_swing_f("cool"),
+            swing_heat_f=steering.remote_swing_f("heat"),
+            swing_cool_f=steering.remote_swing_f("cool"),
             now=now,
             unit=self.host.config.get("temp_unit", "fahrenheit"),
             step_minutes=v4_shadow.step_minutes(),

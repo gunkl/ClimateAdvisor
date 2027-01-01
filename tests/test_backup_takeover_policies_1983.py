@@ -27,7 +27,7 @@ if "homeassistant" not in sys.modules:
 import pytest  # noqa: E402
 
 from custom_components.climate_advisor import source_router as sr  # noqa: E402
-from custom_components.climate_advisor.automation import active_thresholds_for  # noqa: E402
+from custom_components.climate_advisor.current_hold import active_thresholds_for  # noqa: E402
 from custom_components.climate_advisor.setpoint_combinations import safety_limits  # noqa: E402
 from tools.sim_harness.build_coordinator import build_headless_coordinator  # noqa: E402
 

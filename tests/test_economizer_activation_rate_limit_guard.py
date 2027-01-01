@@ -129,13 +129,13 @@ class TestAppliesInactiveWhenCommandDidNotReachTheFan:
         self, result: FanCommandResult, to_state: EconomizerLifecycleState
     ) -> None:
         engine = _make_engine()
-        engine._economizer_active = False
-        engine._economizer_phase = "inactive"
+        engine.window_cooling.running = False
+        engine.window_cooling.phase = "inactive"
 
-        engine._apply_economizer_fsm_state_after_activation(to_state, result)
+        engine.window_cooling._apply_economizer_fsm_state_after_activation(to_state, result)
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
     @pytest.mark.parametrize(
         "result",
@@ -151,13 +151,13 @@ class TestAppliesInactiveWhenCommandDidNotReachTheFan:
         # still drive it to INACTIVE rather than leaving stale True state behind --
         # matches _apply_economizer_fsm_state(INACTIVE)'s own unconditional writes.
         engine = _make_engine()
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"
 
-        engine._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.COOL_DOWN, result)
+        engine.window_cooling._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.COOL_DOWN, result)
 
-        assert engine._economizer_active is False
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.running is False
+        assert engine.window_cooling.phase == "inactive"
 
 
 class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
@@ -176,13 +176,13 @@ class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
     )
     def test_applies_cool_down(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._economizer_active = False
-        engine._economizer_phase = "inactive"
+        engine.window_cooling.running = False
+        engine.window_cooling.phase = "inactive"
 
-        engine._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.COOL_DOWN, result)
+        engine.window_cooling._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.COOL_DOWN, result)
 
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "cool-down"
 
     @pytest.mark.parametrize(
         "result",
@@ -194,13 +194,13 @@ class TestAppliesDecisionWhenCommandActuallyReachedTheFan:
     )
     def test_applies_maintain(self, result: FanCommandResult) -> None:
         engine = _make_engine()
-        engine._economizer_active = False
-        engine._economizer_phase = "inactive"
+        engine.window_cooling.running = False
+        engine.window_cooling.phase = "inactive"
 
-        engine._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.MAINTAIN, result)
+        engine.window_cooling._apply_economizer_fsm_state_after_activation(EconomizerLifecycleState.MAINTAIN, result)
 
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "maintain"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "maintain"
 
 
 # ---------------------------------------------------------------------------
@@ -218,10 +218,10 @@ class TestEconomizerActivationRetryAfterRateLimit:
     def test_rate_limited_activation_does_not_apply_state(self):
         engine = _make_engine()
         engine._current_classification = _make_hot_classification()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -230,10 +230,10 @@ class TestEconomizerActivationRetryAfterRateLimit:
         )
 
         assert result is True  # economizer FSM decided to engage, even though the fan didn't turn on
-        assert engine._economizer_active is False, (
+        assert engine.window_cooling.running is False, (
             "a rate-limited fan-ON command must not make the economizer claim it is active"
         )
-        assert engine._economizer_phase == "inactive"
+        assert engine.window_cooling.phase == "inactive"
 
     def test_retry_applies_real_state_once_rate_limit_clears(self):
         """Same conditions, second tick: _activate_fan() now returns EXECUTED
@@ -241,21 +241,21 @@ class TestEconomizerActivationRetryAfterRateLimit:
         to_state this time, proving the system doesn't stay stuck INACTIVE."""
         engine = _make_engine()
         engine._current_classification = _make_hot_classification()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
                 current_hour=18,
             )
         )
-        assert engine._economizer_active is False, "first tick must not have applied a stale decision"
+        assert engine.window_cooling.running is False, "first tick must not have applied a stale decision"
 
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         result = asyncio.run(
-            engine.check_window_cooling_opportunity(
+            engine.window_cooling.check(
                 outdoor_temp=73.0,
                 indoor_temp=80.0,
                 windows_physically_open=True,
@@ -264,5 +264,5 @@ class TestEconomizerActivationRetryAfterRateLimit:
         )
 
         assert result is True
-        assert engine._economizer_active is True
-        assert engine._economizer_phase == "cool-down"
+        assert engine.window_cooling.running is True
+        assert engine.window_cooling.phase == "cool-down"

@@ -72,7 +72,7 @@ async def _ventilating(house) -> None:
     await house.open("window")
     await _steps(house, 90)
     ae = house.coordinator.automation_engine
-    assert ae._natural_vent_active and house.fan.is_on, "precondition: Climate Advisor ventilates"
+    assert ae.natural_vent.active and house.fan.is_on, "precondition: Climate Advisor ventilates"
 
 
 # ── the options flow ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ async def test_turning_on_stops_climate_advisors_fan_and_the_advice_says_why(mak
         # back until then, and the next check after it ends the session (the 5-minute tick at the latest)
         await _steps(house, 600)
         ae = house.coordinator.automation_engine
-        assert not ae._natural_vent_active and not house.fan.is_on
+        assert not ae.natural_vent.active and not house.fan.is_on
         assert len(_ca_fan(house, "turn_off")) == offs + 1
         body = await _status(house)
         assert body["outdoor_air_block"]["fan"] is True
@@ -155,10 +155,10 @@ async def test_a_fan_started_by_hand_keeps_running(make_house):
         await house.open("window")
         await _steps(house, 90)
         ae = house.coordinator.automation_engine
-        assert not ae._natural_vent_active and not house.fan.is_on  # the entity holds Climate Advisor's start back
+        assert not ae.natural_vent.active and not house.fan.is_on  # the entity holds Climate Advisor's start back
         await house.occupant_presses_fan(True)
         await _steps(house, 20)
-        assert ae._fan_override_active
+        assert ae.fan_owner.override_active
         await _air(house, "off")
         await _air(house, "on")
         await _steps(house, 2400)  # past the manual grace and the 30-minute backstop
@@ -175,7 +175,7 @@ async def test_unset_or_unreadable_changes_nothing(make_house, configured, state
         await _ventilating(house)
         await _air(house, state)
         await _steps(house, 300)
-        assert house.coordinator.automation_engine._natural_vent_active and house.fan.is_on
+        assert house.coordinator.automation_engine.natural_vent.active and house.fan.is_on
         assert (await _status(house))["outdoor_air_block"] is None
     finally:
         house.fan.close()

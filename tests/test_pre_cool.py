@@ -31,11 +31,9 @@ if _STUBS.exists() and str(_STUBS) not in sys.path:
 # Imports
 # ---------------------------------------------------------------------------
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    select_comfort_band,
-)
+from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
 from custom_components.climate_advisor.classifier import DayClassification  # noqa: E402
+from custom_components.climate_advisor.comfort_band import select_comfort_band  # noqa: E402
 from custom_components.climate_advisor.const import (  # noqa: E402
     NAT_VENT_HYSTERESIS_F,
     OCCUPANCY_AWAY,
@@ -344,7 +342,7 @@ class TestHandlePreCoolNatVentBypass:
         engine._emit_event_callback = lambda e, d: emitted.append((e, d))
         engine.set_occupancy_mode(OCCUPANCY_HOME)
         engine._current_classification = _make_classification(setback_modifier=-3.0)
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
 
         asyncio.run(engine.handle_pre_cool(indoor_temp=73.0, nat_vent_just_closed=False))
 

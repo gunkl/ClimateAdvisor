@@ -80,7 +80,7 @@ def _make_automation_engine(
     """
     ae = MagicMock()
     ae.is_paused_by_door = is_paused_by_door
-    ae.natural_vent_active = natural_vent_active
+    ae.natural_vent.active = natural_vent_active
     ae._grace_active = grace_active
     ae._last_resume_source = last_resume_source
     ae._last_grace_trigger = last_grace_trigger
@@ -99,7 +99,7 @@ def _make_automation_engine(
     # True and silently suppress every grace-duration clause. Explicit default of None
     # preserves byte-for-byte existing behavior; callers testing the Issue #860 fix pass
     # a real float.
-    ae._fan_remote_timer_hours = fan_remote_timer_hours
+    ae.fan_owner.remote_timer_hours = fan_remote_timer_hours
     return ae
 
 
@@ -901,10 +901,10 @@ def _compute_next_automation_action_with_forecast(
     from tests.test_restore_resolved_band import _make_engine as _real_engine  # noqa: PLC0415
 
     real = _real_engine(indoor=75.0, mode="off", **config)
-    real._natural_vent_active = bool(automation_engine._natural_vent_active)
+    real.natural_vent.active = bool(automation_engine.natural_vent.active)
     real._paused_by_door = bool(automation_engine.is_paused_by_door)
     real.inputs.hourly_forecast = hourly_forecast_temps or []
-    automation_engine._nat_vent_start_decision = real._nat_vent_start_decision
+    automation_engine.natural_vent.nat_vent_start_decision = real.natural_vent.nat_vent_start_decision
 
     now_dt = datetime.combine(date(2026, 7, 10), now_time)
     with (
@@ -1069,9 +1069,9 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_morning_end = time(9, 0)
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.natural_vent.active = False
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         # Same incident shape as the briefing fix: dynamic close resolves to 18:00,
@@ -1113,9 +1113,9 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_morning_end = time(9, 0)
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.natural_vent.active = False
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {
@@ -1153,9 +1153,9 @@ class TestHotDayNextActionWindowPairOrdering:
         c.window_opportunity_morning_end = time(9, 0)
         c.window_opportunity_evening_start = time(17, 0)
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
-        ae._economizer_active = False
-        ae.economizer_session_active = False  # Issue #1705: the one read accessor
+        ae.natural_vent.active = False
+        ae.window_cooling.running = False
+        ae.window_cooling.session_active = False  # Issue #1705: the one read accessor
         coord = _make_real_coordinator(True, ae)
         coord.config = {"comfort_cool": 75.0, "temp_unit": "fahrenheit"}
         coord.window_advice._plan = {
@@ -1229,7 +1229,7 @@ class TestNatVentStartCandidate:
     def test_predicted_when_gate_crosses_and_window_open(self):
         """Uses the real decide_nat_vent_gate() semantics, not the cycling-band formula."""
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1242,7 +1242,7 @@ class TestNatVentStartCandidate:
         """Issue #1299: a dark window (last reading open) holds the pause but never starts a fan (#1181/#1289), so
         the card must not promise free cooling. Same inputs as the 3:00 PM promise above, window dark."""
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1256,7 +1256,7 @@ class TestNatVentStartCandidate:
         """Issue #1142 (step 7): the prediction asks the engine's own start helper, so a start the forecast-peak
         guard will veto is never announced (the pure temperature gate alone said yes)."""
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1270,7 +1270,7 @@ class TestNatVentStartCandidate:
         """Nat-vent cannot start with everything closed — no candidate, even if the
         temperature gate alone would pass."""
         ae = _make_automation_engine(is_paused_by_door=False)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1280,7 +1280,7 @@ class TestNatVentStartCandidate:
 
     def test_absent_when_fan_disabled(self):
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "disabled"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1298,7 +1298,7 @@ class TestNatVentStartCandidate:
         a naive midpoint-only formula would have no ceiling check to block on.
         """
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "hvac_fan", "aggressive_savings": True}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1308,7 +1308,7 @@ class TestNatVentStartCandidate:
 
     def test_absent_when_already_active(self):
         ae = _make_automation_engine(is_paused_by_door=True)
-        ae._natural_vent_active = True
+        ae.natural_vent.active = True
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1324,7 +1324,7 @@ class TestNatVentStartCandidate:
         ae = _make_automation_engine(
             is_paused_by_door=True, grace_active=True, grace_end_time=grace_end_iso, grace_duration_seconds=10800
         )
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1358,8 +1358,8 @@ class TestNatVentStartCandidate:
         ae = _make_automation_engine(
             is_paused_by_door=True, grace_active=True, grace_end_time="2026-07-10T14:00:00", grace_duration_seconds=1800
         )
-        ae._natural_vent_active = False
-        ae._fan_off_hold_until = hold_until
+        ae.natural_vent.active = False
+        ae.fan_owner.off_hold_until = hold_until
         c = _make_classification(day_type="warm", hvac_mode="off")
         config = {"fan_mode": "whole_house_fan"}
         indoor = _curve([80.0, 80.0, 80.0, 80.0], start_hour=13)
@@ -1454,7 +1454,7 @@ class TestWarmDayForecastEventCandidates:
 
     def test_ceiling_breach_candidate_present(self):
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off", windows_recommended=True)
         config = {"comfort_cool": 75.0}
         indoor = _curve([70.0, 72.0, 76.0, 78.0], start_hour=13)
@@ -1476,7 +1476,7 @@ class TestWarmDayForecastEventCandidates:
         current production and reading back the actual resolved action rather than
         assuming one."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off", windows_recommended=True)
         config = {"comfort_cool": 100.0}  # keep ceiling breach out of the way
         indoor = _curve([70.0, 71.0, 72.0, 73.0], start_hour=13)
@@ -1500,7 +1500,7 @@ class TestWarmDayForecastEventCandidates:
         candidate is gone even when evening_open_time is unambiguously present and
         in the future."""
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="warm", hvac_mode="off", windows_recommended=True)
         coord = _make_real_coordinator(True, ae)
         coord.config = {"primary_engine": "v3", "comfort_cool": 100.0}
@@ -1527,7 +1527,7 @@ class TestWarmDayForecastEventCandidates:
 
     def test_absent_when_windows_not_recommended(self):
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         c = _make_classification(day_type="mild", hvac_mode="off", windows_recommended=False)
         config = {"comfort_cool": 75.0}
         indoor = _curve([70.0, 72.0, 76.0, 78.0], start_hour=13)
@@ -1546,7 +1546,7 @@ class TestWarmDayForecastEventCandidates:
         from custom_components.climate_advisor import coordinator as _coord_mod
 
         ae = _make_automation_engine()
-        ae._natural_vent_active = False
+        ae.natural_vent.active = False
         indoor = _curve([70.0, 72.0, 76.0, 78.0], start_hour=13)
         outdoor = _curve([65.0, 66.0, 67.0, 68.0], start_hour=13, ts_key="datetime", temp_key="temperature")
 

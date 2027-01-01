@@ -97,7 +97,7 @@ async def test_the_main_sensor_steers_the_thermostat_by_day_to_the_cap(make_hous
     await house.advance(minutes=30)
     assert _raises(house, first, plain) == [plain + 2.0, plain + 4.0], "stepped past the +4 F cap"
     assert house.thermostat.setpoint_f == plain + 4.0
-    body = house.coordinator.automation_engine.remote_offset_state()
+    body = house.coordinator.automation_engine.steering.remote_offset_state()
     assert body is not None and body.context == "main", "Status must describe the main sensor's offset"
 
 
@@ -107,7 +107,7 @@ async def test_the_default_setting_keeps_the_plain_comfort_target(make_house) ->
     await house.advance(minutes=20)
     assert not _raises(house, first, plain), "the default setting must not steer the thermostat"
     assert house.thermostat.setpoint_f == plain
-    assert engine.remote_offset_state() is None
+    assert engine.steering.remote_offset_state() is None
 
 
 async def test_restart_mid_offset_starts_again_from_the_plain_target(make_house) -> None:
@@ -116,7 +116,7 @@ async def test_restart_mid_offset_starts_again_from_the_plain_target(make_house)
     assert house.thermostat.setpoint_f == plain + 4.0, "precondition: the cap is on the thermostat"
     await house.restart(settle=False)
     engine = house.coordinator.automation_engine
-    assert engine._remote_offset_f == 0.0, "the loop must start from a clean slate (in-memory state only)"
+    assert engine.steering._remote_offset_f == 0.0, "the loop must start from a clean slate (in-memory state only)"
     mark = len(house.calls)
     await house.advance(seconds=200)  # inside the 300 s startup-coalescing window
     assert not _ca_setpoints(house, mark), "the loop wrote inside the startup-coalescing window"
@@ -163,12 +163,12 @@ async def test_two_zones_only_the_remote_zone_is_steered(make_house) -> None:
         assert await hass.config_entries.async_setup(zone2.entry_id)
         await house.advance(minutes=12)
         zone2_coord = zone2.runtime_data
-        assert zone2_coord.automation_engine.remote_offset_state() is None
+        assert zone2_coord.automation_engine.steering.remote_offset_state() is None
         up_plain = zone2_coord.automation_engine._remote_target_f
         assert up_plain is not None, "precondition: zone 2 wrote its comfort floor"
         assert not _raises(house, mark, float(up_plain), upstairs), "zone 2 inherited zone 1's steering"
         assert house.thermostat.setpoint_f == plain + 4.0, "zone 1 still steers on its remote main sensor"
-        assert engine._steering_thermostat() == "climate.house_thermostat"
+        assert engine.steering.steering_thermostat() == "climate.house_thermostat"
     finally:
         await hass.config_entries.async_unload(zone2.entry_id)
         await hass.config_entries.async_unload(sim2.entry_id)

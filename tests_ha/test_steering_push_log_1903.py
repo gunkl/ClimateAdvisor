@@ -44,7 +44,7 @@ async def test_the_bedroom_sensors_night_raise_is_not_the_rooms_push(make_house,
         start=datetime(2026, 1, 15, 22, 0, tzinfo=UTC),
     )
     await house.advance(minutes=45)
-    status = engine.remote_offset_state()
+    status = engine.steering.remote_offset_state()
     assert status is not None and status.context == "sleep", "precondition: the bedroom sensor keeps the night"
     assert status.offset_f, "precondition: the cold bedroom raises the heat"
     rows = [row for row in _rows(house) if row.get("setpoint") is not None]

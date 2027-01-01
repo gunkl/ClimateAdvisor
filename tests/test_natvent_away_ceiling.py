@@ -80,7 +80,7 @@ def _make_engine(
     )
 
     # Pre-configure nat-vent state
-    engine._natural_vent_active = True
+    engine.natural_vent.active = True
     engine._paused_by_door = False
     engine._occupancy_mode = occupancy
     engine._last_outdoor_temp = 65.0  # cooler than indoor — no outdoor-warmth exit
@@ -111,12 +111,12 @@ class TestNatVentAwayCeilingExit:
         # only MANUAL_OVERRIDE_CONFLICT is exempt). Pre-arm as already-sustained so
         # this test continues to exercise the exit's side effects.
         _now = datetime(2026, 6, 7, 14, 0, 0)
-        engine._nat_vent_exit_candidate_reason = NatVentExitReason.AWAY_CEILING
-        engine._nat_vent_exit_candidate_since = _now - timedelta(hours=1)
+        engine.natural_vent._nat_vent_exit_candidate_reason = NatVentExitReason.AWAY_CEILING
+        engine.natural_vent._nat_vent_exit_candidate_since = _now - timedelta(hours=1)
         with patch(_DT_NOW_PATH, return_value=_now):
-            asyncio.run(engine.check_natural_vent_conditions())
+            asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is False, "nat_vent should be deactivated at ceiling"
+        assert engine.natural_vent.active is False, "nat_vent should be deactivated at ceiling"
         ceiling_events = [e for e in events if e[0] == "nat_vent_away_ceiling_exit"]
         assert len(ceiling_events) == 1, f"expected 1 nat_vent_away_ceiling_exit event, got {ceiling_events}"
         payload = ceiling_events[0][1]
@@ -131,9 +131,9 @@ class TestNatVentAwayCeilingExit:
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, "nat_vent should remain active below ceiling"
+        assert engine.natural_vent.active is True, "nat_vent should remain active below ceiling"
         ceiling_events = [e for e in events if e[0] == "nat_vent_away_ceiling_exit"]
         assert not ceiling_events, "no ceiling exit event should fire below ceiling"
 
@@ -144,9 +144,9 @@ class TestNatVentAwayCeilingExit:
         events: list[tuple] = []
         engine._emit_event_callback = lambda name, payload: events.append((name, payload))
 
-        asyncio.run(engine.check_natural_vent_conditions())
+        asyncio.run(engine.natural_vent.check_natural_vent_conditions())
 
-        assert engine._natural_vent_active is True, "nat_vent should remain active — ceiling exit is away-only"
+        assert engine.natural_vent.active is True, "nat_vent should remain active — ceiling exit is away-only"
         ceiling_events = [e for e in events if e[0] == "nat_vent_away_ceiling_exit"]
         assert not ceiling_events, "ceiling exit must not fire when occupancy is home"
 

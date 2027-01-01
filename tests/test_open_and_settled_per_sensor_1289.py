@@ -54,8 +54,8 @@ def test_engine_reads_the_coordinator_callback_and_falls_back_house_wide_without
 def test_pause_held_start_refusal_needs_a_live_open_sensor_and_never_refuses_without_a_coordinator():
     engine = _engine(mode="off", indoor=72.0, outdoor=65.0)
     engine._sensor_open_settled_callback = None
-    assert engine._no_live_open_sensor_for_start() is False  # bare engine / simulator: previous behavior
+    assert engine.natural_vent.no_live_open_sensor_for_start() is False  # bare engine / simulator: previous behavior
     engine._sensor_open_settled_callback = lambda: False  # only a dark sensor, or a door inside its delay
-    assert engine._no_live_open_sensor_for_start() is True
+    assert engine.natural_vent.no_live_open_sensor_for_start() is True
     engine._sensor_open_settled_callback = lambda: True
-    assert engine._no_live_open_sensor_for_start() is False
+    assert engine.natural_vent.no_live_open_sensor_for_start() is False

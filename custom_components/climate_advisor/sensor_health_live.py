@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from homeassistant.util import dt as dt_util
 
 from . import i18n
-from .automation import _in_sleep_window, sleep_sensor_counts
 from .const import COMPANION_CONSISTENCY_F
 from .entity_health import (
     THERMOSTAT_CONFIG_KEY,
@@ -29,8 +28,9 @@ from .entity_health import (
 )
 from .humidity_facts import DewPoint, fmt_dp_log
 from .humidity_sources import ROLE_INDOOR_DAY, ROLE_INDOOR_SLEEP, ROLE_OUTDOOR, read_humidity_source
-from .indoor_temp import IndoorTempReading, read_indoor_sensors_f
+from .indoor_temp import IndoorTempReading, read_indoor_sensors_f, sleep_sensor_counts
 from .record_text import msg_text
+from .schedule_times import _in_sleep_window
 from .temperature import next_fallback_episode, reminder_due
 from .time_utils import seconds_since
 from .zone_part import ZoneHost, ZonePart
@@ -121,7 +121,8 @@ class SensorHealthHost(ZoneHost):
         """The whole-house fan runs, or Climate Advisor believes that it does."""
         ae = getattr(self._c, "automation_engine", None)
         return bool(
-            ae is not None and (self._c.fan.physical_state() is True or ae._fan_active or ae._fan_override_active)
+            ae is not None
+            and (self._c.fan.physical_state() is True or ae.fan_owner.active or ae.fan_owner.override_active)
         )
 
 

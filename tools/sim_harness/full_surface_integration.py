@@ -33,10 +33,10 @@ from .nat_vent_gate_integration import break_nat_vent_gate
 def _break_fan_drift_reconciliation():
     from unittest.mock import patch  # noqa: PLC0415
 
-    from custom_components.climate_advisor.automation import (
+    from custom_components.climate_advisor.fan_drift_reconciliation import FanDriftOutcome  # noqa: PLC0415
+    from custom_components.climate_advisor.fan_owner import (
         decide_fan_drift_reconciliation as original,  # noqa: PLC0415
     )
-    from custom_components.climate_advisor.fan_drift_reconciliation import FanDriftOutcome  # noqa: PLC0415
 
     rotation = {
         FanDriftOutcome.RESET: FanDriftOutcome.AWAITING,
@@ -49,7 +49,7 @@ def _break_fan_drift_reconciliation():
         outcome, tick_count = original(inputs)
         return rotation[outcome], tick_count
 
-    with patch("custom_components.climate_advisor.automation.decide_fan_drift_reconciliation", _broken):
+    with patch("custom_components.climate_advisor.fan_owner.decide_fan_drift_reconciliation", _broken):
         yield
 
 
@@ -143,10 +143,10 @@ def _break_setpoint_verify():
 def _break_pre_cool_target():
     from unittest.mock import patch  # noqa: PLC0415
 
-    # Capture the real implementation directly from its SOURCE module (automation.py),
+    # Capture the real implementation directly from its SOURCE module (pre_cool.py),
     # not via a lazy re-import inside _broken() — the latter would resolve to whichever
     # of the two patches below is applied at call time and recurse infinitely.
-    from custom_components.climate_advisor.automation import compute_pre_cool_target as original  # noqa: PLC0415
+    from custom_components.climate_advisor.pre_cool import compute_pre_cool_target as original  # noqa: PLC0415
 
     def _broken(config: dict, setback_modifier: float) -> float:
         # A large, obviously-wrong offset — not a sign flip (which could coincidentally

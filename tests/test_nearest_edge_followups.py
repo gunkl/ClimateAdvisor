@@ -254,7 +254,7 @@ class TestTouBankNotUndoneBySelector:
         clock.advance(minutes=5)
         _set_indoor(engine, reading)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(reading, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(reading, predicted_indoor=None))
             _run(engine.apply_classification(c))
             _run(engine.apply_tou_precondition(c, target, "s1"))
 
@@ -307,12 +307,12 @@ class TestTouBankNotUndoneBySelector:
         clock.advance(hours=2)  # past the window start
         _set_indoor(engine, 69.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(69.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(69.0, predicted_indoor=None))
         # Issue #1541: 69 is inside the heat margin but against the hot day's grain: the selector resumes and keeps cool
         assert _mode(engine) == "cool"
         _set_indoor(engine, 62.0)  # a real floor breach (deeper than the hot-day tolerance): heat at once
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(62.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(62.0, predicted_indoor=None))
         assert _mode(engine) == "heat"
 
     def test_mirror_bank_ends_and_the_selector_resumes_to_cool(self):
@@ -322,12 +322,12 @@ class TestTouBankNotUndoneBySelector:
         clock.advance(hours=2)
         _set_indoor(engine, 73.0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(73.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(73.0, predicted_indoor=None))
         # Issue #1541: 73 is inside the cool margin but against the cold day's grain: the selector keeps heat
         assert _mode(engine) == "heat"
         _set_indoor(engine, 80.0)  # a real ceiling breach (deeper than the cold-day tolerance): cool at once
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(80.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(80.0, predicted_indoor=None))
         assert _mode(engine) == "cool"
 
     def test_breach_during_banking_is_deliberately_deferred(self):
@@ -360,7 +360,7 @@ class TestAwayVacationBankNotUndone:
         clock.advance(minutes=5)
         _set_indoor(engine, reading)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(reading, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(reading, predicted_indoor=None))
             _run(engine.apply_classification(c))
             _run(engine.apply_tou_away_vacation_precondition(c, target, "s1", bank_mode))
 
@@ -400,7 +400,7 @@ class TestIgnoringThermostat:
             for reading in readings:
                 clock.advance(seconds=step_s)
                 _set_indoor(engine, reading)
-                _run(engine.comfort_family_temperature_check(reading, predicted_indoor=None))
+                _run(engine.heat_or_cool.comfort_family_temperature_check(reading, predicted_indoor=None))
         return events
 
     def test_floor_breach_on_an_ignoring_thermostat_is_bounded(self):
@@ -428,10 +428,10 @@ class TestIgnoringThermostat:
             _run(engine.apply_classification(c))
             attempted = len(_service_calls(engine))
             clock.advance(seconds=COMFORT_REACTIVE_RETRY_S - 5)
-            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
             assert len(_service_calls(engine)) == attempted, "inside the window: no retry"
             clock.advance(seconds=10)
-            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
             assert len(_service_calls(engine)) > attempted, "after the window: retried"
 
     def test_mirror_retry_resumes_after_the_window(self):
@@ -442,10 +442,10 @@ class TestIgnoringThermostat:
             _run(engine.apply_classification(c))
             attempted = len(_service_calls(engine))
             clock.advance(seconds=COMFORT_REACTIVE_RETRY_S - 5)
-            _run(engine.comfort_family_temperature_check(76.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(76.0, predicted_indoor=None))
             assert len(_service_calls(engine)) == attempted
             clock.advance(seconds=10)
-            _run(engine.comfort_family_temperature_check(76.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(76.0, predicted_indoor=None))
             assert len(_service_calls(engine)) > attempted
 
     def test_opposite_side_breach_is_not_rate_limited(self):
@@ -458,7 +458,7 @@ class TestIgnoringThermostat:
             clock.advance(seconds=10)
             engine._test_state.state = "heat"  # the thermostat finally follows...
             _set_indoor(engine, 76.0)  # ...and now the OTHER edge is breached
-            _run(engine.comfort_family_temperature_check(76.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(76.0, predicted_indoor=None))
         assert len(_service_calls(engine)) > before, "a wish for the other family must go through at once"
 
     def test_mirror_opposite_side_breach_cool_then_heat(self):
@@ -471,7 +471,7 @@ class TestIgnoringThermostat:
             clock.advance(seconds=10)
             engine._test_state.state = "cool"
             _set_indoor(engine, 66.0)
-            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
         assert len(_service_calls(engine)) > before
 
     def test_switch_event_repeats_only_when_the_resolved_family_changes(self):
@@ -502,7 +502,7 @@ class TestDryRunSelector:
             _run(engine.apply_classification(c))
             for _ in range(6):
                 clock.advance(minutes=3)
-                _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+                _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
         assert events.count("comfort_family_switch") == 1
         assert _service_calls(engine) == []
 
@@ -517,7 +517,7 @@ class TestDryRunSelector:
             _run(engine.apply_classification(c))
             for _ in range(6):
                 clock.advance(minutes=3)
-                _run(engine.comfort_family_temperature_check(76.0, predicted_indoor=None))
+                _run(engine.heat_or_cool.comfort_family_temperature_check(76.0, predicted_indoor=None))
         assert events.count("comfort_family_switch") == 1
 
 
@@ -615,7 +615,7 @@ class TestRestoreWritesModeOnce:
         engine = _make_engine(indoor=66.0, mode="off")
         engine._current_classification = _classification("hot", "cool")
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0)):
-            _run(engine._deactivate_economizer(70.0))
+            _run(engine.window_cooling.end(70.0))
         assert _set_hvac_mode_calls(engine) == ["heat"]
         assert set(_mode_writes(engine)) == {"heat"}
 
@@ -623,7 +623,7 @@ class TestRestoreWritesModeOnce:
         engine = _make_engine(indoor=75.0, mode="off")
         engine._current_classification = _classification("hot", "cool")
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=_Clock(_T0)):
-            _run(engine._deactivate_economizer(70.0))
+            _run(engine.window_cooling.end(70.0))
         assert _set_hvac_mode_calls(engine) == ["cool"]
         assert set(_mode_writes(engine)) == {"cool"}
         assert _mode(engine) == "cool"
@@ -681,7 +681,7 @@ class TestStickyTouPreconditionWindow:
         """The engine half of one cycle: reactive check, plain classification, then the bank when PRECONDITIONING."""
         _set_indoor(engine, reading)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(reading, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(reading, predicted_indoor=None))
             _run(engine.apply_classification(c))
             if res.phase.name == "PRECONDITIONING":
                 if away:
@@ -719,7 +719,7 @@ class TestStickyTouPreconditionWindow:
         # the heat margin; advance past comfort_family_recency_window_min (120) as well, for the same reason.
         clock.advance(minutes=121)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
-            _run(engine.comfort_family_temperature_check(66.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(66.0, predicted_indoor=None))
         assert "heat" in _mode_writes(engine)
 
     def test_heat_bank_survives_a_none_gap_with_indoor_near_the_ceiling(self):
@@ -829,7 +829,7 @@ class TestRetryLimitCoversAnUnknownModeThermostat:
             for reading in readings:
                 clock.advance(seconds=60)
                 _set_indoor(engine, reading)
-                _run(engine.comfort_family_temperature_check(reading, predicted_indoor=None))
+                _run(engine.heat_or_cool.comfort_family_temperature_check(reading, predicted_indoor=None))
         return events
 
     def test_off_thermostat_ignoring_commands_floor_breach_is_bounded(self):
@@ -851,7 +851,7 @@ class TestRetryLimitCoversAnUnknownModeThermostat:
             before = len(_service_calls(engine))
             clock.advance(seconds=10)
             _set_indoor(engine, 78.0)
-            _run(engine.comfort_family_temperature_check(78.0, predicted_indoor=None))
+            _run(engine.heat_or_cool.comfort_family_temperature_check(78.0, predicted_indoor=None))
         assert len(_service_calls(engine)) > before
 
     def test_off_thermostat_that_follows_still_switches_immediately(self):
@@ -904,7 +904,7 @@ class TestBypassWriteDoesNotSuppressARealSwitch:
         clock = _Clock(_T0)
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock):
             _run(engine.apply_classification(_classification("mild", "off")))
-        assert engine._last_resolved_family == "heating"
+        assert engine.heat_or_cool._last_resolved_family == "heating"
 
 
 class TestOdeGuardUsesTheGuardsIndoor:
@@ -923,14 +923,14 @@ class TestOdeGuardUsesTheGuardsIndoor:
         events: list[str] = []
         engine._emit_event_callback = lambda n, d: events.append(n)
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
-        real_inputs = engine._comfort_family_inputs
+        real_inputs = engine.heat_or_cool.comfort_family_inputs
         seen_indoor: list[float | None] = []
 
         def _spy(*args, **kwargs):
             seen_indoor.append(kwargs.get("indoor"))
             return real_inputs(*args, **kwargs)
 
-        engine._comfort_family_inputs = _spy
+        engine.heat_or_cool.comfort_family_inputs = _spy
         # The guard decides on the value the ODE decision carries; the write gate must preview with that
         # same value, not re-read the live sensor (which may have gone None in between).
         guard_indoor = 70.0

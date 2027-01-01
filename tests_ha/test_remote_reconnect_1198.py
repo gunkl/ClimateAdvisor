@@ -79,7 +79,7 @@ async def _reconnect(house, ts: str, event_type: str = "low") -> None:
 
 def _no_false_override(house) -> None:
     engine = house.coordinator.automation_engine
-    assert engine._fan_override_active is False, "a re-announced press was recorded as a fan override"
+    assert engine.fan_owner.override_active is False, "a re-announced press was recorded as a fan override"
     assert engine._grace_active is False, "a re-announced press started a hold-off period"
     ca_hvac_off = [
         c
@@ -164,7 +164,7 @@ async def test_positive_control_real_press_and_fan_on_is_an_override(make_house)
     await house._drain()
     await house.occupant_presses_fan(True)  # the fan comes on with the press
     await house.advance(seconds=30)
-    assert engine._fan_override_active is True, "a genuine press with the fan running must still be an override"
+    assert engine.fan_owner.override_active is True, "a genuine press with the fan running must still be an override"
     assert engine._grace_active is True
 
 
@@ -175,9 +175,9 @@ async def test_positive_control_fan_reporting_on_after_the_burst_flush_is_still_
     _set_remote(house, _ts(), "timer_2h")
     await house._drain()
     await house.advance(seconds=13)  # flush has happened; the detector has not reported yet
-    assert engine._fan_override_active is False, "recorded before the fan reported on"
+    assert engine.fan_owner.override_active is False, "recorded before the fan reported on"
     await house.occupant_presses_fan(True)
     await house._drain()
-    assert engine._fan_override_active is True, "recorded the moment the fan reported on"
+    assert engine.fan_owner.override_active is True, "recorded the moment the fan reported on"
     assert engine._grace_active is True
-    assert engine._fan_remote_timer_hours == 2.0, "the remote's timer token is kept"
+    assert engine.fan_owner.remote_timer_hours == 2.0, "the remote's timer token is kept"

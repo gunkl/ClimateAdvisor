@@ -279,7 +279,7 @@ class TestFanVocabulary:
         modes = ["auto", "low", "medium", "high"]
         assert hass.states.get(ENTITY).attributes["fan_modes"] == modes
         with scheduler.installed():
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
         sent = {a["data"]["fan_mode"] for a in hass.action_log if a["service"] == "set_fan_mode"}
         assert sent and sent <= set(modes), f"CA sent a value the thermostat does not offer: {sent}"
 
@@ -292,7 +292,7 @@ class TestFanVocabulary:
             "heat", "fan_vocab_auto_low", config={"fan_mode": "hvac_fan", "fan_min_runtime_per_hour": 0}
         )
         with scheduler.installed():
-            asyncio.run(engine._activate_fan(reason="test"))
+            asyncio.run(engine.fan_owner.activate(reason="test"))
         sent = [a["data"]["fan_mode"] for a in hass.action_log if a["service"] == "set_fan_mode"]
         assert sent and set(sent) == {"Low"}, f"CA must send the T6's fan-ON value, not a literal 'on': {sent}"
 

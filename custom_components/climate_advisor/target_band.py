@@ -14,7 +14,7 @@ from typing import Any
 from homeassistant.util import dt as dt_util
 
 from .arrival_window import arrival_span
-from .automation import ComfortBand, apply_tou_peak, arrival_edges, awake_comfort_edges
+from .comfort_band import ComfortBand, apply_tou_peak, arrival_edges, awake_comfort_edges
 from .comfort_periods import early_edges
 from .const import (
     DEFAULT_SETBACK_COOL,
@@ -88,7 +88,7 @@ def compute_target_band_schedule(
     commanding. Later hours show the normal schedule (the hold is expected to clear).
 
     ``tou_peaks`` (Issue #1984, part B): the "Lower" high-cost periods ahead (``scheduler.peak_windows``). A
-    timestamp inside one gets the engine's own adjustment (``automation.apply_tou_peak``, the same call
+    timestamp inside one gets the engine's own adjustment (``comfort_band.apply_tou_peak``, the same call
     ``select_comfort_band()`` makes), before the safety clamp: the band the thermostat holds during the period, so the
     prediction curve and the Comfort Score (which read this band) follow the savings the occupant chose.
 

@@ -28,8 +28,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.climate_advisor.automation import PreCoolDecision
 from custom_components.climate_advisor.const import CONF_MANUAL_GRACE_PERIOD
+from custom_components.climate_advisor.pre_cool import PreCoolDecision
 from custom_components.climate_advisor.time_utils import instant_after
 from tests.test_restore_resolved_band import _make_engine
 from tests.test_stale_fan_marker_1205 import _MODES, _Home, _unrelated_ordinary_ca_start
@@ -85,7 +85,7 @@ def _off_with_hold(monkeypatch, fan_mode: str, t_off: datetime, grace_s: float =
     assert clk.now == t_off.astimezone(UTC), "precondition: the occupant's off happens at the scenario instant"
     home.occupant_turns_fan_off()
     assert home.engine._last_grace_trigger == "fan_off"
-    assert home.engine._fan_off_hold_until is not None
+    assert home.engine.fan_owner.off_hold_until is not None
     return home, clk
 
 
@@ -123,11 +123,11 @@ def test_fan_off_hold_lasts_the_requested_real_time(monkeypatch, fan_mode, t_off
     engine = home.engine
     true_end = t_off.astimezone(UTC) + timedelta(seconds=_HOUR_S)
 
-    assert engine._fan_off_hold_until == true_end
+    assert engine.fan_owner.off_hold_until == true_end
     clk.advance(_HOUR_S - 1)
-    assert engine._fan_off_hold_active(), "the hour is not over yet: the fan must still be held off"
+    assert engine.fan_owner.off_hold_active(), "the hour is not over yet: the fan must still be held off"
     clk.advance(2)
-    assert not engine._fan_off_hold_active(), "the hour is over: the hold must have lapsed"
+    assert not engine.fan_owner.off_hold_active(), "the hour is over: the hold must have lapsed"
 
 
 @pytest.mark.parametrize("fan_mode", _MODES)
@@ -175,7 +175,7 @@ def test_fan_override_deadline_is_the_real_end_of_the_timer(monkeypatch, fan_mod
     clk = _make_clock(monkeypatch, t_on)
     home = _Home(fan_mode, clk)
     engine = home.engine
-    engine.handle_fan_manual_override(
+    engine.fan_owner.handle_fan_manual_override(
         fan_before="off",
         fan_after="on",
         duration_override=_HOUR_S,
@@ -185,13 +185,13 @@ def test_fan_override_deadline_is_the_real_end_of_the_timer(monkeypatch, fan_mod
     home.drain()
     true_end = t_on.astimezone(UTC) + timedelta(seconds=_HOUR_S)
 
-    assert engine._fan_override_active
-    assert engine._fan_override_until == true_end
+    assert engine.fan_owner.override_active
+    assert engine.fan_owner.override_until == true_end
     assert datetime.fromisoformat(engine._grace_end_time).utcoffset() == timedelta(0)
     clk.advance(_HOUR_S - 1)
-    assert engine._fan_override_deadline_active(), "the occupant's hour has a second left"
+    assert engine.fan_owner.fan_override_deadline_active(), "the occupant's hour has a second left"
     clk.advance(2)
-    assert not engine._fan_override_deadline_active(), "the occupant's hour is over"
+    assert not engine.fan_owner.fan_override_deadline_active(), "the occupant's hour is over"
 
 
 # ---------------------------------------------------------------------------
@@ -215,11 +215,11 @@ def test_restart_restores_the_remaining_real_time(monkeypatch, fan_mode, t_off, 
     assert restarted._grace_active
     assert restarted._last_grace_trigger == "fan_off"
     assert restarted._grace_duration_seconds == pytest.approx(_HOUR_S - 600, abs=1)
-    assert restarted._fan_off_hold_until == true_end
+    assert restarted.fan_owner.off_hold_until == true_end
     clk.advance(_HOUR_S - 600 - 1)
-    assert restarted._fan_off_hold_active()
+    assert restarted.fan_owner.off_hold_active()
     clk.advance(2)
-    assert not restarted._fan_off_hold_active()
+    assert not restarted.fan_owner.off_hold_active()
 
 
 @pytest.mark.parametrize(
@@ -327,12 +327,12 @@ def test_rf_timer_boundary_settle_window_is_a_utc_instant(monkeypatch, fan_mode,
     clk = _make_clock(monkeypatch, t_on)
     home = _Home(fan_mode, clk)
     engine = home.engine
-    engine.handle_fan_manual_override(
+    engine.fan_owner.handle_fan_manual_override(
         fan_before="off", fan_after="on", duration_override=600, remote_timer_hours=1.0, hvac_fan=home.hvac_fan
     )
     home.drain()
     home.expire_grace()
-    settle = engine._timer_boundary_settle_until
+    settle = engine.fan_owner.timer_boundary_settle_until
     assert settle == clk.now + timedelta(seconds=TIMER_BOUNDARY_SETTLE_SECONDS)
     assert settle.utcoffset() == timedelta(0)
 
@@ -353,14 +353,17 @@ def test_pre_cool_reschedule_candidate_and_comfort_hold_until_are_true_instants(
     )
     assert trigger == expect and trigger.utcoffset() == timedelta(0)
 
-    class _Ae:
-        _last_comfort_hold = {
+    class _HeatOrCool:
+        last_comfort_hold = {
             "candidate_family": "cooling",
             "depth_f": 1.0,
             "tolerance_f": 1.0,
             "opposite_ran_min_ago": 0,
             "window_min": 90,
         }
+
+    class _Ae:
+        heat_or_cool = _HeatOrCool
 
     label = comfort_hold_label(_Ae, now)
     from custom_components.climate_advisor import i18n
@@ -443,11 +446,11 @@ def test_rate_limit_texts_show_the_local_clock_time(monkeypatch, fan_mode, start
     home = _Home(fan_mode, clk)
     engine = home.engine
     applies_at = instant_after(300)  # the real rate-limit record is a UTC instant
-    engine._fan_rate_limited_until = applies_at
-    engine._fan_rate_limited_direction = "activate"
+    engine.fan_owner.rate_limited_until = applies_at
+    engine.fan_owner.rate_limited_direction = "activate"
     expected = applies_at.astimezone(_LA).strftime("%H:%M:%S")
 
-    assert engine._deferred_fan_mode_change_marker() == f"deferred (5-min floor, applies {expected})"
+    assert engine.fan_owner.deferred_fan_mode_change_marker() == f"deferred (5-min floor, applies {expected})"
     coordinator = object.__new__(ClimateAdvisorCoordinator)
     suffix = coordinator.fan._rate_limit_note(engine)
     # Issue #1341: the card text uses the one clock formatter (12-hour in English, no seconds)

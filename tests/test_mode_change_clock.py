@@ -24,6 +24,7 @@ from custom_components.climate_advisor.classifier import DayClassification
 from custom_components.climate_advisor.day_record_live import DayRecordLive
 
 _AUTOMATION = "custom_components.climate_advisor.automation"
+_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _T0 = datetime(2026, 10, 11, 14, 0, 0, tzinfo=UTC)
 _BOTH = ["off", "heat", "cool"]
 
@@ -116,7 +117,7 @@ def _preview(engine: AutomationEngine, clock: _Clock, indoor: float, day_type: s
     family being left is HELD by the settling guard (not locked out). The dwell-lock tests therefore use
     the day's NATIVE side (``cold`` -> heat, ``hot`` -> cool), which the guard never delays.
     """
-    _w, result = engine._comfort_family_would_switch(
+    _w, result = engine.heat_or_cool._comfort_family_would_switch(
         "cool", floor=68.0, ceiling=74.0, now=clock.now, day_type=day_type, indoor=indoor
     )
     return result
@@ -181,7 +182,7 @@ class TestEveryWriterArmsTheLock:
     def test_user_mode_change_locks_a_following_non_breach_switch(self):
         engine = _make_engine(indoor=73.0, mode="cool")
         clock = _Clock(_T0)
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine._test_state.state = "heat"  # the occupant switched the thermostat to heat
             engine.handle_manual_override(old_mode="cool", new_mode="heat", classification_mode="cool")
             assert ("heat", "user") in _reasons(engine)
@@ -193,7 +194,7 @@ class TestEveryWriterArmsTheLock:
     def test_setpoint_only_override_is_not_a_mode_change(self):
         engine = _make_engine(indoor=70.0, mode="cool")
         clock = _Clock(_T0)
-        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(f"{_AUTOMATION}.async_call_later"):
+        with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock), patch(_CALL_LATER):
             engine.handle_manual_override(source="setpoint", old_mode="cool", new_mode="cool")
         assert engine.comfort_mode_changes == []
 
@@ -239,7 +240,7 @@ class TestLockSurvivesRestart:
 
         fresh = _make_engine(indoor=73.0, mode="heat")  # thermostat already in heat after the restart
         fresh.restore_state(saved)
-        assert fresh._comfort_family_dwell_state is None  # in-memory selector clock is gone
+        assert fresh.heat_or_cool._comfort_family_dwell_state is None  # in-memory selector clock is gone
         clock2 = _Clock(_T0 + timedelta(minutes=4))
         with patch(f"{_AUTOMATION}.dt_util.now", side_effect=clock2):
             locked = _preview(fresh, clock2, 73.0)
@@ -279,30 +280,32 @@ def _bare_coordinator(engine: AutomationEngine):
 class TestOneLastRanSource:
     def test_event_stamp_feeds_the_engine_and_beats_the_cycle_grain_value(self):
         engine = _make_engine(indoor=70.0, mode="heat")
-        engine._last_hvac_heating_active = (_T0 - timedelta(minutes=60)).isoformat()  # stale 30-min-cycle stamp
+        engine.heat_or_cool._last_hvac_heating_active = (
+            _T0 - timedelta(minutes=60)
+        ).isoformat()  # stale 30-min-cycle stamp
         coord = _bare_coordinator(engine)
-        assert engine.minutes_since_equipment_ran("heat", _T0) == 60.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("heat", _T0) == 60.0
 
         coord.day_record.note_equipment_activity("heating", "idle", now=_T0)
 
-        assert engine.minutes_since_equipment_ran("heat", _T0 + timedelta(minutes=10)) == 10.0
-        assert engine.minutes_since_equipment_ran("heating", _T0 + timedelta(minutes=10)) == 10.0
-        assert engine.minutes_since_equipment_ran("cool", _T0) is None
-        assert engine._minutes_since_heating_ended(now=_T0 + timedelta(minutes=10)) == 10.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("heat", _T0 + timedelta(minutes=10)) == 10.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("heating", _T0 + timedelta(minutes=10)) == 10.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("cool", _T0) is None
+        assert engine.heat_or_cool._minutes_since_heating_ended(now=_T0 + timedelta(minutes=10)) == 10.0
 
     def test_cooling_direction_is_independent(self):
         engine = _make_engine(indoor=70.0, mode="cool")
         coord = _bare_coordinator(engine)
         coord.day_record.note_equipment_activity("cooling", now=_T0)
-        assert engine.minutes_since_equipment_ran("cool", _T0 + timedelta(minutes=5)) == 5.0
-        assert engine.minutes_since_equipment_ran("heat", _T0) is None
+        assert engine.heat_or_cool.minutes_since_equipment_ran("cool", _T0 + timedelta(minutes=5)) == 5.0
+        assert engine.heat_or_cool.minutes_since_equipment_ran("heat", _T0) is None
 
     def test_idle_action_stamps_nothing(self):
         engine = _make_engine(indoor=70.0, mode="heat")
         coord = _bare_coordinator(engine)
         coord.day_record.note_equipment_activity("idle", "fan", None, now=_T0)
-        assert engine.minutes_since_equipment_ran("heat", _T0) is None
-        assert engine.minutes_since_equipment_ran("cool", _T0) is None
+        assert engine.heat_or_cool.minutes_since_equipment_ran("heat", _T0) is None
+        assert engine.heat_or_cool.minutes_since_equipment_ran("cool", _T0) is None
 
     def test_value_survives_a_restart(self):
         engine = _make_engine(indoor=70.0, mode="heat")
@@ -310,15 +313,17 @@ class TestOneLastRanSource:
         saved = json.loads(json.dumps(engine.get_serializable_state()))
 
         fresh = _make_engine(indoor=70.0, mode="heat")
-        assert fresh.minutes_since_equipment_ran("heat", _T0) is None
+        assert fresh.heat_or_cool.minutes_since_equipment_ran("heat", _T0) is None
         fresh.restore_state(saved)
-        assert fresh.minutes_since_equipment_ran("heat", _T0 + timedelta(minutes=10)) == 10.0
+        assert fresh.heat_or_cool.minutes_since_equipment_ran("heat", _T0 + timedelta(minutes=10)) == 10.0
 
     def test_legacy_heating_ended_reader_delegates_to_the_shared_helper(self):
         engine = _make_engine(indoor=70.0, mode="heat")
         _bare_coordinator(engine).day_record.note_equipment_activity("heating", now=_T0)
-        with patch.object(engine, "minutes_since_equipment_ran", wraps=engine.minutes_since_equipment_ran) as shared:
-            assert engine._minutes_since_heating_ended(now=_T0 + timedelta(minutes=1)) == 1.0
+        with patch.object(
+            engine.heat_or_cool, "minutes_since_equipment_ran", wraps=engine.heat_or_cool.minutes_since_equipment_ran
+        ) as shared:
+            assert engine.heat_or_cool._minutes_since_heating_ended(now=_T0 + timedelta(minutes=1)) == 1.0
         shared.assert_called_once()
 
 
@@ -335,7 +340,7 @@ class TestReaffirmAndModeSetHelper:
             _run(engine._set_hvac_mode("heat", reason="re-affirm"))
             _run(engine._set_temperature(68.0, reason="re-affirm setpoint", mode="heat"))
         assert engine.comfort_mode_changes == []
-        assert engine.minutes_since_mode_set("heat", _T0) is None
+        assert engine.heat_or_cool.minutes_since_mode_set("heat", _T0) is None
 
     def test_a_real_change_records_once_even_across_repeated_writes(self):
         engine = _make_engine(indoor=70.0, mode="heat")
@@ -358,10 +363,10 @@ class TestReaffirmAndModeSetHelper:
             with engine._mode_change_context("tou"):
                 _run(engine._set_hvac_mode("cool", reason="bank"))
             clock.advance(minutes=5)
-            assert engine.minutes_since_mode_set("cool", clock.now) == 5.0
-            assert engine.minutes_since_mode_set("cooling", clock.now) == 5.0
-            assert engine.minutes_since_mode_set("heat", clock.now) == 35.0
-            assert engine.minutes_since_mode_set("auto", clock.now) is None
+            assert engine.heat_or_cool.minutes_since_mode_set("cool", clock.now) == 5.0
+            assert engine.heat_or_cool.minutes_since_mode_set("cooling", clock.now) == 5.0
+            assert engine.heat_or_cool.minutes_since_mode_set("heat", clock.now) == 35.0
+            assert engine.heat_or_cool.minutes_since_mode_set("auto", clock.now) is None
 
     def test_buffer_cap_is_unchanged(self):
         from custom_components.climate_advisor.const import COMFORT_MODE_CHANGE_LOG_CAP

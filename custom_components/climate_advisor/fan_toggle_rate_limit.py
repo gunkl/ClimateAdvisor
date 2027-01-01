@@ -6,14 +6,15 @@ hard safety backstop against rapid fan on/off/on cycling. Templated on
 ``nat_vent_gate.py``'s style (a simple pure-decision module): every field on
 ``FanToggleRateLimitInputs`` corresponds to a value the real method reads, and
 this function returns only the decision — the shell (``automation.py``) still
-owns logging and mutating ``self._fan_rate_limited_until`` /
-``self._fan_rate_limited_direction``. This module intentionally contains no
+owns logging and mutating ``fan_owner.rate_limited_until`` /
+``fan_owner.rate_limited_direction``. This module intentionally contains no
 logging: logging is a shell-only concern in every pure module in this codebase
 (see ``fan_drift_reconciliation.py``'s and ``nat_vent_gate.py``'s docstrings for
 the same convention).
 
-Scope: a pure decision extraction. ``automation.py`` reaches it through ``fan_fsm`` (``_resolve_fan_fsm_state``);
-the record writes happen in ``_activate_fan``/``_deactivate_fan`` and the clears in ``_clear_fan_deferral_record``.
+Scope: a pure decision extraction. ``fan_owner.py`` reaches it through ``fan_fsm``
+(``fan_owner.resolve_fan_fsm_state``); the record writes happen in ``fan_owner.activate``/``fan_owner.deactivate`` and
+the clears in ``fan_owner.clear_fan_deferral_record``.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from .time_utils import instant_after, seconds_since
 
 # Issue #1247: how long past its ``applies_at`` a recorded deferral still counts as pending. The deferred start/stop
 # is retried by (a) short timers due at ``applies_at`` + 1 s and (b) the 30-minute coordinator cycle (the paused-
-# reactivation retry in ``check_natural_vent_conditions()``), so a real retry lands at most one cycle after
+# reactivation retry in ``natural_vent.check_natural_vent_conditions()``), so a real retry lands at most one cycle after
 # ``applies_at``; 300 s of scheduling slack (one floor) is added on top. The min-runtime cycle's refused-start retry
 # (``_MIN_RUNTIME_REFUSED_RETRY_S``, 3600 s) lands >= 3300 s after ``applies_at`` and must NOT count as the deferred
 # one, which is why the bound sits well below 3300 s.
@@ -61,15 +62,15 @@ class FanToggleRateLimitInputs:
     """Every input the rate-limit check may read — explicit, nothing hidden.
 
     Field-by-field correspondence to the real code:
-      last_toggle_command_time -> self._fan_toggle_command_time. None, or anything
+      last_toggle_command_time -> fan_owner.fan_toggle_command_time. None, or anything
                                    that isn't a real datetime (e.g. a MagicMock in
                                    tests that never patched a real clock), both mean
                                    "no prior command" — matches the isinstance guard
                                    in the real method's docstring.
       action                   -> the caller's own action=... argument ("activate" /
                                    "deactivate")
-      rate_limited_until       -> self._fan_rate_limited_until
-      rate_limited_direction   -> self._fan_rate_limited_direction
+      rate_limited_until       -> fan_owner.rate_limited_until
+      rate_limited_direction   -> fan_owner.rate_limited_direction
       min_interval_s           -> const.py FAN_MIN_TOGGLE_INTERVAL_S
       now                      -> caller-resolved wall-clock time (replaces the real
                                    method's internal dt_util.now() read, same

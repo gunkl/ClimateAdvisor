@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from .automation import resolve_active_band
+from .comfort_band import resolve_active_band
 from .const import CONF_FAN_MODE, FAN_MODE_WHOLE_HOUSE
 from .timeline_surfaces import CardLive, WindowsRecommendation
 from .timeline_surfaces import windows_recommendation as plan_windows_recommendation
@@ -141,7 +141,7 @@ class SignalsLive(ZonePart):
             return None
         try:
             facts = self.host.decide_sync(
-                ae.whole_house_fan_signal_facts,
+                ae.natural_vent.whole_house_fan_signal_facts,
                 economizer_windows_open=self.host.windows_opened_today(),
                 current_hour=dt_util.now().hour,
             )

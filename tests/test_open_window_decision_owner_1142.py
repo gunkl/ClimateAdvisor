@@ -81,7 +81,7 @@ def _open(engine) -> None:
 
 
 def _tick(engine, seconds: float) -> None:
-    _at(lambda: engine.check_natural_vent_conditions(), seconds)
+    _at(lambda: engine.natural_vent.check_natural_vent_conditions(), seconds)
 
 
 def _close(engine, seconds: float = 900.0) -> None:
@@ -148,8 +148,8 @@ class TestD1SoftStartAtHandler:
         engine = _whf_soft_start_engine()
         notify = _notes(engine)
         _open(engine)
-        assert engine._natural_vent_active is True, "the fan session starts straight from the window-open handler"
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True, "the fan session starts straight from the window-open handler"
+        assert engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
         assert not notify.called, "no 'HVAC paused' message for a pause that is cancelled seconds later"
 
@@ -158,7 +158,7 @@ class TestD1SoftStartAtHandler:
         engine.config["nat_vent_soft_start_enabled"] = False
         _notes(engine)
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off"
 
@@ -177,7 +177,7 @@ class TestD2QuietPause:
         assert engine._test_state.state == "off"
         assert not notify.called, "no false 'HVAC paused' message: the fan takes over on the next check"
         _tick(engine, 60)
-        assert engine._natural_vent_active is True and engine._paused_by_door is False
+        assert engine.natural_vent.active is True and engine._paused_by_door is False
 
     def test_control_sync_recheck_still_notifies_when_the_start_is_vetoed(self):
         engine = _engine(mode="cool", indoor=72.0, outdoor=65.0)
@@ -188,7 +188,7 @@ class TestD2QuietPause:
         assert notify.called, "a pause that stays is announced"
 
     def test_comfort_band_guard_pauses_without_notifying_when_a_start_is_due(self):
-        from custom_components.climate_advisor.automation import ComfortBand  # noqa: PLC0415
+        from custom_components.climate_advisor.comfort_band import ComfortBand  # noqa: PLC0415
 
         engine = _engine(mode="cool", indoor=72.0, outdoor=65.0)
         notify = _notes(engine)
@@ -234,7 +234,7 @@ class TestD3GraceAgreement:
         self._automation_grace(engine)
         notify = _notes(engine)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert not notify.called
 
@@ -271,11 +271,11 @@ class TestD4BlowerExitWithWindowOpen:
     def test_cool_side_outdoor_rise_exit_leaves_thermostat_off(self):
         engine = _blower_engine()
         _open(engine)
-        assert engine._natural_vent_active is True, "precondition: blower ventilation started"
+        assert engine.natural_vent.active is True, "precondition: blower ventilation started"
         engine._last_outdoor_temp = 80.0
         for seconds in (60, 200, 400):
             _tick(engine, seconds)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True, "precondition: the window pause is recorded"
         assert engine._test_state.state == "off", "rule 3: not left armed to cool into the open window"
 
@@ -295,11 +295,11 @@ class TestD4BlowerExitWithWindowOpen:
     def test_heat_side_floor_exit_leaves_thermostat_off(self):
         engine = _blower_engine(mode="heat", indoor=72.5, outdoor=56.0, day="cool")
         _open(engine)
-        assert engine._natural_vent_active is True, "precondition: blower ventilation started"
+        assert engine.natural_vent.active is True, "precondition: blower ventilation started"
         engine._test_state.attributes["current_temperature"] = 66.0
         for seconds in (60, 200, 400):
             _tick(engine, seconds)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._test_state.state == "off", "rule 3: the furnace must not heat into the open window"
         assert engine._paused_by_door is True
 
@@ -327,41 +327,41 @@ class TestD7BlowerNeverArmsHvacWithOpenWindow:
     def test_start_on_open_leaves_thermostat_off(self, mode):
         engine = _blower_engine(mode=mode)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._test_state.state == "off", "no occupied band armed (AC assist) with the window open"
         assert not [c for c in _climate_calls(engine) if c[0] == "set_temperature"]
 
     def test_start_on_open_while_away_writes_no_cool_below_the_setback(self):
         engine = _blower_engine(away=True)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert _below_away_setback(_climate_calls(engine)) == []
         assert engine._test_state.state == "off"
 
     def test_reactivation_after_pause_while_away_writes_no_cool_below_the_setback(self):
         engine = _paused_blower_engine(away=True)
         _tick(engine, 0)
-        assert engine._natural_vent_active is True, "precondition: ventilation resumed"
+        assert engine.natural_vent.active is True, "precondition: ventilation resumed"
         assert _below_away_setback(_climate_calls(engine)) == []
         assert engine._test_state.state == "off"
 
     def test_reactivation_after_pause_at_home_leaves_thermostat_off(self):
         engine = _paused_blower_engine(away=False)
         _tick(engine, 0)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._test_state.state == "off"
 
     def test_grace_expiry_reactivation_while_away_writes_no_cool_below_the_setback(self):
         engine = _paused_blower_engine(away=True)
         _at(lambda: engine._re_pause_for_open_sensor())
-        assert engine._natural_vent_active is True, "precondition: ventilation resumed at grace expiry"
+        assert engine.natural_vent.active is True, "precondition: ventilation resumed at grace expiry"
         assert _below_away_setback(_climate_calls(engine)) == []
         assert engine._test_state.state == "off"
 
     def test_thermostat_cycle_does_not_rearm_the_band_during_ventilation(self):
         engine = _blower_engine()
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         _at(lambda: engine.apply_classification(_classification("mild")), 1800)
         assert engine._test_state.state == "off", "the 30-minute cycle must not re-arm cooling through the window"
 
@@ -376,11 +376,11 @@ class TestD8AwayCeilingExitWithWindowOpen:
     def test_no_cool_while_the_window_is_open(self, fan_mode):
         engine = _blower_engine(away=True, **{CONF_FAN_MODE: fan_mode})
         _open(engine)
-        assert engine._natural_vent_active is True, "precondition"
+        assert engine.natural_vent.active is True, "precondition"
         engine._test_state.attributes["current_temperature"] = 75.0
         for seconds in (60, 200, 400):
             _tick(engine, seconds)
-        assert engine._natural_vent_active is False, "precondition: the away-ceiling exit ran"
+        assert engine.natural_vent.active is False, "precondition: the away-ceiling exit ran"
         assert engine._test_state.state == "off", "rule 3: no cool at the comfort setpoint with the window open"
         assert engine._paused_by_door is True, "the same pause the outdoor-rise exit records"
 
@@ -417,7 +417,7 @@ class TestSoftStartEdges:
         engine._pre_pause_mode = "cool"
         events = _record(engine)
         _at(lambda: engine._re_pause_for_open_sensor())
-        assert engine._natural_vent_active is True and engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True and engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
         assert "nat_vent_soft_start_entered" in [name for name, _ in events]
 
@@ -432,19 +432,19 @@ class TestSoftStartEdges:
     def test_second_window_does_not_demote_a_live_soft_session(self):
         engine = _whf_soft_start_engine()
         _open(engine)
-        assert engine._nat_vent_soft_start is True, "precondition"
+        assert engine.natural_vent.soft_start is True, "precondition"
         engine._last_outdoor_temp = 70.0  # the full gate would now qualify too
         engine._test_state.attributes["current_temperature"] = 80.0
         _open(engine)
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True, "a second window is not a start decision"
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True, "a second window is not a start decision"
 
     def test_control_blower_install_has_no_soft_start(self):
         engine = _blower_engine(indoor=80.0, outdoor=79.0)
         engine.inputs.today_peak = 85.0
         engine.inputs.today_sample_count = 20
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
     def test_soft_start_is_still_vetoed_by_the_forecast_guard(self):
@@ -452,7 +452,7 @@ class TestSoftStartEdges:
         _forecast_peak_ahead(engine)
         notify = _notes(engine)
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert notify.called, "a pause that stays is announced"
 
@@ -522,7 +522,7 @@ class TestQuietPauseEdges:
 
     def test_a_locked_out_start_is_not_quiet(self):
         engine = _engine(mode="cool", indoor=72.0, outdoor=65.0)
-        engine._nat_vent_outdoor_exit_time = _DAY  # an exit just now: the reactivation lockout holds
+        engine.natural_vent.outdoor_exit_time = _DAY  # an exit just now: the reactivation lockout holds
         notify = _notes(engine)
         _at(lambda: engine._sync_paused_by_door_with_live_sensors())
         assert engine._paused_by_door is True
@@ -596,8 +596,8 @@ class TestCloseTheWindowsGuidance:
         _warm_up(engine)
         _tick(engine, 60)
         assert notify.await_count == 1
-        engine._end_nat_vent_session(FanCommandResult.EXECUTED)
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
+        engine.natural_vent.end_nat_vent_session(FanCommandResult.EXECUTED)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
         _tick(engine, 120)
         assert notify.await_count == 2
 
@@ -606,7 +606,7 @@ class TestBlowerEdges:
     def test_savings_mode_also_holds_the_thermostat_off(self):
         engine = _blower_engine(aggressive_savings=True)
         _open(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._test_state.state == "off"
 
     def test_the_occupants_own_thermostat_change_is_not_overwritten(self):
@@ -617,7 +617,7 @@ class TestBlowerEdges:
         engine._manual_override_mode = "cool"
         engine._test_state.state = "cool"
         before = len(_climate_calls(engine))
-        _at(lambda: engine._apply_nat_vent_hvac_state())
+        _at(lambda: engine.natural_vent.apply_nat_vent_hvac_state())
         assert engine._test_state.state == "cool"
         assert _climate_calls(engine, before) == []
 
@@ -638,11 +638,11 @@ class TestBlowerEdges:
         recorded no pause (also for the whole-house fan)."""
         engine = _blower_engine(indoor=72.0, outdoor=60.0, **{CONF_FAN_MODE: FAN_MODE_WHOLE_HOUSE})
         _open(engine)
-        assert engine._natural_vent_active is True, "precondition"
+        assert engine.natural_vent.active is True, "precondition"
         _warm_up(engine, 66.0)
         for seconds in (60, 200, 400):
             _tick(engine, seconds)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off"
 
@@ -665,14 +665,14 @@ class TestBlowerEdges:
 
 class TestFanOffHoldStillBeatsSoftStart:
     def _held(self, engine):
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         return engine
 
     def test_handler_does_not_soft_start_over_the_hold(self):
         engine = self._held(_whf_soft_start_engine())
         _notes(engine)
         _open(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
     def test_grace_recheck_does_not_soft_start_over_the_hold(self):
@@ -681,7 +681,7 @@ class TestFanOffHoldStillBeatsSoftStart:
         engine._paused_with_hvac_already_off = False
         engine._pre_pause_mode = "cool"
         _at(lambda: engine._re_pause_for_open_sensor())
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
     def test_paused_reactivation_does_not_soft_start_over_the_hold(self):
@@ -690,7 +690,7 @@ class TestFanOffHoldStillBeatsSoftStart:
         engine._paused_with_hvac_already_off = False
         engine._pre_pause_mode = "cool"
         _tick(engine, 0)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
 
 # ---------------------------------------------------------------------------
@@ -705,7 +705,7 @@ class TestAwayCycleKeepsTheBlowerSessionOff:
         engine = _blower_engine(mode="cool" if day == "hot" else "heat", day=day)
         engine._occupancy_mode = occupancy
         _open(engine)
-        assert engine._natural_vent_active is True, "precondition"
+        assert engine.natural_vent.active is True, "precondition"
         assert engine._test_state.state == "off", "precondition"
         before = len(_climate_calls(engine))
         _at(lambda: engine.apply_classification(_classification(day)), 1800)
@@ -731,7 +731,7 @@ class TestAwayCycleKeepsTheBlowerSessionOff:
         _open(engine)
         engine._sensor_check_callback = lambda: False
         _at(lambda: engine.apply_classification(_classification("hot")), 1800)
-        assert engine._test_state.state != "off" or not engine._natural_vent_active
+        assert engine._test_state.state != "off" or not engine.natural_vent.active
 
 
 class TestBlowerActivePauseBranchStaysReachable:
@@ -742,7 +742,7 @@ class TestBlowerActivePauseBranchStaysReachable:
 
     def test_window_over_an_armed_thermostat_with_the_fan_off_hold_is_an_active_pause_then_reactivates(self):
         engine = _blower_engine(mode="cool")
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         _notes(engine)
         _open(engine)
         assert engine._paused_by_door is True
@@ -750,8 +750,8 @@ class TestBlowerActivePauseBranchStaysReachable:
         assert engine._pre_pause_mode == "cool"
         assert engine._test_state.state == "off"
 
-        engine._fan_off_hold_until = None  # the hold ends with the window still open
+        engine.fan_owner.off_hold_until = None  # the hold ends with the window still open
         _tick(engine, 1900)
-        assert engine._natural_vent_active is True, "the paused-branch reactivation starts the blower"
+        assert engine.natural_vent.active is True, "the paused-branch reactivation starts the blower"
         assert engine._paused_by_door is False
         assert engine._test_state.state == "off", "and holds the thermostat Off"

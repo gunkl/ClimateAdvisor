@@ -416,8 +416,8 @@ class TestOccupancyHomeEmitsEvent:
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="heat")
         engine.hass.states.get.return_value = _thermostat_state("heat")
-        engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.override_active = False
 
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
@@ -435,8 +435,8 @@ class TestOccupancyHomeEmitsEvent:
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="cool")
         engine.hass.states.get.return_value = _thermostat_state("cool")
-        engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.override_active = False
 
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
@@ -456,8 +456,8 @@ class TestOccupancyHomeEmitsEvent:
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="off")
         engine.hass.states.get.return_value = _thermostat_state("off")
-        engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.override_active = False
 
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
@@ -479,8 +479,8 @@ class TestMorningWakeupEmitsEvent:
         """
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="heat")
-        engine._fan_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.active = False
+        engine.fan_owner.override_active = False
         # Provide capabilities so the band can arm on the floor (heat) edge.
         engine.hass.states.get.return_value = _thermostat_state("heat")
 
@@ -504,8 +504,8 @@ class TestMorningWakeupEmitsEvent:
         """
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="cool")
-        engine._fan_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.active = False
+        engine.fan_owner.override_active = False
         engine.hass.states.get.return_value = _thermostat_state("cool")
 
         events: list[tuple[str, dict]] = []
@@ -528,7 +528,7 @@ class TestMorningWakeupEmitsEvent:
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="heat")
         engine._occupancy_mode = OCCUPANCY_AWAY
-        engine._fan_active = False
+        engine.fan_owner.active = False
 
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
@@ -548,8 +548,8 @@ class TestMorningWakeupEmitsEvent:
         """
         engine = _make_engine()
         engine._current_classification = _make_classification(hvac_mode="off")
-        engine._fan_active = False
-        engine._fan_override_active = False
+        engine.fan_owner.active = False
+        engine.fan_owner.override_active = False
         engine.hass.states.get.return_value = _thermostat_state("off")
 
         events: list[tuple[str, dict]] = []

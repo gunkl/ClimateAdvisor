@@ -31,23 +31,23 @@ def _ventilating_engine(*, sensor_open: bool = True, pre_fan_mode: str = "cool")
     """A running nat-vent session (WHF on, HVAC suppressed to off) with a window open."""
     engine = _engine(mode="off", sensor_open=sensor_open)
     engine.config[CONF_FAN_ENTITY] = "fan.whf"
-    engine._natural_vent_active = True
-    engine._fan_active = True
-    engine._fan_on_since = _DAY - timedelta(minutes=20)
-    engine._pre_fan_hvac_mode = pre_fan_mode
+    engine.natural_vent.active = True
+    engine.fan_owner.active = True
+    engine.fan_owner.on_since = _DAY - timedelta(minutes=20)
+    engine.fan_owner.pre_fan_hvac_mode = pre_fan_mode
     # a fan toggle 10 s ago: a deactivate now falls inside the 5-minute floor
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=10)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=10)
     return engine
 
 
 def _exit(engine, *, at=_DAY):
     with patch(f"{_AUTOMATION}.dt_util.now", return_value=at):
-        return _run(engine._exit_nat_vent(reason=_REASON, set_outdoor_exit_time=True))
+        return _run(engine.natural_vent.exit_nat_vent(reason=_REASON, set_outdoor_exit_time=True))
 
 
 def _floor_over(engine):
     """The 5-minute floor has passed (the deferred fan-off may now run)."""
-    engine._fan_toggle_command_time = _DAY - timedelta(seconds=400)
+    engine.fan_owner.fan_toggle_command_time = _DAY - timedelta(seconds=400)
 
 
 class TestDeferredFanOffRecordsNoPauseYet:
@@ -55,7 +55,7 @@ class TestDeferredFanOffRecordsNoPauseYet:
     def test_rate_limited_off_keeps_session_and_records_no_pause(self, pre_fan_mode):
         engine = _ventilating_engine(pre_fan_mode=pre_fan_mode)
         _exit(engine)
-        assert engine._natural_vent_active is True, "fan-off deferred: the session stays (#931)"
+        assert engine.natural_vent.active is True, "fan-off deferred: the session stays (#931)"
         assert engine._paused_by_door is False, "session and window pause must never both be recorded"
         assert engine._paused_entity is None
         assert engine._pre_pause_mode is None
@@ -65,7 +65,7 @@ class TestDeferredFanOffRecordsNoPauseYet:
         engine = _ventilating_engine()
         _floor_over(engine)
         _exit(engine)
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._paused_entity == "nat-vent-exit"
 
@@ -74,10 +74,10 @@ class TestDeferredFanOffRecordsNoPauseYet:
         "nat_vent_exit_resume" automation grace must not start while the fan is still on."""
         engine = _ventilating_engine(sensor_open=False)
         _exit(engine)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._grace_active is False, "session and grace must not both be active"
-        assert engine._pre_fan_hvac_mode == "cool", "WHF still owns the thermostat until the fan stops"
+        assert engine.fan_owner.pre_fan_hvac_mode == "cool", "WHF still owns the thermostat until the fan stops"
 
     def test_sensors_closed_retry_after_floor_ends_session_and_starts_grace(self):
         """Positive control / completion: once the fan-off can run, session ends and grace starts."""
@@ -85,7 +85,7 @@ class TestDeferredFanOffRecordsNoPauseYet:
         _exit(engine)
         _floor_over(engine)
         _exit(engine, at=_DAY + timedelta(minutes=6))
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._grace_active is True
 
 
@@ -97,7 +97,7 @@ class TestBothOrders:
         assert engine._paused_by_door is False
         _floor_over(engine)
         _exit(engine, at=_DAY + timedelta(minutes=6))  # the next tick's retry
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._test_state.state == "off", "no HVAC into the open window"
         engine._sensor_check_callback = lambda: False
@@ -114,9 +114,9 @@ class TestBothOrders:
         _floor_over(engine)
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=_DAY + timedelta(minutes=6)):
             _run(engine.handle_all_doors_windows_closed())
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is False
-        assert engine._pre_fan_hvac_mode is None, "WHF ownership of the thermostat is released"
+        assert engine.fan_owner.pre_fan_hvac_mode is None, "WHF ownership of the thermostat is released"
 
 
 class TestRealTickRetryCompletesTheExit:
@@ -125,17 +125,17 @@ class TestRealTickRetryCompletesTheExit:
 
     def _tick(self, engine, at):
         with patch(f"{_AUTOMATION}.dt_util.now", return_value=at):
-            _run(engine.check_natural_vent_conditions())
+            _run(engine.natural_vent.check_natural_vent_conditions())
 
     def test_deferred_outdoor_rise_exit_is_completed_by_a_later_tick(self):
         engine = _ventilating_engine()
         engine._last_outdoor_temp = 90.0  # outdoor now far above indoor 72 -> OUTDOOR_RISE / ceiling exit
         self._tick(engine, _DAY)  # arms the sustain-confirmation clock
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         self._tick(engine, _DAY + timedelta(seconds=100))  # confirmed -> exit, fan-off deferred (floor)
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         self._tick(engine, _DAY + timedelta(seconds=400))  # floor over -> the retry ends the session
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
         assert engine._paused_entity == "nat-vent-exit"

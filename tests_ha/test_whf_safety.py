@@ -66,7 +66,7 @@ async def test_fan_pressed_on_a_sealed_house_is_stopped_within_30s(make_house, f
     assert _ca_fan_off(house.calls[calls_before:]), "CA never sent fan.turn_off for a fan running on a sealed house"
     assert not house.fan.is_on, "the whole-house fan is still running on a sealed house 30 s after it was turned on"
     ae = house.coordinator.automation_engine
-    assert ae._fan_override_active is False, "a safety stop must end the fan override"
+    assert ae.fan_owner.override_active is False, "a safety stop must end the fan override"
     assert ae._grace_active is False, "a safety stop must end the fan grace period"
 
 
@@ -367,7 +367,7 @@ async def _fan_then_heat_inside_the_echo_guard(house) -> None:
     await _press_after_refresh(house, True)
     await _advance_finely(house, 1)
     assert house.thermostat.mode == "off", "precondition: rule 2 suppressed the heat for the newer fan press"
-    assert ae._pre_fan_hvac_mode == "heat", "precondition: the fan session owns the HVAC"
+    assert ae.fan_owner.pre_fan_hvac_mode == "heat", "precondition: the fan session owns the HVAC"
     await _advance_finely(house, 1)
     await house.occupant_sets_thermostat(mode="heat")
     assert ae._occupant_hvac_on_at is None, "precondition: the heat press was missed (read as CA's own echo)"
@@ -536,8 +536,8 @@ async def test_observe_only_fan_press_takes_no_hvac_ownership_and_reenable_appli
 
     assert house.fan.is_on and house.thermostat.mode == "heat", "observe-only: both keep running"
     assert not _ca_hvac_off(house.calls[calls_before:]), "observe-only sent set_hvac_mode off"
-    assert ae._pre_fan_hvac_mode is None, "observe-only recorded a suppression it never sent"
-    assert not ae._whf_owns_hvac(), "observe-only: the fan session must not own the thermostat"
+    assert ae.fan_owner.pre_fan_hvac_mode is None, "observe-only recorded a suppression it never sent"
+    assert not ae.fan_owner.owns_hvac(), "observe-only: the fan session must not own the thermostat"
     assert not _suppressed(events), f"observe-only emitted whf_hvac_suppressed with nothing sent: {events}"
 
     calls_before = len(house.calls)
@@ -548,7 +548,9 @@ async def test_observe_only_fan_press_takes_no_hvac_ownership_and_reenable_appli
     assert house.thermostat.mode == "off", "rule 2 was not applied after the re-enable"
     assert house.fan.is_on, "the occupant's newer fan press must win"
     assert _ca_hvac_off(house.calls[calls_before:]), "the heat was not turned off by Climate Advisor"
-    assert ae._pre_fan_hvac_mode == "heat" and ae._whf_owns_hvac(), "ownership must follow the real suppression"
+    assert ae.fan_owner.pre_fan_hvac_mode == "heat" and ae.fan_owner.owns_hvac(), (
+        "ownership must follow the real suppression"
+    )
     assert len(_suppressed(events)) == 1, events
     assert not _backstop(events), f"the press was seen: the backstop must not be the one acting: {events}"
 
@@ -566,7 +568,7 @@ async def test_observe_only_blower_press_records_nothing_and_reenable_leaves_hea
     await house.advance(minutes=1)
     await house.occupant_sets_fan_mode("on")
     await _advance_finely(house, 20)
-    assert ae._pre_fan_hvac_mode is None and not ae._whf_owns_hvac()
+    assert ae.fan_owner.pre_fan_hvac_mode is None and not ae.fan_owner.owns_hvac()
     calls_before = len(house.calls)
 
     await house.set_automation(True)
@@ -574,7 +576,7 @@ async def test_observe_only_blower_press_records_nothing_and_reenable_leaves_hea
 
     assert house.thermostat.mode == "heat", "the blower must not turn the occupant's heat off"
     assert not _ca_hvac_off(house.calls[calls_before:])
-    assert ae._pre_fan_hvac_mode is None and not ae._whf_owns_hvac()
+    assert ae.fan_owner.pre_fan_hvac_mode is None and not ae.fan_owner.owns_hvac()
     assert not _suppressed(events), events
 
 

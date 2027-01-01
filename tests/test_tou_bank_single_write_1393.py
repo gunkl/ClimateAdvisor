@@ -22,7 +22,7 @@ import pytest  # noqa: E402
 from custom_components.climate_advisor.const import OCCUPANCY_AWAY, OCCUPANCY_HOME, OCCUPANCY_VACATION  # noqa: E402
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator  # noqa: E402
 from custom_components.climate_advisor.scheduler import TOUPhase  # noqa: E402
-from tests.helpers.part_files import zone_files  # noqa: E402
+from tests.helpers.part_files import engine_files, zone_files  # noqa: E402
 from tests.test_tou_precondition import _make_cool_day_classification, _make_engine  # noqa: E402
 
 
@@ -110,12 +110,12 @@ class TestBankSkipHonouredOnlyWhenTheBankWillWrite:
     def test_nat_vent_active_keeps_the_comfort_write(self):
         """The TOU step defers to nat-vent, so the skip must not leave the thermostat with no write at all."""
         engine, c = _cool()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine.config["aggressive_savings"] = False
         _cycle(engine, c, bank_target=68.0, owns=True)
         # TOU deferred (nat-vent); whatever apply_classification wrote is unchanged by the flag.
         engine2, c2 = _cool()
-        engine2._natural_vent_active = True
+        engine2.natural_vent.active = True
         engine2.config["aggressive_savings"] = False
         _cycle(engine2, c2, bank_target=68.0, owns=False)
         assert _writes(engine) == _writes(engine2)
@@ -205,7 +205,7 @@ def _apply_classification_sites() -> dict[tuple[str, str], list[str]]:
 
     root = Path(__file__).parent.parent / "custom_components" / "climate_advisor"
     sites: dict[tuple[str, str], list[str]] = {}
-    for name in (*zone_files(), "api.py", "automation.py"):
+    for name in (*zone_files(), "api.py", *engine_files()):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         for fn in ast.walk(tree):
             if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
@@ -246,7 +246,7 @@ class TestCoordinatorWiring:
             ("coordinator.py", "_async_reassert_setpoint_now"),
             ("api.py", "_apply_after_delay"),
             ("api.py", "_schedule_reclassify_after_cancel"),
-            ("automation.py", "comfort_family_temperature_check"),
+            ("heat_or_cool.py", "classify_again"),
             ("automation.py", "_apply_current_scheduled_state"),
         ],
     )
@@ -329,9 +329,9 @@ class TestAwayVacationBankRespectsHolds:
             engine._paused_by_door = True
             engine._sync_paused_by_door_with_live_sensors = AsyncMock()
         elif hold == "natural_vent":
-            engine._natural_vent_active = True
+            engine.natural_vent.active = True
         else:
-            engine._whf_owns_hvac = MagicMock(return_value=True)
+            engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         assert self._bank(engine, c) == []
 
     @pytest.mark.parametrize("occupancy", ["away", "vacation"])
@@ -345,9 +345,9 @@ class TestAwayVacationBankRespectsHolds:
         """With nat-vent/WHF the bank writes nothing, so the cycle must not skip the setback band as well."""
         engine, c = _away("away")
         if hold == "natural_vent":
-            engine._natural_vent_active = True
+            engine.natural_vent.active = True
         else:
-            engine._whf_owns_hvac = MagicMock(return_value=True)
+            engine.fan_owner.owns_hvac = MagicMock(return_value=True)
         engine.handle_occupancy_away = AsyncMock()
         asyncio.run(engine.apply_classification(c, indoor_temp=76.0, tou_bank_owns_setpoint=True))
         engine.handle_occupancy_away.assert_awaited_once()

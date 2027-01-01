@@ -16,11 +16,12 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from . import prediction_engines
-from .automation import _latched, _refuse_if_shut_down, active_thresholds_for
 from .const import ENGINE_EMITTER
+from .current_hold import active_thresholds_for
 from .engine_inputs import decide, decide_sync
 from .indoor_prediction import _solar_factor
 from .outdoor_curve import _build_future_forecast_outdoor
+from .shutdown_guard import _latched, _refuse_if_shut_down
 from .target_band import band_entry_at
 from .time_utils import aware_le
 
@@ -31,10 +32,11 @@ if TYPE_CHECKING:
 
     from . import i18n
     from .arrival_window_live import ArrivalWindowLive
-    from .automation import AutomationEngine, CurrentHold
+    from .automation import AutomationEngine
     from .away_off_live import AwayOffLive
     from .classifier import DayClassification
     from .coordinator import ClimateAdvisorCoordinator
+    from .current_hold import CurrentHold
     from .cycle_recording_live import CycleRecordingLive
     from .day_record_live import DayRecordLive
     from .early_start_live import EarlyStartLive
@@ -652,11 +654,11 @@ class ZonePart:
         """The zone is unloaded: cancel every timer and listener."""
 
 
-class PartSlot[P: ZonePart]:
-    """A part's place on the coordinator class. It is built on first use, so a coordinator that a test builds without
-    ``__init__`` has its parts too."""
+class PartSlot[O, P]:
+    """A part's place on the class that runs it: the coordinator, or the engine (``engine_part.py``). It is built on
+    first use, so one that a test builds without ``__init__`` has its parts too."""
 
-    def __init__(self, cls: type[P]) -> None:
+    def __init__(self, cls: Callable[[O], P]) -> None:
         self._cls = cls
         self._name = ""
 
@@ -664,10 +666,10 @@ class PartSlot[P: ZonePart]:
         self._name = name
 
     @overload
-    def __get__(self, obj: None, owner: type) -> PartSlot[P]: ...
+    def __get__(self, obj: None, owner: type) -> PartSlot[O, P]: ...
     @overload
-    def __get__(self, obj: ClimateAdvisorCoordinator, owner: type) -> P: ...
-    def __get__(self, obj: ClimateAdvisorCoordinator | None, owner: type) -> PartSlot[P] | P:
+    def __get__(self, obj: O, owner: type) -> P: ...
+    def __get__(self, obj: O | None, owner: type) -> PartSlot[O, P] | P:
         if obj is None:
             return self
         part = obj.__dict__[self._name] = self._cls(obj)

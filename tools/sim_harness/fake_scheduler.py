@@ -10,7 +10,7 @@ quiescent — so self-recursive fan cycles and grace→convergence chains
 just work.
 
 Patching contract (applied via the ``installed()`` context manager):
-  - ``custom_components.climate_advisor.automation.async_call_later``
+  - ``custom_components.climate_advisor.shutdown_guard.async_call_later``
     → records ``(fire_at, callback, cancelled_flag_list)``; returns a cancel fn
   - ``custom_components.climate_advisor.automation.callback``
     → identity (so @callback-decorated inner functions remain real callables)
@@ -391,7 +391,7 @@ class FakeScheduler:
 
         with (
             patch(
-                "custom_components.climate_advisor.automation.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=_fake_async_call_later,
             ),
             patch(

@@ -14,7 +14,7 @@ One ``BlowerBalanceLive`` per zone, owned by the coordinator (``coordinator._blo
 coordinator's 5-minute tick and on every change of the zone's thermostats; each step samples the zone (the spread, the
 blower, heating/cooling, a window, the fireplace), feeds ``RunObserver`` and decides about a balancing run or a test
 (one blower run at a time, ``self.run``). Either commands the forced-air thermostat's blower through
-``AutomationEngine.command_blower_trial`` (a fan-only command, like the fireplace circulation). A test ends after
+``fan_owner.command_blower_trial`` (a fan-only command, like the fireplace circulation). A test ends after
 ``TRIAL_LENGTH_S``, a balancing run once the spread is under ``balance_stop_f`` or after ``BALANCE_MAX_S``; both end
 earlier when heating or cooling starts, a fire is lit, a fan rule starts blocking the blower or the person changes the
 blower themselves (then it is theirs and is left alone). Never raises into Home Assistant.
@@ -33,7 +33,6 @@ from homeassistant.helpers.event import async_call_later, async_track_state_chan
 from homeassistant.util import dt as dt_util
 
 from . import room_targets
-from .automation import _in_sleep_window
 from .blower_handoff import BlowerHandoff, OffStep
 from .blower_learning import (
     AFTER_RUN_WINDOW_S,
@@ -77,6 +76,7 @@ from .engine_inputs import decide, decide_sync
 from .fan_mode_resolver import is_thermostat_fan_physically_active, resolve_fan_mode_command
 from .room_tracker import read_room_temps_f
 from .rooms import stored_rooms
+from .schedule_times import _in_sleep_window
 from .time_utils import seconds_since
 
 if TYPE_CHECKING:
@@ -166,7 +166,7 @@ class BlowerBalanceLive:
         if engine is None:
             return None
         try:
-            entity = engine.forced_air_thermostat()
+            entity = engine.fan_owner.forced_air_thermostat()
         except Exception:  # noqa: BLE001 - a partly built engine: no blower
             return None
         return entity if isinstance(entity, str) and entity else None
@@ -312,17 +312,17 @@ class BlowerBalanceLive:
             return "starting up"
         if self.store.off_pending:
             return "the last run's blower-off is not confirmed yet"
-        if ae._fan_active or ae._natural_vent_active or ae.economizer_session_active:
+        if ae.fan_owner.active or ae.natural_vent.active or ae.window_cooling.session_active:
             return "Climate Advisor's fan is running"
-        if ae._fan_override_active:
+        if ae.fan_owner.override_active:
             return "the occupant's fan override"
-        if ae._fan_off_hold_active():
+        if ae.fan_owner.off_hold_active():
             return "the occupant's fan-off hold"
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return "humid-air guard"
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return "outdoor air not suitable"
-        restriction = decide_sync(self._co, ae._hvac_fan_restriction_block_reason)
+        restriction = decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason)
         if restriction:
             return f"HVAC fan restriction ({restriction})"
         return None
@@ -332,11 +332,11 @@ class BlowerBalanceLive:
         ae = self._co.automation_engine
         if self._fire():
             return BLOCK_FIREPLACE
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return BLOCK_HUMID_AIR
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return BLOCK_OUTDOOR_AIR
-        if decide_sync(self._co, ae._hvac_fan_restriction_block_reason):
+        if decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason):
             return BLOCK_FAN_RESTRICTION
         return None
 
@@ -469,7 +469,7 @@ class BlowerBalanceLive:
         """Who runs the blower, for a run starting now."""
         if self.run is not None:
             return SOURCE_BALANCE if self.run.kind == KIND_BALANCE else SOURCE_TRIAL
-        if getattr(self._co.automation_engine, "_fan_min_runtime_active", False):
+        if getattr(self._co.automation_engine.fan_owner, "min_runtime_active", False):
             return SOURCE_MIN_RUNTIME
         parsed = parse_context_key(context)
         if parsed is not None and parsed[2] == "after_run":
@@ -531,7 +531,7 @@ class BlowerBalanceLive:
             return False
         self._last_refusal = None
         assert on_value is not None and context is not None  # trial_refusal checked both
-        if not await decide(self._co, self._co.automation_engine.command_blower_trial, blower, True):
+        if not await decide(self._co, self._co.automation_engine.fan_owner.command_blower_trial, blower, True):
             return False
         home = occupancy == OCC_HOME
         self.run = _BlowerRun(entity=blower, on_value=on_value, started=now, home=home, context=context)
@@ -542,7 +542,7 @@ class BlowerBalanceLive:
             self.store.home_trials_today += 1
         self.store.last_trial_at = now
         self.store.off_pending = blower  # until the test's blower-off is sent (survives a restart)
-        self._co.automation_engine.set_blower_trial_state(running=True)
+        self._co.automation_engine.fan_owner.set_blower_trial_state(running=True)
         _LOGGER.info(
             "Blower test started: context=%s occupancy=%s spread_f=%.2f thermostat=%s (trial %d today, %d min)",
             context,
@@ -612,7 +612,7 @@ class BlowerBalanceLive:
             return False
         self._balance_refusal = None
         assert on_value is not None and context is not None and spread is not None  # balance_refusal checked them
-        if not await decide(self._co, self._co.automation_engine.command_blower_trial, blower, True):
+        if not await decide(self._co, self._co.automation_engine.fan_owner.command_blower_trial, blower, True):
             return False
         self.run = _BlowerRun(
             entity=blower, on_value=on_value, started=now, home=True, context=context, kind=KIND_BALANCE
@@ -620,7 +620,7 @@ class BlowerBalanceLive:
         self._handoff = BlowerHandoff(started=now)
         self._handoff.taken_over(self._reads_on(blower, on_value), now)  # a thermostat that reports at once
         self.store.off_pending = blower  # until the run's blower-off is sent (survives a restart)
-        self._co.automation_engine.set_blower_trial_state(running=True)
+        self._co.automation_engine.fan_owner.set_blower_trial_state(running=True)
         _LOGGER.info(
             "Blower balancing run started: context=%s spread_f=%.2f start_spread_f=%.2f stop_under_f=%.2f"
             " thermostat=%s (at most %d min)",
@@ -683,14 +683,14 @@ class BlowerBalanceLive:
 
     def _blocked_for_running(self) -> str | None:
         ae = self._co.automation_engine
-        if decide_sync(self._co, ae.humid_air_verdict).blocks:
+        if decide_sync(self._co, ae.fan_limits.humid_air_verdict).blocks:
             return "humid-air guard"
-        if ae.outdoor_air_blocked():
+        if ae.fan_limits.outdoor_air_blocked():
             return "outdoor air not suitable"
-        restriction = decide_sync(self._co, ae._hvac_fan_restriction_block_reason)
+        restriction = decide_sync(self._co, ae.fan_owner.hvac_fan_restriction_block_reason)
         if restriction:
             return f"HVAC fan restriction ({restriction})"
-        if ae._fan_override_active:
+        if ae.fan_owner.override_active:
             return "the occupant's fan override"
         return None
 
@@ -721,7 +721,9 @@ class BlowerBalanceLive:
         if self._handoff.taken_over(self._reads_on(run.entity, run.on_value), now):
             self._release(now, run)
             return True
-        sent = bool(await decide(self._co, self._co.automation_engine.command_blower_trial, run.entity, False))
+        sent = bool(
+            await decide(self._co, self._co.automation_engine.fan_owner.command_blower_trial, run.entity, False)
+        )
         if sent:
             self._handoff.off_sent(now)
         _LOGGER.info(
@@ -746,8 +748,10 @@ class BlowerBalanceLive:
         if run.kind == KIND_BALANCE:
             self._last_balance_end = now
         engine = self._co.automation_engine
-        engine.set_blower_trial_state(running=False)
-        engine.note_blower_trial_run(run.started, now)  # test and balancing minutes count toward Fan Minimum Runtime
+        engine.fan_owner.set_blower_trial_state(running=False)
+        engine.fan_owner.note_blower_trial_run(
+            run.started, now
+        )  # test and balancing minutes count toward Fan Minimum Runtime
 
     async def _settle_off(self, now: datetime) -> bool:
         """The owed blower-off, until the thermostat confirms it (``BlowerHandoff``). True when anything changed."""
@@ -758,7 +762,7 @@ class BlowerBalanceLive:
         if step is OffStep.WAIT:
             return False
         if step is OffStep.SEND:
-            if not await decide(self._co, self._co.automation_engine.command_blower_trial, entity, False):
+            if not await decide(self._co, self._co.automation_engine.fan_owner.command_blower_trial, entity, False):
                 return False
             self._handoff.off_sent(now)
             _LOGGER.info("Blower balancing: the owed blower-off is sent (time %d)", self._handoff.sends)

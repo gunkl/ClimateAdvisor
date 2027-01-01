@@ -138,7 +138,7 @@ class FanRemoteLive(ZonePart):
         already covers plain on/off, see fan-remote-spec.md); `off` cancels any pending
         burst outright. Speed/timer events accumulate into a short-lived burst
         (`_arm_burst`/`_async_flush_burst`) instead of triggering
-        `handle_fan_manual_override()` directly, so a single physical interaction that
+        `fan_owner.handle_fan_manual_override()` directly, so a single physical interaction that
         touches both fields (common — see docs/remote-capture-protocol.md) produces ONE
         decision, not two.
         """
@@ -211,7 +211,7 @@ class FanRemoteLive(ZonePart):
             # Issue #1215: type-aware. An echo is the same kind of event as the command it echoes; a timer / speed /
             # on press after CA's turn_off is the occupant (15:07: timer_1h, 22 s after CA's stop, was dropped and
             # he got the 180 minute default instead of one hour).
-            _direction = self.host.engine.last_whf_command_direction(30.0)
+            _direction = self.host.engine.fan_owner.last_whf_command_direction(30.0)
             if remote_event_is_echo_of(_direction, event_type):
                 _LOGGER.debug(
                     "Fan RF remote event ignored — recent CA-issued fan command (echo guard), event_type=%s"
@@ -226,8 +226,9 @@ class FanRemoteLive(ZonePart):
                 _direction,
             )
 
-        # Issue #1215: a remote event that is not an echo is the occupant at the fan (see note_occupant_fan_action).
-        self.host.engine.note_occupant_fan_action()
+        # Issue #1215: a remote event that is not an echo is the occupant at the fan (see
+        # fan_owner.note_occupant_fan_action).
+        self.host.engine.fan_owner.note_occupant_fan_action()
         is_timer, hours = parse_remote_timer_event(event_type)
         speed = parse_remote_speed_event(event_type)
 
@@ -240,7 +241,7 @@ class FanRemoteLive(ZonePart):
                 # Part 2's override-vs-comfort decision needs the PRE-interaction state, not
                 # a later re-read (see _async_flush_burst()'s docstring for why).
                 physical_on = self.host.fan.physical_state()
-                burst.was_running_before = physical_on if physical_on is not None else self.host.engine._fan_active
+                burst.was_running_before = physical_on if physical_on is not None else self.host.engine.fan_owner.active
             if speed is not None:
                 burst.speed = speed
             if is_timer:
@@ -329,7 +330,7 @@ class FanRemoteLive(ZonePart):
            typically already turned on, which would make a fresh read say "yes" for nearly
            every case, including genuine off->on overrides, silently misclassifying them as
            comfort-only). If the fan was already running, this is a comfort-only speed
-           adjustment — record it via ``handle_fan_speed_observed()`` without arming an
+           adjustment — record it via ``fan_owner.handle_fan_speed_observed()`` without arming an
            override/grace/HVAC-suppression.
         """
         burst = self._burst
@@ -368,14 +369,14 @@ class FanRemoteLive(ZonePart):
             self.apply_press(burst)
         else:
             # Not an override means no timer and a speed was accumulated (see the classification above).
-            self.host.engine.handle_fan_speed_observed(cast(str, burst.speed), is_remote_event=True)
+            self.host.engine.fan_owner.handle_fan_speed_observed(cast(str, burst.speed), is_remote_event=True)
         await self.host.request_refresh()
 
     def apply_press(self, burst: PendingPress) -> None:
         """Record a flushed remote press as a manual fan override (the pre-#1198 flush body)."""
         duration_seconds = burst.timer_hours * 3600 if burst.timer_hours is not None else None
         self.host.decide_sync(
-            self.host.engine.handle_fan_manual_override,
+            self.host.engine.fan_owner.handle_fan_manual_override,
             fan_before="?",
             fan_after="on",
             duration_override=duration_seconds,
@@ -429,10 +430,11 @@ class FanRemoteLive(ZonePart):
         self._pending_press = None
         if self.host.fan.physical_state() is False:
             engine = self.host.engine
-            if engine._fan_override_active or engine._grace_active:
+            if engine.fan_owner.override_active or engine._grace_active:
                 outcome = (
                     "the press itself recorded nothing, but a fan override/grace is already active from another"
-                    f" source (fan_override_active={engine._fan_override_active} grace_active={engine._grace_active})"
+                    f" source (fan_override_active={engine.fan_owner.override_active}"
+                    f" grace_active={engine._grace_active})"
                 )
             else:
                 outcome = "no override, grace or HVAC suppression recorded"
@@ -508,11 +510,11 @@ class FanRemoteLive(ZonePart):
         """Read the QuietCool RF remote's live re-announced timer state at restart (Issue #677).
 
         The clean-slate restart policy (#282/#327) never persists CA's own
-        ``_fan_remote_timer_hours``/``_grace_active``/``_timer_boundary_settle_until`` —
+        ``fan_owner.remote_timer_hours``/``_grace_active``/``fan_owner.timer_boundary_settle_until`` —
         deliberately unchanged here, this reads nothing new into ``climate_advisor_state.json``.
         (Issue #1045 adds a second, independent provenance source for a manual turn-on with NO
         RF timer token: the engine's persisted ``fan_manual_override`` grace end time — see
-        ``AutomationEngine._stash_fan_manual_override_rearm``. A live RF token still wins.)
+        ``fan_owner._stash_fan_manual_override_rearm``. A live RF token still wins.)
         But the ``fan_remote_entity`` (the same ``event.*`` entity ``async_remote_changed()``
         listens to) independently re-announces its last retained ``event_type`` as the ESPHome
         device reconnects after restart (see docs/fan-remote-spec.md § Restart Behavior, already
@@ -521,7 +523,7 @@ class FanRemoteLive(ZonePart):
         already performs for the thermostat mode/fan mode — not new persisted state.
 
         Without this, when the physical hardware timer naturally shuts the fan off hours after
-        a restart wiped CA's in-memory timer bookkeeping, ``on_fan_turned_off()`` starts a fresh
+        a restart wiped CA's in-memory timer bookkeeping, ``fan_owner.on_fan_turned_off()`` starts a fresh
         3-hour "manual" grace period with no memory this was expected, blocking nat-vent
         reactivation for hours despite favorable outdoor air (Issue #677).
 
@@ -598,10 +600,10 @@ class FanRemoteLive(ZonePart):
         ae = self.host.engine
         return {
             # Issue #486: QuietCool RF remote timer selection, for status-card display only.
-            "fan_remote_timer_hours": ae._fan_remote_timer_hours,
-            "fan_remote_timer_ends": (ae._grace_end_time if ae._fan_remote_timer_hours is not None else None),
+            "fan_remote_timer_hours": ae.fan_owner.remote_timer_hours,
+            "fan_remote_timer_ends": (ae._grace_end_time if ae.fan_owner.remote_timer_hours is not None else None),
             # Issue #519: live ambient speed read wins (always current); falls back to the
             # engine's last press-derived value so the card isn't blank between beacons on
             # installs where the ambient sensor isn't discoverable (older firmware).
-            "fan_remote_speed": self.speed() or ae._fan_remote_speed,
+            "fan_remote_speed": self.speed() or ae.fan_owner.remote_speed,
         }

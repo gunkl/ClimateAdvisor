@@ -931,7 +931,7 @@ class TestLiveInstanceReproduction:
         coord._occupancy_mode = "home"
 
         automation_engine = MagicMock()
-        automation_engine._natural_vent_active = True
+        automation_engine.natural_vent.active = True
         automation_engine._manual_override_active = False
         automation_engine._manual_override_mode = None
         automation_engine._ceiling_threshold = MagicMock(return_value=74.0)

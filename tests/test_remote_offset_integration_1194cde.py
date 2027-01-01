@@ -40,14 +40,14 @@ from tests.test_remote_offset_gates_1194b import FAN_MODES
 
 def _view(n: CtxNight) -> dict:
     with n.sch.installed():
-        st = n.ae.remote_offset_state()
+        st = n.ae.steering.remote_offset_state()
     assert st is not None, "Status went blank while the loop still has something to describe"
     return remote_offset_view(st, "fahrenheit")
 
 
 def _state(n: CtxNight) -> RemoteLoopState | None:
     with n.sch.installed():
-        st = n.ae.remote_offset_state()
+        st = n.ae.steering.remote_offset_state()
     return None if st is None else st.state
 
 
@@ -62,7 +62,7 @@ class TestStatusAtExit:
         n.defer("handle_morning_wakeup")
         n.defer("apply_classification")
         n.run_to(6, 30, 30)  # the context ended at 06:30; the grace (120 s) is running; the thermostat holds the cap
-        assert n.ae._remote_context_key is None and n.sp == n.target + n.sign * 4.0, "precondition"
+        assert n.ae.steering._remote_context_key is None and n.sp == n.target + n.sign * 4.0, "precondition"
         v = _view(n)
         assert v["state"] == "clearing" and v["detail"] == "exit_grace", v
         assert v["offset_applied_f"] == pytest.approx(n.sign * 4.0)
@@ -84,7 +84,9 @@ class TestStatusAtExit:
         n.defer("handle_morning_wakeup")
         n.defer("apply_classification")
         n.run_to(6, 34, 0)  # past the grace, still inside the 15-minute back-off; the thermostat holds +2
-        assert n.ae._remote_context_key is None and n.ae._remote_write_failed_at is not None, "precondition"
+        assert n.ae.steering._remote_context_key is None and n.ae.steering._remote_write_failed_at is not None, (
+            "precondition"
+        )
         v = _view(n)
         assert v["state"] == "clearing" and v["detail"] == "backing_off", v
         assert "retrying after a refused write" in v["text"]
@@ -113,7 +115,7 @@ class TestStatusAtEntry:
         bedtime = n.defer("handle_bedtime")
         n.defer("apply_classification")
         n.run_to(20, 31, 0)
-        assert n.ae._remote_context_key is not None, "precondition: the context began"
+        assert n.ae.steering._remote_context_key is not None, "precondition: the context began"
         v = _view(n)
         assert v["state"] == "waiting" and v["detail"] == "context_band", v
         assert v["text"] == "Bedroom offset starting: waiting for the bedtime setting"
@@ -138,7 +140,7 @@ def test_an_unconfigured_sensor_with_an_offset_outstanding_is_still_described(fa
     n.wait(60 * 5)
     assert n.sp == n.target, "precondition: the check cleared it"
     with n.sch.installed():
-        assert n.ae.remote_offset_state() is None, "nothing left to describe once cleared"
+        assert n.ae.steering.remote_offset_state() is None, "nothing left to describe once cleared"
 
 
 def test_classify_clearing_and_waiting_truth_table():
@@ -170,7 +172,7 @@ def _window_held_open_no_pause(n: CtxNight) -> None:
 
 
 def _whf_owns(n: CtxNight) -> None:
-    n.ae._whf_owns_hvac = lambda: True
+    n.ae.fan_owner.owns_hvac = lambda: True
 
 
 OWNERS = {**{k: v[0] for k, v in GATES.items()}, "whf": _whf_owns}
@@ -187,7 +189,9 @@ class TestWindowOpenNoOwner:
         start = n.sch.now()
         _window_held_open_no_pause(n)
         with n.sch.installed():
-            assert n.ae._remote_offset_gate_and_reason() == (RemoteOffsetGate.CLOSED, "window_open"), "precondition"
+            assert n.ae.steering._remote_offset_gate_and_reason() == (RemoteOffsetGate.CLOSED, "window_open"), (
+                "precondition"
+            )
         assert not n.ae._paused_by_door
         n.wait(90)
         assert n.sp == n.target, f"the offset stayed with a window open: {n.writes_since(mark)}"

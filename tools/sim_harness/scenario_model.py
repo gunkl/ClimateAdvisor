@@ -19,6 +19,7 @@ from typing import Any
 from tools.sim_harness.build_engine import _DEFAULT_CONFIG
 from tools.sim_harness.device_profiles import TIER_FAKEHASS, ProfileConflictError
 from tools.sim_harness.device_profiles import resolve as resolve_device_profiles
+from tools.sim_harness.engine_flags import engine_flag
 
 _FALLBACK_START = datetime(2024, 1, 15, 8, 0, 0, tzinfo=UTC)
 
@@ -328,11 +329,12 @@ def snapshot_engine_state(engine: Any) -> dict[str, Any]:
         "_nat_vent_soft_start",  # Issue #606
         "_nat_vent_outdoor_exit_time",  # Issue #606
         "_last_outdoor_temp",  # Issue #633
-        "_comfort_mode_family",  # Issue #821 - "heating"/"cooling"/None
         "_fan_manual_origin_unclosed",  # Issue #829
         "_nat_vent_cutoff_already_reached",  # Issue #1230 R6b
     ):
-        snap[attr] = getattr(engine, attr, None)
+        snap[attr] = engine_flag(engine, attr)
+    # Issue #821: "heating"/"cooling"/None.
+    snap["_comfort_mode_family"] = engine.heat_or_cool.comfort_mode_family
     # Issue #633: today's outdoor peak/sample count. Issue #1443: the engine holds no copy; it reads them from the
     # coordinator in the facts passed in at each decision, so the snapshot asks the engine's facts source for one built
     # now (same keys).
@@ -506,7 +508,7 @@ def _capture_hold(coordinator: Any, engine: Any) -> dict[str, Any]:
 
     from homeassistant.util import dt as _dt  # noqa: PLC0415
 
-    from custom_components.climate_advisor.automation import active_thresholds_for  # noqa: PLC0415
+    from custom_components.climate_advisor.current_hold import active_thresholds_for  # noqa: PLC0415
 
     th = active_thresholds_for(coordinator)
     payload_fn = getattr(getattr(coordinator, "target_band", None), "current_hold_payload", None)

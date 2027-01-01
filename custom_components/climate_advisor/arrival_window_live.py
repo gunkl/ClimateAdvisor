@@ -10,7 +10,7 @@ this module knows the household:
 * A window set while somebody is home is kept and used once the house is empty.
 * A window opening inside a high-cost period set to Lower or Off: the house is ready before the period starts, then
   follows that period's choice. A start that would fall inside an earlier such period moves to the period's end.
-* The band itself moves in one place, ``automation.select_comfort_band``, so open doors, manual changes, the safe
+* The band itself moves in one place, ``comfort_band.select_comfort_band``, so open doors, manual changes, the safe
   temperatures and the fans keep their precedence and every surface shows what the thermostat is told.
 """
 
@@ -35,7 +35,7 @@ from .arrival_window import (
     new_window,
     window_from_state,
 )
-from .automation import band_resolver_for
+from .comfort_band import band_resolver_for
 from .const import (
     CONF_ARRIVAL_GRACE_MINUTES,
     CONF_HEATING_SYSTEM,

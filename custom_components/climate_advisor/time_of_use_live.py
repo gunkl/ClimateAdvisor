@@ -35,18 +35,18 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from .arrival_window import arrival_span
-from .automation import (
+from .automation import OccupancyBankWrite
+from .comfort_band import (
     BAND_CONTEXT_TOU_PEAK_LOWER,
     BAND_CONTEXT_TOU_PEAK_OFF,
     TOU_PEAK_BAND_CONTEXTS,
     ComfortBand,
-    HvacCommandResult,
-    OccupancyBankWrite,
-    TouBankHold,
     resolve_active_band,
 )
 from .const import OCCUPANCY_AWAY, OCCUPANCY_VACATION
+from .current_hold import TouBankHold
 from .engine_inputs import TOU_AV_INACTIVE, TOU_PEAK_NONE, TouAvWindow, TouPeak
+from .hvac_command_result import HvacCommandResult
 from .peak_arrival import STATE_KEY, PeakArrival
 from .scheduler import (
     COST_TAG_HIGH,
@@ -218,7 +218,7 @@ class TimeOfUseLive(ZonePart):
                     if self.host.occupancy_mode in (OCCUPANCY_AWAY, OCCUPANCY_VACATION)
                     else 0.0
                 ),
-                stopped_early=ae is not None and ae.stop_early_active(now) is True,
+                stopped_early=ae is not None and ae.radiator.stop_early_active(now) is True,
                 tou_peak=peak,
                 # The hold the engine arms now (#1985): a "When away" Off hold reads as its own line, not this one
                 safety_hold=self.host.safety_hold_now(now),
@@ -852,7 +852,7 @@ class TimeOfUseLive(ZonePart):
         # set to target +/- that adjustment; "holds the bank" means holds what CA commanded for the bank target.
         commanded = target
         engine = getattr(self.host, "engine", None)
-        getter = getattr(engine, "commanded_setpoint_for", None)
+        getter = getattr(getattr(engine, "steering", None), "commanded_setpoint_for", None)
         if callable(getter):
             try:
                 value = getter(target, resolution.mode)
@@ -1116,12 +1116,12 @@ class TimeOfUseLive(ZonePart):
         _was_active = self._away_was_active
         if window_active and not _was_active:
             self._away_hvac_start = self.host.hvac_minutes_today()
-            self._away_fan_start = self.host.engine._get_fan_runtime_minutes() if self.host.engine else 0.0
+            self._away_fan_start = self.host.engine.fan_owner.get_fan_runtime_minutes() if self.host.engine else 0.0
             self._away_schedule_id = resolution.schedule_id if resolution else None
             self._away_delta = self._split_delta(resolution)
         elif not window_active and _was_active:
             _end_hvac = self.host.hvac_minutes_today()
-            _end_fan = self.host.engine._get_fan_runtime_minutes() if self.host.engine else 0.0
+            _end_fan = self.host.engine.fan_owner.get_fan_runtime_minutes() if self.host.engine else 0.0
             _hvac_delta = round(_end_hvac - (self._away_hvac_start or 0.0), 1)
             _fan_delta = round(_end_fan - (self._away_fan_start or 0.0), 1)
             _hvac_ran = _hvac_delta > 0.5

@@ -38,7 +38,7 @@ class TestQuietPauseOnlyWhenTheFanCanStart:
 
     def test_fan_off_hold_keeps_the_pause_loud(self):
         engine = _blower_engine(mode="cool")
-        engine._fan_off_hold_until = _DAY + timedelta(minutes=30)
+        engine.fan_owner.off_hold_until = _DAY + timedelta(minutes=30)
         notify = _notes(engine)
         _at(lambda: engine._sync_paused_by_door_with_live_sensors())
         assert engine._paused_by_door is True
@@ -71,9 +71,9 @@ class TestCloseWindowsAdviceAndReset:
         _tick(engine, 60)
         assert notify.await_count == 1
         # An end path that never touched the flag (occupant fan-off / reconcile no-fan / FSM writer).
-        engine._natural_vent_active = False
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
-        assert engine._close_windows_advised is False, "reset on the session-START edge"
+        engine.natural_vent.active = False
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
+        assert engine.natural_vent.close_windows_advised is False, "reset on the session-START edge"
         _tick(engine, 120)
         assert notify.await_count == 2
 
@@ -81,26 +81,26 @@ class TestCloseWindowsAdviceAndReset:
         engine = _blower_engine()
         _notes(engine)
         _open(engine)
-        engine._close_windows_advised = True
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
-        assert engine._close_windows_advised is True
+        engine.natural_vent.close_windows_advised = True
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
+        assert engine.natural_vent.close_windows_advised is True
 
 
 class TestBlowerSessionWithNoOpenWindow:
     def test_thermostat_is_not_held_off_with_every_window_shut(self):
         engine = _blower_engine()
         _open(engine)
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         engine._sensor_check_callback = lambda: False
         engine._test_state.state = "cool"
-        _at(lambda: engine._apply_nat_vent_hvac_state(), 120)
+        _at(lambda: engine.natural_vent.apply_nat_vent_hvac_state(), 120)
         assert engine._test_state.state == "cool", "no window to hold Off for"
 
     def test_thermostat_is_held_off_while_a_window_is_open(self):
         engine = _blower_engine()
         _open(engine)
         engine._test_state.state = "cool"
-        _at(lambda: engine._apply_nat_vent_hvac_state(), 120)
+        _at(lambda: engine.natural_vent.apply_nat_vent_hvac_state(), 120)
         assert engine._test_state.state == "off"
 
     def test_window_still_inside_its_delay_is_not_held_off(self):
@@ -108,7 +108,7 @@ class TestBlowerSessionWithNoOpenWindow:
         _open(engine)
         engine._sensor_debounce_pending_callback = lambda: True
         engine._test_state.state = "cool"
-        _at(lambda: engine._apply_nat_vent_hvac_state(), 120)
+        _at(lambda: engine.natural_vent.apply_nat_vent_hvac_state(), 120)
         assert engine._test_state.state == "cool"
 
 
@@ -116,7 +116,7 @@ class TestExitOffHoldRecordsNothingToRestore:
     def test_pre_pause_mode_is_none_even_if_the_thermostat_state_lags(self):
         engine = _blower_engine(mode="cool")
         _open(engine)
-        assert engine._natural_vent_active
+        assert engine.natural_vent.active
         engine._test_state.state = "cool"  # armed again during the session
         real_set = engine._set_hvac_mode
         lagging_state = engine._test_state
@@ -127,6 +127,6 @@ class TestExitOffHoldRecordsNothingToRestore:
             return result
 
         engine._set_hvac_mode = _lagging
-        _at(lambda: engine._exit_nat_vent(reason="test exit", set_outdoor_exit_time=True), 300)
+        _at(lambda: engine.natural_vent.exit_nat_vent(reason="test exit", set_outdoor_exit_time=True), 300)
         assert engine._paused_by_door is True
         assert engine._pre_pause_mode is None, "the hold wrote Off: nothing to replay on close"

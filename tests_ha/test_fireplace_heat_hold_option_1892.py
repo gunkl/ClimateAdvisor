@@ -78,7 +78,9 @@ async def test_option_off_heats_normally_mid_fire_and_switching_it_re_plans_at_o
     assert body["fireplace"]["heat_hold_option"] is False
     assert body["current_hold"] is None and body["status_code"] != "fireplace_hold"
     ae = co.automation_engine
-    assert ae._fireplace_lock and ae._fan_start_runtime_refusal() == "fireplace on"  # the rest of the fire stays
+    assert (
+        ae._fireplace_lock and ae.fan_owner.fan_start_runtime_refusal() == "fireplace on"
+    )  # the rest of the fire stays
     assert not ae._zone_capability().cool.available  # cooling waits
     assert "fireplace" in co.learning_pause.exclusion()
 

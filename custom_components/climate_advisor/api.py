@@ -397,18 +397,18 @@ def _thermostat_never_reports(coordinator: Any) -> bool:
 def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str, Any] | None:
     """The one humid-air Status line (Issues #1691, #1692; #1507 H1) while the guard blocks, else None.
 
-    Read live from the engine (``humid_air_verdict()``, the same predicate every fan start and every window-advice
-    surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
+    Read live from the engine (``fan_limits.humid_air_verdict()``, the same predicate every fan start and every
+    window-advice surface asks), never re-decided here. The dashboard reads ``humid_air_guard``.
     While it blocks the window advice is always withheld (#1692: gate, card, plan step, night strategy, briefing);
-    with a fan for ventilation (``humid_air_status_verdict()``) the line also says the fan was not started.
+    with a fan for ventilation (``fan_limits.humid_air_status_verdict()``) the line also says the fan was not started.
     ``{code, fan, outdoor_dew_point, indoor_dew_point, ceiling, text, text_msg}``; dew points in the display unit.
     """
-    getter = getattr(engine, "humid_air_verdict", None)
+    getter = getattr(getattr(engine, "fan_limits", None), "humid_air_verdict", None)
     if not callable(getter):
         return None
     try:
         verdict = getter()
-        fan_getter = getattr(engine, "humid_air_status_verdict", None)
+        fan_getter = getattr(getattr(engine, "fan_limits", None), "humid_air_status_verdict", None)
         fan = bool(callable(fan_getter) and fan_getter() is not None)
     except Exception:  # noqa: BLE001 - a status read must never break the endpoint
         return None
@@ -446,11 +446,11 @@ def humid_air_view(engine: Any, unit: str, lang: str | None = None) -> dict[str,
 def outdoor_air_view(engine: Any, lang: str | None = None) -> dict[str, Any] | None:
     """The "Outdoor air not suitable" Status line (Issue #1867) while the zone's entity is on, else None.
 
-    Read live from the engine (``outdoor_air_status()``, the same read every fan start and every window-advice surface
-    asks). ``fan``: a fan exists for ventilation, so the line also says no fan was started. The dashboard reads
-    ``outdoor_air_block``. ``{fan, text, text_msg}``.
+    Read live from the engine (``fan_limits.outdoor_air_status()``, the same read every fan start and every
+    window-advice surface asks). ``fan``: a fan exists for ventilation, so the line also says no fan was started.
+    The dashboard reads ``outdoor_air_block``. ``{fan, text, text_msg}``.
     """
-    getter = getattr(engine, "outdoor_air_status", None)
+    getter = getattr(getattr(engine, "fan_limits", None), "outdoor_air_status", None)
     if not callable(getter):
         return None
     try:
@@ -732,11 +732,11 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             # was never reflected here even though the thermostat was really being held at the
             # setback band — exactly the kind of divergence this field exists to catch.
             #
-            # Issue #1345: the assembly lives in automation.active_thresholds_for(), which the Heat /
+            # Issue #1345: the assembly lives in current_hold.active_thresholds_for(), which the Heat /
             # Cool Threshold sensors also read, so these fields and the sensors cannot drift
             # (#402/#1080 sibling-formulation class). Before the first classification it returns
             # the shared fallback_edges_without_classification() placeholder.
-            from .automation import active_thresholds_for  # noqa: PLC0415
+            from .current_hold import active_thresholds_for  # noqa: PLC0415
 
             classification = coordinator.current_classification
             _thresholds = active_thresholds_for(coordinator)
@@ -765,7 +765,7 @@ class ClimateAdvisorStatusView(HomeAssistantView):
             _nat_vent_target_display = display_temp(_nat_vent_band["nat_vent_target"], unit)
             _nat_vent_on_threshold_display = display_temp(_nat_vent_band["nat_vent_on_threshold"], unit)
             _nat_vent_off_threshold_display = display_temp(_nat_vent_band["nat_vent_off_threshold"], unit)
-            _nat_vent_active = bool(ae._natural_vent_active)
+            _nat_vent_active = bool(ae.natural_vent.active)
             # Issue #1142 D7: AC assist no longer exists (blower ventilation holds the thermostat Off); key kept, False.
             _nat_vent_ac_assist = False
 
@@ -876,13 +876,13 @@ class ClimateAdvisorStatusView(HomeAssistantView):
                 **_text_fields("contact_status", data.get(ATTR_CONTACT_STATUS, "no sensors"), _lang, code=True),
                 "contact_sensors": coordinator.status.contact_details(),
                 "manual_override_active": ae._manual_change_protected(),
-                "fan_override_active": ae._fan_override_active,
+                "fan_override_active": ae.fan_owner.override_active,
                 # Issue #1095: lets the dashboard offer "End Grace Period" for a grace that has no
                 # override flag behind it (e.g. fan_off), which "Cancel Override" never enabled for.
                 "grace_active": bool(ae._grace_active),
                 # Issue #1205: the occupant's fan-off pause keeps its own deadline and can outlive every grace,
                 # so the dashboard must be able to offer "End Fan-Off Pause" with no grace or override running.
-                "fan_off_hold_active": ae._fan_off_hold_active() is True,
+                "fan_off_hold_active": ae.fan_owner.off_hold_active() is True,
                 # Issue #486: QuietCool RF remote timer selection, null unless a timer set the
                 # active fan override's grace duration.
                 "fan_remote_timer_hours": data.get("fan_remote_timer_hours"),
@@ -1422,7 +1422,7 @@ class ClimateAdvisorCancelOverrideView(HomeAssistantView):
             # override behind it (e.g. fan_off) is ended by this same call, but "Override
             # cancelled" would misdescribe it.
             had_override = ae._occupant_override_active()
-            had_hold = ae._fan_off_hold_active()  # Issue #1205: a hold can run with no grace behind it
+            had_hold = ae.fan_owner.off_hold_active()  # Issue #1205: a hold can run with no grace behind it
             cancelled = decide_sync(coordinator, ae.cancel_override, reason="user_cancel_override")
             if not cancelled:
                 return self.json({"status": "ok", **_msg_fields(hass, i18n.Msg("errors.cancel_nothing"))})
@@ -1504,8 +1504,8 @@ class ClimateAdvisorCancelFanOverrideView(HomeAssistantView):
 
         with log_capture.zone_scope(coordinator.zone_label):
             ae = coordinator.automation_engine
-            had_fan_override = ae._fan_override_active
-            had_hold = ae._fan_off_hold_active()  # Issue #1205: the fan-off pause is a fan-side request too
+            had_fan_override = ae.fan_owner.override_active
+            had_hold = ae.fan_owner.off_hold_active()  # Issue #1205: the fan-off pause is a fan-side request too
             cancelled = decide_sync(coordinator, ae.cancel_override, reason="user_cancel_fan_override")
             if not cancelled:
                 return self.json({"status": "ok", **_msg_fields(hass, i18n.Msg("errors.fan_cancel_nothing"))})
@@ -2100,8 +2100,8 @@ def _number_f(value: object) -> float | None:
 
 
 def _steering_who(engine: Any) -> tuple[str, tuple[str, ...], float] | None:
-    """``AutomationEngine.steering_who_now()`` (Issue #1930) read tolerantly: a well-formed answer, else None."""
-    getter = getattr(engine, "steering_who_now", None)
+    """``SetpointSteering.steering_who_now()`` (Issue #1930) read tolerantly: a well-formed answer, else None."""
+    getter = getattr(getattr(engine, "steering", None), "steering_who_now", None)
     try:
         value = getter() if callable(getter) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body
@@ -2125,7 +2125,7 @@ def _steering_now_inputs(
     status payload: the engine's steering loop (``remote_offset_state``, the ``remote_offset`` status section) and the
     zone's steering snapshot (the steering entities), plus the occupancy mode."""
     engine = getattr(coordinator, "automation_engine", None)
-    getter = getattr(engine, "remote_offset_state", None)
+    getter = getattr(getattr(engine, "steering", None), "remote_offset_state", None)
     try:
         loop = getter() if callable(getter) else None
     except Exception:  # noqa: BLE001 - a display field never breaks the Rooms body

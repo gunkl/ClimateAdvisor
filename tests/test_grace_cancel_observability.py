@@ -79,9 +79,9 @@ def _make_classification() -> DayClassification:
 
 def _arm_rf_timer_override(engine: AutomationEngine, hours_left: float = 11.0) -> None:
     """Fan override from a 12 h RF timer plus its protecting manual grace."""
-    engine._fan_override_active = True
-    engine._fan_override_time = "2026-03-20T10:00:00"
-    engine._fan_remote_timer_hours = 12.0
+    engine.fan_owner.override_active = True
+    engine.fan_owner.override_time = "2026-03-20T10:00:00"
+    engine.fan_owner.remote_timer_hours = 12.0
     engine._grace_active = True
     engine._grace_protects_override = True
     engine._last_resume_source = "manual"
@@ -103,7 +103,7 @@ def _run(coro_fn):
     with (
         patch.object(_auto_mod.dt_util, "now", lambda: _NOW),
         patch.object(_auto_mod.dt_util, "parse_datetime", _parse),
-        patch.object(_auto_mod, "async_call_later", MagicMock(return_value=MagicMock())),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", MagicMock(return_value=MagicMock())),
     ):
         return asyncio.run(coro_fn())
 
@@ -179,23 +179,23 @@ class TestCancelOverrideFanOnly:
 class TestNaturalExpiry:
     def test_grace_expired_clear_emits_no_fan_override_cleared(self):
         engine = _make_engine()
-        engine._fan_override_active = True
-        engine._fan_override_time = "2026-03-20T10:00:00"
+        engine.fan_owner.override_active = True
+        engine.fan_owner.override_time = "2026-03-20T10:00:00"
         events = _wire(engine)
 
         engine._clear_manual_override_active("grace_expired")
 
-        assert engine._fan_override_active is False
+        assert engine.fan_owner.override_active is False
         assert _of(events, "fan_override_cleared") == []
 
     def test_clear_fan_override_other_reason_emits_once_and_is_idempotent(self):
         engine = _make_engine()
-        engine._fan_override_active = True
-        engine._fan_remote_timer_hours = 3.0
+        engine.fan_owner.override_active = True
+        engine.fan_owner.remote_timer_hours = 3.0
         events = _wire(engine)
 
-        engine.clear_fan_override(reason="something_else")
-        engine.clear_fan_override(reason="something_else")
+        engine.fan_owner.clear_fan_override(reason="something_else")
+        engine.fan_owner.clear_fan_override(reason="something_else")
 
         cleared = _of(events, "fan_override_cleared")
         assert len(cleared) == 1
@@ -207,7 +207,10 @@ class TestSupersededFilter:
         with (
             patch.object(_auto_mod.dt_util, "now", lambda: _NOW),
             patch.object(_auto_mod.dt_util, "parse_datetime", _parse),
-            patch.object(_auto_mod, "async_call_later", MagicMock(return_value=MagicMock())),
+            patch(
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
+                MagicMock(return_value=MagicMock()),
+            ),
         ):
             engine._start_grace_period_action(source, "dashboard_resume")
 

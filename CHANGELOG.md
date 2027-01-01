@@ -3,10 +3,40 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
-## [1.1.31] — 2026-12-31
+## [1.1.36] — 2027-01-01
 
 ### Fixed
 - Fix #2162: Submitting unchanged zone settings no longer asks you to reload Climate Advisor. Any earlier reload request stays visible.
+
+## [1.1.35] — 2026-12-31
+
+### Internal
+- **#2160: Two tests now use the home's own clock.** They assumed a home on UTC, so the nightly time zone run failed. Every pull request now runs them in several time zones. Nothing changes in how your home is heated or cooled.
+
+## [1.1.34] — 2026-12-31
+
+### Internal
+- **#2153: Natural ventilation has a file of its own.** Cooling with open windows by natural ventilation is in `natural_ventilation.py`. What keeps the fan from starting (humid air, unsuitable outdoor air, no indoor reading) is in `fan_limits.py`. `automation.py` is 4,050 lines shorter. Nothing changes in how your home is heated, cooled or ventilated.
+
+## [1.1.33] — 2026-12-31
+
+### Internal
+- **#2153: The fan has files of its own.** Starting, stopping and minimum runtime are in `fan_owner.py`, the whole-house fan's safety check in `whf_safety_enforcer.py`, and cooling with open windows in `window_cooling.py`. `automation.py` is 6,243 lines shorter. 94 new tests cover fan behaviour no simulated home reached. Nothing changes in how your home is heated, cooled or ventilated.
+
+## [1.1.32] — 2026-12-31
+
+### Internal
+- **#2153: Steering and the radiator stop have files of their own.** Another room's reading, humid-day cooling and which thermostat steers are in `setpoint_steering.py`; the overshoot limit and the early stop for radiators and underfloor heating are in `radiator_stop.py`. `automation.py` is 2,320 lines shorter. Nothing changes in how your home is heated or cooled.
+
+## [1.1.31] — 2026-12-31
+
+### Internal
+- **#2153: The choice between heating and cooling has a file of its own.** It was part of `automation.py`, which is 1,218 lines shorter, and is now in `heat_or_cool.py`. Nothing changes in how your home is heated or cooled.
+
+## [1.1.30] — 2026-12-31
+
+### Internal
+- **#2153: The functions the engine shares with the rest have files of their own.** The comfort range, overnight pre-cooling, "what is held now" and small helpers were part of `automation.py`, which is 1,284 lines shorter. 123 new tests cover steering, heat or cool, the radiator stop and natural ventilation before they move too. Nothing changes in how your home is heated or cooled.
 
 ## [1.1.29] — 2026-12-31
 

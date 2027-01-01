@@ -1,4 +1,4 @@
-"""Issue #641 prevention: registry-enforced coverage of every ``_exit_nat_vent()`` call
+"""Issue #641 prevention: registry-enforced coverage of every ``exit_nat_vent()`` call
 site's reactivation-lockout arming decision.
 
 The WHF fast-cycling incident's root cause was a scoping decision made once, at Issue
@@ -10,7 +10,7 @@ sibling gaps surfaced (``CEILING_THRESHOLD`` and ``fan_thermostat_check()``'s
 
 This module is the durable fix for "how do we know this scoping decision stays correct
 as new exit reasons get added": it AST-scans ``automation.py`` for every
-``self._exit_nat_vent(...)`` call and requires each to be explicitly classified in
+``exit_nat_vent(...)`` call and requires each to be explicitly classified in
 ``_COVERAGE_REGISTRY`` as ``"arms lockout"`` or ``"exempted: <reason>"`` — the same
 enforcement shape as ``tests/test_shadow_engine_coverage.py``'s ``_TRACKED_FIELDS``
 registry and ``tests/test_executor_offload.py``'s ``_BLOCKING_METHODS`` registry. A new
@@ -18,17 +18,17 @@ call site added later without a classification fails immediately, instead of sil
 repeating this bug class a fourth time.
 
 **Known blind spot (Issue #739; that site was closed by Issue #1605, which routes it through
-``_exit_nat_vent()`` as ``("check_natural_vent_conditions", 2)``):** this scanner only sees calls to
+``exit_nat_vent()`` as ``("check_natural_vent_conditions", 2)``):** this scanner only sees calls to
 ``self._exit_nat_vent(...)`` — a branch that bypasses that function entirely is invisible
 to it. ``check_natural_vent_conditions()``'s own ``COMFORT_FLOOR`` branch does exactly
 that (it calls ``_deactivate_fan()`` directly, per that branch's own Issue #620 note), and
 it silently omitted arming ``_nat_vent_outdoor_exit_time`` for the same reason every other
 exit reason here needs it. There is no registry entry for this site since it makes no
-``_exit_nat_vent()`` call to key on; coverage instead lives in a direct unit test —
+``exit_nat_vent()`` call to key on; coverage instead lives in a direct unit test —
 ``tests/test_fan_control.py::TestNatVentComfortFloorExit::test_comfort_floor_exit_arms_reactivation_lockout``
 — mirroring how Issue #755's harness-unreachable ``STOP_COOLED_TO_FLOOR`` fix was verified.
 If another bypass-style exit branch (calls ``_deactivate_fan()``/sets
-``_natural_vent_active = False`` directly, without going through ``_exit_nat_vent()``) is
+``_natural_vent_active = False`` directly, without going through ``exit_nat_vent()``) is
 ever added, it needs its own such test — this scanner structurally cannot catch it.
 """
 
@@ -39,8 +39,17 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).parent.parent
 _AUTOMATION_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "automation.py"
+_FAN_OWNER_PY = _AUTOMATION_PY.with_name("fan_owner.py")
+_VENT_PY = _AUTOMATION_PY.with_name("natural_ventilation.py")
+_LIMITS_PY = _AUTOMATION_PY.with_name("fan_limits.py")
+_EXIT_CALLS = (
+    "self.exit_nat_vent",
+    "self.natural_vent.exit_nat_vent",
+    "self.host.exit_nat_vent",
+    "self.host.natural_vent.exit_nat_vent",
+)
 
-# Key: (enclosing method name, 1-based ordinal of the _exit_nat_vent() call within that
+# Key: (enclosing method name, 1-based ordinal of the exit_nat_vent() call within that
 # method's source order). Ordinal keying (not line numbers) stays stable across edits
 # elsewhere in the file, matching this project's documented convention of treating line
 # numbers as a navigation aid, not a contract (nat-vent-lifecycle-spec.md).
@@ -57,13 +66,13 @@ _AUTOMATION_PY = _REPO_ROOT / "custom_components" / "climate_advisor" / "automat
 _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
     ("_retry_deferred_closed_exit", 1): (
         "exempted: Issue #1195 -- runs only while every monitored sensor is closed (it returns early if one is "
-        "open or settling) and only completes an _exit_nat_vent() call (any caller's) that already took the "
+        "open or settling) and only completes an exit_nat_vent() call (any caller's) that already took the "
         "sensors-closed branch and was deferred by the toggle floor, so it never consults "
         "the paused-reactivation lockout"
     ),
     ("handle_all_doors_windows_closed", 1): (
         "exempted: fires only when _any_monitored_sensor_open() is False (all sensors just "
-        "closed) — _exit_nat_vent() always takes the sensors-closed grace-period branch here, "
+        "closed) — exit_nat_vent() always takes the sensors-closed grace-period branch here, "
         "which never consults the paused-reactivation lockout at all"
     ),
     ("check_natural_vent_conditions", 1): (
@@ -96,7 +105,7 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "arms lockout -- Issue #1142 D8: AWAY_CEILING with a window still open (mirror of the slow loop's branch)"
     ),
     ("nat_vent_temperature_check", 3): (
-        "exempted: this ordinal is ONE shared _exit_nat_vent() call site serving all 3 of "
+        "exempted: this ordinal is ONE shared exit_nat_vent() call site serving all 3 of "
         "this function's exit reasons (COMFORT_FLOOR/OUTDOOR_RISE/CEILING_THRESHOLD) via a "
         "per-branch local (`_set_outdoor_exit_time`), not a literal "
         "at the call site — so `_find_calls_with_lockout_flag()`'s literal-True check "
@@ -129,7 +138,7 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "the floor between ticks). This tick-level check runs on every sensor update, a "
         "higher-frequency trigger than #696's, so now sets set_outdoor_exit_time=True too."
     ),
-    ("_reconcile_fan_on_startup_locked", 1): (
+    ("_reconcile_locked", 1): (
         "arms lockout — Issue #790: previously exempted on the same 'runs at most once per "
         "restart/30-min backstop' claim disproven for this method's check-side bypass (see "
         "nat_vent_reactivation_lockout.py's module docstring) — 2 of this method's 4 real "
@@ -151,7 +160,7 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
         "separately covered by the Issue #641 rate-limit backstop (Part B, "
         "_fan_toggle_rate_limited())"
     ),
-    ("stop_fan_for_fireplace", 1): (
+    ("stop_for_fireplace", 1): (
         "exempted: Issue #1545 -- a fireplace was lit; every Climate Advisor fan start is refused while it burns "
         "(_activate_fan's fireplace gate), so the reactivation gate cannot restart nat-vent on the next tick and "
         "the paused-reactivation lockout has nothing to guard"
@@ -165,15 +174,25 @@ _COVERAGE_REGISTRY: dict[tuple[str, int], str] = {
 }
 
 
+def _exit_callers() -> list[ast.stmt]:
+    """The members of the engine, of the fan's owner, of natural ventilation and of the fan's limits."""
+    out: list[ast.stmt] = []
+    for path, name in (
+        (_AUTOMATION_PY, "AutomationEngine"),
+        (_FAN_OWNER_PY, "FanOwner"),
+        (_VENT_PY, "NaturalVentilation"),
+        (_LIMITS_PY, "FanLimits"),
+    ):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        out += next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == name).body
+    return out
+
+
 def _find_exit_nat_vent_call_sites() -> list[tuple[str, int]]:
-    """AST-scan AutomationEngine for every ``self._exit_nat_vent(...)`` call, keyed by
+    """AST-scan AutomationEngine for every ``exit_nat_vent(...)`` call, keyed by
     (enclosing method name, 1-based ordinal within that method's source order)."""
-    tree = ast.parse(_AUTOMATION_PY.read_text(encoding="utf-8"))
-    engine_class = next(
-        node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "AutomationEngine"
-    )
     sites: list[tuple[str, int]] = []
-    for node in engine_class.body:
+    for node in _exit_callers():
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         calls = [
@@ -181,9 +200,7 @@ def _find_exit_nat_vent_call_sites() -> list[tuple[str, int]]:
             for sub in ast.walk(node)
             if isinstance(sub, ast.Call)
             and isinstance(sub.func, ast.Attribute)
-            and sub.func.attr == "_exit_nat_vent"
-            and isinstance(sub.func.value, ast.Name)
-            and sub.func.value.id == "self"
+            and ast.unparse(sub.func) in _EXIT_CALLS
         ]
         calls.sort(key=lambda c: (c.lineno, c.col_offset))
         for ordinal, _call in enumerate(calls, start=1):
@@ -195,12 +212,8 @@ def _find_calls_with_lockout_flag() -> dict[tuple[str, int], bool]:
     """Same scan as above, but also records whether each call passes
     set_outdoor_exit_time=True — lets the registry's "arms lockout" claim be checked
     against the actual code, not just trusted."""
-    tree = ast.parse(_AUTOMATION_PY.read_text(encoding="utf-8"))
-    engine_class = next(
-        node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "AutomationEngine"
-    )
     result: dict[tuple[str, int], bool] = {}
-    for node in engine_class.body:
+    for node in _exit_callers():
         if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             continue
         calls = [
@@ -208,9 +221,7 @@ def _find_calls_with_lockout_flag() -> dict[tuple[str, int], bool]:
             for sub in ast.walk(node)
             if isinstance(sub, ast.Call)
             and isinstance(sub.func, ast.Attribute)
-            and sub.func.attr == "_exit_nat_vent"
-            and isinstance(sub.func.value, ast.Name)
-            and sub.func.value.id == "self"
+            and ast.unparse(sub.func) in _EXIT_CALLS
         ]
         calls.sort(key=lambda c: (c.lineno, c.col_offset))
         for ordinal, call in enumerate(calls, start=1):
@@ -227,7 +238,7 @@ class TestExitNatVentLockoutCoverageRegistry:
         found = set(_find_exit_nat_vent_call_sites())
         unregistered = found - set(_COVERAGE_REGISTRY)
         assert not unregistered, (
-            f"New _exit_nat_vent() call site(s) found but not classified in "
+            f"New exit_nat_vent() call site(s) found but not classified in "
             f"_COVERAGE_REGISTRY: {sorted(unregistered)}. Add each as "
             f'"arms lockout" or "exempted: <reason>" — see Issue #641. Ask: could this '
             f"exit reason's own condition be re-satisfied by the reactivation gate on the "

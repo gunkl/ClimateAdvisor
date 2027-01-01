@@ -56,22 +56,22 @@ def _consume_coroutine(coro):
 def _make_mock_engine() -> MagicMock:
     """Build a MagicMock engine with all boolean flags explicitly False."""
     ae = MagicMock(spec=AutomationEngine)
-    ae._fan_active = False
-    ae._fan_override_active = False
-    ae._natural_vent_active = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
+    ae.natural_vent.active = False
     ae._grace_active = False
-    ae._fan_command_pending = False
+    ae.fan_owner.command_pending = False
     ae._hvac_command_pending = False
     ae._temp_command_pending = False
     ae._manual_override_active = False
     ae._override_confirm_pending = False
     ae._last_commanded_hvac_mode = None
-    ae._fan_command_time = None
+    ae.fan_owner.command_time = None
     ae._recent_fan_command_context_ids = []  # Issue #482/#561: event.context provenance
-    ae.fan_command_context_matches = MagicMock(return_value=False)
-    ae.on_fan_turned_off = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
-    ae.reconcile_fan_on_startup = AsyncMock()
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.on_fan_turned_off = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.reconcile = AsyncMock()
     return ae
 
 
@@ -196,12 +196,12 @@ class TestFanCancelFlagComputation:
         new_fan_mode = "auto"
 
         if _fan_cancel_in_this_event:
-            ae.on_fan_turned_off(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
+            ae.fan_owner.on_fan_turned_off(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
         else:
-            ae.handle_fan_manual_override(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
+            ae.fan_owner.handle_fan_manual_override(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
 
-        ae.on_fan_turned_off.assert_called_once_with(fan_before="on", fan_after="auto")
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_called_once_with(fan_before="on", fan_after="auto")
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_dispatch_on_fan_on_routes_to_handle_fan_manual_override(self):
         """When _fan_cancel_in_this_event=False and fan mode changed, dispatch to handle_fan_manual_override().
@@ -215,12 +215,12 @@ class TestFanCancelFlagComputation:
         new_fan_mode = "on"
 
         if _fan_cancel_in_this_event:
-            ae.on_fan_turned_off(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
+            ae.fan_owner.on_fan_turned_off(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
         else:
-            ae.handle_fan_manual_override(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
+            ae.fan_owner.handle_fan_manual_override(fan_before=str(old_fan_mode), fan_after=str(new_fan_mode))
 
-        ae.handle_fan_manual_override.assert_called_once_with(fan_before="auto", fan_after="on")
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once_with(fan_before="auto", fan_after="on")
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
 
 class TestFanCancelCoordinator:
@@ -233,7 +233,7 @@ class TestFanCancelCoordinator:
         """
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae.reconcile_fan_on_startup = AsyncMock()
+        ae.fan_owner.reconcile = AsyncMock()
 
         climate_state = _make_fake_state("off", {"fan_mode": "on", "hvac_action": "idle"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
@@ -242,7 +242,7 @@ class TestFanCancelCoordinator:
 
         asyncio.run(method())
 
-        ae.reconcile_fan_on_startup.assert_awaited_once()
+        ae.fan_owner.reconcile.assert_awaited_once()
 
     def test_post_grace_reconcile_skips_when_hvac_heating(self):
         """fan._async_reconcile_after_grace skips reconcile when hvac_action=heating.
@@ -251,7 +251,7 @@ class TestFanCancelCoordinator:
         """
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae.reconcile_fan_on_startup = AsyncMock()
+        ae.fan_owner.reconcile = AsyncMock()
 
         climate_state = _make_fake_state("heat", {"fan_mode": "on", "hvac_action": "heating"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
@@ -260,13 +260,13 @@ class TestFanCancelCoordinator:
 
         asyncio.run(method())
 
-        ae.reconcile_fan_on_startup.assert_not_awaited()
+        ae.fan_owner.reconcile.assert_not_awaited()
 
     def test_post_grace_reconcile_skips_when_hvac_cooling(self):
         """fan._async_reconcile_after_grace skips reconcile when hvac_action=cooling."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae.reconcile_fan_on_startup = AsyncMock()
+        ae.fan_owner.reconcile = AsyncMock()
 
         climate_state = _make_fake_state("cool", {"fan_mode": "on", "hvac_action": "cooling"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
@@ -275,7 +275,7 @@ class TestFanCancelCoordinator:
 
         asyncio.run(method())
 
-        ae.reconcile_fan_on_startup.assert_not_awaited()
+        ae.fan_owner.reconcile.assert_not_awaited()
 
     def test_post_grace_reconcile_whf_archetype_uses_physical_state_not_thermostat_gate(self):
         """Issue #510 0.3 regression test: for a WHF-archetype install (fan physically
@@ -299,7 +299,7 @@ class TestFanCancelCoordinator:
             }
         )
         ae = coord.automation_engine
-        ae.reconcile_fan_on_startup = AsyncMock()
+        ae.fan_owner.reconcile = AsyncMock()
 
         climate_state = _make_fake_state("auto", {"fan_mode": "auto", "hvac_action": "idle"})
         coord.hass.states.get = MagicMock(return_value=climate_state)
@@ -312,8 +312,8 @@ class TestFanCancelCoordinator:
 
         asyncio.run(method())
 
-        ae.reconcile_fan_on_startup.assert_awaited_once()
-        _, kwargs = ae.reconcile_fan_on_startup.call_args
+        ae.fan_owner.reconcile.assert_awaited_once()
+        _, kwargs = ae.fan_owner.reconcile.call_args
         assert kwargs["thermostat_fan_running"] is True
 
     def test_reassert_setpoint_after_fan_off_calls_apply_classification(self):
@@ -396,8 +396,8 @@ class TestFanEntityDirectionDispatch:
         """Fan entity goes on→off while CA thinks fan is active → on_fan_turned_off() called."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = True  # CA thinks fan is running
-        ae._fan_override_active = False
+        ae.fan_owner.active = True  # CA thinks fan is running
+        ae.fan_owner.override_active = False
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -409,15 +409,15 @@ class TestFanEntityDirectionDispatch:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_called_once()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_fan_entity_changed_on_routes_to_handle_manual_override(self):
         """Fan entity goes off→on while CA thinks fan is off → handle_fan_manual_override() called."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = False  # CA thinks fan is off
-        ae._fan_override_active = False
+        ae.fan_owner.active = False  # CA thinks fan is off
+        ae.fan_owner.override_active = False
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -429,15 +429,15 @@ class TestFanEntityDirectionDispatch:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_fan_entity_changed_skips_when_fan_command_pending(self):
         """Fan entity change is ignored when _fan_command_pending=True (CA issued the command)."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_command_pending = True
+        ae.fan_owner.active = False
+        ae.fan_owner.command_pending = True
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -449,8 +449,8 @@ class TestFanEntityDirectionDispatch:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -485,9 +485,9 @@ class TestFanEntityContextProvenance:
         own finally block already ran by the time this event is processed)."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = True  # CA believes fan is on
-        ae._fan_command_pending = False  # already cleared — context is the ONLY signal here
-        ae.fan_command_context_matches = MagicMock(return_value=True)
+        ae.fan_owner.active = True  # CA believes fan is on
+        ae.fan_owner.command_pending = False  # already cleared — context is the ONLY signal here
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=True)
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -499,8 +499,8 @@ class TestFanEntityContextProvenance:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_context_parent_id_match_suppresses(self):
         """A child context whose parent_id matches CA's issued context id is also
@@ -508,9 +508,9 @@ class TestFanEntityContextProvenance:
         context as it propagates through a service handler)."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = True
-        ae._fan_command_pending = False
-        ae.fan_command_context_matches = MagicMock(return_value=True)
+        ae.fan_owner.active = True
+        ae.fan_owner.command_pending = False
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=True)
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -524,8 +524,8 @@ class TestFanEntityContextProvenance:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_context_mismatch_does_not_suppress_genuine_external_change(self):
         """A non-matching context id must NOT prove the change was external by
@@ -534,9 +534,9 @@ class TestFanEntityContextProvenance:
         pending flag and no recent command) correctly classify this as manual."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = False  # CA believes fan is off
-        ae._fan_command_pending = False
-        ae.fan_command_context_matches = MagicMock(return_value=False)  # unrelated to CA's last command
+        ae.fan_owner.active = False  # CA believes fan is off
+        ae.fan_owner.command_pending = False
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)  # unrelated to CA's last command
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -548,8 +548,8 @@ class TestFanEntityContextProvenance:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_no_context_falls_through_to_existing_checks(self):
         """A genuinely external actor's state change typically carries no CA
@@ -557,9 +557,9 @@ class TestFanEntityContextProvenance:
         pre-#482 checks, not be treated as suspicious or suppressed."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_command_pending = False
-        ae.fan_command_context_matches = MagicMock(return_value=False)  # CA has never issued a command yet
+        ae.fan_owner.active = False
+        ae.fan_owner.command_pending = False
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)  # CA has never issued a command yet
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -571,8 +571,8 @@ class TestFanEntityContextProvenance:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_context_match_suppresses_the_race_pending_flag_alone_would_miss(self):
         """Reproduces the exact motivating scenario from Issue #482's investigation:
@@ -582,9 +582,9 @@ class TestFanEntityContextProvenance:
         one signal that survives that specific bookkeeping race."""
         coord = _make_coordinator_stub()
         ae = coord.automation_engine
-        ae._fan_active = True
-        ae._fan_command_pending = False  # simulates the bookkeeping race from Part 1's investigation
-        ae.fan_command_context_matches = MagicMock(return_value=True)
+        ae.fan_owner.active = True
+        ae.fan_owner.command_pending = False  # simulates the bookkeeping race from Part 1's investigation
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=True)
 
         coord.fan.is_recent_command = MagicMock(return_value=False)
 
@@ -596,7 +596,7 @@ class TestFanEntityContextProvenance:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
 
 @pytest.fixture(autouse=True)

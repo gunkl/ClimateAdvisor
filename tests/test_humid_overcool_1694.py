@@ -376,7 +376,7 @@ class Env:
         return self.run(self.engine._set_temperature(target, reason="band", mode=mode, **kw))
 
     def check(self):
-        return self.run(self.engine.overcool_check())
+        return self.run(self.engine.steering.overcool_check())
 
     def sp(self) -> list[float]:
         return [
@@ -410,9 +410,9 @@ class TestEngine:
         env.write()
         env.check()
         assert env.sp() == [76.0]
-        assert env.engine._command_adjustments(76.0, "cool") == (("remote", 0.0),)
-        assert env.engine.overcool_view() is None
-        assert env.engine.remote_comfort_target_f() is None
+        assert env.engine.steering.command_adjustments(76.0, "cool") == (("remote", 0.0),)
+        assert env.engine.steering.overcool_view() is None
+        assert env.engine.steering.remote_comfort_target_f() is None
 
     def test_tou_bank_and_heat_writes_never_carry_the_term(self):
         env = Env()
@@ -420,7 +420,7 @@ class TestEngine:
         env.check()
         env.write(70.0, skip_setpoint_sanity_check=True)  # a TOU bank write
         assert env.sp()[-1] == 70.0
-        assert env.engine._overcool_for_write("heat") == 0.0
+        assert env.engine.steering._overcool_for_write("heat") == 0.0
 
     def test_dry_house_and_no_cooling_report_do_nothing(self):
         dry = Env(rh=45.0)
@@ -435,7 +435,7 @@ class TestEngine:
     def test_sleep_window_vetoes(self):
         env = Env(start=datetime(2026, 7, 12, 23, 0, 0, tzinfo=UTC))
         env.write()
-        assert env.engine._overcool_gate_and_reason(datetime(2026, 7, 12, 23, 0, 0, tzinfo=UTC)) == (
+        assert env.engine.steering._overcool_gate_and_reason(datetime(2026, 7, 12, 23, 0, 0, tzinfo=UTC)) == (
             "closed",
             "sleep_window",
         )
@@ -446,14 +446,14 @@ class TestEngine:
         env = Env()
         env.write()
         env.engine._grace_active = True
-        assert env.engine._overcool_gate_and_reason(T0)[1] == "grace"
+        assert env.engine.steering._overcool_gate_and_reason(T0)[1] == "grace"
         env.engine._grace_active = False
         env.engine._tou_precondition_until = T0 + timedelta(hours=1)
         env.engine._tou_precondition_mode = "cool"
-        assert env.engine._overcool_gate_and_reason(T0)[1] == "tou_bank"
+        assert env.engine.steering._overcool_gate_and_reason(T0)[1] == "tou_bank"
         env.engine._tou_precondition_until = None
         env.engine._remote_target_mode = "heat"
-        assert env.engine._overcool_gate_and_reason(T0)[1] == "mode"
+        assert env.engine.steering._overcool_gate_and_reason(T0)[1] == "mode"
 
     def test_gate_closing_on_a_write_zeroes_the_term(self):
         env = Env()
@@ -463,7 +463,7 @@ class TestEngine:
         env.write()
         assert env.sp()[-1] == 76.0
         assert env.events("overcool_ended")[-1]["reason"] == "gate:away"
-        assert env.engine._overcool.phase == ho.PHASE_DONE
+        assert env.engine.steering._overcool.phase == ho.PHASE_DONE
 
     def test_observe_only_logs_and_writes_nothing(self, caplog):
         env = Env()
@@ -485,10 +485,10 @@ class TestEngine:
         env = Env()
         env.write()
         env.check()
-        assert env.engine.remote_comfort_target_f() == 76.0  # P7 and the incident row judge the target
-        view = env.engine.overcool_view()
+        assert env.engine.steering.remote_comfort_target_f() == 76.0  # P7 and the incident row judge the target
+        view = env.engine.steering.overcool_view()
         assert view["active"] and view["comfort_target_f"] == 76.0 and view["commanded_f"] == 75.0
-        until, commanded = env.engine.overcool_commanded_window()
+        until, commanded = env.engine.steering.overcool_commanded_window()
         assert commanded == 75.0 and until > T0
         status = remote_offset_view_for(env.engine, "fahrenheit")
         assert status["expected_setpoint"] == 75.0 and "75" in status["text"]
@@ -498,39 +498,41 @@ class TestEngine:
         env = Env()
         env.write()
         env.check()
-        assert env.engine.overcool_adjustment_echo(75.0, T0) is True  # only the overcool term changed
-        assert env.engine.overcool_adjustment_echo(73.0, T0) is False
-        assert env.engine.overcool_adjustment_echo(75.0, T0 + timedelta(minutes=4)) is False  # past the echo window
-        assert env.engine.overcool_adjustment_echo(None, T0) is False
+        assert env.engine.steering.overcool_adjustment_echo(75.0, T0) is True  # only the overcool term changed
+        assert env.engine.steering.overcool_adjustment_echo(73.0, T0) is False
+        assert (
+            env.engine.steering.overcool_adjustment_echo(75.0, T0 + timedelta(minutes=4)) is False
+        )  # past the echo window
+        assert env.engine.steering.overcool_adjustment_echo(None, T0) is False
         env.write(73.0)  # a new comfort target: a real setpoint change, the echo memory is not renewed
-        assert env.engine._overcool_echo[0] == 75.0
-        env.engine._overcool_echo = None
-        assert env.engine.overcool_adjustment_echo(74.5, T0) is False
+        assert env.engine.steering._overcool_echo[0] == 75.0
+        env.engine.steering._overcool_echo = None
+        assert env.engine.steering.overcool_adjustment_echo(74.5, T0) is False
 
     def test_off_cool_toggle_adoption_reads_cas_lowered_value_as_the_target(self):
         env = Env()
-        env.engine._overcool_closed_commanded_f = 74.0
-        assert env.engine._overcool_adopt_setpoint(74.0, 76.0, "cool") == 76.0
-        assert env.engine._overcool_adopt_setpoint(72.0, 76.0, "cool") == 72.0  # the occupant's own choice
-        assert env.engine._overcool_adopt_setpoint(74.0, 76.0, "heat") == 74.0
-        env.engine._overcool_closed_commanded_f = None
-        assert env.engine._overcool_adopt_setpoint(74.0, 76.0, "cool") == 74.0
+        env.engine.steering._overcool_closed_commanded_f = 74.0
+        assert env.engine.steering.overcool_adopt_setpoint(74.0, 76.0, "cool") == 76.0
+        assert env.engine.steering.overcool_adopt_setpoint(72.0, 76.0, "cool") == 72.0  # the occupant's own choice
+        assert env.engine.steering.overcool_adopt_setpoint(74.0, 76.0, "heat") == 74.0
+        env.engine.steering._overcool_closed_commanded_f = None
+        assert env.engine.steering.overcool_adopt_setpoint(74.0, 76.0, "cool") == 74.0
 
     def test_restart_forgets_the_overcool(self):
         env = Env()
         env.write()
         env.check()
         env.engine.restore_state(env.engine.get_serializable_state())
-        assert env.engine._overcool == ho.OvercoolState() and env.engine._overcool_applied_f == 0.0
+        assert env.engine.steering._overcool == ho.OvercoolState() and env.engine.steering._overcool_applied_f == 0.0
         assert "_overcool" not in str(env.engine.get_serializable_state())  # never persisted
 
     def test_cleanup_cancels_the_deadline_timer(self):
         env = Env()
         env.write()
         env.check()
-        assert env.engine._overcool_timer_cancel is not None
+        assert env.engine.steering._overcool_timer_cancel is not None
         env.engine.cleanup()
-        assert env.engine._overcool_timer_cancel is None
+        assert env.engine.steering._overcool_timer_cancel is None
 
 
 def test_status_msg_variants():
@@ -545,12 +547,16 @@ def test_status_msg_variants():
 
 
 def test_status_view_without_overcool_is_unchanged():
-    engine = SimpleNamespace(remote_offset_state=lambda: None, overcool_view=lambda: None)
+    engine = SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: None, overcool_view=lambda: None))
     assert remote_offset_view_for(engine, "fahrenheit") is None
-    warn = SimpleNamespace(remote_offset_state=lambda: None, overcool_view=lambda: {"enabled": True, "active": False})
+    warn = SimpleNamespace(
+        steering=SimpleNamespace(
+            remote_offset_state=lambda: None, overcool_view=lambda: {"enabled": True, "active": False}
+        )
+    )
     view = remote_offset_view_for(warn, "fahrenheit", no_hvac_action=True)
     assert view["overcool"]["warning"] == "no_hvac_action" and view["expected_setpoint"] is None
-    broken = SimpleNamespace(remote_offset_state=lambda: None, overcool_view=lambda: 1 / 0)
+    broken = SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: None, overcool_view=lambda: 1 / 0))
     assert remote_offset_view_for(broken, "fahrenheit") is None
 
 
@@ -577,11 +583,14 @@ def test_api_reads_the_notice_only_with_the_option_on():
 def test_chart_target_band_and_ode_window():
     from custom_components.climate_advisor import chart_live
 
-    active = SimpleNamespace(overcool_view=lambda: {"active": True, "comfort_target_f": 76.0})
+    active = SimpleNamespace(steering=SimpleNamespace(overcool_view=lambda: {"active": True, "comfort_target_f": 76.0}))
     assert chart_live._overcool_target(active) == 76.0
-    assert chart_live._overcool_target(SimpleNamespace(overcool_view=lambda: {"active": False})) is None
+    assert (
+        chart_live._overcool_target(SimpleNamespace(steering=SimpleNamespace(overcool_view=lambda: {"active": False})))
+        is None
+    )
     assert chart_live._overcool_target(SimpleNamespace()) is None
-    assert chart_live._overcool_target(SimpleNamespace(overcool_view=lambda: 1 / 0)) is None
+    assert chart_live._overcool_target(SimpleNamespace(steering=SimpleNamespace(overcool_view=lambda: 1 / 0))) is None
     band = [{"ts": (T0 + timedelta(hours=h)).isoformat(), "lower": 68.0, "upper": 76.0} for h in range(0, 4)] + [
         {"ts": "bad", "lower": 68.0, "upper": 76.0}
     ]
@@ -599,16 +608,20 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     coord = object.__new__(co.ClimateAdvisorCoordinator)
     coord.config = {"temp_unit": "fahrenheit", "learning_enabled": True, "climate_entity": ENTITY}
     coord.cycles.recorder = CycleRecorder(True)
-    coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0)
+    coord.automation_engine = SimpleNamespace(
+        steering=SimpleNamespace(overcool_adjustment_echo=lambda sp: sp == 75.0),
+        fan_owner=SimpleNamespace(),
+        natural_vent=SimpleNamespace(),
+    )
     coord._last_outdoor_temp = 90.0
     coord.openings.any_open = lambda: False
     coord.learning_pause.indoor_f = lambda: 77.0
     coord.cycles.indoor_f = lambda: 77.0  # Issue #1545: the cycle recorder's own reading
     coord.readings.primary_indoor_entity = lambda: ENTITY
     coord.cycles._collect = lambda closed: None
-    coord.automation_engine._fan_active = False
-    coord.automation_engine._fan_override_active = False
-    coord.automation_engine._natural_vent_active = False
+    coord.automation_engine.fan_owner.active = False
+    coord.automation_engine.fan_owner.override_active = False
+    coord.automation_engine.natural_vent.active = False
 
     def st(sp, action):
         return SimpleNamespace(
@@ -620,7 +633,7 @@ def test_cycle_recorder_keeps_a_run_whole_across_an_overcool_step():
     assert coord.cycles.recorder._open["cool"].get("_sp") is None  # not marked as a setpoint change
     coord.cycles.thermostat_event(st(75.0, "cooling"), st(72.0, "cooling"), True, True)  # the occupant's change
     assert coord.cycles.recorder._open["cool"].get("_sp") is not None
-    coord.automation_engine = SimpleNamespace(overcool_adjustment_echo=lambda sp: 1 / 0)
+    coord.automation_engine = SimpleNamespace(steering=SimpleNamespace(overcool_adjustment_echo=lambda sp: 1 / 0))
     assert coord.cycles.overcool_echo(st(75.0, "cooling")) is False
 
 
@@ -656,12 +669,18 @@ def test_status_view_with_a_remote_offset_keeps_its_sentence_and_adds_the_overco
         cap_limit_f=4.0,
     )
     oc = {"enabled": True, "active": True, "lowering_f": 1.0, "comfort_target_f": 76.0, "commanded_f": 73.0}
-    engine = SimpleNamespace(remote_offset_state=lambda: st, overcool_view=lambda: oc)
+    engine = SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: st, overcool_view=lambda: oc))
     view = remote_offset_view_for(engine, "fahrenheit", "en")
-    plain = remote_offset_view_for(SimpleNamespace(remote_offset_state=lambda: st), "fahrenheit", "en")
+    plain = remote_offset_view_for(
+        SimpleNamespace(steering=SimpleNamespace(remote_offset_state=lambda: st)), "fahrenheit", "en"
+    )
     assert view["text"] == plain["text"]  # the loop's own sentence
     assert view["expected_setpoint"] == 73.0 and view["overcool"]["text"]
-    idle = SimpleNamespace(remote_offset_state=lambda: st, overcool_view=lambda: {"enabled": True, "active": False})
+    idle = SimpleNamespace(
+        steering=SimpleNamespace(
+            remote_offset_state=lambda: st, overcool_view=lambda: {"enabled": True, "active": False}
+        )
+    )
     assert remote_offset_view_for(idle, "fahrenheit", "en") == plain  # nothing to add: exactly as before
 
 
@@ -703,13 +722,13 @@ class TestEngineEdges:
         env = Env()
         env.write()
         env.engine._pre_cool_band_in_force_now = lambda: object()
-        assert env.engine._overcool_gate_and_reason(T0) == ("closed", "pre_cool")
+        assert env.engine.steering._overcool_gate_and_reason(T0) == ("closed", "pre_cool")
         del env.engine._pre_cool_band_in_force_now
         from custom_components.climate_advisor.remote_offset import RemoteOffsetGate
 
-        env.engine._remote_offset_gate_and_reason = lambda: (RemoteOffsetGate.FREEZE, "debounce")
-        assert env.engine._overcool_gate_and_reason(T0) == ("frozen", "debounce")
-        env.engine._overcool_check_running = True
+        env.engine.steering._remote_offset_gate_and_reason = lambda: (RemoteOffsetGate.FREEZE, "debounce")
+        assert env.engine.steering._overcool_gate_and_reason(T0) == ("frozen", "debounce")
+        env.engine.steering._overcool_check_running = True
         env.check()  # re-entrancy guard
         assert env.sp() == [76.0]
 
@@ -717,7 +736,7 @@ class TestEngineEdges:
         off = Env(enabled=False)
         off.write()
         off.check()
-        assert off.sp() == [76.0] and off.engine._overcool_timer_cancel is None
+        assert off.sp() == [76.0] and off.engine.steering._overcool_timer_cancel is None
         busy = Env()
         busy.write()
         busy.engine._temp_command_pending = True
@@ -726,25 +745,25 @@ class TestEngineEdges:
 
     def test_headroom_without_a_target_and_echo_clock_mix(self):
         env = Env()
-        assert env.engine._overcool_headroom() == 0.0  # nothing written yet
-        env.engine._overcool_echo = (75.0, datetime(2026, 7, 12, 14, 0, 0))  # naive stamp
-        assert env.engine.overcool_adjustment_echo(75.0, T0) is False
+        assert env.engine.steering._overcool_headroom() == 0.0  # nothing written yet
+        env.engine.steering._overcool_echo = (75.0, datetime(2026, 7, 12, 14, 0, 0))  # naive stamp
+        assert env.engine.steering.overcool_adjustment_echo(75.0, T0) is False
 
     def test_commanded_window_phases(self):
         env = Env()
-        assert env.engine.overcool_commanded_window() is None
+        assert env.engine.steering.overcool_commanded_window() is None
         env.write()
         env.check()
-        env.engine._overcool = ho.OvercoolState(phase=ho.PHASE_COASTING, magnitude_f=1.0, stopped_at=T0)
-        until, commanded = env.engine.overcool_commanded_window()
+        env.engine.steering._overcool = ho.OvercoolState(phase=ho.PHASE_COASTING, magnitude_f=1.0, stopped_at=T0)
+        until, commanded = env.engine.steering.overcool_commanded_window()
         assert until == T0 + timedelta(seconds=CYCLE_POST_OFF_WINDOW_S) and commanded == 75.0
-        env.engine._overcool = ho.OvercoolState(phase=ho.PHASE_DONE)
-        assert env.engine.overcool_commanded_window() is None
+        env.engine.steering._overcool = ho.OvercoolState(phase=ho.PHASE_DONE)
+        assert env.engine.steering.overcool_commanded_window() is None
 
     def test_override_adoption_uses_the_mapping(self):
         env = Env()
         env.write()
-        env.engine._overcool_closed_commanded_f = 74.0
+        env.engine.steering._overcool_closed_commanded_f = 74.0
         cs = env.hass.states.get(ENTITY)
         env.hass.states.set(ENTITY, FakeState(state="cool", attributes={**cs.attributes, "temperature": 74.0}))
         env.engine._manual_override_active = True
@@ -752,7 +771,7 @@ class TestEngineEdges:
         env.engine._manual_override_source = "normal"
         env.engine._override_decision_mode_and_target = lambda c: ("cool", 76.0)
         assert env.engine._override_matches_current_decision(SimpleNamespace(hvac_mode="cool")) is True
-        env.engine._overcool_closed_commanded_f = None
+        env.engine.steering._overcool_closed_commanded_f = None
         assert env.engine._override_matches_current_decision(SimpleNamespace(hvac_mode="cool")) is False
 
 
@@ -770,11 +789,11 @@ def test_coordinator_stub_safety():
     assert coord.cycles.overcool_echo(st) is False
     assert coord.chart._overcool_commanded_window() is None
     coord.automation_engine = SimpleNamespace(
-        overcool_adjustment_echo=lambda sp: 1 / 0, overcool_commanded_window=lambda: 1 / 0
+        steering=SimpleNamespace(overcool_adjustment_echo=lambda sp: 1 / 0, overcool_commanded_window=lambda: 1 / 0)
     )
     assert co._is_own_setpoint_echo(coord, st) is False
     assert coord.chart._overcool_commanded_window() is None
-    coord.automation_engine = SimpleNamespace(overcool_commanded_window=lambda: (T0, 74.0))
+    coord.automation_engine = SimpleNamespace(steering=SimpleNamespace(overcool_commanded_window=lambda: (T0, 74.0)))
     assert coord.chart._overcool_commanded_window() == (T0, 74.0)
     coord._shut_down = False
     coord._startup_coalesce_active = True
@@ -884,10 +903,13 @@ class TestReleaseOnAutomationOff:
         env = Env()
         env.write()
         env.check()
-        assert env.sp()[-1] == 75.0 and env.engine.command_adjustments_applied()
-        env.run(env.engine.release_command_adjustments())
+        assert env.sp()[-1] == 75.0 and env.engine.steering.command_adjustments_applied()
+        env.run(env.engine.steering.release_command_adjustments())
         assert env.sp()[-1] == 76.0
-        assert not env.engine.command_adjustments_applied() and env.engine.overcool_view()["active"] is False
+        assert (
+            not env.engine.steering.command_adjustments_applied()
+            and env.engine.steering.overcool_view()["active"] is False
+        )
         env.engine.dry_run = True
         env.advance(OVERCOOL_STEP_AFTER_S)
         assert env.sp()[-1] == 76.0  # nothing re-engages while observe-only
@@ -895,24 +917,24 @@ class TestReleaseOnAutomationOff:
     def test_nothing_applied_or_owner_holds_sends_nothing(self):
         env = Env()
         env.write()
-        env.run(env.engine.release_command_adjustments())
+        env.run(env.engine.steering.release_command_adjustments())
         assert env.sp() == [76.0]
         env.check()
         env.engine._manual_override_active = True
-        env.run(env.engine.release_command_adjustments())
+        env.run(env.engine.steering.release_command_adjustments())
         assert env.sp() == [76.0, 75.0]  # the occupant's change is theirs
         env.engine._manual_override_active = False
         env.engine.dry_run = True
-        env.run(env.engine.release_command_adjustments())  # already observe-only: never writes
+        env.run(env.engine.steering.release_command_adjustments())  # already observe-only: never writes
 
     def test_bedroom_offset_mirror_is_released_too(self):
         env = Env(enabled=False)
         env.write()
-        env.engine._remote_offset_applied_f = 2.0  # the bedroom loop's offset is on the thermostat
-        env.engine._remote_offset_f = 2.0
-        env.run(env.engine.release_command_adjustments())
-        assert env.sp()[-1] == 76.0 and env.engine._remote_offset_applied_f == 0.0
-        assert env.engine._remote_offset_f == 0.0
+        env.engine.steering._remote_offset_applied_f = 2.0  # the bedroom loop's offset is on the thermostat
+        env.engine.steering._remote_offset_f = 2.0
+        env.run(env.engine.steering.release_command_adjustments())
+        assert env.sp()[-1] == 76.0 and env.engine.steering._remote_offset_applied_f == 0.0
+        assert env.engine.steering._remote_offset_f == 0.0
 
     @pytest.mark.parametrize("bank", [True, False])
     def test_release_during_a_tou_bank_takes_the_bank_writes_sanity_skip(self, bank):
@@ -923,15 +945,15 @@ class TestReleaseOnAutomationOff:
 
         env = Env(enabled=False, comfort_heat=72.0)
         env.write(70.0, skip_setpoint_sanity_check=True)  # the bank write
-        env.engine._remote_offset_applied_f = -1.0  # the bedroom loop's offset rode it
-        env.engine._remote_offset_f = -1.0
+        env.engine.steering._remote_offset_applied_f = -1.0  # the bedroom loop's offset rode it
+        env.engine.steering._remote_offset_f = -1.0
         if bank:
             env.engine._tou_precondition_until = T0 + timedelta(hours=1)
             env.engine._tou_precondition_mode = "cool"
         incident = MagicMock()
         env.engine._emit_engine_incident = incident
-        env.run(env.engine.release_command_adjustments())
-        assert env.sp()[-1] == 70.0 and env.engine._remote_offset_applied_f == 0.0
+        env.run(env.engine.steering.release_command_adjustments())
+        assert env.sp()[-1] == 70.0 and env.engine.steering._remote_offset_applied_f == 0.0
         tripped = [c for c in incident.call_args_list if c[0][0] == "setpoint_mode_inconsistency"]
         assert bool(tripped) is (not bank)
 
@@ -943,6 +965,8 @@ class TestReleaseOnAutomationOff:
         calls = []
 
         class _Engine:
+            steering = property(lambda self: self)
+
             def command_adjustments_applied(self):
                 return True
 
@@ -959,7 +983,7 @@ class TestReleaseOnAutomationOff:
         asyncio.run(coord.async_set_automation_enabled(True))
         assert calls == [("set", True)]
         coord._automation_enabled = True
-        coord.automation_engine = SimpleNamespace(command_adjustments_applied=lambda: 1 / 0)
+        coord.automation_engine = SimpleNamespace(steering=SimpleNamespace(command_adjustments_applied=lambda: 1 / 0))
         asyncio.run(coord.async_set_automation_enabled(False))  # never raises
         assert calls[-1] == ("set", False)
         # The one entry (switch, dashboard, harness) always goes through async_set_automation_enabled.
@@ -988,7 +1012,7 @@ class TestReleaseOnUnload:
         hass.states.set(self.THERMOSTAT, FakeState(state="cool", attributes={"temperature": 74.0}))
         # The bedroom loop's offset (or a humid-overcool lowering) is on the thermostat: 76 F target sent as 74 F.
         ae._remote_target_f, ae._remote_target_mode = 76.0, "cool"
-        ae._remote_offset_f = ae._remote_offset_applied_f = -2.0
+        ae.steering._remote_offset_f = ae.steering._remote_offset_applied_f = -2.0
         return coord, entry, hass, scheduler
 
     def _writes(self, hass):
@@ -1036,7 +1060,7 @@ class TestEngineReviewFixes:
         env.write()
         env.check()
         assert env.sp()[-1] == 75.0
-        env.engine._remote_offset_gate_and_reason = lambda: (RemoteOffsetGate.CLOSED, "window_open")
+        env.engine.steering._remote_offset_gate_and_reason = lambda: (RemoteOffsetGate.CLOSED, "window_open")
         env.check()
         assert env.sp()[-1] == 76.0 and env.events("overcool_ended")[-1]["reason"] == "gate:window_open"
         env.check()
@@ -1047,7 +1071,7 @@ class TestEngineReviewFixes:
         env.write()
         env.engine._temp_command_pending = True
         env.check()
-        assert env.engine._overcool_timer_cancel is not None  # re-checks in seconds, not at the next tick
+        assert env.engine.steering._overcool_timer_cancel is not None  # re-checks in seconds, not at the next tick
         env.engine._temp_command_pending = False
         env.advance(30)
         assert env.sp()[-1] == 75.0
@@ -1058,7 +1082,7 @@ class TestEngineReviewFixes:
         seen = []
 
         async def _service(call):
-            seen.append(env.engine._overcool_echo)
+            seen.append(env.engine.steering._overcool_echo)
 
         env.hass.services.async_register("climate", "set_temperature", _service)
         env.check()
@@ -1066,8 +1090,8 @@ class TestEngineReviewFixes:
 
     def test_celsius_rounding_is_still_the_echo(self):
         env = Env(cfg={"temp_unit": "celsius"})
-        env.engine._overcool_echo = (75.0, T0)  # 23.89 C commanded; a 0.5 C thermostat reports 24.0 C
-        assert env.engine.overcool_adjustment_echo(75.2, T0) is True
+        env.engine.steering._overcool_echo = (75.0, T0)  # 23.89 C commanded; a 0.5 C thermostat reports 24.0 C
+        assert env.engine.steering.overcool_adjustment_echo(75.2, T0) is True
 
 
 # ── chart rows through the real coordinator ─────────────────────────────────────────────────────────────────────────
@@ -1129,6 +1153,6 @@ def test_ai_context_gets_its_own_overcool_line_and_the_dry_run_preview_is_cool_o
     ctx = asyncio.run(build_hvac_entity_context(hass, coord))
     assert "humid_overcool: phase='active'" in ctx and "remote_sensor_offset:" not in ctx
     env.engine.dry_run = True
-    env.engine._overcool_preview_f = 1.0
-    assert env.engine._overcool_for_write("heat") == 0.0  # a heat write never previews a lowering
-    assert env.engine._overcool_for_write("cool") == -1.0
+    env.engine.steering._overcool_preview_f = 1.0
+    assert env.engine.steering._overcool_for_write("heat") == 0.0  # a heat write never previews a lowering
+    assert env.engine.steering._overcool_for_write("cool") == -1.0

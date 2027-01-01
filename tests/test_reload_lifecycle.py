@@ -115,8 +115,8 @@ def test_reload_during_fan_off_grace_keeps_grace_and_saves_once():
     coord._async_save_state = _spy_save
 
     with scheduler.installed():
-        ae._fan_active = True
-        ae.on_fan_turned_off(fan_before="on", fan_after="off")
+        ae.fan_owner.active = True
+        ae.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
         assert ae._last_grace_trigger == "fan_off"
         grace_end = ae._grace_end_time
         assert grace_end
@@ -229,19 +229,18 @@ def _daily_forecast() -> list[dict]:
 
 
 def _refusal_cases():
-    from custom_components.climate_advisor.automation import (
-        ClimateCallOutcome,
-        FanCommandResult,
-        HvacCommandResult,
-    )
+    from custom_components.climate_advisor.automation import ClimateCallOutcome, FanCommandResult
+    from custom_components.climate_advisor.hvac_command_result import HvacCommandResult
 
     def _is(expected):
         return lambda r: r is expected
 
     def _activate(c, ae):
-        ae._fan_active = False  # so activation would be a real transition
-        ae._fan_start_blind = lambda: False  # Issue #1370: reach the shut-down refusal, not the blind-start one
-        return ae._activate_fan(reason="t")
+        ae.fan_owner.active = False  # so activation would be a real transition
+        ae.fan_limits.fan_start_blind = lambda: (
+            False
+        )  # Issue #1370: reach the shut-down refusal, not the blind-start one
+        return ae.fan_owner.activate(reason="t")
 
     climate_data = {"entity_id": _THERMOSTAT, "hvac_mode": "cool"}
     hvac_failed = _is(HvacCommandResult.FAILED)
@@ -258,20 +257,20 @@ def _refusal_cases():
         ("engine._set_temperature", lambda c, ae: ae._set_temperature(74.0, reason="t", mode="cool"), hvac_failed),
         # blower call 2/3 lives in _activate_fan, 3/3 in _deactivate_fan
         ("engine._activate_fan+blower", _activate, fan_disabled),
-        ("engine._deactivate_fan+blower", lambda c, ae: ae._deactivate_fan(reason="t"), fan_disabled),
+        ("engine._deactivate_fan+blower", lambda c, ae: ae.fan_owner.deactivate(reason="t"), fan_disabled),
         (
             "engine._call_fan_service_with_context",
-            lambda c, ae: ae._call_fan_service_with_context("fan", "turn_on", _FAN_ENTITY),
+            lambda c, ae: ae.fan_owner._call_fan_service_with_context("fan", "turn_on", _FAN_ENTITY),
             _is(None),
         ),
-        ("engine._release_orphaned_hvac_fan", lambda c, ae: ae._release_orphaned_hvac_fan(), _is(None)),
+        ("engine._release_orphaned_hvac_fan", lambda c, ae: ae.fan_owner._release_orphaned_hvac_fan(), _is(None)),
         ("engine._notify", lambda c, ae: ae._notify("m", "t", "briefing"), _is(None)),
         (
             "engine._start_grace_period_action",
             lambda c, ae: ae._start_grace_period_action("manual", "fan_off"),
             _is(False),
         ),
-        ("engine._start_fan_thermo_backstop", lambda c, ae: ae._start_fan_thermo_backstop(), _is(None)),
+        ("engine._start_fan_thermo_backstop", lambda c, ae: ae.fan_owner.start_fan_thermo_backstop(), _is(None)),
         ("coordinator.fan._async_command_entity", lambda c, ae: c.fan._async_command_entity(on=True), _is(False)),
         # Issue #1117: reachable headless now (was the "as_local harness gap"); the
         # positive control is test_live_instance_sends_briefing below.
@@ -288,7 +287,7 @@ def test_shut_down_instance_refuses(name, call, check):
     with scheduler.installed():
         run_coro(async_unload_entry_like_ha(fake_hass, entry))
         _seed_live_device_states(fake_hass)
-        ae._fan_active = True  # so deactivate would be a real transition
+        ae.fan_owner.active = True  # so deactivate would be a real transition
         actions_before = len(fake_hass.action_log)
         armed_before = len(scheduler.armed_log)
 
@@ -317,11 +316,11 @@ def test_in_flight_backstop_tick_does_not_rearm_or_command():
     coord, entry, fake_hass, scheduler = _build()
     ae = coord.automation_engine
     with scheduler.installed():
-        ae._start_fan_thermo_backstop()
+        ae.fan_owner.start_fan_thermo_backstop()
         tick = next(e.callback for e in scheduler.live_callbacks() if "_thermo_tick" in e.callback.__qualname__)
         run_coro(async_unload_entry_like_ha(fake_hass, entry))
         _seed_live_device_states(fake_hass)
-        ae._fan_active = True
+        ae.fan_owner.active = True
         actions_before = len(fake_hass.action_log)
         armed_before = len(scheduler.armed_log)
 

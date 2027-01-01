@@ -187,7 +187,7 @@ def _coord(mode: str, schedule: dict, states: dict | None = None) -> ClimateAdvi
     c.automation_engine._manual_override_active = False
     c.automation_engine._override_confirm_pending = False
     c.automation_engine.is_paused_by_door = False
-    c.automation_engine.natural_vent_active = False
+    c.automation_engine.natural_vent.active = False
     c.automation_engine._is_within_planned_window_period = MagicMock(return_value=False)
     c.openings.any_open = MagicMock(return_value=False)
     c.predictions.control_thermal_model = lambda m: None

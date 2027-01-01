@@ -165,17 +165,17 @@ def _make_thermostat_coordinator_stub(
     ae._hvac_command_pending = hvac_command_pending
     ae._manual_override_active = manual_override_active
     ae._pause_active = pause_active
-    ae._fan_command_pending = fan_command_pending
-    ae._fan_override_active = fan_override_active
+    ae.fan_owner.command_pending = fan_command_pending
+    ae.fan_owner.override_active = fan_override_active
     ae._temp_command_pending = temp_command_pending
     ae._temp_command_time = None  # no recent temp command by default
-    ae._fan_command_time = None  # no recent fan command by default
+    ae.fan_owner.command_time = None  # no recent fan command by default
     ae._hvac_command_time = None  # no recent hvac command by default
-    ae._fan_active = False
-    ae._natural_vent_active = False
+    ae.fan_owner.active = False
+    ae.natural_vent.active = False
     ae.handle_manual_override_during_pause = AsyncMock()
     ae.handle_manual_override = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     coord._current_classification = _make_classification()
@@ -263,7 +263,7 @@ class TestOverrideEventDeduplication:
         emitted = []
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
 
         override_events = [e for e in emitted if e[0] == "override_detected"]
@@ -279,8 +279,10 @@ class TestOverrideEventDeduplication:
         t1 = _NOW_BASE + timedelta(minutes=4, seconds=59)
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t0
             engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
@@ -305,8 +307,10 @@ class TestOverrideEventDeduplication:
         t1 = _NOW_BASE + timedelta(minutes=5, seconds=1)
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t0
             engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
@@ -333,10 +337,14 @@ class TestOverrideEventDeduplication:
         t0 = _NOW_BASE
         t1 = _NOW_BASE + timedelta(minutes=1)
 
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_later:
             mock_later.return_value = cancel_mock
 
-            with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+            with (
+                patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+                patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+                patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
+            ):
                 mock_dt.now.return_value = t0
                 engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
 
@@ -369,7 +377,7 @@ class TestOverrideEventDeduplication:
         }
 
         try:
-            with patch("custom_components.climate_advisor.automation.async_call_later"):
+            with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
                 engine.start_override_confirmation(
                     "normal",
                     event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED,
@@ -401,7 +409,7 @@ class TestOverrideEventDeduplication:
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
         try:
-            with patch("custom_components.climate_advisor.automation.async_call_later"):
+            with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
                 engine.handle_manual_override(
                     old_mode="off",
                     new_mode="heat",
@@ -444,7 +452,7 @@ class TestOverrideEventDeduplication:
         # emitting override_detected, then calling handle_manual_override() which emits again.
         # After the fix, only handle_manual_override() should emit.
         try:
-            with patch("custom_components.climate_advisor.automation.async_call_later"):
+            with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
                 # Simulate coordinator calling handle_manual_override() WITHOUT pre-emitting
                 engine.handle_manual_override(
                     old_mode="off",
@@ -479,7 +487,7 @@ class TestOverrideEventDeduplication:
         emitted = []
         engine._emit_event_callback = lambda name, payload: emitted.append((name, payload))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(
                 engine.handle_manual_override_during_pause(
                     old_mode="off",
@@ -573,7 +581,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 0, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 0, (
             "handle_fan_manual_override() must NOT be called when the fan_mode change "
             "arrives within 30s of an HVAC command (Ecobee cloud side-effect). "
             "The fan guard must check is_recent_hvac_command(threshold_seconds=30.0)."
@@ -593,7 +601,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 1, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 1, (
             "handle_fan_manual_override() SHOULD be called when fan_mode changes 31s "
             "after an HVAC command (past the 30s window, genuine user override)."
         )
@@ -612,7 +620,7 @@ class TestCascadingSideEffectsNotCountedAsOverride:
         with patch(_PATCH_CALLBACK, side_effect=lambda fn: fn):
             asyncio.run(coord._async_thermostat_changed(event))
 
-        assert coord.automation_engine.handle_fan_manual_override.call_count == 0, (
+        assert coord.automation_engine.fan_owner.handle_fan_manual_override.call_count == 0, (
             "handle_fan_manual_override() must NOT be called when _hvac_command_pending "
             "is True. The fan guard is missing the _hvac_command_pending check."
         )
@@ -665,8 +673,10 @@ class TestDedupSuppressesOnlyIdenticalRepeats1325:
 
     def _normal(self, engine, t, setpoint, mode="cool"):
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t
             engine.hass.states.get.return_value.state = mode
@@ -677,8 +687,10 @@ class TestDedupSuppressesOnlyIdenticalRepeats1325:
     def _pause(self, engine, t, new_mode):
         engine._paused_by_door = True
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
             patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.natural_ventilation.dt_util", mock_dt),
         ):
             mock_dt.now.return_value = t
             asyncio.run(

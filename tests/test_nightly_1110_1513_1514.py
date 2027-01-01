@@ -124,14 +124,14 @@ def _engine(config: dict) -> AutomationEngine:
 
 def test_the_overnight_target_above_the_band_is_logged_once_a_night(caplog) -> None:
     engine = _engine({"sleep_heat": 67.0, "sleep_cool": 67.0})
-    with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.automation"):
-        engine._note_sleep_vent_target_above_band(68.0, 67.0)
-        engine._note_sleep_vent_target_above_band(68.0, 67.0)
+    with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.natural_ventilation"):
+        engine.natural_vent._note_sleep_vent_target_above_band(68.0, 67.0)
+        engine.natural_vent._note_sleep_vent_target_above_band(68.0, 67.0)
     lines = [r.getMessage() for r in caplog.records if "overnight target" in r.getMessage()]
     assert len(lines) == 1 and "narrow gap" in lines[0], lines
 
     caplog.clear()
     normal = _engine({"sleep_heat": 64.0, "sleep_cool": 72.0})
     with caplog.at_level(logging.INFO, logger="custom_components.climate_advisor.automation"):
-        normal._note_sleep_vent_target_above_band(65.0, 64.0)
+        normal.natural_vent._note_sleep_vent_target_above_band(65.0, 64.0)
     assert not [r for r in caplog.records if "overnight target" in r.getMessage()]

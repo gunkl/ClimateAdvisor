@@ -169,7 +169,7 @@ def _make_coordinator(
     # Ensure automation engine mock is properly set up for status checks
     coordinator.automation_engine = MagicMock()
     coordinator.automation_engine.is_paused_by_door = False
-    coordinator.automation_engine.natural_vent_active = False
+    coordinator.automation_engine.natural_vent.active = False
     coordinator.automation_engine._grace_active = False
     coordinator.automation_engine._last_resume_source = None
     coordinator.automation_engine._override_confirm_pending = False
@@ -181,7 +181,7 @@ def _make_coordinator(
     # self.automation_engine._fan_command_time — an unset MagicMock attribute is
     # truthy/non-None by default (see CLAUDE.md async-mock guidance), so without this
     # explicit None it crashes comparing a MagicMock against a float in async_shutdown().
-    coordinator.automation_engine._fan_command_time = None
+    coordinator.automation_engine.fan_owner.command_time = None
     coordinator._startup_coalesce_active = False  # Bug 1 (Issue #321): suppress in unit tests
 
     return coordinator

@@ -72,13 +72,13 @@ def _make_coord_stub(config: dict) -> MagicMock:
     coord.fan.state_feedback = MagicMock(return_value=True)
 
     ae = MagicMock()
-    ae._fan_active = False
-    ae._fan_override_active = False
-    ae._fan_command_pending = False
+    ae.fan_owner.active = False
+    ae.fan_owner.override_active = False
+    ae.fan_owner.command_pending = False
     ae._recent_fan_command_context_ids = []  # Issue #482/#561: event.context provenance
-    ae.fan_command_context_matches = MagicMock(return_value=False)
-    ae.on_fan_turned_off = MagicMock()
-    ae.handle_fan_manual_override = MagicMock()
+    ae.fan_owner.fan_command_context_matches = MagicMock(return_value=False)
+    ae.fan_owner.on_fan_turned_off = MagicMock()
+    ae.fan_owner.handle_fan_manual_override = MagicMock()
     coord.automation_engine = ae
 
     coord.fan.is_recent_command = MagicMock(return_value=False)
@@ -242,8 +242,8 @@ class TestWHFDualEntity:
         config = {CONF_FAN_ENTITY: "fan.whole_house"}
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -254,8 +254,8 @@ class TestWHFDualEntity:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_type2_state_entity_change_off_routes_to_on_fan_turned_off(self):
         """Type 2: fan_state_entity changes on→off while CA expects fan on → on_fan_turned_off.
@@ -270,8 +270,8 @@ class TestWHFDualEntity:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = True  # CA expects fan is on
-        ae._fan_override_active = False
+        ae.fan_owner.active = True  # CA expects fan is on
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -282,8 +282,8 @@ class TestWHFDualEntity:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_called_once()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -307,8 +307,8 @@ class TestUnavailableBlipGroundTruthCheck:
         coord = _make_coord_stub(config)
         coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: still on
         ae = coord.automation_engine
-        ae._fan_active = True  # CA already believes the fan is on (it never stopped)
-        ae._fan_override_active = False
+        ae.fan_owner.active = True  # CA already believes the fan is on (it never stopped)
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -319,8 +319,8 @@ class TestUnavailableBlipGroundTruthCheck:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_unavailable_to_on_with_ground_truth_still_on_suppresses_override(self):
         """The recovery half of the same blip: unavailable->on must not be read as a
@@ -333,8 +333,8 @@ class TestUnavailableBlipGroundTruthCheck:
         coord = _make_coord_stub(config)
         coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: still on
         ae = coord.automation_engine
-        ae._fan_active = True
-        ae._fan_override_active = False
+        ae.fan_owner.active = True
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -345,8 +345,8 @@ class TestUnavailableBlipGroundTruthCheck:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_unavailable_to_on_with_ground_truth_confirming_real_override_still_dispatches(self):
         """A genuine override that happens to coincide with recovery from `unavailable`
@@ -360,8 +360,8 @@ class TestUnavailableBlipGroundTruthCheck:
         coord = _make_coord_stub(config)
         coord.fan.physical_state = MagicMock(return_value=True)  # ground truth: on
         ae = coord.automation_engine
-        ae._fan_active = False  # CA believes the fan is off
-        ae._fan_override_active = False
+        ae.fan_owner.active = False  # CA believes the fan is off
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -372,8 +372,8 @@ class TestUnavailableBlipGroundTruthCheck:
 
         asyncio.run(method(event))
 
-        ae.handle_fan_manual_override.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_on_to_unavailable_with_ground_truth_off_dispatches_real_cancel(self):
         """Ground truth confirms a real off during the unavailable transition — this must
@@ -386,8 +386,8 @@ class TestUnavailableBlipGroundTruthCheck:
         coord = _make_coord_stub(config)
         coord.fan.physical_state = MagicMock(return_value=False)  # ground truth: off
         ae = coord.automation_engine
-        ae._fan_active = True
-        ae._fan_override_active = False
+        ae.fan_owner.active = True
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -398,8 +398,8 @@ class TestUnavailableBlipGroundTruthCheck:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_called_once()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_unavailable_transition_with_no_ground_truth_skips_classification(self):
         """Type-1 install (no fan_state_entity configured): an `unavailable` transition
@@ -408,8 +408,8 @@ class TestUnavailableBlipGroundTruthCheck:
         coord = _make_coord_stub(config)
         coord.fan.physical_state = MagicMock(return_value=None)  # command-only mode
         ae = coord.automation_engine
-        ae._fan_active = True
-        ae._fan_override_active = False
+        ae.fan_owner.active = True
+        ae.fan_owner.override_active = False
 
         method = coord.fan.async_entity_changed
 
@@ -420,8 +420,8 @@ class TestUnavailableBlipGroundTruthCheck:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
@@ -436,9 +436,9 @@ class TestComputeFanStatusWHF:
         """Build a coord stub for fan.status tests with CA flags all clear."""
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = False
-        ae._natural_vent_active = False
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = False
+        ae.natural_vent.active = False
         ae.config = config
         return coord
 
@@ -555,9 +555,9 @@ class TestComputeFanStatusOverride:
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
         ae.config = {CONF_FAN_MODE: fan_mode}
-        ae._fan_active = fan_active
-        ae._fan_override_active = fan_override_active
-        ae._natural_vent_active = False
+        ae.fan_owner.active = fan_active
+        ae.fan_owner.override_active = fan_override_active
+        ae.natural_vent.active = False
 
         # Stub fan.physical_state to return the desired physical result
         coord.fan.physical_state = MagicMock(return_value=physical_on)
@@ -656,8 +656,8 @@ class TestOverrideActiveRequestsRefresh:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = True  # override already active
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = True  # override already active
 
         method = coord.fan.async_entity_changed
 
@@ -669,8 +669,8 @@ class TestOverrideActiveRequestsRefresh:
         asyncio.run(method(event))
 
         coord.async_request_refresh.assert_called_once()
-        ae.handle_fan_manual_override.assert_not_called()
-        ae.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
 
     def test_no_state_change_does_not_request_refresh(self):
         """No-op state change (old == new) must not request a refresh."""
@@ -680,7 +680,7 @@ class TestOverrideActiveRequestsRefresh:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_override_active = True
+        ae.fan_owner.override_active = True
 
         method = coord.fan.async_entity_changed
 
@@ -704,8 +704,8 @@ class TestOverrideActiveRequestsRefresh:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_override_active = False
-        ae._fan_active = False  # will be picked up as a manual override below too
+        ae.fan_owner.override_active = False
+        ae.fan_owner.active = False  # will be picked up as a manual override below too
 
         method = coord.fan.async_entity_changed
 
@@ -718,7 +718,7 @@ class TestOverrideActiveRequestsRefresh:
 
         coord.async_request_refresh.assert_called_once()
         # The override-detection logic below the refresh must still run unaffected.
-        ae.handle_fan_manual_override.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_called_once()
 
     @pytest.mark.parametrize(
         ("before", "after", "fan_active", "recorder"),
@@ -737,10 +737,10 @@ class TestOverrideActiveRequestsRefresh:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = fan_active
-        ae._fan_override_active = False
+        ae.fan_owner.active = fan_active
+        ae.fan_owner.override_active = False
         order: list[str] = []
-        getattr(ae, recorder).side_effect = lambda **_kw: order.append("recorded")
+        getattr(ae.fan_owner, recorder).side_effect = lambda **_kw: order.append("recorded")
 
         async def _noop():
             return None
@@ -765,8 +765,8 @@ class TestOverrideActiveRequestsRefresh:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = True
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = True
 
         method = coord.fan.async_entity_changed
 
@@ -803,8 +803,8 @@ class TestOverrideActiveFanOffStillDispatches:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = True  # override already active, protecting the fan-on state
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = True  # override already active, protecting the fan-on state
 
         method = coord.fan.async_entity_changed
 
@@ -815,10 +815,10 @@ class TestOverrideActiveFanOffStillDispatches:
 
         asyncio.run(method(event))
 
-        ae.on_fan_turned_off.assert_called_once()
-        assert ae.on_fan_turned_off.call_args.kwargs["fan_before"] == "on"
-        assert ae.on_fan_turned_off.call_args.kwargs["fan_after"] == "off"
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_called_once()
+        assert ae.fan_owner.on_fan_turned_off.call_args.kwargs["fan_before"] == "on"
+        assert ae.fan_owner.on_fan_turned_off.call_args.kwargs["fan_after"] == "off"
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_on_direction_while_override_active_still_skips_re_detection(self):
         """Regression guard: the ON-direction re-announcement case this guard was built for
@@ -829,8 +829,8 @@ class TestOverrideActiveFanOffStillDispatches:
         }
         coord = _make_coord_stub(config)
         ae = coord.automation_engine
-        ae._fan_active = False
-        ae._fan_override_active = True
+        ae.fan_owner.active = False
+        ae.fan_owner.override_active = True
 
         method = coord.fan.async_entity_changed
 
@@ -842,8 +842,8 @@ class TestOverrideActiveFanOffStillDispatches:
         asyncio.run(method(event))
 
         coord.async_request_refresh.assert_called_once()
-        ae.on_fan_turned_off.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.on_fan_turned_off.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 @pytest.fixture(autouse=True)

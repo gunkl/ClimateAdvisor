@@ -53,7 +53,7 @@ def _rig(fan_mode: str, direction: str, command: str) -> Night:
     n.ae._set_temperature = recording
     n.t0 = t0
     if command == "off":
-        assert n.run(n.ae._activate_fan(reason="setup")).name == "EXECUTED"
+        assert n.run(n.ae.fan_owner.activate(reason="setup")).name == "EXECUTED"
         n.wait(900)  # past the fan's toggle floor
     # The coordinator re-applies the plan 30 s after start and then every 300 s; write 10 s after one of those
     # cycles so the whole echo window (write + 180 s) passes before the next one supersedes the write.
@@ -74,7 +74,7 @@ def _write_then_fan(n: Night, command: str, echo_s: float) -> float:
     t = _now_s(n)
     n.ca_writes(n.target, reason="band apply")
     n.wait(5)
-    fan = n.ae._activate_fan if command == "on" else n.ae._deactivate_fan
+    fan = n.ae.fan_owner.activate if command == "on" else n.ae.fan_owner.deactivate
     assert n.run(fan(reason="test fan command")).name == "EXECUTED"
     return t
 

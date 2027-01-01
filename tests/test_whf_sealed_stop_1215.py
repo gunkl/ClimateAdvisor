@@ -56,6 +56,7 @@ from custom_components.climate_advisor.whf_safety_decision import (
     WhfSafetySnapshot,
     decide_whf_safety,
 )
+from custom_components.climate_advisor.whf_safety_enforcer import WhfSafetyEnforcer
 
 T0 = datetime(2026, 11, 1, 15, 12, 14, tzinfo=UTC)
 ON_LAG_S = 5.5  # production: 15:12:30.135 turn_on -> 15:12:35.622 detect on
@@ -195,15 +196,15 @@ def _engine(plant: _Plant, fan_mode: str, clock: _Clock, *, hvac: bool = False) 
     )
     # Issue #1370: these tests are about fan commands, not indoor handling; Climate Advisor refuses every fan start
     # while indoor is unreadable (promise P5, tests/test_blind_fan_start_refusal_1370.py), so lift that one check.
-    engine._fan_start_blind = lambda: False
+    engine.fan_limits.fan_start_blind = lambda: False
 
     def _physical():
         plant.settle()
         return plant.physical_on
 
-    engine._get_fan_physical_state_callback = _physical
+    engine.fan_owner.physical_state = _physical
     engine._sensor_check_callback = lambda: False  # every door and window closed
-    engine._whf_safety_snapshot_callback = lambda: (
+    engine.whf_safety.snapshot_source = lambda: (
         plant.settle(),
         WhfSafetySnapshot(
             fan_on=plant.physical_on,
@@ -213,7 +214,9 @@ def _engine(plant: _Plant, fan_mode: str, clock: _Clock, *, hvac: bool = False) 
         ),
     )[1]
     if hvac:
-        engine._pre_fan_hvac_mode = "cool"  # the thermostat was suppressed under the fan; the stop gives it back
+        engine.fan_owner.pre_fan_hvac_mode = (
+            "cool"  # the thermostat was suppressed under the fan; the stop gives it back
+        )
 
         async def _record_restore(mode, **_kw):
             clock.restores.append(clock.now())
@@ -230,7 +233,7 @@ def clock():
     with (
         patch("custom_components.climate_advisor.automation.dt_util.now", side_effect=c.now),
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
-        patch("custom_components.climate_advisor.automation.async_call_later", side_effect=c.schedule),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=c.schedule),
     ):
         yield c
     for coro in c.tasks:  # tasks the engine spawned that the test never ran: close, never leak
@@ -276,7 +279,7 @@ async def _episode(
         )
     engine = _engine(plant, fan_mode, clock, hvac=hvac)
     if route != "ca_started_window_closed":
-        engine.handle_fan_manual_override("off", "on")  # the real override entry the fan listener calls
+        engine.fan_owner.handle_fan_manual_override("off", "on")  # the real override entry the fan listener calls
 
     real_sleep = asyncio.sleep
 
@@ -287,7 +290,7 @@ async def _episode(
     async def _drive() -> None:
         seen = (plant.control, plant.physical_on)
         t0 = clock.now()
-        await engine.enforce_whf_safety(
+        await engine.whf_safety.enforce(
             "sensor_closed" if route != "rf_press_sealed" else "fan_entity", sealed_confirmed=route != "rf_press_sealed"
         )
         settled = route != "rf_press_sealed"
@@ -297,14 +300,14 @@ async def _episode(
             plant.settle()
             if not settled and (clock.now() - t0).total_seconds() >= 10.5:
                 settled = True
-                await engine.enforce_whf_safety("settle")
+                await engine.whf_safety.enforce("settle")
             now_seen = (plant.control, plant.physical_on)
             if now_seen != seen:
                 seen = now_seen
-                await engine.enforce_whf_safety("fan_entity")
+                await engine.whf_safety.enforce("fan_entity")
             if clock.now() >= next_tick:
                 next_tick += timedelta(seconds=15)
-                await engine.enforce_whf_safety("tick")
+                await engine.whf_safety.enforce("tick")
             await clock.fire_due()  # the verify / quiet-window / forced-start timers
             if hook is not None:
                 await hook(clock, engine, plant)
@@ -370,7 +373,7 @@ def test_the_hvac_restore_waits_for_the_fan_to_read_off_and_stay_off(clock, rout
         f"HVAC restored {waited:.1f} s after the fan read off (quiet {WHF_RESTORE_QUIET_S} s)"
     )
     assert waited <= WHF_RESTORE_QUIET_S + 16.0, f"HVAC restore was never re-asked promptly: waited {waited:.1f} s"
-    assert engine._pre_fan_hvac_mode is None
+    assert engine.fan_owner.pre_fan_hvac_mode is None
 
 
 def test_the_hvac_restore_is_not_given_while_the_fan_still_reads_on(clock) -> None:
@@ -388,7 +391,7 @@ def test_a_fan_that_restarts_during_the_quiet_window_is_never_met_by_a_restored_
     plant.control, plant.physical_on, plant.physical_since = "on", True, clock.now()
     plant.physical_log.append((clock.now(), True))
     assert clock.restores == [], "restored inside the quiet window"
-    assert engine._whf_safety_release_blocked() is True
+    assert engine.whf_safety._whf_safety_release_blocked() is True
 
 
 # ---- Step 1/2: old firmware -> loud, never an "on" first --------------------------------------------------------
@@ -407,7 +410,7 @@ def test_old_firmware_a_plain_off_that_transmits_nothing_is_reported_loudly_and_
     assert warnings, "no WARNING for a stop that cannot take effect"
     assert "control entity already reads off (firmware may not reflect remote power state)" in warnings[0].getMessage()
     assert [a for a in alerts if "could not be stopped" in a[0]], f"no occupant alert: {alerts}"
-    assert engine._whf_stop_failure_alerted is True
+    assert engine.whf_safety._whf_stop_failure_alerted is True
 
 
 def test_old_firmware_after_the_retries_the_enforcer_holds_off_and_then_tries_again(clock) -> None:
@@ -430,7 +433,7 @@ def test_old_firmware_after_the_retries_the_enforcer_holds_off_and_then_tries_ag
 async def _episode_with_alerts(clock, route, alerts, **kw):
     """``_episode`` with the occupant alert path captured (patched on the class so the engine built inside sees it)."""
     with patch.object(
-        AutomationEngine,
+        WhfSafetyEnforcer,
         "_notify_whf_safety",
         autospec=True,
         side_effect=lambda self, title, message: alerts.append((i18n.render_en(title), i18n.render_en(message))),
@@ -444,13 +447,13 @@ def test_a_ca_start_is_not_undone_by_a_re_entry_inside_the_spin_up_lag(clock) ->
     plant = _Plant(clock, control="off", physical_on=False, on_for_s=600.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     engine._sensor_check_callback = lambda: True  # a window is open: CA may start the fan
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
     )
-    assert _run(engine._activate_fan(reason="nat_vent")) is not FanCommandResult.SUPPRESSED
+    assert _run(engine.fan_owner.activate(reason="nat_vent")) is not FanCommandResult.SUPPRESSED
     clock.advance(2)  # the transmitter entity reads on, the power reading will say so in 3.5 s
-    engine._fan_active = False  # a session flag lost and re-derived (a reconcile): the second entry
-    _run(engine._activate_fan(reason="re-entry"))
+    engine.fan_owner.active = False  # a session flag lost and re-derived (a reconcile): the second entry
+    _run(engine.fan_owner.activate(reason="re-entry"))
     assert [s for _, s in plant.commands] == ["turn_on"], plant.commands
 
 
@@ -464,12 +467,12 @@ def test_a_start_over_a_stale_on_entity_forces_a_real_transition_but_never_into_
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     sensors = [SensorReading(is_open=True, stable_for_s=3600.0)]
     engine._sensor_check_callback = lambda: True
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=tuple(sensors)
     )
 
     async def _go():
-        await engine._activate_fan(reason="nat_vent")
+        await engine.fan_owner.activate(reason="nat_vent")
         assert [s for _, s in plant.commands] == ["turn_off"], "first step: the real transition, no sleep"
         if sealed_meanwhile:
             sensors[:] = [SensorReading(is_open=False, stable_for_s=3600.0)]
@@ -535,31 +538,31 @@ def test_the_pure_decision_leaves_a_converging_stop_alone_and_stops_again_after_
 def test_the_stop_memory_is_one_predicate_and_confirms_on_the_first_physical_off(clock) -> None:
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=300.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
-    assert engine._whf_stop_in_flight() is None
-    _run(engine._deactivate_fan(reason="t", restore_hvac=False, safety=True))
+    assert engine.whf_safety.stop_in_flight() is None
+    _run(engine.fan_owner.deactivate(reason="t", restore_hvac=False, safety=True))
     clock.advance(5)
-    assert engine._whf_stop_in_flight() == pytest.approx(5.0)
-    assert engine._whf_physically_running_for_safety() is False, "inside the window the lag is not a running fan"
-    assert engine.last_whf_command_direction() == "off"
+    assert engine.whf_safety.stop_in_flight() == pytest.approx(5.0)
+    assert engine.whf_safety.physically_running() is False, "inside the window the lag is not a running fan"
+    assert engine.fan_owner.last_whf_command_direction() == "off"
     clock.advance(OFF_LAG_S - 5 + 0.1)  # the power reading catches up (inside the window): confirmed
-    assert engine._whf_stop_in_flight() is None
+    assert engine.whf_safety.stop_in_flight() is None
     plant.physical_on = True  # and a later 'on' is a real change, not lag
-    assert engine._whf_stop_in_flight() is None
-    assert engine._whf_physically_running_for_safety() is True
+    assert engine.whf_safety.stop_in_flight() is None
+    assert engine.whf_safety.physically_running() is True
 
 
 def test_the_stop_window_ends_and_the_command_direction_ages_out(clock) -> None:
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=300.0, lag=False)
     plant.physical_on = True  # keep it reading on: a stop that did not take
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
-    engine._record_whf_command("off", control_was_on=True)
+    engine.fan_owner._record_whf_command("off", control_was_on=True)
     clock.advance(WHF_STOP_CONVERGE_WINDOW_S - 1)
-    assert engine._whf_stop_in_flight() is not None
+    assert engine.whf_safety.stop_in_flight() is not None
     clock.advance(2)
-    assert engine._whf_stop_in_flight() is None
-    assert engine.last_whf_command_direction() == "off"
+    assert engine.whf_safety.stop_in_flight() is None
+    assert engine.fan_owner.last_whf_command_direction() == "off"
     clock.advance(30)
-    assert engine.last_whf_command_direction() is None
+    assert engine.fan_owner.last_whf_command_direction() is None
 
 
 def test_echo_helpers_truth_table() -> None:
@@ -584,18 +587,18 @@ def test_mirror_a_window_opening_during_a_stop_ends_the_episode_and_nothing_is_r
     plant = _Plant(clock, control="on", physical_on=True, on_for_s=300.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     sensors = [SensorReading(is_open=False, stable_for_s=3600.0)]
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=300.0, sensors=tuple(sensors)
     )
-    _run(engine.enforce_whf_safety("sensor_closed", sealed_confirmed=True))
+    _run(engine.whf_safety.enforce("sensor_closed", sealed_confirmed=True))
     assert plant.count("turn_off") == 1
     clock.advance(5)
     sensors[:] = [SensorReading(is_open=True, stable_for_s=1.0)]  # the occupant opens a window again
     plant.pending = None  # the fan ignored the stop and is still running: with a window open that is allowed
     clock.advance(WHF_STOP_CONVERGE_WINDOW_S)
-    _run(engine.enforce_whf_safety("stop_verify"))
+    _run(engine.whf_safety.enforce("stop_verify"))
     assert plant.count("turn_off") == 1 and plant.count("turn_on") == 0
-    assert engine._whf_stop_attempts == 0 and engine._whf_stop_failure_alerted is False
+    assert engine.whf_safety.stop_attempts == 0 and engine.whf_safety._whf_stop_failure_alerted is False
 
 
 # ---- Rule 2: every HVAC restore after a WHF stop goes through the ONE gated release ------------------------------
@@ -610,8 +613,8 @@ async def _reconcile_hook_factory(every_s: float = 300.0):
             state["runs"] += 1
             # what the 5-minute untracked-fan reconcile does when it finds the fan "running without a warrant" (its
             # _exit_nat_vent ends in this restore_hvac=True _deactivate_fan call)
-            engine._fan_active = True
-            await engine._deactivate_fan(reason="reconcile — fan running without CA warrant", emit_event=False)
+            engine.fan_owner.active = True
+            await engine.fan_owner.deactivate(reason="reconcile — fan running without CA warrant", emit_event=False)
 
     return _hook, state
 
@@ -624,7 +627,7 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     async def _go():
         hook, state = await _reconcile_hook_factory(360.0)
         with patch.object(
-            AutomationEngine,
+            WhfSafetyEnforcer,
             "_notify_whf_safety",
             autospec=True,
             side_effect=lambda self, title, message: alerts.append((i18n.render_en(title), i18n.render_en(message))),
@@ -646,10 +649,10 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     assert clock.restores == [], (
         f"HVAC was restored while the fan still ran: {clock.restores}, fan_on={clock.restore_fan_on}"
     )
-    assert engine._pre_fan_hvac_mode == "cool", (
+    assert engine.fan_owner.pre_fan_hvac_mode == "cool", (
         "the suppression must survive: nothing may release it under a running fan"
     )
-    assert engine._whf_restore_pending is True
+    assert engine.whf_safety.restore_pending is True
     assert plant.count("turn_on") == 0
     times = [(t - T0).total_seconds() for t, _ in plant.commands]
     # 3 enforcer attempts in the first ~45 s, then the 300 s hold: no command at all from 60 s to the hold's end,
@@ -663,19 +666,19 @@ def test_a_fan_that_cannot_be_stopped_never_gets_the_ac_back_and_the_reconcile_s
     async def _after():
         for _ in range(40):
             clock.advance(1)
-            await engine.enforce_whf_safety("tick")
+            await engine.whf_safety.enforce("tick")
             await clock.fire_due()
 
     _run(_after())
     assert len(clock.restores) == 1 and clock.restore_fan_on == [False], (clock.restores, clock.restore_fan_on)
-    assert engine._pre_fan_hvac_mode is None and engine._whf_restore_pending is False
+    assert engine.fan_owner.pre_fan_hvac_mode is None and engine.whf_safety.restore_pending is False
 
 
 def _forced_start_engine(clock):
     plant = _Plant(clock, control="on", physical_on=False, on_for_s=3600.0)
     engine = _engine(plant, FAN_MODE_WHOLE_HOUSE, clock)
     engine._sensor_check_callback = lambda: True
-    engine._whf_safety_snapshot_callback = lambda: WhfSafetySnapshot(
+    engine.whf_safety.snapshot_source = lambda: WhfSafetySnapshot(
         fan_on=plant.physical_on, fan_on_for_s=None, sensors=(SensorReading(is_open=True, stable_for_s=3600.0),)
     )
     return plant, engine
@@ -686,10 +689,10 @@ def test_an_occupant_action_during_the_forced_start_cycle_aborts_the_turn_on(clo
     plant, engine = _forced_start_engine(clock)
 
     async def _go():
-        await engine._activate_fan(reason="nat_vent")
+        await engine.fan_owner.activate(reason="nat_vent")
         assert [s for _, s in plant.commands] == ["turn_off"]
         clock.advance(2)
-        engine.note_occupant_fan_action()  # what the RF listener does for any non-echo remote event
+        engine.fan_owner.note_occupant_fan_action()  # what the RF listener does for any non-echo remote event
         clock.advance(3.5)
         await clock.fire_due()
 
@@ -700,12 +703,12 @@ def test_an_occupant_action_during_the_forced_start_cycle_aborts_the_turn_on(clo
 def test_ca_does_not_start_a_fan_the_occupant_is_in_the_middle_of_starting(clock) -> None:
     """RF on seen (transmitter on, power still reading off for 5-20 s): CA must not send off-then-on to it."""
     plant, engine = _forced_start_engine(clock)
-    engine.note_occupant_fan_action()
+    engine.fan_owner.note_occupant_fan_action()
     clock.advance(8)
-    result = _run(engine._activate_fan(reason="nat_vent"))
+    result = _run(engine.fan_owner.activate(reason="nat_vent"))
     assert result is FanCommandResult.SUPPRESSED and plant.commands == []
     clock.advance(WHF_OCCUPANT_PRESS_PENDING_S)  # settled: the ordinary start path is open again
-    assert _run(engine._activate_fan(reason="nat_vent")) is not FanCommandResult.SUPPRESSED
+    assert _run(engine.fan_owner.activate(reason="nat_vent")) is not FanCommandResult.SUPPRESSED
 
 
 # ---- Occupant's remote OFF inside the forced-start gap (change A) -------------------------------------------------
@@ -718,22 +721,22 @@ def test_an_occupant_off_during_the_forced_start_gap_starts_the_fan_off_pause_an
     plant, engine = _forced_start_engine(clock)
 
     async def _go():
-        await engine._activate_fan(reason="nat_vent")
+        await engine.fan_owner.activate(reason="nat_vent")
         assert [s for _, s in plant.commands] == ["turn_off"]
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
         clock.advance(2)
-        engine.note_occupant_fan_action()  # the coordinator's remote "off" handler
+        engine.fan_owner.note_occupant_fan_action()  # the coordinator's remote "off" handler
         clock.advance(3.5)
         await clock.fire_due()
-        return engine._fan_active
+        return engine.fan_owner.active
 
     fan_active = _run(_go())
     assert [s for _, s in plant.commands] == ["turn_off"], "CA turned the fan on after the occupant's off"
     assert fan_active is False, "CA's session must close on the occupant's off"
-    assert engine._fan_off_hold_active() is True, "the occupant's off must start the fan-off pause"
+    assert engine.fan_owner.off_hold_active() is True, "the occupant's off must start the fan-off pause"
     clock.advance(WHF_OCCUPANT_PRESS_PENDING_S)  # press-pending is over: only the hold can refuse now
-    assert engine._occupant_fan_action_pending() is False
-    assert _run(engine._activate_fan(reason="nat_vent")) is FanCommandResult.SUPPRESSED
+    assert engine.fan_owner._occupant_fan_action_pending() is False
+    assert _run(engine.fan_owner.activate(reason="nat_vent")) is FanCommandResult.SUPPRESSED
     assert [s for _, s in plant.commands] == ["turn_off"], "a later nat-vent start must send nothing"
 
 
@@ -742,15 +745,15 @@ def test_an_occupant_on_press_during_the_forced_start_gap_is_an_override_not_a_f
     plant, engine = _forced_start_engine(clock)
 
     async def _go():
-        await engine._activate_fan(reason="nat_vent")
+        await engine.fan_owner.activate(reason="nat_vent")
         clock.advance(2)
-        engine.handle_fan_manual_override("off", "on", is_remote_event=True)
+        engine.fan_owner.handle_fan_manual_override("off", "on", is_remote_event=True)
         clock.advance(3.5)
         await clock.fire_due()
 
     _run(_go())
-    assert engine._fan_override_active is True
-    assert engine._fan_off_hold_active() is False, "an ON press must not start the fan-off pause"
+    assert engine.fan_owner.override_active is True
+    assert engine.fan_owner.off_hold_active() is False, "an ON press must not start the fan-off pause"
     assert [s for _, s in plant.commands] == ["turn_off"], "CA must not send the second step over the occupant's press"
 
 
@@ -767,14 +770,14 @@ def test_a_press_still_settling_refuses_the_start_as_no_working_fan_so_the_windo
 
     engine = _nv_engine(mode="cool")
     engine.config[CONF_FAN_ENTITY] = "fan.whf"
-    engine._occupant_fan_action_at = _DAY  # the RF press was seen this very instant; the power reading lags
+    engine.fan_owner._occupant_fan_action_at = _DAY  # the RF press was seen this very instant; the power reading lags
     with patch("custom_components.climate_advisor.automation.dt_util.now", return_value=_DAY):
-        result = _run(engine._activate_fan(reason="nat_vent"))
+        result = _run(engine.fan_owner.activate(reason="nat_vent"))
     assert result is FanCommandResult.SUPPRESSED and result in _NAT_VENT_NO_WORKING_FAN_RESULTS
     _nv_open(engine)
     assert engine._paused_by_door is True, "rule 3: heat/cool pauses for the open window"
     assert engine._test_state.state == "off"
-    assert engine._natural_vent_active is False
+    assert engine.natural_vent.active is False
 
 
 # ---- Dual-entity transmitter flip marks the occupant's start on its way (change C) --------------------------------
@@ -789,8 +792,8 @@ class TestDualEntityTransmitterFlipNotesOccupantAction:
         coord.config["fan_entity"] = "fan.whf"
         coord.config["fan_state_entity"] = "binary_sensor.whf_power"
         ae = coord.automation_engine
-        ae._fan_command_pending = pending
-        ae.fan_command_context_matches = MagicMock(return_value=ca_context)
+        ae.fan_owner.command_pending = pending
+        ae.fan_owner.fan_command_context_matches = MagicMock(return_value=ca_context)
         event = _make_fan_entity_event("off", "on")
         event.data["entity_id"] = "fan.whf"
         with _fixed_now(_NOW):
@@ -799,58 +802,58 @@ class TestDualEntityTransmitterFlipNotesOccupantAction:
 
     def test_a_non_ca_transmitter_flip_is_noted_but_is_not_an_override(self) -> None:
         ae = self._flip()
-        ae.note_occupant_fan_action.assert_called_once()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.note_occupant_fan_action.assert_called_once()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_a_flip_carrying_ca_s_own_context_is_not_noted(self) -> None:
         ae = self._flip(ca_context=True)
-        ae.note_occupant_fan_action.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.note_occupant_fan_action.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
     def test_a_flip_while_ca_s_command_is_pending_is_not_noted(self) -> None:
         ae = self._flip(pending=True)
-        ae.note_occupant_fan_action.assert_not_called()
-        ae.handle_fan_manual_override.assert_not_called()
+        ae.fan_owner.note_occupant_fan_action.assert_not_called()
+        ae.fan_owner.handle_fan_manual_override.assert_not_called()
 
 
 # ---- Only a real occupant WHF action stamps the press-pending guard (change D) ------------------------------------
 def test_a_fan_off_inside_the_rf_timer_settle_window_is_not_an_occupant_action(clock) -> None:
     """The RF timer ending is not a person at the fan: CA's next start is not held back by a phantom press."""
     _, engine = _forced_start_engine(clock)
-    engine._timer_boundary_settle_until = clock.now() + timedelta(seconds=30)
-    engine.on_fan_turned_off(fan_before="on", fan_after="off")
-    assert engine._occupant_fan_action_at is None
+    engine.fan_owner.timer_boundary_settle_until = clock.now() + timedelta(seconds=30)
+    engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
+    assert engine.fan_owner._occupant_fan_action_at is None
 
 
 def test_a_wrong_fan_off_is_not_an_occupant_action(clock) -> None:
     """The thermostat blower going off while a whole-house-fan override runs is not a press on the whole-house fan."""
     _, engine = _forced_start_engine(clock)
-    engine.handle_fan_manual_override("off", "on")
-    engine._occupant_fan_action_at = None  # forget the (real) press that created the override
-    engine.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=True)
-    assert engine._occupant_fan_action_at is None
+    engine.fan_owner.handle_fan_manual_override("off", "on")
+    engine.fan_owner._occupant_fan_action_at = None  # forget the (real) press that created the override
+    engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off", hvac_fan=True)
+    assert engine.fan_owner._occupant_fan_action_at is None
 
 
 def test_a_restart_rearm_of_a_remote_timer_is_not_an_occupant_action(clock) -> None:
     """After an HA restart the re-armed RF-timer override is not a new press."""
     _, engine = _forced_start_engine(clock)
-    engine.handle_fan_manual_override("off", "on", restored_from="rf_timer")
-    assert engine._occupant_fan_action_at is None
+    engine.fan_owner.handle_fan_manual_override("off", "on", restored_from="rf_timer")
+    assert engine.fan_owner._occupant_fan_action_at is None
 
 
 def test_the_thermostat_blower_turning_on_is_not_an_occupant_whf_action(clock) -> None:
     """The occupant running the thermostat blower says nothing about the whole-house fan."""
     _, engine = _forced_start_engine(clock)
-    engine.handle_fan_manual_override("off", "on", hvac_fan=True)
-    assert engine._occupant_fan_action_at is None
+    engine.fan_owner.handle_fan_manual_override("off", "on", hvac_fan=True)
+    assert engine.fan_owner._occupant_fan_action_at is None
 
 
 def test_a_plain_occupant_fan_off_and_a_whf_fan_on_are_occupant_actions(clock) -> None:
     """Control: a person turning the whole-house fan off or on does stamp the guard."""
     _, engine = _forced_start_engine(clock)
-    engine.on_fan_turned_off(fan_before="on", fan_after="off")
-    assert engine._occupant_fan_action_at == clock.now()
+    engine.fan_owner.on_fan_turned_off(fan_before="on", fan_after="off")
+    assert engine.fan_owner._occupant_fan_action_at == clock.now()
     _, engine = _forced_start_engine(clock)
     clock.advance(5)
-    engine.handle_fan_manual_override("off", "on")
-    assert engine._occupant_fan_action_at == clock.now()
+    engine.fan_owner.handle_fan_manual_override("off", "on")
+    assert engine.fan_owner._occupant_fan_action_at == clock.now()

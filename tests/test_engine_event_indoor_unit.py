@@ -21,7 +21,8 @@ import pytest
 
 import custom_components.climate_advisor.automation as _automation_mod
 from custom_components.climate_advisor.ai_skills_context import _render_timeline_events
-from custom_components.climate_advisor.automation import AutomationEngine, ComfortBand
+from custom_components.climate_advisor.automation import AutomationEngine
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import CLIMATE_FEATURE_TARGET_TEMP_RANGE
 from custom_components.climate_advisor.override_grace_fsm import OverrideGraceFsmEventKind
 
@@ -123,10 +124,10 @@ class TestComfortBandAppliedIndoor:
 def _start_override(engine: AutomationEngine, scheduled: list) -> None:
     with (
         patch.object(_automation_mod.dt_util, "now", return_value=_NOW),
-        patch.object(_automation_mod, "async_call_later", MagicMock(return_value=MagicMock())),
-        patch.object(engine, "_whf_owns_hvac", return_value=True),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", MagicMock(return_value=MagicMock())),
+        patch.object(engine.fan_owner, "owns_hvac", return_value=True),
     ):
-        engine._deactivate_fan = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=_automation_mod.FanCommandResult.EXECUTED)
         engine.start_override_confirmation("normal", event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
 
         async def _drain():

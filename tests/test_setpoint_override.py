@@ -107,7 +107,7 @@ def _start_confirmation_and_capture(engine, source="normal"):
 
     with (
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
-        patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_fake_async_call_later),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_fake_async_call_later),
     ):
         engine.start_override_confirmation(source=source, event_kind=OverrideGraceFsmEventKind.OVERRIDE_DETECTED)
 
@@ -309,7 +309,7 @@ def _start_confirmation_and_capture_via_handle(engine, source):
 
     with (
         patch("custom_components.climate_advisor.automation.callback", side_effect=lambda fn: fn),
-        patch("custom_components.climate_advisor.automation.async_call_later", side_effect=_fake_async_call_later),
+        patch("custom_components.climate_advisor.shutdown_guard.async_call_later", side_effect=_fake_async_call_later),
     ):
         engine.handle_manual_override(**kwargs)
 

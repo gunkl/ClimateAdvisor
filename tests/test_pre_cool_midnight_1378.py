@@ -28,13 +28,13 @@ if "homeassistant" not in sys.modules:
 
 from homeassistant.util import dt as dt_util  # noqa: E402
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    HOT_DAY_PRE_COOL_MODIFIER,
+from custom_components.climate_advisor.const import HOT_DAY_PRE_COOL_MODIFIER  # noqa: E402
+from custom_components.climate_advisor.pre_cool import (
     PreCoolDecision,
+    _compute_pre_cool_trigger_time_pure,  # noqa: E402
     pre_cool_waking_date,
     resolve_pre_cool_modifier_for_night,
 )
-from custom_components.climate_advisor.pre_cool import _compute_pre_cool_trigger_time_pure  # noqa: E402
 
 pytestmark = pytest.mark.tz_sensitive
 
@@ -280,7 +280,7 @@ def test_a_flag_set_without_a_decision_still_blocks_scheduling():
 
 def _fire(coord, now):
     coord.automation_engine = MagicMock()
-    coord.automation_engine.natural_vent_active = False
+    coord.automation_engine.natural_vent.active = False
     coord.automation_engine.handle_pre_cool = AsyncMock(return_value="applied: 76.0")
     coord.readings.indoor_temp = MagicMock(return_value=77.0)
     coord.async_refresh = AsyncMock()

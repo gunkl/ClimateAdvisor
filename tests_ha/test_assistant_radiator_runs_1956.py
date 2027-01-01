@@ -57,7 +57,9 @@ def test_nothing_measured_yet_and_a_forced_air_zone() -> None:
 
 
 def _coordinator(view: dict[str, Any] | None) -> SimpleNamespace:
-    return SimpleNamespace(automation_engine=SimpleNamespace(coast_adjustment_view=lambda: view))
+    return SimpleNamespace(
+        automation_engine=SimpleNamespace(radiator=SimpleNamespace(coast_adjustment_view=lambda: view))
+    )
 
 
 def test_radiant_overshoot_control_off_and_idle() -> None:

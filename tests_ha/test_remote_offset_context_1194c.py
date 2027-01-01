@@ -72,7 +72,7 @@ def _collapse(values: list[float]) -> list[float]:
 async def _evening(make_house, fan: str):
     house = await make_house(fan=fan, before_ca_setup=_seed_bedroom, **_HOUSE)
     engine = house.coordinator.automation_engine
-    assert not engine._remote_context_key, "precondition: not in the sleep window yet (23:45)"
+    assert not engine.steering._remote_context_key, "precondition: not in the sleep window yet (23:45)"
     assert house.thermostat.setpoint_f == _MORNING_F, f"precondition: the evening number, {house.thermostat.setpoint_f}"
     return house, engine
 
@@ -87,14 +87,14 @@ async def test_a_night_enters_on_the_sleep_band_and_leaves_on_the_morning_band(m
     writes = _collapse(_ca_setpoints(house, mark))
     while writes and writes[0] == _MORNING_F:  # CA's own evening re-asserts before the window opened
         writes.pop(0)
-    assert engine._remote_context_key == f"sleep:{BEDROOM}", "precondition: the sleep context began"
+    assert engine.steering._remote_context_key == f"sleep:{BEDROOM}", "precondition: the sleep context began"
     assert writes and writes[0] == _SLEEP_F, f"the night must start on the plain sleep band: {writes}"
     assert max(writes) <= _SLEEP_F + 4.0, f"extra degrees on top of the evening number: {writes}"
     assert _MORNING_F + 2.0 not in writes
 
     await house.advance(minutes=12)  # two raises, a startup wait apart
     assert house.thermostat.setpoint_f == _SLEEP_F + 4.0, "precondition: the loop reached the +4 F cap overnight"
-    assert engine._remote_offset_applied_f == pytest.approx(4.0)
+    assert engine.steering._remote_offset_applied_f == pytest.approx(4.0)
 
     # EXIT: 00:20. The wake band is the plain morning target; the loop adds nothing on top and writes nothing after it.
     await house.advance(minutes=15)  # 00:18
@@ -102,12 +102,12 @@ async def test_a_night_enters_on_the_sleep_band_and_leaves_on_the_morning_band(m
     await house.advance(minutes=1)
     mark = len(house.calls)
     await house.advance(minutes=7)  # across 00:20
-    assert engine._remote_context_key is None, "precondition: the sleep context ended"
+    assert engine.steering._remote_context_key is None, "precondition: the sleep context ended"
     after = _collapse(_ca_setpoints(house, mark))
     assert after, "precondition: the wake routine wrote the morning band"
     assert after == [_MORNING_F], f"the morning must be the plain morning target, got {after}"
     assert house.thermostat.setpoint_f == _MORNING_F
-    assert engine._remote_offset_f == 0.0 and engine._remote_offset_applied_f == 0.0
+    assert engine.steering._remote_offset_f == 0.0 and engine.steering._remote_offset_applied_f == 0.0
 
     # And it stays there: the morning bedroom reports do not wake the loop up again.
     mark = len(house.calls)
@@ -129,13 +129,13 @@ async def test_the_bedroom_sensor_dropping_out_overnight_clears_the_offset_then_
     await house.advance(minutes=1)
     assert house.thermostat.setpoint_f == _SLEEP_F + 4.0, "the loop must leave the next band's writer a moment first"
     await house.advance(minutes=3)
-    assert engine._remote_context_key is None, "precondition: the context ended with the sensor"
+    assert engine.steering._remote_context_key is None, "precondition: the context ended with the sensor"
     assert _collapse(_ca_setpoints(house, mark)) == [_SLEEP_F], "one plain write after the grace"
     assert house.thermostat.setpoint_f == _SLEEP_F
 
     _bedroom(house, "58.0")  # back, and cold: a new entry starts from zero, then one fresh decision
     mark = len(house.calls)
     await house.advance(minutes=3)
-    assert engine._remote_context_key == f"sleep:{BEDROOM}"
-    assert engine._remote_offset_f <= 2.0 + 1e-6, "re-entry must not inherit the old +4 F"
+    assert engine.steering._remote_context_key == f"sleep:{BEDROOM}"
+    assert engine.steering._remote_offset_f <= 2.0 + 1e-6, "re-entry must not inherit the old +4 F"
     assert max(_ca_setpoints(house, mark) or [_SLEEP_F]) <= _SLEEP_F + 2.0

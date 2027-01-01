@@ -108,7 +108,7 @@ def _make_classification(
 
 
 # Patch targets used by grace-period tests
-_PATCH_CALL_LATER = "custom_components.climate_advisor.automation.async_call_later"
+_PATCH_CALL_LATER = "custom_components.climate_advisor.shutdown_guard.async_call_later"
 _PATCH_CALLBACK = "custom_components.climate_advisor.automation.callback"
 
 
@@ -664,7 +664,7 @@ class TestGraceExpiryRecheck:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_with_hvac_already_off is False
         assert engine._paused_entity is None
@@ -780,7 +780,7 @@ class TestGraceExpiryRecheckFsmAuthoritative:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
 
     def test_positive_control_forcing_fsm_gate_closed_suppresses_reactivation(self):
@@ -797,7 +797,7 @@ class TestGraceExpiryRecheckFsmAuthoritative:
         with patch("custom_components.climate_advisor.nat_vent_fsm.decide_nat_vent_gate", lambda inputs: False):
             asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
         assert engine._paused_by_door is True
 
 
@@ -847,11 +847,11 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.RATE_LIMITED_NEW)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_overridden_activation_does_not_claim_natural_vent_active(self):
         """Same guard, OVERRIDDEN branch: a manual override wins the race during
@@ -860,11 +860,11 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.OVERRIDDEN)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.OVERRIDDEN)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is False
+        assert engine.natural_vent.active is False
 
     def test_executed_activation_still_claims_natural_vent_active(self):
         """Control: when the command actually executes, behavior is unchanged
@@ -873,11 +873,11 @@ class TestRePauseActivationRateLimitGuard:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = self._make_engine_for_reactivation()
-        engine._activate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.activate = AsyncMock(return_value=FanCommandResult.EXECUTED)
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
 
 
 # ---------------------------------------------------------------------------

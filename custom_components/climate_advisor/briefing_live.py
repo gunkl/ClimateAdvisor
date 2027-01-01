@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Any, cast
 from homeassistant.helpers.event import async_track_time_change
 
 from . import i18n, log_capture
-from .automation import CurrentHold
 from .briefing import (
     BriefingHumidity,
     briefing_display,
@@ -46,6 +45,7 @@ from .const import (
     DEFAULT_MANUAL_GRACE_SECONDS,
     DEFAULT_SENSOR_DEBOUNCE_SECONDS,
 )
+from .current_hold import CurrentHold
 from .humidity_facts import SIGNAL_INDOOR, SIGNAL_OUTDOOR
 from .safety_hold import away_delay_minutes
 from .schedule_times import CONF_SLEEP_TIME, CONF_WAKE_TIME

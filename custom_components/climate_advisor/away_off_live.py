@@ -21,7 +21,6 @@ from homeassistant.util import dt as dt_util
 
 from . import i18n
 from .arrival_window import arrival_span
-from .automation import _hold_band_range_msg, hold_band_label_msg, safety_hold_sentence_msg
 from .const import (
     CONF_AWAY_STRATEGY_MAIN,
     CONF_AWAY_STRATEGY_SECOND,
@@ -30,6 +29,7 @@ from .const import (
     OCCUPANCY_VACATION,
     is_unavailable_state,
 )
+from .current_hold import _hold_band_range_msg, hold_band_label_msg, safety_hold_sentence_msg
 from .safety_hold import HOLD_AWAY_OFF, RESTART_UNREAD
 from .setpoint_combinations import safety_limits
 from .source_router import SOURCE_FAILOVER_CONFIRM_S, SourceView
@@ -38,8 +38,8 @@ from .time_utils import seconds_since
 from .zone_part import ZonePart
 
 if TYPE_CHECKING:
-    from .automation import CurrentHold
     from .coordinator import ClimateAdvisorCoordinator
+    from .current_hold import CurrentHold
 
 _LOGGER = logging.getLogger(__name__)
 

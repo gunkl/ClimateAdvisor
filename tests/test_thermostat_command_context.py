@@ -70,7 +70,7 @@ def test_call_climate_sends_a_context_whose_id_is_recorded_as_a_ca_climate_comma
     assert engine.command_context_matches("climate", ctx.id, None)
     # Kinds stay separate: a thermostat command must never be read as CA's own WHF fan command
     # by the fan-entity provenance check (that one DOES gate a decision).
-    assert not engine.fan_command_context_matches(ctx.id, None)
+    assert not engine.fan_owner.fan_command_context_matches(ctx.id, None)
     # Send-side DEBUG log carries the same id that was recorded.
     assert engine._recent_climate_command_context_ids[-1][0] == ctx.id
     assert any(ctx.id in r.getMessage() and "climate.set_temperature" in r.getMessage() for r in caplog.records)
@@ -78,9 +78,9 @@ def test_call_climate_sends_a_context_whose_id_is_recorded_as_a_ca_climate_comma
 
 def test_fan_command_context_still_recorded_under_fan_kind_only(real_clock):
     engine = _make_engine()
-    asyncio.run(engine._call_fan_service_with_context("fan", "turn_on", "fan.whf"))
+    asyncio.run(engine.fan_owner._call_fan_service_with_context("fan", "turn_on", "fan.whf"))
     ctx = engine.hass.services.async_call.call_args.kwargs["context"]
-    assert engine.fan_command_context_matches(ctx.id, None)
+    assert engine.fan_owner.fan_command_context_matches(ctx.id, None)
     assert not engine.command_context_matches("climate", ctx.id, None)
 
 
@@ -90,7 +90,7 @@ def test_orphan_release_set_fan_mode_carries_a_recorded_climate_context(real_clo
     st.state = "heat"
     st.attributes = {"fan_mode": "on", "fan_modes": ["auto", "on"]}
     engine.hass.states.get.return_value = st
-    asyncio.run(engine._release_orphaned_hvac_fan())
+    asyncio.run(engine.fan_owner._release_orphaned_hvac_fan())
     call = engine.hass.services.async_call.call_args
     assert call.args[:2] == ("climate", "set_fan_mode")
     assert call.kwargs["blocking"] is True

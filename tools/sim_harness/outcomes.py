@@ -74,7 +74,7 @@ Occupancy / wakeup (Issue #240 — production emits these directly now):
   occupancy_setback            → setback_applied  (away/vacation)
     P3 payload: {mode, floor, ceiling, occupancy}.  Previously had target_f;
     now carries both edges.  Away and vacation always use active="ceiling"
-    (see select_comfort_band in automation.py), so target_temp = ceiling.
+    (see select_comfort_band in comfort_band.py), so target_temp = ceiling.
     §8 note: same rationale as bedtime_setback above — payload-shape migration,
     outcome label unchanged.
   occupancy_comfort_restored   → comfort_restored (home return)
@@ -916,7 +916,7 @@ def check_assertion(
     # Purely additive, same read-only-flag pattern as nat_vent_still_active/
     # paused_by_door immediately above — reads the production engine's final
     # _comfort_mode_family flag ("heating"/"cooling"/None), set by
-    # _arm_comfort_family() whenever CA commands heat, commands active cool, or
+    # HeatOrCool.arm_comfort_family() whenever CA commands heat, commands active cool, or
     # nat-vent/WHF activates/deactivates. §8 justification: brand-new flag, brand-
     # new assertion type — no pre-#821 scenario can use this string, so it cannot
     # silently pass a real regression predating the flag's existence. Payload:

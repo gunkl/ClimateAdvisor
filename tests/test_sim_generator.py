@@ -207,10 +207,10 @@ def settling_guard_removed(monkeypatch):
 
     The real code is untouched; only these two readers are replaced for the test's duration.
     """
-    from custom_components.climate_advisor.automation import AutomationEngine
+    from custom_components.climate_advisor.heat_or_cool import HeatOrCool
 
-    monkeypatch.setattr(AutomationEngine, "minutes_since_equipment_ran", lambda self, d, n: None)
-    monkeypatch.setattr(AutomationEngine, "minutes_since_mode_set", lambda self, *a, **k: None)
+    monkeypatch.setattr(HeatOrCool, "minutes_since_equipment_ran", lambda self, d, n: None)
+    monkeypatch.setattr(HeatOrCool, "minutes_since_mode_set", lambda self, *a, **k: None)
 
 
 def test_a_broken_engine_is_found_and_the_finding_shrinks(settling_guard_removed, tmp_path) -> None:
@@ -883,7 +883,8 @@ def mutex_enforcement_removed(monkeypatch):
     Rule 2 (newest action wins) is kept by several paths (the safety enforcer, the manual-override handlers); removing
     one leaves the others standing, so the mutation removes the two commands every path ends in.  Real code untouched.
     """
-    from custom_components.climate_advisor.automation import AutomationEngine, FanCommandResult
+    from custom_components.climate_advisor.automation import FanCommandResult
+    from custom_components.climate_advisor.fan_owner import FanOwner
 
     async def no_suppress(self, *args, **kwargs):
         return None
@@ -891,8 +892,8 @@ def mutex_enforcement_removed(monkeypatch):
     async def no_stop(self, *args, **kwargs):
         return FanCommandResult.EXECUTED
 
-    monkeypatch.setattr(AutomationEngine, "_suppress_hvac_for_whf", no_suppress)
-    monkeypatch.setattr(AutomationEngine, "_deactivate_fan", no_stop)
+    monkeypatch.setattr(FanOwner, "suppress_hvac", no_suppress)
+    monkeypatch.setattr(FanOwner, "deactivate", no_stop)
 
 
 @pytest.mark.parametrize(

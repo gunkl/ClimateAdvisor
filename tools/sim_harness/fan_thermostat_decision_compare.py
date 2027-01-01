@@ -41,8 +41,8 @@ def _reconstruct_inputs(self: Any, indoor: float | None, outdoor: float | None) 
     from homeassistant.util import dt as dt_util  # noqa: PLC0415
 
     from custom_components.climate_advisor import const  # noqa: PLC0415
-    from custom_components.climate_advisor.automation import _in_sleep_window  # noqa: PLC0415
     from custom_components.climate_advisor.fan_thermostat_decision import FanThermostatInputs  # noqa: PLC0415
+    from custom_components.climate_advisor.schedule_times import _in_sleep_window  # noqa: PLC0415
 
     comfort_heat_raw = float(self.config.get("comfort_heat", 70))
     sleep_heat = float(self.config.get(const.CONF_SLEEP_HEAT, comfort_heat_raw))
@@ -56,7 +56,7 @@ def _reconstruct_inputs(self: Any, indoor: float | None, outdoor: float | None) 
         sleep_heat=sleep_heat,
         in_sleep_window=in_sleep_window,
         hysteresis=hysteresis,
-        natural_vent_active=self._natural_vent_active,
+        natural_vent_active=self.natural_vent.active,
         manual_override_active=self._manual_override_active,
         manual_override_mode=self._manual_override_mode,
     )
@@ -86,7 +86,7 @@ def _classify_observation(
     untouched. Disambiguates the same way ``deactivate_reason`` below already
     does, using the exact reason-string substrings ``fan_thermostat_check()``
     passes to ``_exit_nat_vent()`` for each of its three exit branches
-    (automation.py's ``STOP_VIA_NAT_VENT_EXIT``/``STOP_DEACTIVATE``/
+    (natural_ventilation.py's ``STOP_VIA_NAT_VENT_EXIT``/``STOP_DEACTIVATE``/
     ``STOP_COOLED_TO_FLOOR`` handlers).
     """
     from custom_components.climate_advisor.fan_thermostat_decision import FanThermostatOutcome  # noqa: PLC0415
@@ -150,19 +150,21 @@ class FanThermostatComparisonRun:
 def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario_name: str):
     from unittest.mock import patch  # noqa: PLC0415
 
-    from custom_components.climate_advisor.automation import AutomationEngine  # noqa: PLC0415
+    from custom_components.climate_advisor.fan_owner import FanOwner  # noqa: PLC0415
     from custom_components.climate_advisor.fan_thermostat_decision import decide_fan_thermostat_check  # noqa: PLC0415
+    from custom_components.climate_advisor.natural_ventilation import NaturalVentilation  # noqa: PLC0415
 
-    original_check = AutomationEngine.fan_thermostat_check
-    original_exit = AutomationEngine._exit_nat_vent
-    original_deactivate = AutomationEngine._deactivate_fan
+    original_check = NaturalVentilation.fan_thermostat_check
+    original_exit = NaturalVentilation.exit_nat_vent
+    original_deactivate = FanOwner.deactivate
 
     async def _wrapped_check(self: Any, *, indoor: float | None, outdoor: float | None, trigger: str) -> None:
         # Preconditions the real function itself guards on (fan active, not
         # overridden) — mirrored here only to decide whether comparison is
         # meaningful, never to change behavior.
-        ca_fan_active = self._fan_running
-        fan_override_active = self._fan_override_active
+        engine = self.host._engine
+        ca_fan_active = engine._fan_running
+        fan_override_active = engine.fan_owner.override_active
 
         # Capture the PRE-decision inputs before calling the real check — critical for
         # natural_vent_active, which the STOP_VIA_NAT_VENT_EXIT branch clears as a side
@@ -171,7 +173,7 @@ def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario
         # (real=STOP_VIA_NAT_VENT_EXIT vs new=STOP_DEACTIVATE) once the harness's
         # temp-tick dispatch fix (Step 2) finally exercised this branch via 2 goldens
         # (nat-vent-outdoor-rises-above-indoor-exit, warm_day_ceiling_breach_ac_defense).
-        pre_inputs = _reconstruct_inputs(self, indoor, outdoor) if ca_fan_active and not fan_override_active else None
+        pre_inputs = _reconstruct_inputs(engine, indoor, outdoor) if ca_fan_active and not fan_override_active else None
 
         observed = {"exit_called": False, "exit_reason": None, "deactivate_reason": None}
 
@@ -185,8 +187,8 @@ def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario
             return await original_deactivate(self2, *a, **kw)
 
         with (
-            patch.object(AutomationEngine, "_exit_nat_vent", _tracking_exit),
-            patch.object(AutomationEngine, "_deactivate_fan", _tracking_deactivate),
+            patch.object(NaturalVentilation, "exit_nat_vent", _tracking_exit),
+            patch.object(FanOwner, "deactivate", _tracking_deactivate),
         ):
             await original_check(self, indoor=indoor, outdoor=outdoor, trigger=trigger)
 
@@ -207,7 +209,7 @@ def _instrumented_fan_thermostat_check(run: FanThermostatComparisonRun, scenario
         except Exception as exc:  # noqa: BLE001
             run.errors.append(f"{scenario_name}: comparator error: {type(exc).__name__}: {exc}")
 
-    with patch.object(AutomationEngine, "fan_thermostat_check", _wrapped_check):
+    with patch.object(NaturalVentilation, "fan_thermostat_check", _wrapped_check):
         yield
 
 

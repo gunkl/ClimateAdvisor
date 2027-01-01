@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.31"
+VERSION = "1.1.36"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -760,7 +760,7 @@ COMFORT_REACTIVE_RETRY_S = 120.0
 COMFORT_MODE_CHANGE_LOG_CAP = 200
 
 # Issue #1073 (R9): a HVAC mode CA commanded less than this many seconds ago beats the live
-# ``climate`` entity state in ``AutomationEngine._current_thermostat_family()`` (the entity lags
+# ``climate`` entity state in ``HeatOrCool.current_thermostat_family()`` (the entity lags
 # the command, so the live state would still show the OLD mode and the selector would see a
 # phantom switch). Also the window in which a repeated command is treated as part of the same
 # change rather than a new one (``_record_commanded_mode``).
@@ -788,7 +788,7 @@ SETPOINT_ECHO_DEFAULT_STEP_F = 1.0
 SETPOINT_HOLD_TOLERANCE_F = 0.5
 
 # Issue #1073 (S7): cap on the persisted settling-guard hold-episode log
-# (AutomationEngine.comfort_holds), read by the control-quality report.
+# (HeatOrCool.comfort_holds), read by the control-quality report.
 COMFORT_HOLD_LOG_CAP = 100
 
 # ---------------------------------------------------------------------------
@@ -1157,7 +1157,7 @@ ATTR_CONTACT_STATUS = "contact_status"
 ATTR_EFFECTIVE_TARGET_TEMP = "effective_target_temp"
 # Issue #1345: the heat / cool thresholds in force (band floor / ceiling of resolve_active_band(),
 # the same numbers as the status API's ca_target_heat / ca_target_cool). Sensor keys only: the
-# values are read live through automation.active_thresholds_for(), not from coordinator.data.
+# values are read live through current_hold.active_thresholds_for(), not from coordinator.data.
 ATTR_HEAT_THRESHOLD = "heat_threshold"
 ATTR_COOL_THRESHOLD = "cool_threshold"
 
@@ -2985,7 +2985,7 @@ PRE_COOL_WAKE_OFFSET_HOURS: float = 4.0  # fallback trigger: this many hours bef
 # applied only within this patient, nighttime-only mechanism.
 HOT_DAY_PRE_COOL_MODIFIER: float = -2.0
 # Pre-cool target floor is sleep_heat + nat_vent hysteresis (compute_pre_cool_target() in
-# automation.py) — the same "+1 above the floor" convention nat_vent_temperature_check() uses
+# automation.py) — the same "+1 above the floor" convention natural_vent.nat_vent_temperature_check() uses
 # for sleep-window fan cycling. Replaces the old comfort_heat + 2F floor (architecture-reset
 # session), which left little to no headroom once DEFAULT_SLEEP_COOL was reformatted to a flat,
 # cooler-than-daytime default (Issue #436).
@@ -3037,7 +3037,7 @@ OVERRIDE_ADOPT_SETPOINT_TOLERANCE_F: float = 1.0
 # self-heal to grace types that can actually BE orphaned (an override was cleared without its
 # grace being cancelled alongside it). Every other grace trigger (fan-off cooldown, physical-
 # drift correction, window-close resume, nat-vent-exit resume, dashboard resume) never sets
-# `_manual_override_active`/`_fan_override_active` in the first place by design — treating
+# `_manual_override_active`/`fan_owner.override_active` in the first place by design — treating
 # their absence as "orphaned" was the root cause of #530's fan-off grace being killed within
 # ~1ms of starting. A future grace-starting call site is automatically excluded here unless
 # its trigger string is deliberately added to this set — if it's meant to protect a real

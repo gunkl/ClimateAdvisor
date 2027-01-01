@@ -364,7 +364,7 @@ class TestHandleDoorWindowOpenWithGrace:
         engine._last_grace_trigger = "automation"
         engine.hass.states.get.return_value = _make_state("heat")
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
@@ -373,7 +373,7 @@ class TestHandleDoorWindowOpenWithGrace:
         engine = _make_automation_engine()
         engine.hass.states.get.return_value = _make_state("heat")
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
@@ -431,7 +431,7 @@ class TestHandleDoorWindowOpenFsmAuthoritative:
         engine._doorwindow_fsm_authoritative = True
         engine.hass.states.get.return_value = _make_state("heat")
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
@@ -458,7 +458,7 @@ class TestHandleDoorWindowOpenFsmAuthoritative:
 
         with (
             patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch,
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
         ):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
@@ -477,7 +477,7 @@ class TestHandleDoorWindowOpenFsmAuthoritative:
 
         with (
             patch.object(engine, "_pause_for_door_window") as mock_wrapper,
-            patch("custom_components.climate_advisor.automation.async_call_later"),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later"),
         ):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
@@ -493,7 +493,7 @@ class TestHandleAllDoorsWindowsClosed:
         engine._paused_by_door = True
         engine._pre_pause_mode = "heat"
 
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later:
             mock_call_later.return_value = MagicMock()  # cancel callback
             asyncio.run(engine.handle_all_doors_windows_closed())
 
@@ -516,7 +516,7 @@ class TestHandleAllDoorsWindowsClosed:
         engine._pre_pause_mode = "cool"
 
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_all_doors_windows_closed())
@@ -545,7 +545,7 @@ class TestHandleAllDoorsWindowsClosedFsmAuthoritative:
         engine._paused_with_hvac_already_off = False  # PAUSED_ACTIVE
         engine._pre_pause_mode = "heat"
 
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later:
             mock_call_later.return_value = MagicMock()
             asyncio.run(engine.handle_all_doors_windows_closed())
 
@@ -569,7 +569,7 @@ class TestHandleAllDoorsWindowsClosedFsmAuthoritative:
 
         with (
             patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch,
-            patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()),
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()),
         ):
             asyncio.run(engine.handle_all_doors_windows_closed())
 
@@ -622,7 +622,7 @@ class TestHandleAllDoorsWindowsClosedZeroDurationGrace:
         engine._paused_with_hvac_already_off = False  # PAUSED_ACTIVE
         engine._pre_pause_mode = "heat"
 
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later:
             asyncio.run(engine.handle_all_doors_windows_closed())
 
         assert engine._paused_by_door is False
@@ -681,9 +681,9 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         from custom_components.climate_advisor.automation import FanCommandResult
 
         engine = _make_automation_engine()
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         engine._sensor_check_callback = lambda: True  # monitored sensor still open
-        engine._deactivate_fan = AsyncMock(return_value=FanCommandResult.EXECUTED)
+        engine.fan_owner.deactivate = AsyncMock(return_value=FanCommandResult.EXECUTED)
         engine.hass.states.get = MagicMock(return_value=MagicMock(state=hvac_mode) if hvac_mode is not None else None)
         return engine
 
@@ -693,7 +693,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         (the mocked state still reads "cool"; a lagging real thermostat must not replay it on close)."""
         engine = self._make_engine_exiting_nat_vent(hvac_mode="cool")
 
-        asyncio.run(engine._exit_nat_vent(reason="test exit"))
+        asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         assert engine._paused_by_door is True
         assert engine._paused_entity == "nat-vent-exit"
@@ -702,7 +702,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
     def test_idle_pause_when_hvac_off(self):
         engine = self._make_engine_exiting_nat_vent(hvac_mode="off")
 
-        asyncio.run(engine._exit_nat_vent(reason="test exit"))
+        asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         assert engine._paused_by_door is True
         assert engine._paused_with_hvac_already_off is True
@@ -715,7 +715,7 @@ class TestExitNatVentSensorStillOpenFsmAuthoritative:
         engine = self._make_engine_exiting_nat_vent(hvac_mode="cool")
 
         with patch.object(engine, "_resolve_door_window_pause_flags") as mock_dispatch:
-            asyncio.run(engine._exit_nat_vent(reason="test exit"))
+            asyncio.run(engine.natural_vent.exit_nat_vent(reason="test exit"))
 
         mock_dispatch.assert_called_once()
         assert mock_dispatch.call_args.kwargs["kind"] == DoorWindowFsmEventKind.NAT_VENT_EXITED_SENSOR_STILL_OPEN
@@ -730,7 +730,7 @@ class TestManualOverrideDuringPause:
         engine._pre_pause_mode = "heat"
 
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_manual_override_during_pause())
@@ -762,7 +762,7 @@ class TestManualOverrideDuringPauseFsmAuthoritative:
         engine._pre_pause_mode = "heat"
 
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_manual_override_during_pause())
@@ -881,10 +881,10 @@ class TestApplyNatVentFsmState:
 
     def _make_engine(self) -> AutomationEngine:
         engine = object.__new__(AutomationEngine)
-        engine._natural_vent_active = None
-        engine._nat_vent_soft_start = None
+        engine.natural_vent.active = None
+        engine.natural_vent.soft_start = None
         engine._paused_by_door = None
-        engine._nat_vent_outdoor_exit_time = "SENTINEL_UNTOUCHED"
+        engine.natural_vent.outdoor_exit_time = "SENTINEL_UNTOUCHED"
         return engine
 
     def test_active_full_gate_sets_active_only(self):
@@ -893,10 +893,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_FULL_GATE)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is False
 
     def test_active_soft_start_sets_active_and_soft_start(self):
@@ -905,10 +905,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_SOFT_START)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.ACTIVE_SOFT_START)
 
-        assert engine._natural_vent_active is True
-        assert engine._nat_vent_soft_start is True
+        assert engine.natural_vent.active is True
+        assert engine.natural_vent.soft_start is True
         assert engine._paused_by_door is False
 
     def test_inactive_clears_all_three_flags(self):
@@ -917,10 +917,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.INACTIVE)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is False
 
     def test_paused_reactivation_lockout_sets_paused_only(self):
@@ -929,10 +929,10 @@ class TestApplyNatVentFsmState:
         )
 
         engine = self._make_engine()
-        engine._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
+        engine.natural_vent._apply_nat_vent_fsm_state(NatVentLifecycleState.PAUSED_REACTIVATION_LOCKOUT)
 
-        assert engine._natural_vent_active is False
-        assert engine._nat_vent_soft_start is False
+        assert engine.natural_vent.active is False
+        assert engine.natural_vent.soft_start is False
         assert engine._paused_by_door is True
 
     def test_outdoor_exit_time_untouched_by_any_state(self):
@@ -945,8 +945,8 @@ class TestApplyNatVentFsmState:
 
         for state in NatVentLifecycleState:
             engine = self._make_engine()
-            engine._apply_nat_vent_fsm_state(state)
-            assert engine._nat_vent_outdoor_exit_time == "SENTINEL_UNTOUCHED"
+            engine.natural_vent._apply_nat_vent_fsm_state(state)
+            assert engine.natural_vent.outdoor_exit_time == "SENTINEL_UNTOUCHED"
 
 
 class TestGracePeriodDuration:
@@ -964,7 +964,7 @@ class TestGracePeriodDuration:
         engine._paused_by_door = True
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later,
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later,
             patch(
                 "custom_components.climate_advisor.automation.dt_util.now",
                 return_value=datetime(2026, 1, 1, 12, 0, 0),
@@ -986,7 +986,7 @@ class TestGracePeriodDuration:
         engine._pre_pause_mode = "heat"
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later,
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later,
             patch(
                 "custom_components.climate_advisor.automation.dt_util.now",
                 return_value=datetime(2026, 1, 1, 12, 0, 0),
@@ -1003,7 +1003,7 @@ class TestGracePeriodDuration:
         engine = _make_automation_engine({CONF_MANUAL_GRACE_PERIOD: 0})
         engine._paused_by_door = True
 
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later:
             asyncio.run(engine.handle_manual_override_during_pause())
 
         # Should not have started a timer
@@ -1213,7 +1213,7 @@ class TestSensorOpenedEventPayloadNatVent:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         opened_events = [e for e in events if e[0] == "sensor_opened"]
@@ -1244,7 +1244,7 @@ class TestSensorOpenedEventPayloadNatVent:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         opened_events = [e for e in events if e[0] == "sensor_opened"]
@@ -1274,7 +1274,7 @@ class TestGraceStartedEventTrigger:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
             asyncio.run(engine.handle_all_doors_windows_closed())
 
         grace_events = [e for e in events if e[0] == "grace_started"]
@@ -1294,7 +1294,7 @@ class TestGraceStartedEventTrigger:
         events: list[tuple[str, dict]] = []
         engine._emit_event_callback = lambda name, data: events.append((name, data))
 
-        with patch("custom_components.climate_advisor.automation.async_call_later", return_value=MagicMock()):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later", return_value=MagicMock()):
             engine._confirm_override("cool")
 
         grace_events = [e for e in events if e[0] == "grace_started"]
@@ -1373,7 +1373,7 @@ class TestGracePeriodNotifications:
         engine._on_grace_expired = _capture_expiry
 
         with (
-            patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later,
+            patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later,
             patch("custom_components.climate_advisor.automation.callback", side_effect=lambda f: f),
         ):
             mock_call_later.return_value = MagicMock()
@@ -1443,7 +1443,7 @@ class TestGracePeriodExpiry:
     """
 
     _PATCHES = [
-        "custom_components.climate_advisor.automation.async_call_later",
+        "custom_components.climate_advisor.shutdown_guard.async_call_later",
         "custom_components.climate_advisor.automation.callback",
     ]
 
@@ -1774,7 +1774,7 @@ class TestRePauseForOpenSensorFsmAuthoritative:
 
         asyncio.run(engine._re_pause_for_open_sensor())
 
-        assert engine._natural_vent_active is True
+        assert engine.natural_vent.active is True
         assert engine._paused_by_door is False
         assert engine._paused_entity is None
         assert engine._paused_since is None
@@ -2008,8 +2008,8 @@ class TestApplyClassificationPausedGuard:
         # Explicitly set other boolean flags to avoid MagicMock truthiness traps.
         engine._manual_override_active = False
         engine._override_confirm_pending = False
-        engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.override_active = False
 
         state = MagicMock()
         state.state = thermostat_state
@@ -2070,8 +2070,8 @@ class TestApplyClassificationPausedGuard:
         engine._paused_by_door = False
         engine._manual_override_active = False
         engine._override_confirm_pending = False
-        engine._natural_vent_active = False
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.override_active = False
 
         # Thermostat in heat_cool with capabilities so _apply_comfort_band can run
         state = MagicMock()
@@ -2218,7 +2218,7 @@ class TestEmailNotifications:
         engine = _make_automation_engine({"email_door_window_pause": True})
         engine.hass.states.get.return_value = _make_state("heat")
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         calls = engine.hass.services.async_call.call_args_list
@@ -2231,7 +2231,7 @@ class TestEmailNotifications:
         engine = _make_automation_engine({"email_door_window_pause": False})
         engine.hass.states.get.return_value = _make_state("heat")
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         calls = engine.hass.services.async_call.call_args_list
@@ -2349,14 +2349,14 @@ class TestDebounceGraceInteraction:
         engine.hass.states.get.return_value = _make_state("heat")
 
         # Step 1: door opens — engine pauses HVAC
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
 
         # Step 2: user manually overrides during pause — grace starts
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_manual_override_during_pause())
@@ -2379,13 +2379,13 @@ class TestDebounceGraceInteraction:
 
         sensor = "binary_sensor.front_door"
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open(sensor))
 
         assert engine._paused_by_door is True
 
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_manual_override_during_pause())
@@ -2405,14 +2405,14 @@ class TestDebounceGraceInteraction:
         engine.hass.states.get.return_value = _make_state("heat")
 
         # Sensor A fires first
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.sensor_a"))
 
         assert engine._paused_by_door is True
 
         # User manually overrides
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_manual_override_during_pause())
@@ -2438,7 +2438,7 @@ class TestDebounceGraceInteraction:
         engine._last_resume_source = None
         engine._paused_by_door = False
 
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
@@ -2449,13 +2449,13 @@ class TestDebounceGraceInteraction:
         engine.hass.states.get.return_value = _make_state("heat")
 
         # First open — pauses HVAC
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is True
 
         # Manual override with zero-duration grace — grace should NOT activate
-        with patch("custom_components.climate_advisor.automation.async_call_later") as mock_call_later:
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later") as mock_call_later:
             asyncio.run(engine.handle_manual_override_during_pause())
 
         mock_call_later.assert_not_called()
@@ -2467,7 +2467,7 @@ class TestDebounceGraceInteraction:
         # #1133 this paused immediately because no grace flag existed to block it.)
         engine.hass.services.async_call.reset_mock()
         assert engine._manual_change_protected() is True
-        with patch("custom_components.climate_advisor.automation.async_call_later"):
+        with patch("custom_components.climate_advisor.shutdown_guard.async_call_later"):
             asyncio.run(engine.handle_door_window_open("binary_sensor.front_door"))
 
         assert engine._paused_by_door is False
@@ -2667,7 +2667,7 @@ class TestSetTemperatureForModeHeatCool:
         engine._current_classification = _make_classification_for_heat_cool()
 
         with patch(
-            "custom_components.climate_advisor.automation.async_call_later",
+            "custom_components.climate_advisor.shutdown_guard.async_call_later",
             return_value=MagicMock(),
         ):
             asyncio.run(engine.handle_all_doors_windows_closed())
@@ -2691,7 +2691,7 @@ class TestSetTemperatureForModeHeatCool:
         engine._paused_by_door = True
         engine._current_classification = _make_classification_for_heat_cool()
 
-        _patch_call_later = "custom_components.climate_advisor.automation.async_call_later"
+        _patch_call_later = "custom_components.climate_advisor.shutdown_guard.async_call_later"
         _patch_callback = "custom_components.climate_advisor.automation.callback"
 
         with patch(_patch_call_later) as mock_call_later, patch(_patch_callback, side_effect=lambda f: f):

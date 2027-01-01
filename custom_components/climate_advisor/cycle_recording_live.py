@@ -137,8 +137,8 @@ class CycleRecordingLive(ZonePart):
         ae = self.host.engine
         return (
             bool(self.host.any_sensor_open()),
-            bool(ae._fan_active or ae._fan_override_active),
-            bool(ae._natural_vent_active),
+            bool(ae.fan_owner.active or ae.fan_owner.override_active),
+            bool(ae.natural_vent.active),
         )
 
     def _collect(self, closed: list[dict] | None) -> None:
@@ -371,7 +371,7 @@ class CycleRecordingLive(ZonePart):
         #1694, cool) or the overshoot limiter's lowering and its release (Issue #1956, heat). The comfort target did not
         change, so the run is the same run and is not cut (#1512 cycle samples stay whole, coast included)."""
         engine = getattr(self.host, "engine", None)
-        check = getattr(engine, "overcool_adjustment_echo", None)
+        check = getattr(getattr(engine, "steering", None), "overcool_adjustment_echo", None)
         if not callable(check):
             return False
         try:

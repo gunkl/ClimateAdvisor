@@ -365,7 +365,11 @@ class TestCeilingGuardFires:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -386,7 +390,11 @@ class TestCeilingGuardFires:
         engine._emit_event_callback = lambda n, d: emitted.append(n)
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
         calls = engine.hass.services.async_call.call_args_list
@@ -404,7 +412,11 @@ class TestCeilingGuardFires:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -420,19 +432,25 @@ class TestCeilingGuardFires:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=73.0)
         engine._last_outdoor_temp = 76.0
-        engine._natural_vent_active = True
-        engine._deactivate_fan = AsyncMock()
+        engine.natural_vent.active = True
+        engine.fan_owner.deactivate = AsyncMock()
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
-        engine._deactivate_fan.assert_awaited_once()
-        reason = engine._deactivate_fan.call_args.kwargs.get("reason") or engine._deactivate_fan.call_args.args[0]
+        engine.fan_owner.deactivate.assert_awaited_once()
+        reason = (
+            engine.fan_owner.deactivate.call_args.kwargs.get("reason") or engine.fan_owner.deactivate.call_args.args[0]
+        )
         assert "73.0" in reason, f"reason must state the actual indoor temp; got: {reason!r}"
         assert "74.0" in reason, f"reason must state the actual comfort_cool ceiling; got: {reason!r}"
 
@@ -448,7 +466,11 @@ class TestCeilingGuardFires:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -483,13 +505,17 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         """
         engine = self._make_whf_cg_engine(comfort_cool=74.0, indoor_temp=75.0)
         engine._last_outdoor_temp = 78.0
-        engine._natural_vent_active = False
+        engine.natural_vent.active = False
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[75.0, 76.5, 78.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -502,7 +528,7 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         """No ceiling_guard_fired / nat_vent_ceiling_escalation events for WHOLE_HOUSE_FAN."""
         engine = self._make_whf_cg_engine(comfort_cool=74.0, indoor_temp=75.0)
         engine._last_outdoor_temp = 78.0
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium", k_active_cool=None)
 
         events: list[tuple] = []
@@ -511,7 +537,11 @@ class TestCeilingGuardWholeHouseFanNeverEscalates:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[75.0, 76.5, 78.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -542,7 +572,11 @@ class TestCeilingGuardSkips:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 76.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -561,13 +595,17 @@ class TestCeilingGuardSkips:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=73.0)  # IN band
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = True  # windows actually ventilating
+        engine.natural_vent.active = True  # windows actually ventilating
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5, 75.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -583,13 +621,17 @@ class TestCeilingGuardSkips:
         """
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=76.0)  # OUT of band
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -602,13 +644,17 @@ class TestCeilingGuardSkips:
         outdoor below indoor → guard must fire (do not defer to a ventilation that is not happening)."""
         engine = _make_cg_engine(comfort_cool=74.0, indoor_temp=76.0)
         engine._last_outdoor_temp = 70.0  # outdoor < indoor
-        engine._natural_vent_active = False  # windows closed / fan off
+        engine.natural_vent.active = False  # windows closed / fan off
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[76.0, 77.0, 78.0])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -626,13 +672,17 @@ class TestCeilingGuardSkips:
             current_mode="off",
         )
         engine._last_outdoor_temp = 70.0
-        engine._natural_vent_active = True
+        engine.natural_vent.active = True
         _set_thermal_model(engine, k_passive=-0.05, conf="medium")
 
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[75.0, 75.5, 75.8])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -648,7 +698,11 @@ class TestCeilingGuardSkips:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 73.5, 73.8])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -664,7 +718,11 @@ class TestCeilingGuardSkips:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[71.0, 71.5, 72.0, 72.5, 74.5])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -681,7 +739,11 @@ class TestCeilingGuardSkips:
         now = datetime(2026, 5, 11, 10, 0, 0, tzinfo=UTC)
         curve = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.4])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve))
 
@@ -698,14 +760,22 @@ class TestCeilingGuardSkips:
         curve_breach = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 74.5])
         curve_no_breach = _make_predicted_indoor(start_hour_utc=10, temps=[73.0, 73.8])
 
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve_breach))
 
         engine.hass.services.async_call.reset_mock()
 
         now2 = datetime(2026, 5, 11, 10, 30, 0, tzinfo=UTC)
-        with patch("custom_components.climate_advisor.automation.dt_util") as mock_dt:
+        with (
+            patch("custom_components.climate_advisor.automation.dt_util") as mock_dt,
+            patch("custom_components.climate_advisor.fan_owner.dt_util", mock_dt),
+            patch("custom_components.climate_advisor.heat_or_cool.dt_util", mock_dt),
+        ):
             mock_dt.now.return_value = now2
             asyncio.run(engine.apply_classification(_make_warm_off_classification(), predicted_indoor=curve_no_breach))
 

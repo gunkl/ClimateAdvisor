@@ -25,10 +25,8 @@ if "homeassistant" not in sys.modules:
 
     install_ha_stubs()
 
-from custom_components.climate_advisor.automation import (  # noqa: E402
-    AutomationEngine,
-    ComfortBand,
-)
+from custom_components.climate_advisor.automation import AutomationEngine  # noqa: E402
+from custom_components.climate_advisor.comfort_band import ComfortBand
 from custom_components.climate_advisor.const import (  # noqa: E402
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
 )
@@ -86,38 +84,21 @@ def _minimal_engine() -> AutomationEngine:
             "_post_grace_fan_check_callback": None,
             "_revisit_callback": None,
             "_revisit_cancel": None,
-            "_fan_active": False,
-            "_fan_override_active": False,
-            "_fan_override_time": None,
-            "_fan_command_pending": False,
-            "_fan_on_since": None,
-            "_pre_fan_hvac_mode": None,
             # Issue #731 Phase 4: _whf_owns_hvac() now reads the full composed
             # fan_lifecycle_state property, not just config/_pre_fan_hvac_mode.
-            "_fan_drift_tick_count": 0,
-            "_fan_remote_timer_hours": None,
-            "_fan_rate_limited_until": None,
-            "_fan_rate_limited_direction": None,
             "_hvac_command_pending": False,
             "_temp_command_pending": False,
             "_temp_command_time": None,
             "_hvac_command_time": None,
-            "_fan_command_time": None,
             "_last_commanded_hvac_mode": None,
             "_last_commanded_hvac_time": None,
-            "_natural_vent_active": False,
-            "_economizer_active": False,
-            "_economizer_phase": "inactive",
             "_last_action_time": None,
             "_last_action_reason": None,
-            "_nat_vent_outdoor_exit_time": None,
             "_override_confirm_pending": False,
             "_override_confirm_cancel": None,
             "_override_confirm_time": None,
             "_override_confirm_mode": None,
             "_override_confirm_source": None,
-            "_fan_min_runtime_active": False,
-            "_fan_min_cycle_cancel": None,
             "_today_record": None,
             "_last_classification_applied": None,
             "_resumed_from_pause": False,

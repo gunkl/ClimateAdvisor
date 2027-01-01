@@ -60,13 +60,13 @@ def _engine(fan_state, *, fan_mode=FAN_MODE_WHOLE_HOUSE, command_ago_s=600.0):
         config=config,
     )
     now = datetime.now().astimezone()
-    eng._fan_toggle_command_time = now - timedelta(seconds=command_ago_s)
-    eng._fan_active = True
-    eng._natural_vent_active = True
-    eng._pre_fan_hvac_mode = "cool"
+    eng.fan_owner.fan_toggle_command_time = now - timedelta(seconds=command_ago_s)
+    eng.fan_owner.active = True
+    eng.natural_vent.active = True
+    eng.fan_owner.pre_fan_hvac_mode = "cool"
     eng._sensor_check_callback = lambda: True  # window open: nat-vent session is justified
-    eng._get_fan_physical_state_callback = MagicMock(return_value=None)  # feedback off
-    eng._is_recent_fan_command_callback = MagicMock(return_value=False)
+    eng.fan_owner.physical_state = MagicMock(return_value=None)  # feedback off
+    eng.fan_owner.recent_command = MagicMock(return_value=False)
     eng._start_grace_period = MagicMock()
     events: list[tuple[str, dict]] = []
     eng._emit_event_callback = lambda e, d: events.append((e, d))
@@ -75,7 +75,7 @@ def _engine(fan_state, *, fan_mode=FAN_MODE_WHOLE_HOUSE, command_ago_s=600.0):
 
 def _ignored_state(eng):
     """Entity off, last changed an hour before CA's command: it never reacted."""
-    return _fan_state("off", eng._fan_toggle_command_time - timedelta(hours=1))
+    return _fan_state("off", eng.fan_owner.fan_toggle_command_time - timedelta(hours=1))
 
 
 class TestFanEntityOn:
@@ -97,83 +97,83 @@ class TestReadback:
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
 
-        eng._reconcile_fan_physical_drift()  # tick 1: awaiting
-        assert eng._fan_active is True
-        eng._reconcile_fan_physical_drift()  # tick 2: confirmed
+        eng.fan_owner._reconcile_physical_drift()  # tick 1: awaiting
+        assert eng.fan_owner.active is True
+        eng.fan_owner._reconcile_physical_drift()  # tick 2: confirmed
 
-        assert eng._fan_active is False, "belief released"
-        assert eng._natural_vent_active is True, "session preserved so the nat-vent re-fire can retry"
+        assert eng.fan_owner.active is False, "belief released"
+        assert eng.natural_vent.active is True, "session preserved so the nat-vent re-fire can retry"
         eng._start_grace_period.assert_not_called()  # a grace period would block the retry
         cancel = [d for e, d in events if e == "fan_cancel"]
         assert len(cancel) == 1 and cancel[0]["readback"] is True and cancel[0]["retry"] is True
-        assert eng._fan_readback_attempts == 1
+        assert eng.fan_owner._fan_readback_attempts == 1
         eng.hass.async_create_task.assert_called()  # only the min-runtime restart, never an off-command
-        assert eng._fan_command_pending is False
+        assert eng.fan_owner.command_pending is False
 
     def test_second_ignore_gives_up_with_grace_and_one_warning(self, caplog):
         eng, events = _engine(None)
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(2):
-            eng._reconcile_fan_physical_drift()
+            eng.fan_owner._reconcile_physical_drift()
         # Retry: CA re-activates; the switch ignores it again.
-        eng._fan_active = True
-        eng._fan_toggle_command_time = datetime.now().astimezone() - timedelta(seconds=600)
+        eng.fan_owner.active = True
+        eng.fan_owner.fan_toggle_command_time = datetime.now().astimezone() - timedelta(seconds=600)
         with caplog.at_level(logging.WARNING):
             for _ in range(2):
-                eng._reconcile_fan_physical_drift()
+                eng.fan_owner._reconcile_physical_drift()
         assert eng._start_grace_period.call_count == 1, "second failure uses the normal correction (grace)"
         assert sum("Fan command ignored twice" in r.message for r in caplog.records) == 1
         cancel = [d for e, d in events if e == "fan_cancel"]
         assert [c["retry"] for c in cancel] == [True, False]
         # A third failure does not raise a second warning (same episode).
         caplog.clear()
-        eng._fan_active = True
+        eng.fan_owner.active = True
         with caplog.at_level(logging.WARNING):
             for _ in range(2):
-                eng._reconcile_fan_physical_drift()
+                eng.fan_owner._reconcile_physical_drift()
         assert not any("Fan command ignored twice" in r.message for r in caplog.records)
 
     def test_assumed_state_fan_is_left_alone(self):
         eng, events = _engine(None)
-        st = _fan_state("off", eng._fan_toggle_command_time - timedelta(hours=1), assumed=True)
+        st = _fan_state("off", eng.fan_owner.fan_toggle_command_time - timedelta(hours=1), assumed=True)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(3):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_active is True and not events
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner.active is True and not events
 
     def test_unavailable_fan_is_left_alone(self):
         eng, events = _engine(None)
-        st = _fan_state("unavailable", eng._fan_toggle_command_time - timedelta(hours=1))
+        st = _fan_state("unavailable", eng.fan_owner.fan_toggle_command_time - timedelta(hours=1))
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(3):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_active is True and not events
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner.active is True and not events
 
     def test_off_after_the_command_is_a_manual_change_not_ours(self):
         """Entity changed AFTER CA's command: someone turned it off -- the manual listener owns it."""
         eng, events = _engine(None)
-        st = _fan_state("off", eng._fan_toggle_command_time + timedelta(seconds=120))
+        st = _fan_state("off", eng.fan_owner.fan_toggle_command_time + timedelta(seconds=120))
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(3):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_active is True and not events
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner.active is True and not events
 
     def test_manual_or_remote_session_is_left_alone(self):
         eng, events = _engine(None)
-        eng._fan_override_active = True
+        eng.fan_owner.override_active = True
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(3):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_active is True and not events
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner.active is True and not events
 
     def test_hvac_fan_mode_is_a_different_mechanism(self):
         eng, events = _engine(None, fan_mode=FAN_MODE_HVAC)
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={"fan_mode": "on"})
         for _ in range(3):
-            eng._reconcile_fan_physical_drift()
+            eng.fan_owner._reconcile_physical_drift()
         assert not any(d.get("readback") for _e, d in events)
 
     def test_responsive_fan_resets_the_episode(self):
@@ -181,20 +181,20 @@ class TestReadback:
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(2):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_readback_attempts == 1
-        eng._fan_active = True
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner._fan_readback_attempts == 1
+        eng.fan_owner.active = True
         on = _fan_state("on", datetime.now().astimezone())
         eng.hass.states.get.side_effect = lambda eid: on if eid == FAN else MagicMock(attributes={})
-        eng._reconcile_fan_physical_drift()
-        assert eng._fan_readback_attempts == 0 and eng._fan_readback_announced is None
+        eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner._fan_readback_attempts == 0 and eng.fan_owner._fan_readback_announced is None
 
     def test_fsm_builder_physical_on_matches_reconcile(self):
         """Lockstep: _build_fan_fsm_inputs() sees the same read-back ground truth."""
         eng, _events = _engine(None)
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
-        assert eng._build_fan_fsm_inputs().physical_on is False
+        assert eng.fan_owner.build_fan_fsm_inputs().physical_on is False
 
 
 class TestGiveUpDoesNotRepeat:
@@ -207,12 +207,12 @@ class TestGiveUpDoesNotRepeat:
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(2):
-            eng._reconcile_fan_physical_drift()
-        eng._fan_active = True
-        eng._fan_toggle_command_time = datetime.now().astimezone() - timedelta(seconds=600)
+            eng.fan_owner._reconcile_physical_drift()
+        eng.fan_owner.active = True
+        eng.fan_owner.fan_toggle_command_time = datetime.now().astimezone() - timedelta(seconds=600)
         for _ in range(2):
-            eng._reconcile_fan_physical_drift()
-        assert eng._fan_readback_gave_up is True
+            eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner._fan_readback_gave_up is True
         return eng, events, asyncio
 
     def test_activation_is_blocked_after_give_up(self):
@@ -220,31 +220,31 @@ class TestGiveUpDoesNotRepeat:
 
         eng, events, asyncio = self._gave_up()
         before = len(events)
-        result = asyncio.run(eng._activate_fan(reason="nat_vent_cycling_on"))
+        result = asyncio.run(eng.fan_owner.activate(reason="nat_vent_cycling_on"))
         assert result is FanCommandResult.SUPPRESSED
-        assert eng._fan_active is False
+        assert eng.fan_owner.active is False
         eng.hass.services.async_call.assert_not_called()
         assert len(events) == before, "no new fan_activated / fan_cancel row per cycle"
 
     def test_fan_reading_on_lifts_the_block(self):
         eng, _events, _asyncio = self._gave_up()
-        eng._fan_active = True
+        eng.fan_owner.active = True
         on = _fan_state("on", datetime.now().astimezone())
         eng.hass.states.get.side_effect = lambda eid: on if eid == FAN else MagicMock(attributes={})
-        eng._reconcile_fan_physical_drift()
-        assert eng._fan_readback_gave_up is False and eng._fan_readback_attempts == 0
+        eng.fan_owner._reconcile_physical_drift()
+        assert eng.fan_owner._fan_readback_gave_up is False and eng.fan_owner._fan_readback_attempts == 0
 
     def test_occupant_turning_the_fan_on_lifts_the_block(self):
         eng, _events, _asyncio = self._gave_up()
-        eng.handle_fan_manual_override(fan_before="off", fan_after="on")
-        assert eng._fan_readback_gave_up is False
+        eng.fan_owner.handle_fan_manual_override(fan_before="off", fan_after="on")
+        assert eng.fan_owner._fan_readback_gave_up is False
 
     def test_cancel_payload_says_whether_the_session_was_kept(self):
         eng, events = _engine(None)  # window open -> session kept
         st = _ignored_state(eng)
         eng.hass.states.get.side_effect = lambda eid: st if eid == FAN else MagicMock(attributes={})
         for _ in range(2):
-            eng._reconcile_fan_physical_drift()
+            eng.fan_owner._reconcile_physical_drift()
         assert [d["session_kept"] for e, d in events if e == "fan_cancel"] == [True]
 
         eng2, events2 = _engine(None)
@@ -252,5 +252,5 @@ class TestGiveUpDoesNotRepeat:
         st2 = _ignored_state(eng2)
         eng2.hass.states.get.side_effect = lambda eid: st2 if eid == FAN else MagicMock(attributes={})
         for _ in range(2):
-            eng2._reconcile_fan_physical_drift()
+            eng2.fan_owner._reconcile_physical_drift()
         assert [d["session_kept"] for e, d in events2 if e == "fan_cancel"] == [False]

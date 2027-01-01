@@ -214,7 +214,7 @@ class TestWeatherIndependentCycle:
         coord._should_run_regular_cycle_window_cooling_check = MagicMock(return_value=False)
         coord._should_run_regular_cycle_nat_vent_check = MagicMock(return_value=True)
         coord.automation_engine = MagicMock()
-        coord.automation_engine.check_natural_vent_conditions = AsyncMock()
+        coord.automation_engine.natural_vent.check_natural_vent_conditions = AsyncMock()
         return coord
 
     def test_runs_everything_that_needs_no_forecast(self):
@@ -231,10 +231,10 @@ class TestWeatherIndependentCycle:
     def test_ventilation_rechecks_wait_for_a_real_outdoor_reading(self):
         coord = self._coord(outdoor=None)
         asyncio.run(coord._run_weather_independent_cycle())
-        coord.automation_engine.check_natural_vent_conditions.assert_not_awaited()
+        coord.automation_engine.natural_vent.check_natural_vent_conditions.assert_not_awaited()
         coord = self._coord(outdoor=58.0)
         asyncio.run(coord._run_weather_independent_cycle())
-        coord.automation_engine.check_natural_vent_conditions.assert_awaited_once()
+        coord.automation_engine.natural_vent.check_natural_vent_conditions.assert_awaited_once()
 
     def test_the_startup_window_ends_even_without_a_saved_day_type(self):
         coord = self._coord(classification=False)

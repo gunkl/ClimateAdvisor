@@ -254,32 +254,30 @@ class DebugLive(ZonePart):
             if self.host.entity_values
             else None,
             # Fan state (Issue #37)
-            "fan_active": ae._fan_active,
-            "fan_on_since": ae._fan_on_since,
-            "fan_runtime_minutes": ae._get_fan_runtime_minutes(),
+            "fan_active": ae.fan_owner.active,
+            "fan_on_since": ae.fan_owner.on_since,
+            "fan_runtime_minutes": ae.fan_owner.get_fan_runtime_minutes(),
             # Issue #912: thermostat fan_only runtime — physically distinct from the
             # WHF automation runtime above and from true heat/cool hvac_runtime_minutes.
             "thermostat_fan_only_runtime_minutes": self.host.day_record.thermostat_fan_only_runtime_today(),
-            "fan_override_active": ae._fan_override_active,
-            "fan_override_time": ae._fan_override_time,
+            "fan_override_active": ae.fan_owner.override_active,
+            "fan_override_time": ae.fan_owner.override_time,
             "fan_remote_timer_hours": _fan_remote_fields["fan_remote_timer_hours"],
             "fan_remote_timer_ends": _fan_remote_fields["fan_remote_timer_ends"],
             "fan_remote_speed": _fan_remote_fields["fan_remote_speed"],
             "fan_mode_config": ae.config.get(CONF_FAN_MODE, FAN_MODE_DISABLED),
             # Issue #1066: which comfort edge the thermostat is armed to guard ("heating"/"cooling"),
             # and the last genuine selector switch {ts, from, to, reason} (None until one happens).
-            # Derived from the thermostat's real mode: ``_comfort_mode_family`` is overwritten by
+            # Derived from the thermostat's real mode: ``comfort_mode_family`` is overwritten by
             # nat-vent/WHF/economizer callers and can say "cooling" while the thermostat heats.
             "comfort_family_armed": armed_family_label(ae),
             "comfort_family_hold": self.host.status.comfort_hold_text(ae, dt_util.now(), unit),
             "comfort_family_hold_msg": self.host.status.comfort_hold_wire(ae, dt_util.now(), unit),
             "comfort_family_last_switch": (
-                dict(last_comfort_switch)
-                if (last_comfort_switch := getattr(ae, "_last_comfort_switch", None))
-                else None
+                dict(last_comfort_switch) if (last_comfort_switch := ae.heat_or_cool.last_comfort_switch) else None
             ),
-            "economizer_active": ae.economizer_session_active,
-            "economizer_phase": ae._economizer_phase,
+            "economizer_active": ae.window_cooling.session_active,
+            "economizer_phase": ae.window_cooling.phase,
             "resumed_from_pause": ae._resumed_from_pause,
             "occupancy_away_timer_pending": self.host.away_delay_running,
             "unit": unit,
@@ -332,16 +330,16 @@ class DebugLive(ZonePart):
                 and dt_util.now() > cast(datetime, dt_util.parse_datetime(ae._grace_end_time))
             ),
             # Bug 3 (Issue #321): nat-vent cycling visibility in debug pane
-            "nat_vent_active": ae._natural_vent_active,
+            "nat_vent_active": ae.natural_vent.active,
             # Issue #540: soft-start qualifier — only meaningful when nat_vent_active is True.
-            "nat_vent_soft_start": ae._nat_vent_soft_start,
+            "nat_vent_soft_start": ae.natural_vent.soft_start,
             # Issue #338 / #1142 D7: AC assist is gone -- blower ventilation holds the thermostat Off (no heat/AC with
             # a window open). The key stays (the debug tab reads it) and is always False.
             "nat_vent_ac_assist": False,
             "nat_vent_target": _nat_vent_band["nat_vent_target"],
             "nat_vent_on_threshold": _nat_vent_band["nat_vent_on_threshold"],
             "nat_vent_off_threshold": _nat_vent_band["nat_vent_off_threshold"],
-            "nat_vent_cycling_paused": ae._natural_vent_active and not ae._fan_active,
+            "nat_vent_cycling_paused": ae.natural_vent.active and not ae.fan_owner.active,
         }
 
     @staticmethod

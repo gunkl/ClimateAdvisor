@@ -55,7 +55,7 @@ class _Scene:
         return (
             patch(f"{_AUTOMATION}.callback", side_effect=lambda fn: fn),
             patch(
-                f"{_AUTOMATION}.async_call_later",
+                "custom_components.climate_advisor.shutdown_guard.async_call_later",
                 side_effect=lambda _h, _d, fn: self.timers.append(fn) or MagicMock(),
             ),
             patch(f"{_AUTOMATION}.dt_util.now", side_effect=self.clock),

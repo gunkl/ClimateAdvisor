@@ -39,6 +39,7 @@ FORMATTER_FILES = frozenset({"i18n.py", "temperature.py", "time_utils.py"})
 CALL_SINKS: dict[str, tuple[tuple[int, ...], tuple[str, ...]]] = {
     "_notify": ((0, 1), ("title", "message")),
     "_notify_in_background": ((0, 1), ("title", "message")),
+    "notify": ((0, 1), ("title", "message")),  # a zone part tells the user through its host
     "_notify_whf_safety": ((0, 1), ("title", "message")),
     "_notify_indoor_blind": ((0, 1), ("title", "message")),
     "SelectOptionDict": ((), ("label",)),

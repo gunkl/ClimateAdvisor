@@ -580,13 +580,13 @@ class TestNatVentBedtimeContinuation:
         air is cool enough to reach the sleep target — no compressor needed.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_override_active = False
+        engine.natural_vent.active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 69.0
         engine._last_indoor_temp = 73.0
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
 
         emitted: list[tuple] = []
@@ -596,7 +596,7 @@ class TestNatVentBedtimeContinuation:
         asyncio.run(engine.handle_bedtime())
 
         # Fan must NOT have been deactivated
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
 
         # nat_vent_bedtime_continue event must be present
         event_names = [e[0] for e in emitted]
@@ -605,7 +605,7 @@ class TestNatVentBedtimeContinuation:
         )
 
         # Fan state preserved
-        assert engine._fan_active is True
+        assert engine.fan_owner.active is True
 
     def test_nat_vent_continues_regardless_of_outdoor_vs_sleep_cool(self):
         """Issue #498 finding #7 regression: outdoor above sleep_cool no longer matters.
@@ -620,13 +620,13 @@ class TestNatVentBedtimeContinuation:
         ceiling — free cooling continues for as long as the session is genuinely active.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_override_active = False
+        engine.natural_vent.active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 74.0  # above sleep_cool=72 — irrelevant now
         engine._last_indoor_temp = 73.0
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
 
         emitted: list[tuple] = []
@@ -636,8 +636,8 @@ class TestNatVentBedtimeContinuation:
         asyncio.run(engine.handle_bedtime())
 
         # Fan must NOT have been deactivated — nat-vent is still active
-        engine._deactivate_fan.assert_not_called()
-        assert engine._natural_vent_active is True
+        engine.fan_owner.deactivate.assert_not_called()
+        assert engine.natural_vent.active is True
 
         event_names = [e[0] for e in emitted]
         assert "nat_vent_bedtime_continue" in event_names, (
@@ -651,19 +651,19 @@ class TestNatVentBedtimeContinuation:
         override already ended), so bedtime correctly deactivates it.
         """
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = False
-        engine._fan_active = True
-        engine._fan_override_active = False
+        engine.natural_vent.active = False
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 65.0  # outdoor is cool, but nat-vent not active
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
         # Without nat-vent active, the gate cannot pass — fan is deactivated
-        engine._deactivate_fan.assert_called_once()
+        engine.fan_owner.deactivate.assert_called_once()
 
     # test_nat_vent_active_flag_cleared_on_bedtime_deactivation removed (Issue #498):
     # its premise — bedtime deactivating the fan while _natural_vent_active is True
@@ -681,13 +681,13 @@ class TestNatVentBedtimeContinuation:
         blower, bedtime continuation applies equally when outdoor is cool enough.
         """
         engine = _make_nat_vent_engine(config_overrides={"fan_mode": FAN_MODE_HVAC})
-        engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_override_active = False
+        engine.natural_vent.active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
         engine._last_outdoor_temp = 69.0  # < sleep_cool=72 → gate passes
         engine._last_indoor_temp = 73.0
 
-        engine._deactivate_fan = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
         engine._async_save_state = AsyncMock()
 
         emitted: list[tuple] = []
@@ -697,7 +697,7 @@ class TestNatVentBedtimeContinuation:
         asyncio.run(engine.handle_bedtime())
 
         # HVAC fan archetype: gate still passes, fan preserved
-        engine._deactivate_fan.assert_not_called()
+        engine.fan_owner.deactivate.assert_not_called()
         event_names = [e[0] for e in emitted]
         assert "nat_vent_bedtime_continue" in event_names, (
             f"FAN_MODE_HVAC: expected 'nat_vent_bedtime_continue'; got: {event_names}"
@@ -726,83 +726,83 @@ class TestEconomizerDeferredAtBedtime:
     def test_economizer_not_deactivated_when_nat_vent_active(self):
         """Gate passes (DEFER_NAT_VENT): economizer teardown must be skipped too."""
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.natural_vent.active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 74.0
         engine._last_indoor_temp = 76.0
 
-        engine._deactivate_fan = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_fan.assert_not_called()
-        engine._deactivate_economizer.assert_not_called()
-        assert engine._economizer_active is True
+        engine.fan_owner.deactivate.assert_not_called()
+        engine.window_cooling.end.assert_not_called()
+        assert engine.window_cooling.running is True
 
     def test_economizer_not_deactivated_when_nat_vent_active_no_classification(self):
         """Same gate applies in the `if not c:` early-return branch."""
         engine = _make_nat_vent_engine()
         engine._current_classification = None
-        engine._natural_vent_active = True
-        engine._fan_active = True
-        engine._fan_override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.natural_vent.active = True
+        engine.fan_owner.active = True
+        engine.fan_owner.override_active = False
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 74.0
 
-        engine._deactivate_fan = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_fan.assert_not_called()
-        engine._deactivate_economizer.assert_not_called()
-        assert engine._economizer_active is True
+        engine.fan_owner.deactivate.assert_not_called()
+        engine.window_cooling.end.assert_not_called()
+        assert engine.window_cooling.running is True
 
     def test_economizer_deactivated_when_nat_vent_not_active(self):
         """Gate fails (no active session): economizer teardown still happens — no
         regression on the legitimate teardown path."""
         engine = _make_nat_vent_engine()
-        engine._natural_vent_active = False
-        engine._fan_active = False
-        engine._fan_override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.natural_vent.active = False
+        engine.fan_owner.active = False
+        engine.fan_owner.override_active = False
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 65.0
 
-        engine._deactivate_fan = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_economizer.assert_called_once()
+        engine.window_cooling.end.assert_called_once()
 
     def test_economizer_deactivated_when_nat_vent_not_active_no_classification(self):
         """Gate fails in the `if not c:` early-return branch: teardown still happens."""
         engine = _make_nat_vent_engine()
         engine._current_classification = None
-        engine._natural_vent_active = False
-        engine._fan_active = False
-        engine._fan_override_active = False
-        engine._economizer_active = True
-        engine._economizer_phase = "cool-down"  # set together, as in production (#1705)
+        engine.natural_vent.active = False
+        engine.fan_owner.active = False
+        engine.fan_owner.override_active = False
+        engine.window_cooling.running = True
+        engine.window_cooling.phase = "cool-down"  # set together, as in production (#1705)
         engine._last_outdoor_temp = 65.0
 
-        engine._deactivate_fan = AsyncMock()
-        engine._deactivate_economizer = AsyncMock()
+        engine.fan_owner.deactivate = AsyncMock()
+        engine.window_cooling.end = AsyncMock()
         engine._async_save_state = AsyncMock()
         engine.set_occupancy_mode(OCCUPANCY_HOME)
 
         asyncio.run(engine.handle_bedtime())
 
-        engine._deactivate_economizer.assert_called_once()
+        engine.window_cooling.end.assert_called_once()

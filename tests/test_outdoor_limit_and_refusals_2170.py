@@ -181,11 +181,16 @@ def test_three_refusals_in_a_row_pause_the_five_minute_check():
 @pytest.mark.parametrize(("minutes", "alerts"), [(29, 0), (30, 1)])
 def test_half_an_hour_of_refusals_warns_and_says_why(minutes, alerts):
     rig = _rig()
-    ae = rig.coord.automation_engine
-    ae._hvac_cmd_fail_announced = "failed"
-    ae._hvac_cmd_fail_since = rig.now - timedelta(minutes=minutes)
-    rig.coord.comfort_stall.check(62.0, 68.0, 75.0, rig.now)
-    assert (rig.coord.comfort_stall._announced_at is not None) is bool(alerts)
+    try:
+        ae = rig.coord.automation_engine
+        ae._hvac_cmd_fail_announced = "failed"
+        ae._hvac_cmd_fail_since = rig.now - timedelta(minutes=minutes)
+        rig.tick(0, 62.0)
+        messages = [message for _title, message, _type, _kw in rig.notifications]
+    finally:
+        rig.close()  # it replaces the clock of whole modules
+    assert len(messages) == alerts
+    assert all("has refused Climate Advisor's commands for 30 minutes" in m for m in messages)
 
 
 def test_the_warning_reads_in_plain_words():

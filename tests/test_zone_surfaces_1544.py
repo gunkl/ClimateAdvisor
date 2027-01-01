@@ -28,6 +28,8 @@ from custom_components.climate_advisor.status_live import StatusLive
 from tests.timeline_fixtures import make_snapshot
 from tools.sim_harness.build_engine import build_headless_engine
 
+pytestmark = pytest.mark.usefixtures("outdoor_limits_act_at_once")
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 for _p in (str(REPO_ROOT), str(REPO_ROOT / "tools")):
     if _p not in sys.path:

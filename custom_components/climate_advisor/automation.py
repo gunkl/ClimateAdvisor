@@ -41,6 +41,7 @@ from .comfort_band import (
 from .comfort_periods import comfort_setting, saved_config
 from .const import (
     CLIMATE_FEATURE_TARGET_TEMP_RANGE,
+    CLIMATE_FEATURE_TURN_ON,
     COMFORT_MODE_CHANGE_LOG_CAP,
     COMFORT_MODE_SWITCH_MIN_INTERVAL_S,
     COMFORT_RECENT_COMMAND_WINDOW_S,
@@ -86,6 +87,9 @@ from .const import (
     FAN_MODE_WHOLE_HOUSE,
     GRACE_TRIGGERS_PROTECTING_OVERRIDE,
     HUMID_WINDOWS_NOTICE_MIN_INTERVAL_MINUTES,
+    HVAC_CMD_REFUSED_MANY,
+    HVAC_CMD_REFUSED_RETRY_S,
+    LOCKOUT_ENGAGE_HOLD_S,
     NAT_VENT_HYSTERESIS_F,
     NAT_VENT_REACTIVATION_LOCKOUT_S,
     NOTIFICATION_ALWAYS_ON,
@@ -721,6 +725,11 @@ class AutomationEngine:
     _hvac_cmd_fail_announced: str | None = None
     _hvac_cmd_fail_since: datetime | None = None
     _hvac_cmd_fail_mode: str | None = None  # last attempted mode of the open failure episode
+    _hvac_cmd_fail_count: int = 0  # Issue #2170: refusals in a row, and when the last one came
+    _hvac_cmd_fail_last: datetime | None = None
+    _turn_on_tried_seq: int | None = None  # Issue #2170: the write whose silence was already answered with turn_on
+    _cool_lockout_past_since: datetime | None = None  # Issue #2170: outdoor past the limit since (not engaged yet)
+    _heat_lockout_past_since: datetime | None = None
     _command_withheld_unavailable: bool = False  # Issue #2173: a command was not sent, the thermostat was unavailable
     _request_refresh_callback: Any | None = None
     _push_card_status_callback: Any | None = None  # Issue #1264
@@ -2379,7 +2388,8 @@ class AutomationEngine:
         """Update the cached outdoor temperature (natural vent decisions) and step the outdoor lockouts.
 
         Issue #1699: each reading steps the cool / heat lockout hysteresis (``zone_capability.step_*_lockout``; a
-        missing reading keeps the previous state). Returns True when a family's policy lock engaged or released, so
+        missing reading keeps the previous state). Issue #2170: a lockout engages only once the reading has stayed past
+        its limit for ``LOCKOUT_ENGAGE_HOLD_S``. Returns True when a family's policy lock engaged or released, so
         the caller (``coordinator._apply_outdoor_temp``) re-runs the classification at once, the way
         ``climate_advisor.force_reclassify`` does: a cool armed when the cool lockout engages switches to heat
         immediately instead of at the next 30-minute cycle.
@@ -2388,11 +2398,22 @@ class AutomationEngine:
         if temp is not None:
             self._last_outdoor_temp_at = dt_util.now()
         cool_thr, heat_thr = self._zone_lockout_thresholds_f()
-        self._cool_lockout_engaged = zc.step_cool_lockout(
-            bool(getattr(self, "_cool_lockout_engaged", False)), temp, cool_thr
+        now = dt_util.now()
+        cool_was = bool(getattr(self, "_cool_lockout_engaged", False))
+        self._cool_lockout_engaged, self._cool_lockout_past_since = zc.hold_lockout_engage(
+            engaged=cool_was,
+            stepped=zc.step_cool_lockout(cool_was, temp, cool_thr),
+            past_since=self._cool_lockout_past_since,
+            now=now,
+            hold_s=LOCKOUT_ENGAGE_HOLD_S,
         )
-        self._heat_lockout_engaged = zc.step_heat_lockout(
-            bool(getattr(self, "_heat_lockout_engaged", False)), temp, heat_thr
+        heat_was = bool(getattr(self, "_heat_lockout_engaged", False))
+        self._heat_lockout_engaged, self._heat_lockout_past_since = zc.hold_lockout_engage(
+            engaged=heat_was,
+            stepped=zc.step_heat_lockout(heat_was, temp, heat_thr),
+            past_since=self._heat_lockout_past_since,
+            now=now,
+            hold_s=LOCKOUT_ENGAGE_HOLD_S,
         )
         return self._announce_zone_policy()
 
@@ -4608,6 +4629,8 @@ class AutomationEngine:
         step = next_fallback_episode("failed", self._hvac_cmd_fail_announced, self._hvac_cmd_fail_since, dt_util.now())
         self._hvac_cmd_fail_announced, self._hvac_cmd_fail_since = step.announced, step.since
         self._hvac_cmd_fail_mode = mode  # what Status/diagnostics show as "last attempted mode"
+        self._hvac_cmd_fail_count += 1
+        self._hvac_cmd_fail_last = dt_util.now()
         if step.kind == "none":
             _LOGGER.debug("hvac_command_failed episode already announced -- suppressing repeat (mode=%s)", mode)
             return
@@ -4623,6 +4646,7 @@ class AutomationEngine:
 
     def _note_hvac_command_ok(self, mode: str) -> None:
         """Close an open ``hvac_command_failed`` episode with a recovery note (Issue #1049)."""
+        self._hvac_cmd_fail_count, self._hvac_cmd_fail_last = 0, None
         if self._hvac_cmd_fail_announced is None:
             return
         step = next_fallback_episode(None, self._hvac_cmd_fail_announced, self._hvac_cmd_fail_since, dt_util.now())
@@ -4641,6 +4665,77 @@ class AutomationEngine:
                 {"hvac_mode": mode, "climate_entity": self.climate_entity, "minutes_down": step.minutes_down},
             )
         self._request_status_refresh()
+
+    def refused_for_s(self, now: datetime) -> float | None:
+        """How long the thermostat has refused Climate Advisor's commands; None while it accepts them (Issue #2170)."""
+        since = self._hvac_cmd_fail_since
+        return None if self._hvac_cmd_fail_announced is None or since is None else seconds_since(since, now=now)
+
+    def refusals_say_wait(self, now: datetime) -> bool:
+        """True while a check faster than the 30-minute cycle should leave a refusing thermostat alone (#2170)."""
+        last = self._hvac_cmd_fail_last
+        if self._hvac_cmd_fail_count < HVAC_CMD_REFUSED_MANY or last is None:
+            return False
+        return seconds_since(last, now=now) < HVAC_CMD_REFUSED_RETRY_S
+
+    def _can_restart_with_turn_on(self, mode: str | None) -> bool:
+        """Off, and of the kind that may refuse ``heat`` from Off but accept ``climate.turn_on`` (Issue #2170).
+
+        Home Assistant's Netatmo turns ``heat`` into the thermostat's maximum boost, which its service can refuse while
+        the thermostat is off. ``turn_on`` asks for its normal operation. Only the #1756 heat-only shape: no cooling
+        thermostat is known to need it, and on one ``turn_on`` could start the wrong side.
+        """
+        if mode not in ("heat", "auto") or self.climate_entity in self.full_off_now():
+            return False
+        if getattr(self.hass.states.get(self.climate_entity), "state", None) != "off":
+            return False
+        caps = self._get_thermostat_capabilities()
+        return caps.heat_only_schedule_auto and bool(caps.raw_supported_features & CLIMATE_FEATURE_TURN_ON)
+
+    async def _send_hvac_mode(self, mode: str) -> ClimateCallResult:
+        """Send one mode command; the one place both mode writers go through."""
+        return await self._call_climate_or_restart(
+            "set_hvac_mode",
+            {"entity_id": self.climate_entity, "hvac_mode": mode},
+            f"HVAC command failed — mode={mode} entity={self.climate_entity}",
+            mode=mode,
+        )
+
+    async def _call_climate_or_restart(
+        self, service: str, data: dict[str, Any], label: str, *, mode: str
+    ) -> ClimateCallResult:
+        """``_call_climate``, and when a thermostat refuses to start from Off, ``climate.turn_on`` (Issue #2170).
+
+        A refused temperature is sent once more after the start; a refused mode is not (``heat`` would be the boost, and
+        the temperature that follows every mode command sets it).
+        """
+        call = await self._call_climate(service, data, label)
+        if call.outcome is not ClimateCallOutcome.FAILED or not self._can_restart_with_turn_on(mode):
+            return call
+        restarted = await self._turn_thermostat_on()
+        if restarted.outcome in (ClimateCallOutcome.FAILED, ClimateCallOutcome.REJECTED):
+            return call
+        return await self._call_climate(service, data, label) if service == "set_temperature" else restarted
+
+    async def _turn_thermostat_on(self) -> ClimateCallResult:
+        """Start the thermostat with ``climate.turn_on`` (Issue #2170). It answers ``auto``, which is our own doing."""
+        _LOGGER.info("Starting the thermostat with climate.turn_on entity=%s", self.climate_entity)
+        self._remember_own_mode_write("auto")
+        call = await self._call_climate(
+            "turn_on", {"entity_id": self.climate_entity}, f"Thermostat restart failed — entity={self.climate_entity}"
+        )
+        if call.outcome in (ClimateCallOutcome.FAILED, ClimateCallOutcome.REJECTED):
+            self._forget_own_mode_write("auto")
+        return call
+
+    async def _restart_silent_thermostat(self, my_seq: int) -> None:
+        """Still Off two minutes after a start it never answered (#2170): turn it on, then let the cycle set it."""
+        if my_seq != self._write_seq or not self._can_restart_with_turn_on(self._last_commanded_hvac_mode):
+            return  # something newer was sent, or it started meanwhile
+        call = await self._turn_thermostat_on()
+        self._restamp_climate_command_times(temp=False)
+        if call.ok:
+            self._request_status_refresh()  # the full cycle: it writes the temperature the thermostat should hold
 
     def _request_status_refresh(self) -> None:
         """Ask the coordinator for one refresh so Status reflects an episode open/close now (Issue #1049).
@@ -4740,6 +4835,11 @@ class AutomationEngine:
         since = rec.mismatch_since or now
         self._update_write_record(apply_skip_reason=None, mismatch_since=since)
         if not announce:
+            return outcome
+        if self._turn_on_tried_seq != my_seq and self._can_restart_with_turn_on(requested):
+            self._turn_on_tried_seq = my_seq
+            self._spawn_whf_task(self._restart_silent_thermostat(my_seq))
+            self._schedule_mode_alignment_recheck(my_seq)
             return outcome
         wait_s = self._mode_echo_wait_s(requested, live, before_mode)
         if wait_s is not None:
@@ -4968,11 +5068,7 @@ class AutomationEngine:
         if _cs_reaffirm and _cs_reaffirm.state == mode:
             _LOGGER.debug("_set_hvac_mode: thermostat already %r — re-affirming", mode)
         try:
-            _call = await self._call_climate(
-                "set_hvac_mode",
-                {"entity_id": self.climate_entity, "hvac_mode": mode},
-                f"HVAC command failed — mode={mode} entity={self.climate_entity}",
-            )
+            _call = await self._send_hvac_mode(mode)
             self._restamp_climate_command_times(temp=False)
             if _call.outcome is ClimateCallOutcome.DRY_RUN:
                 return HvacCommandResult.DRY_RUN  # Issue #1108: nothing sent -- stop, no note
@@ -5116,11 +5212,7 @@ class AutomationEngine:
         self._record_commanded_mode(mode)
         self._restamp_climate_command_times()
         try:
-            _call = await self._call_climate(
-                "set_hvac_mode",
-                {"entity_id": self.climate_entity, "hvac_mode": mode},
-                f"HVAC command failed — mode={mode} entity={self.climate_entity}",
-            )
+            _call = await self._send_hvac_mode(mode)
         finally:
             self._hvac_command_pending = False
         self._restamp_climate_command_times()
@@ -5435,7 +5527,7 @@ class AutomationEngine:
                 else None
             )
             try:
-                _call = await self._call_climate(
+                _call = await self._call_climate_or_restart(
                     "set_temperature",
                     {
                         "entity_id": self.climate_entity,
@@ -5444,6 +5536,7 @@ class AutomationEngine:
                     },
                     f"Temperature command failed — target={format_temp(temperature, unit)} "
                     f"mode={mode} entity={self.climate_entity}",
+                    mode=mode,
                 )
             finally:
                 _STEER_WRITE.reset(_steer_token)

@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# सेंसर} other {# सेंसर}}",
   "notify.stall_diag": "थर्मोस्टैट मोड {mode}, कार्रवाई {action}",
   "notify.stall_message": "घर आपकी आराम सीमा ({edge}) से {gap} {direction, select, heat {नीचे} other {ऊपर}} है और {hours, plural, one {# घंटे} other {# घंटे}} से {direction, select, heat {हीटिंग} other {कूलिंग}} नहीं चली है ({diag})।",
+  "notify.stall_refused_message": "घर आपकी आराम सीमा ({edge}) से {gap} {direction, select, heat {नीचे} other {ऊपर}} है और थर्मोस्टैट {minutes} मिनट से Climate Advisor के कमांड अस्वीकार कर रहा है। इसे थर्मोस्टैट पर या उसके अपने ऐप में चालू करें।",
   "notify.title.blind_alert": "Climate Advisor: तापमान रीडिंग के बिना पंखा चल रहा है",
   "notify.title.blind_recovered": "Climate Advisor: आंतरिक तापमान फिर उपलब्ध",
   "notify.title.blind_stopped": "Climate Advisor: वेंटिलेशन पंखा बंद किया गया",

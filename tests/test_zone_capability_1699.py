@@ -34,6 +34,8 @@ from tools.sim_harness.run_production import run_production_scenario
 NOW = datetime(2026, 11, 12, 0, 20, tzinfo=UTC)
 ENTITY = "climate.test_thermostat"
 
+pytestmark = pytest.mark.usefixtures("outdoor_limits_act_at_once")
+
 
 def C(c: float) -> float:
     return round(c * 9 / 5 + 32, 2)

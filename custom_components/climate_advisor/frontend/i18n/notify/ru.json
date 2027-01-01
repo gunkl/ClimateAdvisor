@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# датчик} few {# датчика} many {# датчиков} other {# датчика}}",
   "notify.stall_diag": "режим термостата {mode}, действие {action}",
   "notify.stall_message": "В доме {gap} {direction, select, heat {ниже} other {выше}} вашего диапазона комфорта ({edge}), а {direction, select, heat {обогрев} other {охлаждение}} не работает уже {hours, plural, one {# час} few {# часа} many {# часов} other {# часа}} ({diag}).",
+  "notify.stall_refused_message": "В доме {gap} {direction, select, heat {ниже} other {выше}} вашего диапазона комфорта ({edge}), а термостат отклоняет команды Climate Advisor уже {minutes} мин. Включите его на самом термостате или в его приложении.",
   "notify.title.blind_alert": "Climate Advisor: вентилятор работает без датчика",
   "notify.title.blind_recovered": "Climate Advisor: температура в помещении снова есть",
   "notify.title.blind_stopped": "Climate Advisor: вентилятор выключен",

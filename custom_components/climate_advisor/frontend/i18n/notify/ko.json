@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, other {#개 센서}}",
   "notify.stall_diag": "온도 조절기 모드 {mode}, 동작 {action}",
   "notify.stall_message": "집이 쾌적 범위({edge})보다 {gap} {direction, select, heat {낮은} other {높은}} 상태인데 {direction, select, heat {난방} other {냉방}}이 {hours, plural, other {#시간}} 동안 작동하지 않았습니다({diag}).",
+  "notify.stall_refused_message": "집이 쾌적 범위({edge})보다 {gap} {direction, select, heat {낮은} other {높은}} 상태이며, 온도 조절기가 {minutes}분 동안 Climate Advisor의 명령을 거부하고 있습니다. 온도 조절기에서 직접 또는 전용 앱에서 켜 주세요.",
   "notify.title.blind_alert": "Climate Advisor: 온도 값 없이 송풍기 작동 중",
   "notify.title.blind_recovered": "Climate Advisor: 실내 온도 복구됨",
   "notify.title.blind_stopped": "Climate Advisor: 환기 송풍기를 껐습니다",

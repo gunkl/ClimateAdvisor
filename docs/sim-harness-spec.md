@@ -360,6 +360,7 @@ Real thermostats and fans do things an ideal fake does not: a setpoint reported 
 | `cloud_late_mode_echo` | thermostat | both | mode reported late; the real-HA sim delays setpoint and mode together (#1246, #1595) |
 | `mode_kwarg_ignored` / `rejects_setpoint_while_off` / `sensi_like` (both) | thermostat | both | #1048 |
 | `auto_holds_setpoint` | thermostat | both | heat-only valve: heat is a 30 C boost, a setpoint reads back as `auto` (#1756) |
+| `restarts_only_with_turn_on` | thermostat | both | `auto_holds_setpoint` that, while off, refuses heat and a setpoint; only `climate.turn_on` starts it, on its own schedule (#2170) |
 | `setpoint_readback_drift` | thermostat | both | 18.0 C then 17.9 C 31 s later (#1397) |
 | `no_hvac_action` | thermostat | both | no `hvac_action` attribute (#1310, #1416) |
 | `setpoint_quantized` | thermostat | both | setpoint rounded to the device step: 1 F or 0.5 C |

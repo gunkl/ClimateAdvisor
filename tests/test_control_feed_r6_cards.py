@@ -143,6 +143,8 @@ def _coordinator(resolution: TOUPhaseResolution | None, now: datetime, *, thermo
     c._suppress_during_startup_coalescing = lambda _d: False
     c.tou.resolve = MagicMock()
     c.tou.async_apply_bank = AsyncMock()
+    c.automation_engine = MagicMock()
+    c.automation_engine.refusals_say_wait.return_value = False  # Issue #2170
     return c
 
 
@@ -158,6 +160,17 @@ def test_the_tou_bank_opens_on_the_first_check_after_its_window_starts() -> None
         asyncio.run(c._async_five_minute_check(_NOW))
     c.tou.resolve.assert_called_once()
     c.tou.async_apply_bank.assert_awaited_once()
+
+
+def test_the_five_minute_check_leaves_a_thermostat_that_keeps_refusing_alone() -> None:
+    """Issue #2170: after refusal upon refusal the pre-heat is not sent every five minutes."""
+    start, end = _NOW + timedelta(minutes=-1), _NOW + timedelta(minutes=105)
+    c = _coordinator(_res(TOUPhase.NONE, start, end), _NOW)
+    c.automation_engine.refusals_say_wait.return_value = True
+    with patch("custom_components.climate_advisor.time_of_use_live.dt_util") as dtu:
+        dtu.now.return_value = _NOW
+        asyncio.run(c._async_five_minute_check(_NOW))
+    c.tou.async_apply_bank.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

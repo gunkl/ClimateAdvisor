@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# sensore} many {# sensori} other {# sensori}}",
   "notify.stall_diag": "modalità del termostato {mode}, azione {action}",
   "notify.stall_message": "La casa è {gap} {direction, select, heat {sotto} other {sopra}} l’intervallo di comfort ({edge}) e {direction, select, heat {il riscaldamento} other {il raffrescamento}} non funziona da {hours, plural, one {# ora} many {# ore} other {# ore}} ({diag}).",
+  "notify.stall_refused_message": "La casa è {gap} {direction, select, heat {sotto} other {sopra}} l’intervallo di comfort ({edge}) e il termostato rifiuta i comandi di Climate Advisor da {minutes} minuti. Accendilo dal termostato o dalla sua app.",
   "notify.title.blind_alert": "Climate Advisor: ventola accesa senza lettura della temperatura",
   "notify.title.blind_recovered": "Climate Advisor: temperatura interna di nuovo disponibile",
   "notify.title.blind_stopped": "Climate Advisor: ventola di ventilazione spenta",

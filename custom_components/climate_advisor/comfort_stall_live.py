@@ -18,6 +18,7 @@ from .const import (
     COMFORT_STALL_MARGIN_F,
     COMFORT_STALL_REMINDER_SECONDS,
     COMFORT_STALL_SUSTAIN_SECONDS,
+    HVAC_CMD_REFUSED_ALERT_S,
     is_unavailable_state,
 )
 from .hvac_action import hvac_action_word, hvac_mode_word
@@ -132,6 +133,9 @@ class ComfortStallLive(ZonePart):
             ae.heat_or_cool.comfort_deadband_for_day_type(_day_type),
             COMFORT_STALL_MARGIN_F,
         )
+        # Issue #2170: a thermostat that has refused every command for half an hour will not fix this by itself.
+        refused_s = ae.refused_for_s(now)
+        refused = refused_s is not None and refused_s >= HVAC_CMD_REFUSED_ALERT_S
         decision = decide_comfort_stall(
             indoor=indoor,
             comfort_heat=comfort_heat,
@@ -139,7 +143,7 @@ class ComfortStallLive(ZonePart):
             now=now,
             heat_margin_f=_heat_margin,
             cool_margin_f=_cool_margin,
-            sustain_seconds=COMFORT_STALL_SUSTAIN_SECONDS,
+            sustain_seconds=0 if refused else COMFORT_STALL_SUSTAIN_SECONDS,
             previous_direction=self._direction,
             previous_since=self._since,
             last_active=dict(self.host.equipment_last_active()),
@@ -222,15 +226,27 @@ class ComfortStallLive(ZonePart):
                 "Comfort stall alert held: direction=%s hours=%d -- a mode-not-obeyed episode is open", direction, hours
             )
             return
-        _stall_msg = i18n.Msg("notify.control_output_stall", gap=gap, direction=direction, hours=hours, diag=diag)
-        self._status = {
-            "issue": "output_stall",
-            "detail": i18n.render_en(_stall_msg),
-            "detail_msg": _stall_msg.to_wire(),
-        }
-        message = i18n.Msg(
-            "notify.stall_message", gap=gap, direction=direction, edge=i18n.Temp(edge, unit), hours=hours, diag=diag
-        )
+        long_idle = elapsed_s >= COMFORT_STALL_SUSTAIN_SECONDS
+        if long_idle:
+            _stall_msg = i18n.Msg("notify.control_output_stall", gap=gap, direction=direction, hours=hours, diag=diag)
+            self._status = {
+                "issue": "output_stall",
+                "detail": i18n.render_en(_stall_msg),
+                "detail_msg": _stall_msg.to_wire(),
+            }
+        # (earlier, Status already says that the thermostat commands are failing)
+        if refused_s is not None and refused:
+            message = i18n.Msg(
+                "notify.stall_refused_message",
+                gap=gap,
+                direction=direction,
+                edge=i18n.Temp(edge, unit),
+                minutes=round(refused_s / 60),
+            )
+        else:
+            message = i18n.Msg(
+                "notify.stall_message", gap=gap, direction=direction, edge=i18n.Temp(edge, unit), hours=hours, diag=diag
+            )
         if announced != direction:
             _LOGGER.warning(
                 "Comfort stall detected: direction=%s indoor=%.1fF edge=%.1fF hours=%d thermostat_mode=%s action=%s",
@@ -247,7 +263,7 @@ class ComfortStallLive(ZonePart):
                     "direction": direction,
                     "indoor_f": indoor,
                     "edge_f": edge,
-                    "hours": hours,
+                    "hours": hours if long_idle else None,
                     "thermostat_mode": mode_txt,
                     "thermostat_action": action,
                 },

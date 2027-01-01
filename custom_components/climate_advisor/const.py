@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.38"
+VERSION = "1.1.39"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -303,6 +303,13 @@ COMFORT_STALL_REMINDER_SECONDS = 12 * 3600
 # hvac_command_failed incident are not held.
 HVAC_CMD_FAIL_BANNER_MIN_AGE_MIN = 5
 
+# Issue #2170: a thermostat that refuses command after command. From this many refusals in a row the five-minute
+# time-of-use check asks again only this long after the last one (a cloud service also limits how often it is asked) ...
+HVAC_CMD_REFUSED_MANY = 3
+HVAC_CMD_REFUSED_RETRY_S = 1800
+# ... and refusals for this long with the house off target alert the owner, without the three-hour wait above.
+HVAC_CMD_REFUSED_ALERT_S = 1800
+
 
 # Occupancy toggle configuration
 CONF_HOME_TOGGLE = "home_toggle_entity"
@@ -347,6 +354,9 @@ CONF_SAFETY_COOL = "safety_cool"
 # hysteresis is zone_capability.LOCKOUT_RELEASE_HYSTERESIS_F (2 °C). ``hvac_season`` narrows the zone to one side.
 CONF_COOL_LOCKOUT_OUTDOOR_TEMP = "cool_lockout_outdoor_temp"
 CONF_HEAT_LOCKOUT_OUTDOOR_TEMP = "heat_lockout_outdoor_temp"
+# Issue #2170: the outdoor reading must stay past a lockout's limit this long before the lockout engages, so a sensor
+# that reads wrong for a while (a battery changed indoors) cannot turn the heating off. The release does not wait.
+LOCKOUT_ENGAGE_HOLD_S = 3600
 CONF_HVAC_SEASON = "hvac_season"
 HVAC_SEASON_AUTO = "auto"
 HVAC_SEASON_HEAT_ONLY = "heat_only"
@@ -3052,6 +3062,8 @@ GRACE_TRIGGERS_PROTECTING_OVERRIDE: frozenset[str] = frozenset({"fan_manual_over
 # heat_cool band). Defined locally as a stable HA flag value so automation.py need not import
 # homeassistant.components.climate (which breaks the lightweight stub test environment).
 CLIMATE_FEATURE_TARGET_TEMP_RANGE: int = 2
+# Issue #2170: ClimateEntityFeature.TURN_ON, the same way: the thermostat accepts ``climate.turn_on``.
+CLIMATE_FEATURE_TURN_ON: int = 256
 
 ATTR_THERMAL_HEATING_RATE = "thermal_heating_rate"
 ATTR_THERMAL_COOLING_RATE = "thermal_cooling_rate"

@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# sensor} many {# sensores} other {# sensores}}",
   "notify.stall_diag": "modo do termóstato {mode}, ação {action}",
   "notify.stall_message": "A casa está {gap} {direction, select, heat {abaixo} other {acima}} do seu intervalo de conforto ({edge}) e {direction, select, heat {o aquecimento} other {o arrefecimento}} não funciona há {hours, plural, one {# hora} many {# horas} other {# horas}} ({diag}).",
+  "notify.stall_refused_message": "A casa está {gap} {direction, select, heat {abaixo} other {acima}} do seu intervalo de conforto ({edge}) e o termóstato recusa os comandos do Climate Advisor há {minutes} minutos. Ligue-o no próprio termóstato ou na respetiva aplicação.",
   "notify.title.blind_alert": "Climate Advisor: ventoinha sem leitura de temperatura",
   "notify.title.blind_recovered": "Climate Advisor: temperatura interior restabelecida",
   "notify.title.blind_stopped": "Climate Advisor: ventoinha de ventilação desligada",

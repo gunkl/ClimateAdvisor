@@ -3456,6 +3456,8 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         self._log_change_provenance(event, old_state, new_state)
         if not recheck:  # Issue #1603: equipment facts of the real event, not repeated by the re-check
             await self._async_track_equipment(event, old_state, new_state)
+            if old_state.state == "unavailable" and new_state.state != "unavailable":
+                self.automation_engine.resend_after_outage()  # Issue #2173
 
         # Bug 1 (Issue #321): Suppress override detection during startup coalescing window
         if self._suppress_during_startup_coalescing(f"thermostat override detection for {new_state.state}"):

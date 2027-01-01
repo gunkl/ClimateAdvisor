@@ -208,6 +208,7 @@ async def async_setup_entry(
 
 
 _NETATMO_BOOST_F = 86.0  # 30 C: what a Netatmo-like valve's set_hvac_mode(heat) boosts to (Issue #1756)
+_NETATMO_SCHEDULE_F = 62.0  # its own schedule temperature, where climate.turn_on leaves it (Issue #2170)
 
 
 class SimulatedThermostat(RestoreEntity, ClimateEntity):
@@ -378,6 +379,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         # (``set_netatmo_like``). ``set_hvac_mode(heat)`` is a 30 C boost; ``set_temperature`` is a manual setpoint
         # that reads back as the schedule mode ``auto`` holding that setpoint.
         self._netatmo_like: bool = False
+        self._refuses_heat_from_off: bool = False  # Issue #2170 (``set_refuses_heat_from_off``)
 
     async def async_added_to_hass(self) -> None:
         """Restore prior simulated state (if any) and start the tick timer."""
@@ -719,6 +721,8 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set a new HVAC mode (reported ``set_echo_delay()`` seconds later when a cloud echo delay is set, #1246)."""
+        if hvac_mode == HVACMode.HEAT:
+            self._check_starts_from_off()
         if self._echo_delay_s > 0:
 
             @callback
@@ -770,6 +774,7 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
         Issue #830 traced to: the sim entity, not CA's decision logic, silently discarded
         every heat/cool command sent through the (correct, by-design) combined call path.
         """
+        self._check_starts_from_off()
         if self._reject_setpoint_while_off and self._hvac_mode == HVACMode.OFF:
             raise HomeAssistantError("Cannot set the temperature while the thermostat is off")  # Sensi-like (#1048)
         if self._echo_delay_s > 0:
@@ -791,6 +796,23 @@ class SimulatedThermostat(RestoreEntity, ClimateEntity):
     def set_setpoint_drift(self, offset: float | None, delay_s: float = 30.0) -> None:
         """After reporting each new setpoint, report it again ``offset`` off ``delay_s`` later (None = off, #1397)."""
         self._setpoint_drift = None if offset is None else (float(offset), float(delay_s))
+
+    def _check_starts_from_off(self) -> None:
+        if self._refuses_heat_from_off and self._hvac_mode == HVACMode.OFF:
+            raise HomeAssistantError("403 - Forbidden - the thermostat refuses to start from Off")
+
+    async def async_turn_on(self) -> None:
+        """``climate.turn_on``: a thermostat that refuses heat from Off goes back to its own schedule (#2170)."""
+        if not self._refuses_heat_from_off:
+            await super().async_turn_on()
+            return
+        self._apply_hvac_mode(HVACMode.AUTO)
+        self._target_temp = _NETATMO_SCHEDULE_F
+        self.async_write_ha_state()
+
+    def set_refuses_heat_from_off(self, on: bool = True) -> None:
+        """From Off, refuse heat and a setpoint; only ``climate.turn_on`` starts the thermostat (Issue #2170)."""
+        self._refuses_heat_from_off = bool(on)
 
     def set_netatmo_like(self, on: bool = True) -> None:
         """Behave like a Netatmo-like heat-only valve (Issue #1756; dev tools only, off by default).

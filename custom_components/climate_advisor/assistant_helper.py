@@ -719,7 +719,9 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
             ),
             GuideStep(
                 ("cool_lockout_outdoor_temp", "heat_lockout_outdoor_temp", "hvac_season"),
-                "Optional: when heating or cooling may run at all.",
+                "Optional: when heating or cooling may run at all. An outdoor limit counts once the outdoor "
+                "temperature has been past it for an hour, so a sensor that reads wrong for a while does not turn the "
+                "heating off.",
             ),
         ),
         doc="docs/configuration-options.md#temperature-setpoints",

@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# czujnik} few {# czujniki} many {# czujników} other {# czujnika}}",
   "notify.stall_diag": "tryb termostatu {mode}, akcja {action}",
   "notify.stall_message": "Dom jest {gap} {direction, select, heat {poniżej} other {powyżej}} zakresu komfortu ({edge}), a {direction, select, heat {ogrzewanie} other {chłodzenie}} nie działa od {hours, plural, one {# godziny} few {# godzin} many {# godzin} other {# godziny}} ({diag}).",
+  "notify.stall_refused_message": "Dom jest {gap} {direction, select, heat {poniżej} other {powyżej}} zakresu komfortu ({edge}), a termostat odrzuca polecenia Climate Advisor od {minutes} min. Włącz go na termostacie lub w jego aplikacji.",
   "notify.title.blind_alert": "Climate Advisor: wentylator działa bez odczytu temp.",
   "notify.title.blind_recovered": "Climate Advisor: temperatura wewnętrzna wróciła",
   "notify.title.blind_stopped": "Climate Advisor: wentylator wyłączony",

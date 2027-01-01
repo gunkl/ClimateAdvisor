@@ -28,6 +28,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 
+from .time_utils import seconds_since
+
 FAMILY_HEAT = "heat"
 FAMILY_COOL = "cool"
 FAMILIES: tuple[str, str] = (FAMILY_HEAT, FAMILY_COOL)
@@ -81,6 +83,20 @@ def step_heat_lockout(engaged: bool, outdoor_f: float | None, threshold_f: float
     if engaged:
         return outdoor_f > threshold_f - LOCKOUT_RELEASE_HYSTERESIS_F
     return outdoor_f > threshold_f
+
+
+def hold_lockout_engage(
+    *, engaged: bool, stepped: bool, past_since: datetime | None, now: datetime, hold_s: float
+) -> tuple[bool, datetime | None]:
+    """Hold back a lockout that would engage now (``stepped`` from ``step_*_lockout``) until ``hold_s`` has passed.
+
+    Issue #2170: returns ``(engaged, past_since)``. ``past_since`` is when the outdoor reading went past the limit; any
+    reading back inside it starts the count again. A lockout already engaged, and its release, are not held.
+    """
+    if engaged or not stepped:
+        return stepped, None
+    since = past_since or now
+    return (True, None) if seconds_since(since, now=now) >= hold_s else (False, since)
 
 
 def lockout_thresholds_overlap(cool_lockout_f: float | None, heat_lockout_f: float | None) -> bool:

@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, one {# capteur} many {# capteurs} other {# capteurs}}",
   "notify.stall_diag": "mode du thermostat {mode}, action {action}",
   "notify.stall_message": "La maison est {gap} {direction, select, heat {sous} other {au-dessus de}} votre plage de confort ({edge}) et {direction, select, heat {le chauffage} other {la climatisation}} ne fonctionne pas depuis {hours, plural, one {# heure} many {# heures} other {# heures}} ({diag}).",
+  "notify.stall_refused_message": "La maison est {gap} {direction, select, heat {sous} other {au-dessus de}} votre plage de confort ({edge}) et le thermostat refuse les commandes de Climate Advisor depuis {minutes} minutes. Allumez-le sur le thermostat ou dans sa propre application.",
   "notify.title.blind_alert": "Climate Advisor : ventilateur sans mesure de température",
   "notify.title.blind_recovered": "Climate Advisor : température intérieure rétablie",
   "notify.title.blind_stopped": "Climate Advisor : ventilateur éteint",

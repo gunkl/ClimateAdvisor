@@ -70,6 +70,7 @@
   "notify.sensor_count": "{n, plural, other {#個のセンサー}}",
   "notify.stall_diag": "サーモスタットのモード {mode}、動作 {action}",
   "notify.stall_message": "室温が快適範囲（{edge}）より{gap}{direction, select, heat {低く} other {高く}}、{direction, select, heat {暖房} other {冷房}}が{hours, plural, other {#時間}}作動していません（{diag}）。",
+  "notify.stall_refused_message": "室温が快適範囲（{edge}）より{gap}{direction, select, heat {低く} other {高く}}、サーモスタットが{minutes}分間Climate Advisorのコマンドを拒否しています。サーモスタット本体または専用アプリで電源を入れてください。",
   "notify.title.blind_alert": "Climate Advisor：温度の読み取りなしでファン作動中",
   "notify.title.blind_recovered": "Climate Advisor：室温の取得が回復しました",
   "notify.title.blind_stopped": "Climate Advisor：換気ファンを停止しました",

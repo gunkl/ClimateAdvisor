@@ -55,6 +55,7 @@ def _keep_fixed_dates() -> None:
     The real limits (365 and 400 days) count back from today's date, so a test that writes a fixed date would start
     failing a year later. A test of the limit itself passes ``max_days``. The real limits are checked here first.
     """
+    long_limit = 365 * 100
     for cls, real in (
         (ChartStateLog, CHART_LOG_MAX_DAYS),
         (ForecastArchive, FORECAST_ARCHIVE_MAX_DAYS),
@@ -62,8 +63,11 @@ def _keep_fixed_dates() -> None:
         (V3Archive, V4_ARCHIVE_MAX_DAYS),
         (EmitterArchive, V4_ARCHIVE_MAX_DAYS),
     ):
-        assert inspect.signature(cls).parameters["max_days"].default == real == cls.__init__.__defaults__[0]
-        cls.__init__.__defaults__ = (365 * 100, *cls.__init__.__defaults__[1:])
+        now_set = inspect.signature(cls).parameters["max_days"].default
+        if now_set == long_limit:
+            continue  # a test that imports from this file loads it a second time
+        assert now_set == real == cls.__init__.__defaults__[0]
+        cls.__init__.__defaults__ = (long_limit, *cls.__init__.__defaults__[1:])
 
 
 _keep_fixed_dates()

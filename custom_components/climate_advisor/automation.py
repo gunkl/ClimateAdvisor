@@ -730,6 +730,7 @@ class AutomationEngine:
     _turn_on_tried_seq: int | None = None  # Issue #2170: the write whose silence was already answered with turn_on
     _cool_lockout_past_since: datetime | None = None  # Issue #2170: outdoor past the limit since (not engaged yet)
     _heat_lockout_past_since: datetime | None = None
+    _command_withheld_unavailable: bool = False  # Issue #2173: a command was not sent, the thermostat was unavailable
     _request_refresh_callback: Any | None = None
     _push_card_status_callback: Any | None = None  # Issue #1264
     # Issue #1181: class-level default for engines built via object.__new__ in tests.
@@ -4170,6 +4171,43 @@ class AutomationEngine:
             reason,
         )
 
+    def _refuse_while_unavailable(self, what: str) -> bool:
+        """True (nothing is sent) while the zone's thermostat is unavailable (Issue #2173).
+
+        Home Assistant skips an ``unavailable`` entity in a service call without raising, so the command looked
+        accepted: it was recorded as sent and nothing re-sent it. Only ``unavailable`` counts: Home Assistant still
+        delivers to an entity whose state is ``unknown``. The refused command is remembered for
+        :meth:`resend_after_outage`. WARNING once per outage, then DEBUG.
+
+        A zone with a second thermostat is left to its router: commands keep going to the silent source during the
+        takeover wait, and its return re-routes the job with the target recorded by them (Issue #1983).
+        """
+        if self.source_router is not None:
+            return False
+        if getattr(self.hass.states.get(self.climate_entity), "state", None) != "unavailable":
+            return False
+        _LOGGER.log(
+            logging.DEBUG if self._command_withheld_unavailable else logging.WARNING,
+            "Command not sent: thermostat unavailable, the plan is applied when it is back -- %s entity=%s role=%s",
+            what,
+            self.climate_entity,
+            self.role,
+        )
+        self._command_withheld_unavailable = True
+        return True
+
+    def resend_after_outage(self) -> None:
+        """The thermostat is available again: apply the current plan now if a command was withheld (Issue #2173).
+
+        Asks for one ordinary update cycle instead of replaying the old command, so a plan that moved on, an
+        occupant's override, an open window or the fan is respected exactly as in any other cycle.
+        """
+        if not self._command_withheld_unavailable:
+            return
+        self._command_withheld_unavailable = False
+        _LOGGER.info("Plan re-applied: the thermostat is available again role=%s", self.role)
+        self._request_status_refresh()
+
     async def _call_climate(self, service: str, data: dict[str, Any], label: str) -> ClimateCallResult:
         """Await one ``climate.<service>`` call and classify the outcome (Issue #1049).
 
@@ -5013,6 +5051,9 @@ class AutomationEngine:
         if self.dry_run:
             _LOGGER.info("[DRY RUN] Would set HVAC mode to %s — %s role=%s", mode, reason, self.role)
             return HvacCommandResult.DRY_RUN
+        if self._refuse_while_unavailable(f"mode={mode}"):  # Issue #2173: before any stamp, verify or retry
+            self._update_write_record(result=HvacCommandResult.FAILED)
+            return HvacCommandResult.FAILED
         # Issue #1049: a real mode command supersedes any pending verify/retry/nudge closure
         # (bumping the shared write sequence makes them stale) -- otherwise a retry scheduled
         # before a door/window pause or an Off would turn heat back on through the open window.
@@ -5413,6 +5454,8 @@ class AutomationEngine:
                 + (f" limiter=-{self._td(abs(_limiter_term_f))}" if _limiter_term_f else ""),
             )
             return HvacCommandResult.DRY_RUN
+        if self._refuse_while_unavailable(f"mode={mode} target={format_temp(temperature, unit)}"):
+            return HvacCommandResult.FAILED  # Issue #2173: before any stamp, verify or retry
         # Check setpoint is appropriate for commanded mode. Skipped for intentional
         # target-override writes (Issue #786 post-implementation audit, Fix 3) — TOU
         # pre-conditioning banks a cool-mode setpoint down toward comfort_heat (or below
@@ -5470,6 +5513,10 @@ class AutomationEngine:
                 if self._write_seq != _my_seq:
                     return HvacCommandResult.SUPERSEDED
                 self._forget_own_mode_write(mode)  # this call's own entry (the switch dropped its own)
+                return HvacCommandResult.FAILED
+            # Issue #2173: it may have dropped out while the mode switch was awaited (a switch that landed stays).
+            if self._refuse_while_unavailable(f"mode={mode} target={format_temp(temperature, unit)}"):
+                self._forget_own_mode_write(mode)
                 return HvacCommandResult.FAILED
             # Issue #1049: awaited via _call_climate (blocking, non-cancelling wait) so a
             # rejection is visible instead of swallowed by a non-blocking call.
@@ -5617,6 +5664,8 @@ class AutomationEngine:
                         # after the rejected write -- never re-assert CA's setpoint over it.
                         _LOGGER.info("Setpoint retry skipped -- manual override active/pending")
                         return
+                    if self._refuse_while_unavailable(f"setpoint retry mode={_retry_mode}"):
+                        return  # Issue #2173: the nudge below writes directly
                     if _action is SetpointRetryAction.NUDGE_THEN_TARGET:
                         _nudge_temp_f = _retry_commanded + 1.0 if _retry_mode == "cool" else _retry_commanded - 1.0
                         _nudge_temp, _nudge_temp_f = self._fit_to_thermostat_limits(  # Issue #1367
@@ -5643,6 +5692,8 @@ class AutomationEngine:
                             )
                         if not await self._ensure_hvac_mode_for_write(_retry_mode, _retry_seq):
                             return
+                        if self._refuse_while_unavailable(f"setpoint nudge mode={_retry_mode}"):
+                            return  # Issue #2173: dropped out during the mode switch
                         self._restamp_climate_command_times()
                         # Issue #1546: the nudge is for the lead's dedupe only; the real target repeats the rejected
                         # write to the same sources (a band write: every source in use; a lead steering step: the lead).
@@ -11508,9 +11559,11 @@ class AutomationEngine:
         """Read the configured thermostat's advertised capabilities (Issue #249).
 
         Reads ``hvac_modes`` and ``supported_features`` from the climate entity's state and
-        delegates to :func:`parse_thermostat_capabilities`. If the entity is missing or
-        unavailable, returns all-False capabilities so callers degrade gracefully to their
-        current behavior rather than assuming a band-capable thermostat.
+        delegates to :func:`parse_thermostat_capabilities`. If the entity is missing, returns
+        all-False capabilities so callers degrade gracefully to their current behavior rather
+        than assuming a band-capable thermostat. An unavailable entity keeps its ``hvac_modes``
+        in Home Assistant, so it keeps its capabilities here; ``_refuse_while_unavailable()``
+        is what stops a command to it (Issue #2173).
         """
         state = self.hass.states.get(self.climate_entity)
         if state is None:

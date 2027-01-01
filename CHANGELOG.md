@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.39] — 2027-01-01
+
+### Fixed
+- Fix #2173: When your thermostat drops out just as Climate Advisor sends a temperature, the home gets the right temperature as soon as the thermostat is back, instead of up to 30 minutes later. The log no longer says the temperature was sent.
+
 ## [1.1.38] — 2027-01-01
 
 ### Fixed

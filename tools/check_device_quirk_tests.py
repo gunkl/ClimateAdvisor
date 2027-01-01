@@ -44,6 +44,7 @@ DEVICE_KEYWORDS = re.compile(
 KEYWORD_EXCLUSIONS: dict[int, str] = {
     1973: "the device-profile registry and this check themselves, not a fix for one device",
     1983: "the takeover wait of the zone's source router: any thermostat can go unavailable, no device behaves oddly",
+    2173: "Home Assistant skips any unavailable entity in a service call, whatever the thermostat",
 }
 
 

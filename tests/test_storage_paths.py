@@ -13,6 +13,7 @@ Covers:
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from custom_components.climate_advisor.chart_log import _CHART_LOG_FILE, ChartStateLog
@@ -195,7 +196,9 @@ class TestChartStateLogEntryScoping:
 
     def test_load_migrates_legacy_file_on_first_call(self, tmp_path: Path):
         legacy = tmp_path / _CHART_LOG_FILE
-        legacy.write_text(json.dumps({"entries": [{"ts": "2026-01-01T00:00:00+00:00"}]}), encoding="utf-8")
+        # Issue #2169: recent, because load() drops rows older than max_days
+        ts = (datetime.now(UTC) - timedelta(days=1)).isoformat()
+        legacy.write_text(json.dumps({"entries": [{"ts": ts}]}), encoding="utf-8")
 
         log = ChartStateLog(tmp_path, entry_id="zone1", max_days=365)
         log.load()

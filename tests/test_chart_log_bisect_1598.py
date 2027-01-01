@@ -362,7 +362,7 @@ class TestHourlyPrune:
         now = _now()
         frozen_now(now)
         old = [_row(now - timedelta(days=400 - k), k) for k in range(10)]
-        log = ChartStateLog(tmp_path)
+        log = ChartStateLog(tmp_path, max_days=365)
         log._entries = [*old[:5], {"ts": "garbage"}, *old[5:], {"hvac": "idle"}, _row(now, 99)]
         expected = _prune_now(log, frozen_now, now)
         assert log._entries == expected == [{"ts": "garbage"}, {"hvac": "idle"}, _row(now, 99)]

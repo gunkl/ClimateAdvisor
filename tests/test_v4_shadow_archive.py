@@ -126,14 +126,14 @@ def test_load_drops_expired_and_non_finite(tmp_path: Path) -> None:
         "leads": ["1h", "4h", "12h", "24h"],
         "sensors": {"_ca": {str(old): [1, 2, 3, 4], str(fresh): [68.0, None, "x", True]}, "empty": {str(old): [1]}},
     }
-    arch = _archive(tmp_path)
+    arch = V4Archive(tmp_path, max_days=V4_ARCHIVE_MAX_DAYS)
     arch._path.write_text(json.dumps(payload), encoding="utf-8")
     arch.load()
     assert arch.data == {"_ca": {fresh: {"1h": 68.0}}}
 
 
 def test_retention_prunes_old_slots_once_an_hour(tmp_path: Path) -> None:
-    arch = _archive(tmp_path)
+    arch = V4Archive(tmp_path, max_days=V4_ARCHIVE_MAX_DAYS)
     ancient = _NOW - timedelta(days=V4_ARCHIVE_MAX_DAYS + 10)
     old = int(ancient.timestamp())
     arch.put("climate.a", old, "4h", 60.0)

@@ -26,7 +26,7 @@ def _ago(**kwargs) -> datetime:
     return _now() - timedelta(**kwargs)
 
 
-def _make_log(tmp_path: Path, max_days: int = 365) -> ChartStateLog:
+def _make_log(tmp_path: Path, max_days: int = 365 * 100) -> ChartStateLog:
     return ChartStateLog(tmp_path, max_days=max_days)
 
 

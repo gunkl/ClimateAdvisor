@@ -126,7 +126,7 @@ class TestRetention:
         new = (now - timedelta(days=FORECAST_ARCHIVE_MAX_DAYS - 1)).isoformat(timespec="minutes")
         snaps = [{"i": ts, "s": "w", "h0": ts, "t": [50.0]} for ts in (old, new)]
         (tmp_path / FORECAST_ARCHIVE_FILE).write_text(json.dumps({"snapshots": snaps}), encoding="utf-8")
-        a = _archive(tmp_path)
+        a = _archive(tmp_path, max_days=FORECAST_ARCHIVE_MAX_DAYS)
         a.load()
         assert [s["i"] for s in a._snapshots] == [new]
 

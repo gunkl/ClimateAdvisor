@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.climate_advisor import pre_cool
 from custom_components.climate_advisor.coordinator import ClimateAdvisorCoordinator
@@ -122,11 +123,13 @@ def test_a_pre_cool_that_would_not_cool_lower_is_not_planned() -> None:
     assert _trigger(day, NOW, -3.0) is not None
 
 
+@pytest.mark.tz_sensitive  # Issue #2160: the windows close by the household's clock
 def test_windows_that_close_at_night_start_no_pre_cool_on_a_night_that_needs_none() -> None:
     day = SimpleNamespace(window_close_time=time(23, 30))
-    assert _trigger(day, NOW, None) is None
+    now = datetime(2026, 7, 11, 14, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
+    assert _trigger(day, now, None) is None
     # half an hour after the windows close
-    assert _trigger(day, NOW, -3.0) == datetime(2026, 7, 12, 0, 0, tzinfo=UTC)
+    assert _trigger(day, now, -3.0) == datetime(2026, 7, 12, 0, 0, tzinfo=dt_util.DEFAULT_TIME_ZONE)
 
 
 class _Nights:

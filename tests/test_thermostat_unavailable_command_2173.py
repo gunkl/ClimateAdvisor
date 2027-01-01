@@ -167,3 +167,50 @@ def test_a_rejected_setpoint_is_not_nudged_while_unavailable(zone):
     scheduler.advance_by(1200)
     assert "setpoint_nudge" not in [e[0] for e in events[m:]]
     assert _sent(hass, n) == []
+
+
+def _drop_during_mode_switch(hass, engine, monkeypatch) -> None:
+    """The mode switch lands, then the thermostat drops out before the setpoint is sent."""
+    real = engine._call_climate
+
+    async def call(service, data, label):
+        result = await real(service, data, label)
+        if service == "set_hvac_mode":
+            hass.states.async_set(THERMOSTAT, "unavailable", {"hvac_modes": ATTRS["hvac_modes"]})
+        return result
+
+    monkeypatch.setattr(engine, "_call_climate", call)
+
+
+def test_a_dropout_during_the_mode_switch_withholds_the_setpoint(zone, monkeypatch):
+    engine, hass, scheduler, _, refresh = zone
+    hass.states.async_set(THERMOSTAT, "off", dict(ATTRS))
+    scheduler.advance_by(1)
+    _drop_during_mode_switch(hass, engine, monkeypatch)
+    n = len(hass.action_log)
+    assert _set_temperature(engine) is HvacCommandResult.FAILED
+    assert _sent(hass, n) == ["set_hvac_mode"]
+    assert engine._hvac_write_record.result is HvacCommandResult.FAILED
+    assert engine._temp_command_pending is False
+    refresh.reset_mock()
+    _back(hass, scheduler)
+    refresh.assert_called_once_with()
+
+
+def test_a_dropout_during_the_retry_mode_switch_withholds_the_nudge(zone, monkeypatch):
+    engine, hass, scheduler, events, refresh = zone
+    _set_temperature(engine)
+    engine._setpoint_reject_streak = 1
+    hass.states.async_set(THERMOSTAT, "heat", {**ATTRS, "temperature": 75.0})
+    scheduler.advance_by(600)
+    assert "setpoint_rejected" in [e[0] for e in events]
+    # Off without an event: an occupant's Off would start an override, which ends the retry earlier
+    hass.states.get(THERMOSTAT).state = "off"
+    engine._mode_switch_marker = None
+    _drop_during_mode_switch(hass, engine, monkeypatch)
+    n = len(hass.action_log)
+    scheduler.advance_by(600)
+    assert _sent(hass, n) == ["set_hvac_mode"]
+    refresh.reset_mock()
+    _back(hass, scheduler)
+    refresh.assert_called_once_with()

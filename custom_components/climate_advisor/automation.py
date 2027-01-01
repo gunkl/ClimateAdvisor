@@ -5422,6 +5422,10 @@ class AutomationEngine:
                     return HvacCommandResult.SUPERSEDED
                 self._forget_own_mode_write(mode)  # this call's own entry (the switch dropped its own)
                 return HvacCommandResult.FAILED
+            # Issue #2173: it may have dropped out while the mode switch was awaited (a switch that landed stays).
+            if self._refuse_while_unavailable(f"mode={mode} target={format_temp(temperature, unit)}"):
+                self._forget_own_mode_write(mode)
+                return HvacCommandResult.FAILED
             # Issue #1049: awaited via _call_climate (blocking, non-cancelling wait) so a
             # rejection is visible instead of swallowed by a non-blocking call.
             # Issue #1546: a Both copy of this write carries that source's own adjustments (``_fanout_setpoint``).
@@ -5595,6 +5599,8 @@ class AutomationEngine:
                             )
                         if not await self._ensure_hvac_mode_for_write(_retry_mode, _retry_seq):
                             return
+                        if self._refuse_while_unavailable(f"setpoint nudge mode={_retry_mode}"):
+                            return  # Issue #2173: dropped out during the mode switch
                         self._restamp_climate_command_times()
                         # Issue #1546: the nudge is for the lead's dedupe only; the real target repeats the rejected
                         # write to the same sources (a band write: every source in use; a lead steering step: the lead).

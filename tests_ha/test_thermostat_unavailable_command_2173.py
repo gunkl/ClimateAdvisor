@@ -24,6 +24,7 @@ def _thermostat_entity(house):
 async def test_the_night_temperature_arrives_when_the_thermostat_is_back(make_house) -> None:
     house = await make_house(
         startup="settled",
+        time_zone="UTC",  # the times below are UTC, whatever zone the run uses
         start=datetime(2026, 11, 4, 21, 50, tzinfo=UTC),
         initial_indoor_f=70.0,
         outdoor_f=38.0,

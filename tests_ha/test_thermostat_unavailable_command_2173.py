@@ -1,8 +1,9 @@
 """Real-HA test for Issue #2173: a thermostat that drops out at bedtime gets the night temperature when it is back.
 
 Occupant story: the thermostat is unavailable for a few minutes around bedtime. Home Assistant skips the bedtime
-command without an error, so Climate Advisor believed it was sent. Its one follow-up, 5 minutes later, was lost the same
-way, and the bedroom stayed at the daytime temperature until the next 30-minute cycle. Now the current plan is applied as soon as the thermostat is back.
+command without an error, so Climate Advisor believed it was sent. Its one follow-up, 5 minutes later, was lost the
+same way, and the bedroom stayed at the daytime temperature until the next 30-minute cycle. Now the current plan is
+applied as soon as the thermostat is back.
 """
 
 from __future__ import annotations

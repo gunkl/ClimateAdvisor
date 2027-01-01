@@ -132,7 +132,8 @@ class TestEngineModeSwitchBeforeWrite:
         assert engine._last_mode_switch_result is HvacCommandResult.EXECUTED
 
     def test_no_mode_call_when_already_in_mode_or_unreadable(self):
-        for state, modes in (("heat", ("off", "heat")), ("unavailable", ("off", "heat"))):
+        # "unknown": a command to an "unavailable" thermostat is not sent at all (Issue #2173)
+        for state, modes in (("heat", ("off", "heat")), ("unknown", ("off", "heat"))):
             engine = _mock_engine(state, modes)
             asyncio.run(engine._set_temperature(70.0, reason="t", mode="heat"))
             assert _services(engine) == ["set_temperature"], (state, modes)

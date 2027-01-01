@@ -44,7 +44,8 @@ from tests.test_comfort_settling_guard import (
     _stamp_ran,
 )
 
-_UNKNOWN_MODES = ["off", "heat_cool", "auto", "unavailable"]
+# "unknown", not "unavailable": a command to an unavailable thermostat is never sent (Issue #2173)
+_UNKNOWN_MODES = ["off", "heat_cool", "auto", "unknown"]
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +94,7 @@ class TestUnknownFamilyHoldsAfterTheOppositeRan:
     @pytest.mark.parametrize("mode", _UNKNOWN_MODES)
     def test_reactive_reading_is_held_too(self, mode):
         engine, clock = _scene(day="mild", mode="cool", indoor=71.0, ran="cool", ran_min=30.0)
-        engine._test_state.state = mode  # the occupant switched it Off / it went heat_cool / unavailable
+        engine._test_state.state = mode  # the occupant switched it Off / it went heat_cool / unknown
         # Past COMFORT_RECENT_COMMAND_WINDOW_S: CA's own cool command no longer stands in for the live mode,
         # so the reading really sees an UNKNOWN family (without this the test exercised the known-cool path).
         clock.advance(minutes=5)

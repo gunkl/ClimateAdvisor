@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "Blower balancing learning is off.",
   "dashboard.rooms.blower.testing": "A blower test is running until {time}.",
   "dashboard.rooms.blower.now": "Right now ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Right now: the cooling is running, so the blower isn't needed on its own} other {Right now: the heating is running, so the blower isn't needed on its own}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {cooling season} other {heating season}}, {windows, select, open {a door or window open} other {doors and windows closed}}, {since, select, after_run {after-run fan} under_30 {under 30 minutes after heating or cooling} mid {30 minutes to 2 hours after heating or cooling} other {over 2 hours after heating or cooling}}",
   "dashboard.rooms.blower.helps": "it helps: the rooms come {change} closer on average",

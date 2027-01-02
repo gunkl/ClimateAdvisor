@@ -3,6 +3,12 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.40] — 2027-01-02
+
+### Fixed
+- **#2177: The Rooms page no longer seems to contradict itself about the blower.** While the heating or cooling was running, "Right now" said "after-run fan: not known yet", above a list that said the blower helps. Now it says that the heating or cooling is running, so the blower isn't needed on its own. "After-run fan" appears only while the blower really runs on after the heat stops.
+- **#2177: *Blower would help balance* is off while heating or cooling runs.** In most homes it already was. Climate Advisor's own blower runs and what it learns don't change.
+
 ## [1.1.39] — 2027-01-01
 
 ### Fixed

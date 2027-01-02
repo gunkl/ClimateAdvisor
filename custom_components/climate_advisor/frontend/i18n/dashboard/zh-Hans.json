@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "风机平衡学习已关闭。",
   "dashboard.rooms.blower.testing": "风机测试进行中，直到{time}。",
   "dashboard.rooms.blower.now": "当前（{situation}）：{verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {当前：正在制冷，无需单独运行风机} other {当前：正在制热，无需单独运行风机}}",
   "dashboard.rooms.blower.item": "{situation}：{verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {制冷季} other {制热季}}，{windows, select, open {有门或窗打开} other {门窗关闭}}，{since, select, after_run {运行后送风中} under_30 {制热或制冷后不到30分钟} mid {制热或制冷后30分钟至2小时} other {制热或制冷后超过2小时}}",
   "dashboard.rooms.blower.helps": "有帮助：各房间温差平均缩小{change}",

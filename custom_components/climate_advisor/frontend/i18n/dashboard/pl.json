@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "Uczenie się wyrównywania temperatury dmuchawą jest wyłączone.",
   "dashboard.rooms.blower.testing": "Test dmuchawy trwa do {time}.",
   "dashboard.rooms.blower.now": "Teraz ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Teraz: chłodzenie działa, więc praca samej dmuchawy nie jest potrzebna} other {Teraz: ogrzewanie działa, więc praca samej dmuchawy nie jest potrzebna}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {sezon chłodzenia} other {sezon grzewczy}}, {windows, select, open {otwarte drzwi lub okno} other {drzwi i okna zamknięte}}, {since, select, after_run {wybieg dmuchawy po cyklu} under_30 {mniej niż 30 minut po grzaniu lub chłodzeniu} mid {od 30 minut do 2 godzin po grzaniu lub chłodzeniu} other {ponad 2 godziny po grzaniu lub chłodzeniu}}",
   "dashboard.rooms.blower.helps": "pomaga: pokoje zbliżają się średnio o {change}",

@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "تعلّم موازنة الغرف بمروحة النفخ متوقف.",
   "dashboard.rooms.blower.testing": "يجري اختبار لمروحة النفخ حتى {time}.",
   "dashboard.rooms.blower.now": "الآن ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {الآن: التبريد يعمل، لذا لا حاجة إلى تشغيل مروحة النفخ وحدها} other {الآن: التدفئة تعمل، لذا لا حاجة إلى تشغيل مروحة النفخ وحدها}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {موسم التبريد} other {موسم التدفئة}}، {windows, select, open {باب أو نافذة مفتوحة} other {الأبواب والنوافذ مغلقة}}، {since, select, after_run {تشغيل المروحة بعد الدورة} under_30 {أقل من 30 دقيقة بعد التدفئة أو التبريد} mid {من 30 دقيقة إلى ساعتين بعد التدفئة أو التبريد} other {أكثر من ساعتين بعد التدفئة أو التبريد}}",
   "dashboard.rooms.blower.helps": "تساعد: تتقارب الغرف بمقدار {change} في المتوسط",

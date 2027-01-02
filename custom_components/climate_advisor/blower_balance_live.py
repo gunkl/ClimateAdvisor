@@ -44,6 +44,10 @@ from .blower_learning import (
     OCC_AWAY,
     OCC_HOME,
     OCC_VACATION,
+    SEASON_COOLING,
+    SEASON_HEATING,
+    SINCE_AFTER_RUN,
+    SINCE_UNDER_30,
     SOURCE_AFTER_RUN,
     SOURCE_BALANCE,
     SOURCE_MIN_RUNTIME,
@@ -304,6 +308,19 @@ class BlowerBalanceLive:
         if hvac_now:
             minutes = 0.0
         return context_key(season, self._windows_open(), since_bucket(minutes, after_run=after_run))
+
+    def _shown_context(self, now: datetime, hvac_now: bool) -> str | None:
+        """The situation now, for people to read (Issue #2177). None while heating or cooling runs: the blower runs
+        with it, so no situation applies. "After-run fan" only while the blower really runs on; :meth:`_context`
+        names the situation of a run that would start now, so it also says so while the blower is off."""
+        if hvac_now:
+            return None
+        context = self._context(now, hvac_now)
+        parsed = parse_context_key(context)
+        blower = self.blower_thermostat()
+        if parsed is None or parsed[2] != SINCE_AFTER_RUN or (blower is not None and self._blower_on(blower)):
+            return context
+        return context_key(parsed[0], self._windows_open(), SINCE_UNDER_30)
 
     def _blocked(self) -> str | None:
         """A fan rule or a Climate Advisor fan session that keeps the blower off now (pure reads)."""
@@ -784,7 +801,8 @@ class BlowerBalanceLive:
     def view(self) -> dict[str, Any] | None:
         """The Rooms panel / Fan Status attribute view; None when the zone has no rooms or no forced-air thermostat.
 
-        ``learning``: the switch. With it on: ``context`` (the situation now, or None), ``verdict_now`` (its verdict),
+        ``learning``: the switch. With it on: ``hvac_running`` (``heating`` / ``cooling`` while it runs, else None),
+        ``context`` (the situation now, or None; None while heating or cooling runs), ``verdict_now`` (its verdict),
         ``verdicts`` (every situation: ``verdict``, ``runs``, ``mean_f``, ``vacation_only``), ``trial`` (the test
         running now, or None), ``trials_today``, ``runs_needed`` (runs before a verdict); step 5: ``runs`` (the
         **Blower Balancing Runs** switch), ``balancing`` (the balancing run now, ``{since, until, context}``, or None)
@@ -796,14 +814,14 @@ class BlowerBalanceLive:
         if not self.settings().learning:
             return {"learning": False}
         now = dt_util.utcnow()  # UTC: every elapsed time below is real time across a DST change
-        hvac_now, _mode = self._hvac_running()
-        context = self._context(now, hvac_now)
+        hvac_now, mode = self._hvac_running()
+        context = self._shown_context(now, hvac_now)
         summary = verdict_summary(self.store)
         trial = self.trial
         balancing = self.balancing
         helped = self.would_help()
         settings = self.settings()
-        parsed = parse_context_key(context)
+        parsed = parse_context_key(self._context(now, hvac_now))
         hint = (
             not settings.trials_when_home
             and self._co.automation_engine.dry_run is not True
@@ -811,6 +829,7 @@ class BlowerBalanceLive:
         )
         return {
             "learning": True,
+            "hvac_running": (SEASON_COOLING if mode == "cool" else SEASON_HEATING) if hvac_now else None,
             "context": context,
             "verdict_now": summary[context]["verdict"] if context is not None and context in summary else None,
             "verdicts": summary,
@@ -886,7 +905,8 @@ class BlowerBalanceLive:
             return None
         now = dt_util.utcnow()
         hvac_now, _mode = self._hvac_running()
-        context = self._context(now, hvac_now)
+        # Issue #2177: no situation while heating or cooling runs, so the signal is off: the blower is on with it
+        context = None if hvac_now else self._context(now, hvac_now)
         return would_help(
             occupancy=self._occupancy(),
             context=context,

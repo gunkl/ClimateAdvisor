@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "L'apprentissage de l'équilibrage par le ventilateur est désactivé.",
   "dashboard.rooms.blower.testing": "Un test du ventilateur est en cours jusqu'à {time}.",
   "dashboard.rooms.blower.now": "En ce moment ({situation}) : {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {En ce moment : la climatisation fonctionne, le ventilateur seul n'est donc pas nécessaire} other {En ce moment : le chauffage fonctionne, le ventilateur seul n'est donc pas nécessaire}}",
   "dashboard.rooms.blower.item": "{situation} : {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {saison de climatisation} other {saison de chauffage}}, {windows, select, open {une porte ou une fenêtre ouverte} other {portes et fenêtres fermées}}, {since, select, after_run {ventilation après le cycle} under_30 {moins de 30 minutes après le chauffage ou la climatisation} mid {30 minutes à 2 heures après le chauffage ou la climatisation} other {plus de 2 heures après le chauffage ou la climatisation}}",
   "dashboard.rooms.blower.helps": "cela aide : les pièces se rapprochent de {change} en moyenne",

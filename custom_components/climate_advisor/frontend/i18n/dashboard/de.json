@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "Das Lernen der Raumangleichung per Gebläse ist aus.",
   "dashboard.rooms.blower.testing": "Ein Gebläsetest läuft bis {time}.",
   "dashboard.rooms.blower.now": "Gerade jetzt ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Gerade jetzt: Die Kühlung läuft, daher wird das Gebläse allein nicht gebraucht} other {Gerade jetzt: Die Heizung läuft, daher wird das Gebläse allein nicht gebraucht}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {Kühlsaison} other {Heizsaison}}, {windows, select, open {eine Tür oder ein Fenster offen} other {Türen und Fenster geschlossen}}, {since, select, after_run {Gebläsenachlauf} under_30 {weniger als 30 Minuten nach Heizen oder Kühlen} mid {30 Minuten bis 2 Stunden nach Heizen oder Kühlen} other {mehr als 2 Stunden nach Heizen oder Kühlen}}",
   "dashboard.rooms.blower.helps": "hilft: Die Räume kommen sich im Schnitt um {change} näher",

@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "送風ファンによる部屋のバランス学習はオフです。",
   "dashboard.rooms.blower.testing": "{time}まで送風ファンのテスト中です。",
   "dashboard.rooms.blower.now": "現在（{situation}）：{verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {現在：冷房の運転中のため、送風ファンだけを動かす必要はありません} other {現在：暖房の運転中のため、送風ファンだけを動かす必要はありません}}",
   "dashboard.rooms.blower.item": "{situation}：{verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {冷房シーズン} other {暖房シーズン}}、{windows, select, open {ドアか窓が開いている} other {ドアと窓が閉まっている}}、{since, select, after_run {運転後の送風中} under_30 {暖房・冷房の停止から30分未満} mid {暖房・冷房の停止から30分〜2時間} other {暖房・冷房の停止から2時間超}}",
   "dashboard.rooms.blower.helps": "効果あり：部屋の温度差が平均{change}縮まります",

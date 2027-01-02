@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "Üfleyiciyle oda dengeleme öğrenimi kapalı.",
   "dashboard.rooms.blower.testing": "{time} saatine kadar bir üfleyici testi sürüyor.",
   "dashboard.rooms.blower.now": "Şu anda ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Şu anda: soğutma çalışıyor, bu yüzden yalnızca üfleyiciyi çalıştırmaya gerek yok} other {Şu anda: ısıtma çalışıyor, bu yüzden yalnızca üfleyiciyi çalıştırmaya gerek yok}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {soğutma mevsimi} other {ısıtma mevsimi}}, {windows, select, open {bir kapı veya pencere açık} other {kapılar ve pencereler kapalı}}, {since, select, after_run {döngü sonrası üfleme} under_30 {ısıtma veya soğutmadan 30 dakikadan az sonra} mid {ısıtma veya soğutmadan 30 dakika ile 2 saat sonra} other {ısıtma veya soğutmadan 2 saatten fazla sonra}}",
   "dashboard.rooms.blower.helps": "yardımcı oluyor: odalar ortalama {change} yaklaşıyor",

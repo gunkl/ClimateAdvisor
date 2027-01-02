@@ -230,6 +230,18 @@ await check('blower section: the situation now, each measured situation and its 
   assert.doesNotMatch(text, /under 30 minutes/, 'situations never measured are not listed: ' + text);
 });
 
+await check('blower section: heating or cooling running is said so, never as the after-run fan (#2177)', async () => {
+  const base = { learning: true, context: null, trial: null, trials_today: 0, runs_needed: 5,
+    verdicts: verdicts({ 'heating|closed|under_30': { verdict: 'helps', runs: 6, mean_f: 1.7, vacation_only: false } }) };
+  for (const mode of ['heating', 'cooling']) {
+    const b = await boot();
+    const text = plain(b.rooms.html(blowerPayload(Object.assign({}, base, { hvac_running: mode }))));
+    assert.match(text, new RegExp('Right now: the ' + mode + " is running, so the blower isn(&#39;|')t needed on its own"), text);
+    assert.match(text, /it helps in 1 of 1 situation\b/, text);
+    assert.doesNotMatch(text, /after-run fan|not known yet/, text);
+  }
+});
+
 await check('blower section: a test running, nothing measured, learning off, no forced-air thermostat, Celsius', async () => {
   const b = await boot();
   let text = plain(b.rooms.html(blowerPayload({

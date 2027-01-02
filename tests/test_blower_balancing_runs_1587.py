@@ -21,6 +21,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from custom_components.climate_advisor import assistant_helper as ah
 from custom_components.climate_advisor import binary_sensor as binary_sensor_platform
 from custom_components.climate_advisor import blower_balance_live as bbl
 from custom_components.climate_advisor import blower_learning as bl
@@ -585,3 +586,37 @@ def test_assistant_summary_covers_every_state():
     problem = ah.blower_fan_modes_problem("climate.main")
     assert problem["kind"] == "setting" and problem["check"] == "blower_fan_modes"
     assert "climate.main" in problem["problem"] and problem["what_to_do"]
+
+
+# ------------------------------------------------------- Issue #2177: what "Right now" says around a heating run
+
+
+@pytest.mark.parametrize(
+    ("action", "said", "season"), [("heating", "heating", "heating"), ("cooling", "cooling", "cooling")]
+)
+def test_right_now_follows_a_heating_or_cooling_run(co, clock, action, said, season):
+    """The page said "after-run fan: not known yet" for the whole run, above a list that said the blower helps."""
+    live = _home_live(co)
+    _helps(live, f"{season}|closed|under_30")
+    _helps(live, f"{season}|closed|after_run")  # the signal must stay off during the run even then
+    mode = "cool" if action == "cooling" else "heat"
+
+    def thermostat(hvac_action, fan_mode="auto"):
+        co.hass.states.set(TSTAT, mode, fan_mode=fan_mode, fan_modes=["auto", "on"], hvac_action=hvac_action)
+        _step(live, co)
+
+    thermostat(action)
+    for minutes in (0, 5, 20):
+        clock.advance(minutes)
+        _step(live, co)
+        view = live.view()
+        assert (view["hvac_running"], view["context"], view["verdict_now"]) == (said, None, None)
+        assert live.attribute()["context"] is None
+        assert live.would_help().on is False
+        assert f"The {said} is running" in ah.blower_balancing_summary(view, None)["summary"]
+    thermostat("idle")  # stopped, and the blower is off: no after-run fan
+    view = live.view()
+    assert (view["hvac_running"], view["context"], view["verdict_now"]) == (None, f"{season}|closed|under_30", "helps")
+    assert live.balancing is None  # Climate Advisor still waits two minutes for the thermostat's own fan
+    thermostat("fan")  # now the thermostat's blower does run on
+    assert live.view()["context"] == f"{season}|closed|after_run"

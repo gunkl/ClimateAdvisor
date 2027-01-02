@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "鼓風機平衡學習已關閉。",
   "dashboard.rooms.blower.testing": "鼓風機測試進行中，直到{time}。",
   "dashboard.rooms.blower.now": "目前（{situation}）：{verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {目前：冷氣運轉中，無需單獨運轉鼓風機} other {目前：暖氣運轉中，無需單獨運轉鼓風機}}",
   "dashboard.rooms.blower.item": "{situation}：{verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {冷氣季} other {暖氣季}}，{windows, select, open {有門或窗戶開著} other {門窗關閉}}，{since, select, after_run {運轉後送風中} under_30 {暖氣或冷氣停止後不到 30 分鐘} mid {暖氣或冷氣停止後 30 分鐘至 2 小時} other {暖氣或冷氣停止後超過 2 小時}}",
   "dashboard.rooms.blower.helps": "有幫助：各房間溫差平均縮小{change}",

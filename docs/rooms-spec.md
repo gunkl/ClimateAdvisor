@@ -548,7 +548,11 @@ coordinator: listeners, the 5-minute tick, the tests), `fan_owner.command_blower
 - **Persisted** under one key of the zone's state file, `blower_balance` (version 1): `results` (situation → list of
   `{at, imp, src, occ}`), `trial_day`, `trials_today`, `home_trials_today`, `last_trial_at`, `last_hvac_mode`,
   `last_hvac_end`, `off_pending`. An older release ignores the key; junk entries are dropped on load.
-- **Shown.** Rooms panel payload `blower_balance` (`learning`, `context`, `verdict_now`, `verdicts` per situation with
+- **The situation shown** (Issue #2177): `context` and `verdict_now` are null while heating or cooling runs, and
+  `hvac_running` says which (`heating` / `cooling`, else null); the page then says it is running, so the blower isn't
+  needed on its own. After-run fan is shown only while the blower really runs on after the heat stops; with the blower
+  off the first two minutes read as under 30 minutes.
+- **Shown.** Rooms panel payload `blower_balance` (`learning`, `hvac_running`, `context`, `verdict_now`, `verdicts` per situation with
   `verdict` / `runs` / `mean_f` / `vacation_only`, `trial`, `trials_today`, `runs_needed`, `home_tests`, `home_tests_hint` (tests a day that Blower Tests While Home would add, while this season is unfinished; else null); null without rooms or a
   forced-air thermostat) and a section under the rooms table; Status payload `blower_test` (`{until}` while a test runs)
   and a Status card line; the `blower_balance` attribute of `sensor.<zone>_fan_status` (`learning`, `context`,
@@ -597,8 +601,9 @@ Code: `blower_learning.py` (`balance_refusal`, `would_help`, `balance_stop_f`, t
   created for a zone with rooms and a forced-air thermostat (removed from the registry otherwise). It is unavailable
   while Blower Balancing Learning is off or the fan modes cannot turn the blower on and off. It is on when the verdict
   for the current situation is "helps", the spread is at least the start spread, someone is home, and no fire or fan rule
-  blocks the blower; once on it stays on until the spread falls under the stop spread. It ignores Blower Balancing Runs,
-  observe-only, whether heating or cooling is running and the occupant's own fan holds, so it can drive the person's own
+  blocks the blower; once on it stays on until the spread falls under the stop spread. It is off while heating or
+  cooling runs, because the blower is on with it (Issue #2177). It ignores Blower Balancing Runs, observe-only and the
+  occupant's own fan holds, so it can drive the person's own
   automations. Attributes: `context`, `verdict`, `spread`, `start_spread`, `blocked_by` (`fireplace`,
   `humid_air_guard`, `outdoor_air`, `fan_restriction`), `balancing`.
 - **Shown.** Status payload `blower_balancing` (`{since, until}` while a run is on) and a Status card line; Rooms panel

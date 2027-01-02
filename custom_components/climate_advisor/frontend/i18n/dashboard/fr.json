@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Heures du réveil et du coucher : selon {schedule}",
   "dashboard.week.source_plain": "Heures du réveil et du coucher : les mêmes tous les jours",
   "dashboard.week.source_unreadable": "Heures du réveil et du coucher : les vôtres, car {schedule} est illisible",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ne sait pas encore ce que fait le chauffage propre à cette pièce. Il ne teste chaque chauffage seul que lorsque personne n’est à la maison, ce qui est rare : apprendre ainsi peut prendre très longtemps. « Tester chaque chauffage seul en présence » dans Paramètres permet aussi jusqu’à {count, number} tests par jour quand vous êtes à la maison et éveillé. Cela aide surtout les pompes à chaleur par temps doux, et la zone principale peut être trop fraîche un peu plus souvent."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ne sait pas encore ce que fait le chauffage propre à cette pièce. Il ne teste chaque chauffage seul que lorsque personne n’est à la maison, ce qui est rare : apprendre ainsi peut prendre très longtemps. « Tester chaque chauffage seul en présence » dans Paramètres permet aussi jusqu’à {count, number} tests par jour quand vous êtes à la maison et éveillé. Cela aide surtout les pompes à chaleur par temps doux, et la zone principale peut être trop fraîche un peu plus souvent.",
+  "dashboard.core.analysis_week": "Ce que vos fonctions ont fait, 7 derniers jours",
+  "dashboard.analysis.week.times": "{n, plural, one {# fois} many {# fois} other {# fois}}",
+  "dashboard.analysis.week.total": "{time} au total",
+  "dashboard.analysis.week.ready": "prêt à l’heure : {ready, number} sur {checked, number}",
+  "dashboard.analysis.week.now": "en cours",
+  "dashboard.analysis.week.none": "Rien à afficher pour l’instant.",
+  "dashboard.analysis.week.since": "Enregistré depuis le {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# fonction} many {# fonctions} other {# fonctions}}",
+  "dashboard.analysis.model.second_heat": "{name} : chauffe d’environ {q} par heure",
+  "dashboard.analysis.model.second_cool": "{name} : refroidit d’environ {q} par heure",
+  "dashboard.analysis.model.second_learning": "{name} : apprend encore sa vitesse de chauffage et de refroidissement",
+  "dashboard.analysis.days.row.whf_runtime": "Fonctionnement du ventilateur de toute la maison",
+  "dashboard.debug.group.features": "Fonctions en ce moment",
+  "dashboard.debug.group.engine_details": "Détails des moteurs de prévision"
 }

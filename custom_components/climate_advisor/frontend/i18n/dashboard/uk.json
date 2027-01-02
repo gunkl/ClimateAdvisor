@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Час пробудження і час сну: з розкладу {schedule}",
   "dashboard.week.source_plain": "Час пробудження і час сну: однакові щодня",
   "dashboard.week.source_unreadable": "Час пробудження і час сну: Ваші власні, бо розклад {schedule} не читається",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ще не знає, що дає власний обігрівач цієї кімнати. Окремо кожен обігрівач перевіряється, лише коли нікого немає вдома, а це буває рідко, тож таке навчання може тривати дуже довго. «Перевіряти кожен обігрівач окремо, коли вдома» у Налаштуваннях дозволяє перевірки й тоді, коли ви вдома й не спите: на день не більше {count, number}. Це допомагає переважно тепловим насосам у м’яку погоду, а в головній зоні може бути трохи частіше занадто прохолодно."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor ще не знає, що дає власний обігрівач цієї кімнати. Окремо кожен обігрівач перевіряється, лише коли нікого немає вдома, а це буває рідко, тож таке навчання може тривати дуже довго. «Перевіряти кожен обігрівач окремо, коли вдома» у Налаштуваннях дозволяє перевірки й тоді, коли ви вдома й не спите: на день не більше {count, number}. Це допомагає переважно тепловим насосам у м’яку погоду, а в головній зоні може бути трохи частіше занадто прохолодно.",
+  "dashboard.core.analysis_week": "Що зробили функції за останні 7 днів",
+  "dashboard.analysis.week.times": "{n, plural, one {# раз} few {# рази} many {# разів} other {# разу}}",
+  "dashboard.analysis.week.total": "усього {time}",
+  "dashboard.analysis.week.ready": "готово вчасно: {ready, number} з {checked, number}",
+  "dashboard.analysis.week.now": "зараз активно",
+  "dashboard.analysis.week.none": "Поки що немає що показати.",
+  "dashboard.analysis.week.since": "Записується з {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# функція} few {# функції} many {# функцій} other {# функції}}",
+  "dashboard.analysis.model.second_heat": "{name}: гріє приблизно на {q} за годину",
+  "dashboard.analysis.model.second_cool": "{name}: охолоджує приблизно на {q} за годину",
+  "dashboard.analysis.model.second_learning": "{name}: ще вивчається швидкість нагрівання й охолодження",
+  "dashboard.analysis.days.row.whf_runtime": "Час роботи вентилятора для всього будинку",
+  "dashboard.debug.group.features": "Функції зараз",
+  "dashboard.debug.group.engine_details": "Подробиці про рушії прогнозу"
 }

@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "До {until} никто не приехал: снова температуры режима {occupancy, select, vacation {«Отпуск»} other {«Не дома»}}",
   "activity.arrival_window_cleared": "Окно приезда завершено: {reason, select, arrived {кто-то дома} other {оно удалено}}",
   "activity.arrival_band": "Комфортные температуры к ожидаемому приезду",
-  "activity.reason_arrival_band": "ожидается приезд"
+  "activity.reason_arrival_band": "ожидается приезд",
+  "activity.feature_started": "{feature}: начало",
+  "activity.feature_ended": "{feature}: конец через {time}",
+  "activity.thermostat_turned_on": "Термостат снова включён, потому что в выключенном состоянии он не принимал команду отопления",
+  "activity.fact_feature_until": "до {time}"
 }

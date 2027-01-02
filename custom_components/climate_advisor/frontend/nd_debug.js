@@ -343,10 +343,21 @@
     return rows;
   }
 
+  // Issue #2179: the features this zone uses now, from the same source as the assistant's zone description
+  // (feature_states.py). Names and values stay English like every field on this page.
+  function featureRows(list) {
+    return (Array.isArray(list) ? list : []).map(function (f) {
+      var on = f.acting === true ? 'acting now' + (f.since ? ' since ' + tDay(f.since) : '') : f.acting === false ? 'not acting now' : '';
+      var facts = f.details && Object.keys(f.details).length ? fmt(f.details) : '';
+      return [f.id.replace(/_/g, ' '), [on, facts].filter(Boolean).join(' \u00b7 ') || 'in use'];
+    });
+  }
+
   function buildGroups() {
     var groups = [];
     function row(k, v, hintKey) { return { k: k, v: v, hint: HINTS[hintKey || k] || '' }; }
     function rowsOf(list) { return list.map(function (r) { return row(r[0], r[1]); }); }
+    if (A && A.features) groups.push({ title: T('group.features'), rows: rowsOf(featureRows(A.features)) });
     GROUPS.forEach(function (g) {
       var rows = g[1].filter(function (k) { return A && k in A && !CUSTOM[k]; }).map(function (k) { return row(k, fmtKey(k, A[k])); });
       if (TITLE_KEY[g[0]] === 'group.engines') {
@@ -370,14 +381,14 @@
       }
       if (TITLE_KEY[g[0]] === 'group.plan' && A && 'operation_timeline' in A) rows = rowsOf(planRows(A.operation_timeline));
       if (TITLE_KEY[g[0]] === 'group.performance' && A && 'performance' in A) rows = rowsOf(perfRows(A.performance));
-      groups.push({ title: T(TITLE_KEY[g[0]]), rows: rows });
+      groups.push({ title: T(TITLE_KEY[g[0]]), rows: rows, more: TITLE_KEY[g[0]] === 'group.engines' });
       // Issue #1775: the radiator / underfloor model beside v4 (a radiators / underfloor zone only; shadow, decides nothing)
-      if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: E.emitter.primary ? CAI18N.engineName('emitter') : T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)) });
+      if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: E.emitter.primary ? CAI18N.engineName('emitter') : T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)), more: true });
     });
-    if (A && A.classification) { groups.splice(8, 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
+    if (A && A.classification) { groups.splice(A.features ? 9 : 8, 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
     if (A && A.thermal_pipeline) {
       var tp = A.thermal_pipeline;
-      groups.push({ title: T('group.learning_pipeline'), rows: (tp.pending || []).map(function (p) {
+      groups.push({ title: T('group.learning_pipeline'), more: true, rows: (tp.pending || []).map(function (p) {
         return row('pending ' + p.obs_type, p.status + ' · ' + p.elapsed_minutes + ' min · ' + p.sample_count + ' samples · indoor Δ' + ND.num(ND.dFToDisp(p.indoor_delta_f), 2) + '° · outdoor ' + ND.num(ND.fToDisp(p.outdoor_f), 1) + ND.sym(ND.unit));
       }).concat(Object.keys(tp.rejection_log_counts || {}).reduce(function (acc, k) {
         // Issue #1775: the list is a rolling buffer of the newest `cap` events per type, not a lifetime count. Passive and
@@ -397,14 +408,18 @@
   function render() {
     var q = ($('dbg-search').value || '').toLocaleLowerCase(CAI18N.lang), host = $('dbg-groups'), total = 0;
     if (!A) { return; }
-    var html = '';
+    var html = '', more = '', moreOpen = $('dbg-more') && $('dbg-more').open;
     buildGroups().forEach(function (g) {
       var rows = g.rows.filter(function (r) { return !q || (r.k + ' ' + r.v).toLocaleLowerCase(CAI18N.lang).indexOf(q) >= 0; });
       if (!rows.length) return;
       total += rows.length;
-      html += '<section class="card" style="margin:0 0 10px"><h2 style="font-size:14px">' + esc(g.title) + ' <span class="sub">' + esc(T('fields', { n: rows.length })) + '</span></h2><table class="field-table"><tbody>' +
+      var card = '<section class="card" style="margin:0 0 10px"><h2 style="font-size:14px">' + esc(g.title) + ' <span class="sub">' + esc(T('fields', { n: rows.length })) + '</span></h2><table class="field-table"><tbody>' +
         rows.map(function (r) { return '<tr><td class="k"><span class="kn">' + esc(r.k) + '</span>' + (r.hint ? '<span class="hint">' + esc(r.hint) + '</span>' : '') + '</td><td class="mono">' + esc(r.v) + '</td></tr>'; }).join('') + '</tbody></table></section>';
+      if (g.more) more += card; else html += card;
     });
+    // a search opens the closed row, or a match in it would stay out of sight
+    if (more) html += '<div class="card more" style="column-span:all"><details id="dbg-more"' + (q || moreOpen ? ' open' : '') + '><summary><h2 class="more-h">' +
+      esc(T('group.engine_details')) + '</h2></summary><div class="body cols">' + more + '</div></details></div>';
     host.innerHTML = html || '<div class="empty">' + esc(T('no_field_match')) + '</div>';
     $('dbg-count').textContent = T('fields', { n: total });
     renderEvents();
@@ -467,8 +482,8 @@
   }
   async function downloadDiagnostics() {
     try {
-      var ev = await ND.api('event_log?hours=2');
-      ND.download(JSON.stringify({ downloaded_at: new Date().toISOString(), diagnostics: ev.diagnostics || null, automation_state: A }, null, 2), 'climate-advisor-diagnostics-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json');
+      // Issue #2179: the same file as Home Assistant's own diagnostics, with the same private details removed
+      ND.download(JSON.stringify(await ND.api('diagnostics'), null, 2), 'climate-advisor-diagnostics-' + new Date().toISOString().slice(0, 10) + '.json', 'application/json');
     } catch (e) { ND.toast(T('download_diag_failed', { error: e.message }), 'err'); }
   }
 

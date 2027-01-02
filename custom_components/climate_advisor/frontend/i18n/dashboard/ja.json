@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "起床時刻と就寝時刻: {schedule}から",
   "dashboard.week.source_plain": "起床時刻と就寝時刻: 毎日同じ",
   "dashboard.week.source_unreadable": "起床時刻と就寝時刻: {schedule}を読み取れないため、ご自身で設定した時刻",
-  "dashboard.analysis.model.linked_turns_hint": "この部屋の暖房機器の働きは、まだわかっていません。各暖房機器の個別テストは留守のときだけで、めったに行われないため、この方法での学習には非常に長い時間がかかることがあります。設定の「在宅中も暖房機器を個別にテスト」をオンにすると、在宅中で起きているときも1日最大{count, number}回テストします。主に穏やかな気候のヒートポンプに役立ち、メインゾーンが寒すぎる時間が少し増えることがあります。"
+  "dashboard.analysis.model.linked_turns_hint": "この部屋の暖房機器の働きは、まだわかっていません。各暖房機器の個別テストは留守のときだけで、めったに行われないため、この方法での学習には非常に長い時間がかかることがあります。設定の「在宅中も暖房機器を個別にテスト」をオンにすると、在宅中で起きているときも1日最大{count, number}回テストします。主に穏やかな気候のヒートポンプに役立ち、メインゾーンが寒すぎる時間が少し増えることがあります。",
+  "dashboard.core.analysis_week": "各機能の働き、直近7日間",
+  "dashboard.analysis.week.times": "{n, plural, other {#回}}",
+  "dashboard.analysis.week.total": "合計{time}",
+  "dashboard.analysis.week.ready": "時間どおりに準備完了: {checked, number}回中{ready, number}回",
+  "dashboard.analysis.week.now": "現在作動中",
+  "dashboard.analysis.week.none": "まだ表示する内容がありません。",
+  "dashboard.analysis.week.since": "{date}から記録しています。",
+  "dashboard.analysis.week.sum": "{n, plural, other {#件の機能}}",
+  "dashboard.analysis.model.second_heat": "{name}: 1時間に約{q}暖めます",
+  "dashboard.analysis.model.second_cool": "{name}: 1時間に約{q}冷やします",
+  "dashboard.analysis.model.second_learning": "{name}: 暖房と冷房の速さを学習中です",
+  "dashboard.analysis.days.row.whf_runtime": "全館換気ファンの運転時間",
+  "dashboard.debug.group.features": "現在の機能",
+  "dashboard.debug.group.engine_details": "予測エンジンの詳細"
 }

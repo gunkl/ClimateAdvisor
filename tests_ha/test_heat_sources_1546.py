@@ -529,7 +529,7 @@ async def test_a_command_to_the_offline_boiler_during_the_wait_does_not_raise_an
 
 
 async def test_the_real_timer_hands_heating_to_the_split_after_the_delay_and_back(make_house):
-    from custom_components.climate_advisor.llm import _outage as describe_outage
+    from custom_components.climate_advisor.feature_states import _outage as describe_outage
 
     house = await _house(make_house, backup_takeover_delay_seconds=300)
     engine = house.coordinator.automation_engine

@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Godzina pobudki i pora snu: z harmonogramu {schedule}",
   "dashboard.week.source_plain": "Godzina pobudki i pora snu: codziennie takie same",
   "dashboard.week.source_unreadable": "Godzina pobudki i pora snu: Twoje własne, bo nie można odczytać harmonogramu {schedule}",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor nie wie jeszcze, co daje własne ogrzewanie tego pokoju. Każde ogrzewanie testuje osobno tylko wtedy, gdy nikogo nie ma w domu, a to zdarza się rzadko, więc taka nauka może trwać bardzo długo. „Testuj każde ogrzewanie osobno, gdy ktoś jest w domu” w Ustawieniach pozwala też na testy, gdy jesteś w domu i nie śpisz: do {count, number} dziennie. Pomaga to głównie pompom ciepła przy łagodnej pogodzie, a w strefie głównej może być nieco częściej zbyt chłodno."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor nie wie jeszcze, co daje własne ogrzewanie tego pokoju. Każde ogrzewanie testuje osobno tylko wtedy, gdy nikogo nie ma w domu, a to zdarza się rzadko, więc taka nauka może trwać bardzo długo. „Testuj każde ogrzewanie osobno, gdy ktoś jest w domu” w Ustawieniach pozwala też na testy, gdy jesteś w domu i nie śpisz: do {count, number} dziennie. Pomaga to głównie pompom ciepła przy łagodnej pogodzie, a w strefie głównej może być nieco częściej zbyt chłodno.",
+  "dashboard.core.analysis_week": "Co zrobiły funkcje, ostatnie 7 dni",
+  "dashboard.analysis.week.times": "{n, plural, one {# raz} few {# razy} many {# razy} other {# razu}}",
+  "dashboard.analysis.week.total": "łącznie {time}",
+  "dashboard.analysis.week.ready": "gotowe na czas: {ready, number} z {checked, number}",
+  "dashboard.analysis.week.now": "teraz aktywne",
+  "dashboard.analysis.week.none": "Na razie nie ma nic do pokazania.",
+  "dashboard.analysis.week.since": "Zapisywane od {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# funkcja} few {# funkcje} many {# funkcji} other {# funkcji}}",
+  "dashboard.analysis.model.second_heat": "{name}: ogrzewa o około {q} na godzinę",
+  "dashboard.analysis.model.second_cool": "{name}: chłodzi o około {q} na godzinę",
+  "dashboard.analysis.model.second_learning": "{name}: wciąż uczy się, jak szybko ogrzewa i chłodzi",
+  "dashboard.analysis.days.row.whf_runtime": "Czas pracy wentylatora całego domu",
+  "dashboard.debug.group.features": "Funkcje teraz",
+  "dashboard.debug.group.engine_details": "Szczegóły silników prognoz"
 }

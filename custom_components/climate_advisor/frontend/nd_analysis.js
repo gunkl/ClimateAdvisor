@@ -80,7 +80,7 @@
   }
 
   function renderAll() {
-    renderKpis(); renderDays(); renderModel(); renderLinkedHint(); renderControl(); renderPromises(); renderAccSummary(); renderSuggestions(); renderAiLine(); loadHistory();
+    renderKpis(); renderDays(); renderWeek(); renderModel(); renderLinkedHint(); renderControl(); renderPromises(); renderAccSummary(); renderSuggestions(); renderAiLine(); loadHistory();
   }
   // a row of the More detail card: its one-line summary (plain text)
   function setSum(id, text) { var el = $(id); if (el) el.textContent = text || ''; }
@@ -196,6 +196,7 @@
       [T('days.row.windows_open'), rec(opened), function () { return ''; },
         T('days.tip.windows_open')],
       [T('days.row.hvac_runtime'), rec(runtime), function () { return ''; }],
+      [T('days.row.whf_runtime'), rec(function (r) { return L.whole_house_fan && r.fan_runtime_minutes != null ? mins(r.fan_runtime_minutes) : '\u2014'; }), function () { return ''; }],
       [T('days.row.fan_runtime'), rec(function (r) { return r.thermostat_fan_only_runtime_minutes == null ? T('days.dash_min') : mins(r.thermostat_fan_only_runtime_minutes); }), function () { return ''; }],
       [T('days.row.avg_indoor'), rec(function (r) {
         var m = r.comfort_violations_minutes || 0;
@@ -265,6 +266,26 @@
   }
 
   // ---------- the house model in plain language ----------
+  // ---------- what the features did in seven days (Issue #2179) ----------
+  function renderWeek() {
+    var host = $('an-week'), W = D.learning && D.learning.features_week;
+    if (!W) { err(host, D.errs[0] || T('no_data')); return; }
+    var dur = function (min) { return CAI18N.fmt.duration(min * 60, CAI18N.lang); };
+    var html = W.rows.map(function (r) {
+      var facts = [T('week.times', { n: r.times })];
+      if (r.minutes) facts.push(T('week.total', { time: dur(r.minutes) }));
+      if (r.ran_min != null) facts.push(CAI18N.t('common.feature_ran', { any: r.ran_min > 0 ? 'yes' : 'no', time: dur(r.ran_min) }));
+      if (r.checked) facts.push(T('week.ready', { ready: r.ready, checked: r.checked }));
+      return '<div class="kv"><div>' + esc(CAI18N.t('common.feature.' + r.id)) + '</div><div class="conf">' + esc(r.now ? T('week.now') : '') +
+        '</div><div class="raw">' + esc(facts.join(' \u00b7 ')) + '</div></div>';
+    }).join('');
+    host.innerHTML = html || '<div class="empty">' + esc(T('week.none')) + '</div>';
+    // a newer zone has been watched for less than seven days: say from when
+    var since = W.since ? new Date(W.since) : null;
+    $('an-week-sub').textContent = since && Date.now() - since.getTime() < 7 * 86400000 ? T('week.since', { date: CAI18N.fmt.dateYear(since) }) : '';
+    setSum('an-week-sum', W.rows.length ? T('week.sum', { n: W.rows.length }) : T('week.none'));
+  }
+
   function renderModel() {
     var E = D.engines, tm = D.chart && D.chart.thermal_model, host = $('an-model');
     if (!E && !tm) { err(host, D.errs[1] || T('no_data')); return; }
@@ -361,6 +382,12 @@
       // never to time alone), not a running total
       row(T('model.kept', { house: envN, hvac: hvN }), T('model.calibration_split', { house: iso(CAI18N.word('dashboard.analysis.level.', tm.confidence_k_passive || 'none')), hvac: iso(CAI18N.word('dashboard.analysis.level.', tm.confidence || 'none')) }),
         tm.last_observation_date ? T('model.last_obs', { date: CAI18N.fmt.dateYear(new Date(tm.last_observation_date)) }) : T('model.none_yet'));
+    }
+    var second = D.learning && D.learning.second_thermostat;  // Issue #2179: the other thermostat is learned on its own
+    if (second) {
+      var modes = ['heat', 'cool'].filter(function (m) { return second.rates[m] != null; }), nm = iso(second.name);
+      modes.forEach(function (m) { row(T(m === 'heat' ? 'model.second_heat' : 'model.second_cool', { name: nm, q: nf(second.rates[m], 1) + ND.sym(D.learning.unit) }), '', ''); });
+      if (!modes.length) row(T('model.second_learning', { name: nm }), '', '');
     }
     if (!rows.length) rows.push('<div class="empty">' + esc(T('model.nothing')) + '</div>');
     setSum('an-model-sum', sum.length ? sum.join(' \u00b7 ') : T('model.sum_none'));

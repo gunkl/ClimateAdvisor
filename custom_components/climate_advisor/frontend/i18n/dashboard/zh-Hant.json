@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "起床時間和就寢時間：來自 {schedule}",
   "dashboard.week.source_plain": "起床時間和就寢時間：每天相同",
   "dashboard.week.source_unreadable": "起床時間和就寢時間：使用您自己設定的時間，因為無法讀取 {schedule}",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor 還不知道此房間自己的供暖設備有什麼效果。它只在家中沒人時單獨測試每台供暖設備，而這種機會很少，因此這種學習方式可能需要很長時間。在設定中開啟「在家時單獨測試每台供暖設備」後，您在家且醒著時也會測試，每天最多 {count, number} 次。這主要對天氣溫和時的熱泵有幫助，主要區域偏冷的時候可能會略多一些。"
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor 還不知道此房間自己的供暖設備有什麼效果。它只在家中沒人時單獨測試每台供暖設備，而這種機會很少，因此這種學習方式可能需要很長時間。在設定中開啟「在家時單獨測試每台供暖設備」後，您在家且醒著時也會測試，每天最多 {count, number} 次。這主要對天氣溫和時的熱泵有幫助，主要區域偏冷的時候可能會略多一些。",
+  "dashboard.core.analysis_week": "各項功能做了什麼，最近 7 天",
+  "dashboard.analysis.week.times": "{n, plural, other {# 次}}",
+  "dashboard.analysis.week.total": "共{time}",
+  "dashboard.analysis.week.ready": "準時就緒：{checked, number} 次中有 {ready, number} 次",
+  "dashboard.analysis.week.now": "正在作用",
+  "dashboard.analysis.week.none": "尚無內容可顯示。",
+  "dashboard.analysis.week.since": "自 {date} 起記錄。",
+  "dashboard.analysis.week.sum": "{n, plural, other {# 項功能}}",
+  "dashboard.analysis.model.second_heat": "{name}：每小時約升溫 {q}",
+  "dashboard.analysis.model.second_cool": "{name}：每小時約降溫 {q}",
+  "dashboard.analysis.model.second_learning": "{name}：仍在學習供暖和製冷的速度",
+  "dashboard.analysis.days.row.whf_runtime": "全屋換氣扇運轉時間",
+  "dashboard.debug.group.features": "目前的功能",
+  "dashboard.debug.group.engine_details": "預測引擎詳細資料"
 }

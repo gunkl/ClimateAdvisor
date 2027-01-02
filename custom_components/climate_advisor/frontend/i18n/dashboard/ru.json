@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Время подъёма и отхода ко сну: из расписания {schedule}",
   "dashboard.week.source_plain": "Время подъёма и отхода ко сну: одинаковое каждый день",
   "dashboard.week.source_unreadable": "Время подъёма и отхода ко сну: ваше собственное, потому что расписание {schedule} не читается",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor пока не знает, что даёт собственный обогреватель этой комнаты. Отдельно каждый обогреватель проверяется, только когда никого нет дома, а это бывает редко, поэтому такое обучение может занять очень много времени. «Проверять каждый обогреватель отдельно, когда дома» в разделе «Настройки» разрешает проверки и когда вы дома и не спите: в день не более {count, number}. Это помогает в основном тепловым насосам в мягкую погоду, а в главной зоне может быть чуть чаще слишком прохладно."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor пока не знает, что даёт собственный обогреватель этой комнаты. Отдельно каждый обогреватель проверяется, только когда никого нет дома, а это бывает редко, поэтому такое обучение может занять очень много времени. «Проверять каждый обогреватель отдельно, когда дома» в разделе «Настройки» разрешает проверки и когда вы дома и не спите: в день не более {count, number}. Это помогает в основном тепловым насосам в мягкую погоду, а в главной зоне может быть чуть чаще слишком прохладно.",
+  "dashboard.core.analysis_week": "Что сделали функции за последние 7 дней",
+  "dashboard.analysis.week.times": "{n, plural, one {# раз} few {# раза} many {# раз} other {# раза}}",
+  "dashboard.analysis.week.total": "всего {time}",
+  "dashboard.analysis.week.ready": "готово вовремя: {ready, number} из {checked, number}",
+  "dashboard.analysis.week.now": "сейчас активно",
+  "dashboard.analysis.week.none": "Пока нечего показать.",
+  "dashboard.analysis.week.since": "Записывается с {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# функция} few {# функции} many {# функций} other {# функции}}",
+  "dashboard.analysis.model.second_heat": "{name}: греет примерно на {q} в час",
+  "dashboard.analysis.model.second_cool": "{name}: охлаждает примерно на {q} в час",
+  "dashboard.analysis.model.second_learning": "{name}: ещё изучается скорость нагрева и охлаждения",
+  "dashboard.analysis.days.row.whf_runtime": "Время работы вентилятора для всего дома",
+  "dashboard.debug.group.features": "Функции сейчас",
+  "dashboard.debug.group.engine_details": "Подробности о движках прогноза"
 }

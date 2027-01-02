@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "{until}までに誰も帰宅しなかったため、{occupancy, select, vacation {バケーション} other {不在}}の温度に戻りました",
   "activity.arrival_window_cleared": "帰宅時間帯が終了：{reason, select, arrived {誰かが在宅} other {削除されました}}",
   "activity.arrival_band": "帰宅予定に合わせた快適温度",
-  "activity.reason_arrival_band": "帰宅の予定があります"
+  "activity.reason_arrival_band": "帰宅の予定があります",
+  "activity.feature_started": "{feature}: 開始",
+  "activity.feature_ended": "{feature}: {time}後に終了",
+  "activity.thermostat_turned_on": "オフの状態で暖房の命令を受け付けなかったため、サーモスタットを再びオンにしました",
+  "activity.fact_feature_until": "{time}まで"
 }

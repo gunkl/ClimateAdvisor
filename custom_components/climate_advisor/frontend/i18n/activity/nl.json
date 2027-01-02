@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "Niemand is voor {until} aangekomen: terug naar de temperaturen voor {occupancy, select, vacation {Vakantie} other {Afwezig}}",
   "activity.arrival_window_cleared": "Aankomstvenster beëindigd: {reason, select, arrived {er is iemand thuis} other {het is gewist}}",
   "activity.arrival_band": "Comforttemperaturen voor een verwachte aankomst",
-  "activity.reason_arrival_band": "er wordt een aankomst verwacht"
+  "activity.reason_arrival_band": "er wordt een aankomst verwacht",
+  "activity.feature_started": "{feature}: begonnen",
+  "activity.feature_ended": "{feature}: voorbij na {time}",
+  "activity.thermostat_turned_on": "Thermostaat weer ingeschakeld, omdat die de verwarmingsopdracht niet aannam terwijl hij uit stond",
+  "activity.fact_feature_until": "tot {time}"
 }

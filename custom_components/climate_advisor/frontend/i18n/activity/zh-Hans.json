@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "到 {until} 无人到家：恢复{occupancy, select, vacation {度假} other {离家}}温度",
   "activity.arrival_window_cleared": "到家时段结束：{reason, select, arrived {有人在家} other {已清除}}",
   "activity.arrival_band": "为预计到家准备的舒适温度",
-  "activity.reason_arrival_band": "预计有人到家"
+  "activity.reason_arrival_band": "预计有人到家",
+  "activity.feature_started": "{feature}：开始",
+  "activity.feature_ended": "{feature}：{time}后结束",
+  "activity.thermostat_turned_on": "温控器在关闭状态下不接受供暖命令，因此已重新打开",
+  "activity.fact_feature_until": "直到 {time}"
 }

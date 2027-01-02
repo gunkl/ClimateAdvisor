@@ -4726,6 +4726,8 @@ class AutomationEngine:
         )
         if call.outcome in (ClimateCallOutcome.FAILED, ClimateCallOutcome.REJECTED):
             self._forget_own_mode_write("auto")
+        elif self._emit_event_callback:
+            self._emit_event_callback("thermostat_turned_on", {"entity": self.climate_entity})
         return call
 
     async def _restart_silent_thermostat(self, my_seq: int) -> None:

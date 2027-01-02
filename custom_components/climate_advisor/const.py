@@ -8,7 +8,7 @@ DOMAIN = "climate_advisor"
 
 # Integration version — MUST match manifest.json "version" field.
 # A test in tests/test_version_sync.py enforces this.
-VERSION = "1.1.40"
+VERSION = "1.1.41"
 
 GITHUB_REPO = "gunkl/ClimateAdvisor"
 GITHUB_REPO_URL = "https://github.com/gunkl/ClimateAdvisor"
@@ -1191,6 +1191,7 @@ API_STATUS = f"{API_BASE}/status"
 API_BRIEFING = f"{API_BASE}/briefing"
 API_CHART_DATA = f"{API_BASE}/chart_data"
 API_AUTOMATION_STATE = f"{API_BASE}/automation_state"
+API_DIAGNOSTICS = f"{API_BASE}/diagnostics"  # Issue #2179: the Debug page's download
 API_LEARNING = f"{API_BASE}/learning"
 API_FORCE_RECLASSIFY = f"{API_BASE}/force_reclassify"
 API_SEND_BRIEFING = f"{API_BASE}/send_briefing"

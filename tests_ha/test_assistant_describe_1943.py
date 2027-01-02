@@ -21,7 +21,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor import api, i18n, llm
+from custom_components.climate_advisor import api, feature_states, i18n, llm
 from custom_components.climate_advisor import assistant_helper as ah
 from custom_components.climate_advisor.const import THERMOSTAT_NO_ACTION_NOTICE_S
 from custom_components.climate_advisor.runtime_today import KEY_COOLING, KEY_FAN, KEY_HEATING
@@ -270,8 +270,8 @@ async def test_the_hours_that_ran_today_are_the_sensors_hours(make_house) -> Non
                 assert ran[name] == round(hours, 2)
             else:
                 assert hours is None and ran[name].startswith("unknown")
-    assert list(llm._ran_today(coordinator, {"fan_mode": "whole_house_fan"}))[2] == "whole_house_fan_hours"
-    assert llm._ran_today(SimpleNamespace(), {}) is None, "before the sensors are set up"
+    assert list(feature_states._ran_today(coordinator, {"fan_mode": "whole_house_fan"}))[2] == "whole_house_fan_hours"
+    assert feature_states._ran_today(SimpleNamespace(), {}) is None, "before the sensors are set up"
 
 
 async def test_partial_views_and_failures_leave_only_their_field_out(make_house, monkeypatch) -> None:

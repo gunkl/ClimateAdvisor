@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "{until}까지 아무도 도착하지 않음: {occupancy, select, vacation {휴가} other {외출}} 온도로 복귀",
   "activity.arrival_window_cleared": "도착 시간대 종료: {reason, select, arrived {집에 사람이 있음} other {삭제됨}}",
   "activity.arrival_band": "도착 예정에 맞춘 쾌적 온도",
-  "activity.reason_arrival_band": "도착 예정이 있음"
+  "activity.reason_arrival_band": "도착 예정이 있음",
+  "activity.feature_started": "{feature}: 시작",
+  "activity.feature_ended": "{feature}: {time} 후 종료",
+  "activity.thermostat_turned_on": "꺼진 상태에서 난방 명령을 받아들이지 않아 온도 조절기를 다시 켰습니다",
+  "activity.fact_feature_until": "{time}까지"
 }

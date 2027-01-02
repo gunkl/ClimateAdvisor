@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "Ninguém chegou até às {until}: voltam as temperaturas de {occupancy, select, vacation {Férias} other {Ausente}}",
   "activity.arrival_window_cleared": "Janela de chegada terminada: {reason, select, arrived {está alguém em casa} other {foi apagada}}",
   "activity.arrival_band": "Temperaturas de conforto para uma chegada prevista",
-  "activity.reason_arrival_band": "está prevista uma chegada"
+  "activity.reason_arrival_band": "está prevista uma chegada",
+  "activity.feature_started": "{feature}: início",
+  "activity.feature_ended": "{feature}: fim após {time}",
+  "activity.thermostat_turned_on": "Termóstato ligado de novo, porque desligado não aceitava o comando de aquecimento",
+  "activity.fact_feature_until": "até às {time}"
 }

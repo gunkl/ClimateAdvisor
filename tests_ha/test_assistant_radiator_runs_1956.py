@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from custom_components.climate_advisor import llm
+from custom_components.climate_advisor import feature_states
 
 
 def _view(**over: Any) -> dict[str, Any]:
@@ -30,7 +30,7 @@ def _view(**over: Any) -> dict[str, Any]:
 
 
 def test_the_runs_and_what_was_learned() -> None:
-    out = llm._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=_view)))
+    out = feature_states._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=_view)))
     assert out == {
         "runs_watched": 12,
         "undisturbed_runs": 9,
@@ -43,14 +43,14 @@ def test_the_runs_and_what_was_learned() -> None:
 
 
 def test_nothing_measured_yet_and_a_forced_air_zone() -> None:
-    out = llm._radiator_runs(
+    out = feature_states._radiator_runs(
         SimpleNamespace(
             emitter=SimpleNamespace(runs_view=lambda: _view(mean_overshoot=None, mean_time_to_peak_min=None))
         )
     )
     assert out is not None and "average_overshoot" not in out and "minutes_to_peak" not in out
-    assert llm._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=lambda: None))) is None
-    assert llm._radiator_runs(SimpleNamespace()) is None
+    assert feature_states._radiator_runs(SimpleNamespace(emitter=SimpleNamespace(runs_view=lambda: None))) is None
+    assert feature_states._radiator_runs(SimpleNamespace()) is None
 
 
 # Issue #1956 (v1.0.69/70): "is the overshoot control doing anything right now?" on a radiator / underfloor zone.
@@ -63,17 +63,19 @@ def _coordinator(view: dict[str, Any] | None) -> SimpleNamespace:
 
 
 def test_radiant_overshoot_control_off_and_idle() -> None:
-    out = llm._radiant_overshoot(_coordinator(None), {"heating_system": "radiators"})
+    out = feature_states._radiant_overshoot(_coordinator(None), {"heating_system": "radiators"})
     assert out == {"enabled": False, "acting": None}
 
 
 def test_radiant_overshoot_control_acting_in_the_zones_unit() -> None:
     view = {"reason": "overshoot", "lowered_by_f": 1.0, "until": "14:35"}
     config = {"heating_system": "underfloor", "emitter_overshoot_control": True, "temp_unit": "celsius"}
-    out = llm._radiant_overshoot(_coordinator(view), config)
+    out = feature_states._radiant_overshoot(_coordinator(view), config)
     assert out["enabled"] is True
     assert out["acting"]["reason"] == "overshoot" and out["acting"]["until"] == "14:35"
     assert out["acting"]["unit"] == "°C" and out["acting"]["lowered_by"] == pytest.approx(0.6, abs=0.05)
-    bedtime = llm._radiant_overshoot(_coordinator(dict(view, reason="bedtime")), {"emitter_overshoot_control": True})
+    bedtime = feature_states._radiant_overshoot(
+        _coordinator(dict(view, reason="bedtime")), {"emitter_overshoot_control": True}
+    )
     assert bedtime["acting"]["reason"] == "bedtime" and bedtime["acting"]["unit"] == "°F"
     assert bedtime["acting"]["lowered_by"] == pytest.approx(1.0)

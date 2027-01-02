@@ -356,7 +356,7 @@ def test_time_of_use_guide_says_where_the_coming_high_cost_hours_are():
     """v1.0.137 (Issue #2098): describe_zone lists the coming periods; the guide says so, with the same number."""
     notes = " ".join(step.note for step in ah.FEATURE_GUIDES["time_of_use"].steps)
     assert "climate_advisor__describe_zone" in notes and "up to six in the next 7 days" in notes
-    llm = (ROOT / "custom_components/climate_advisor/llm.py").read_text(encoding="utf-8")
+    llm = (ROOT / "custom_components/climate_advisor/feature_states.py").read_text(encoding="utf-8")
     assert "HIGH_COST_PERIODS_MAX = 6 " in llm, "the guide says six"
 
 

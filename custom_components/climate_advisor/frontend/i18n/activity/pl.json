@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "Nikt nie przyjechał do {until}: powrót do temperatur trybu {occupancy, select, vacation {Wakacje} other {Poza domem}}",
   "activity.arrival_window_cleared": "Okno przyjazdu zakończone: {reason, select, arrived {ktoś jest w domu} other {zostało usunięte}}",
   "activity.arrival_band": "Temperatury komfortu na spodziewany przyjazd",
-  "activity.reason_arrival_band": "spodziewany jest przyjazd"
+  "activity.reason_arrival_band": "spodziewany jest przyjazd",
+  "activity.feature_started": "{feature}: początek",
+  "activity.feature_ended": "{feature}: koniec po {time}",
+  "activity.thermostat_turned_on": "Ponownie włączono termostat, bo po wyłączeniu nie przyjmował polecenia ogrzewania",
+  "activity.fact_feature_until": "do {time}"
 }

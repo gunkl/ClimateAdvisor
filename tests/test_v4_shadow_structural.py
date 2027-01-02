@@ -254,7 +254,7 @@ def test_nothing_decides_from_the_heating_demand() -> None:
         if isinstance(node, ast.ImportFrom)
         and ((node.module or "").startswith("heating_demand") or any(a.name == "heating_demand" for a in node.names))
     }
-    assert readers == {"sensor.py", "llm.py", "v4_shadow.py", "heating_demand_live.py"}
+    assert readers == {"sensor.py", "feature_states.py", "v4_shadow.py", "heating_demand_live.py"}
 
 
 def test_the_worker_runner_names_v4_only_in_its_job_allowlist() -> None:

@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "{until} तक कोई नहीं आया: {occupancy, select, vacation {छुट्टी} other {बाहर}} के तापमान फिर लागू",
   "activity.arrival_window_cleared": "आगमन अवधि समाप्त: {reason, select, arrived {कोई घर पर है} other {इसे हटाया गया}}",
   "activity.arrival_band": "अपेक्षित आगमन के लिए आराम के तापमान",
-  "activity.reason_arrival_band": "आगमन अपेक्षित है"
+  "activity.reason_arrival_band": "आगमन अपेक्षित है",
+  "activity.feature_started": "{feature}: शुरू",
+  "activity.feature_ended": "{feature}: {time} बाद समाप्त",
+  "activity.thermostat_turned_on": "थर्मोस्टेट फिर से चालू किया गया, क्योंकि बंद रहते हुए उसने हीटिंग का आदेश स्वीकार नहीं किया",
+  "activity.fact_feature_until": "{time} तक"
 }

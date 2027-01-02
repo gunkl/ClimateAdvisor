@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "{until} saatine kadar kimse gelmedi: {occupancy, select, vacation {Tatil} other {Dışarıda}} sıcaklıklarına dönüldü",
   "activity.arrival_window_cleared": "Varış aralığı bitti: {reason, select, arrived {evde biri var} other {silindi}}",
   "activity.arrival_band": "Beklenen varış için konfor sıcaklıkları",
-  "activity.reason_arrival_band": "varış bekleniyor"
+  "activity.reason_arrival_band": "varış bekleniyor",
+  "activity.feature_started": "{feature}: başladı",
+  "activity.feature_ended": "{feature}: {time} sonra bitti",
+  "activity.thermostat_turned_on": "Termostat kapalıyken ısıtma komutunu kabul etmediği için yeniden açıldı",
+  "activity.fact_feature_until": "bitiş: {time}"
 }

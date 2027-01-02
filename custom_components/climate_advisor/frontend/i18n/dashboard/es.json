@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Hora de despertarse y de dormir: según {schedule}",
   "dashboard.week.source_plain": "Hora de despertarse y de dormir: las mismas todos los días",
   "dashboard.week.source_unreadable": "Hora de despertarse y de dormir: las tuyas, porque no se puede leer {schedule}",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor aún no sabe qué hace el calefactor propio de esta habitación. Solo prueba cada calefactor por separado cuando no hay nadie en casa, algo poco frecuente, así que aprender así puede llevar muchísimo tiempo. «Probar cada calefactor por separado en casa», en Configuración, permite además hasta {count, number} pruebas al día cuando estás en casa y despierto. Ayuda sobre todo a las bombas de calor con tiempo suave, y la zona principal puede quedar demasiado fría con algo más de frecuencia."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor aún no sabe qué hace el calefactor propio de esta habitación. Solo prueba cada calefactor por separado cuando no hay nadie en casa, algo poco frecuente, así que aprender así puede llevar muchísimo tiempo. «Probar cada calefactor por separado en casa», en Configuración, permite además hasta {count, number} pruebas al día cuando estás en casa y despierto. Ayuda sobre todo a las bombas de calor con tiempo suave, y la zona principal puede quedar demasiado fría con algo más de frecuencia.",
+  "dashboard.core.analysis_week": "Qué hicieron sus funciones, últimos 7 días",
+  "dashboard.analysis.week.times": "{n, plural, one {# vez} many {# veces} other {# veces}}",
+  "dashboard.analysis.week.total": "{time} en total",
+  "dashboard.analysis.week.ready": "listo a tiempo: {ready, number} de {checked, number}",
+  "dashboard.analysis.week.now": "activo ahora",
+  "dashboard.analysis.week.none": "Todavía no hay nada que mostrar.",
+  "dashboard.analysis.week.since": "Registrado desde el {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# función} many {# funciones} other {# funciones}}",
+  "dashboard.analysis.model.second_heat": "{name}: calienta unos {q} por hora",
+  "dashboard.analysis.model.second_cool": "{name}: enfría unos {q} por hora",
+  "dashboard.analysis.model.second_learning": "{name}: aún está aprendiendo a qué velocidad calienta y enfría",
+  "dashboard.analysis.days.row.whf_runtime": "Funcionamiento del ventilador de toda la casa",
+  "dashboard.debug.group.features": "Funciones ahora",
+  "dashboard.debug.group.engine_details": "Detalles de los motores de predicción"
 }

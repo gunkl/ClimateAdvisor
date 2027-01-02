@@ -176,7 +176,7 @@ stays in the engine; a subject with its own rules, state and timers becomes an *
 | What the house is held to, now and in the coming hours: the hold, the band and its hours, the number Status calls the target | `target_band` |
 | Which of heating and cooling the zone serves, and why not | `equipment` |
 | What is recommended to the home's own automations: windows, outdoor-air ventilation, whole-house fan | `signals` |
-| When a feature starts and stops acting on the house, for Activity and Analysis (read only, once a minute) | `feature_watch` |
+| When a feature starts and stops acting on the house, for Activity and Analysis (read only, in the 5-minute check) | `feature_watch` |
 | The Debug tab and the diagnostics download | `debug` |
 | Changes at the thermostat: a person's or Climate Advisor's own, and the grace that has nothing left to protect | `manual_changes` |
 | Heat or cool: which side of the comfort range the thermostat guards, what ran last, and the log of held changes | `heat_or_cool` (engine part) |

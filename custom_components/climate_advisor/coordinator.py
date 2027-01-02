@@ -3276,11 +3276,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_five_minute_check(self, _now: Any) -> None:
         """What must not wait for the next 30-minute cycle: the early bedtime setback, the overshoot limiter, the zones
-        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught)."""
+        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught). Last, a
+        note of which features act now (read only)."""
         await self.emitter.check_early_stop()
         await self.emitter.check_overshoot_limit()
         self.check_linked_zones("5-minute check")  # Issue #1986
         await self.tou.async_check()
+        self.feature_watch.check()
 
     def _resolve_target_band_schedule(self) -> None:
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on

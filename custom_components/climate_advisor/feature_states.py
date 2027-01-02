@@ -669,7 +669,7 @@ class Feature(NamedTuple):
 
 
 #: Every field of ``feature_states`` and every optional feature is in here or in ``NOT_ON_DEBUG``
-#: (tests/test_feature_states_2179.py), so a new feature cannot be left off the Debug page.
+#: (tests/test_feature_watch_2179.py), so a new feature cannot be left off the Debug page.
 FEATURES: Final[tuple[Feature, ...]] = (
     Feature("night", ("night_temperatures", "bedroom_sensor_in_charge"), "bedroom_sensor"),
     Feature("awake_schedule", (), "awake_schedule"),

@@ -1,19 +1,16 @@
 """Notes when a feature starts and stops acting on the house, in the running zone (Issue #2179).
 
 Occupant view: "Why was the heating lower at 5?" has an answer in Activity (a high-cost period), and Analysis can say
-what each feature did this week. Read only: it looks once a minute at what other parts decided and never changes a
+what each feature did this week. Read only: it looks every five minutes at what other parts decided and never changes a
 decision, a setting or the thermostat.
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import callback
-from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import feature_watch as fw
@@ -27,7 +24,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-CHECK_EVERY = timedelta(minutes=1)
 _TEST_NOTE = "status.hold.linked_turn"
 #: Notes of a zone that runs for another one, not of one that waits.
 _STANDS_IN = frozenset({"status.hold.linked_standing_in_main", "status.hold.linked_standing_in_room"})
@@ -62,7 +58,6 @@ class FeatureWatchLive(ZonePart):
         self.host = FeatureWatchHost(coordinator)
         self.acting: dict[str, fw.Spell] = {}
         self._watching_since: datetime | None = None
-        self._unsub: Callable[[], None] | None = None
         self._failed: set[str] = set()
 
     # ---- life cycle ----
@@ -86,24 +81,13 @@ class FeatureWatchLive(ZonePart):
             "acting": {name: spell.to_dict() for name, spell in self.acting.items()},
         }
 
-    async def async_start(self) -> None:
-        self.stop()
-        self._unsub = async_track_time_interval(self.host.hass, self.host.scoped_sync(self._tick), CHECK_EVERY)
-
-    def stop(self) -> None:
-        if self._unsub is not None:
-            self._unsub()
-            self._unsub = None
-
     # ---- looking ----
 
-    @callback
-    def _tick(self, _now: datetime) -> None:
-        if not self.host.settling:  # right after a start nothing has been decided yet
-            self.check()
-
     def check(self) -> None:
-        """Compare what acts now with a minute ago and record what changed."""
+        """Compare what acts now with the last look and record what changed. Called by the zone's 5-minute check, after
+        everything that decides; it has no timer of its own, which would change what runs first at the same instant."""
+        if self.host.settling:  # right after a start nothing has been decided yet
+            return
         now = dt_util.now()
         if self._watching_since is None:
             self._watching_since = now
@@ -147,7 +131,7 @@ class FeatureWatchLive(ZonePart):
                 out |= read(now)
                 self._failed.discard(read.__name__)
             except Exception:  # noqa: BLE001 - a note for the record must never break the zone
-                if read.__name__ not in self._failed:  # once, not every minute
+                if read.__name__ not in self._failed:  # once, not at every look
                     self._failed.add(read.__name__)
                     _LOGGER.debug("Feature watch: %s unavailable", read.__name__, exc_info=True)
         return out
@@ -169,7 +153,7 @@ class FeatureWatchLive(ZonePart):
         return {fw.START_EARLY: {"mode": start.mode, "target": start.goal, "ready_at": ready}}
 
     def _away_off(self, _now: datetime) -> dict[str, dict[str, Any] | None]:
-        view = self.host.engine.away_off_view()
+        view = self.host.decide_sync(self.host.engine.away_off_view)
         return {fw.AWAY_OFF: None if view is None else {"sources": list(view["sources_off"])}}
 
     def _linked(self, _now: datetime) -> dict[str, dict[str, Any] | None]:

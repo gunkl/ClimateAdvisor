@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor import feature_states, llm
+from custom_components.climate_advisor import feature_states, feature_watch, llm
 from custom_components.climate_advisor.feature_watch import (
     COMFORT_PERIOD,
     EVENT_ENDED,
@@ -152,3 +152,40 @@ async def test_debug_and_the_assistant_say_the_same_and_the_download_is_home_ass
     payload = json.loads(text)
     assert {"config", "debug_state", "zone_capability", "awake_schedule_check", "thermostat_snapshot"} <= set(payload)
     assert "Emma" not in text and "emma" not in text
+
+
+@pytest.mark.parametrize(
+    ("name", "own", "acts"),
+    [
+        ("arrival", {"state": "preparing"}, True),
+        ("arrival", {"state": "waiting"}, False),
+        ("fireplace", {"burning": True}, True),
+        ("fireplace", {"burning": False}, False),
+        ("ventilator", {"running": True}, True),
+        ("blower_balancing", {"running_to_balance": False, "testing": True}, True),
+        ("blower_balancing", {"running_to_balance": False}, False),
+        ("radiators", {"acting": "holding back"}, True),
+        ("radiators", {"acting": None}, False),
+        ("room_steering", {"who_steers": "the rooms"}, True),
+        ("room_steering", {"who_steers": feature_states._WHO_STEERS[feature_states.room_balance.WHO_AWAY]}, False),
+        ("heating_demand", 40, None),
+    ],
+)
+def test_debug_says_whether_a_feature_acts(name, own, acts) -> None:
+    feature = next(f for f in feature_states.FEATURES if f.id == name)
+    assert feature_states._acts(feature, {feature.states[0]: own}, {}) is acts
+
+
+async def test_a_reading_that_fails_ends_nothing(make_house, monkeypatch) -> None:
+    house = await _house(make_house)
+    watch = house.coordinator.feature_watch
+    watch.acting = {NO_HEAT: feature_watch.Spell(dt_util.now(), None, {})}
+
+    def broken(*_a):
+        raise RuntimeError("no reading")
+
+    monkeypatch.setattr(type(watch.host), "zone_service", broken)
+    monkeypatch.setattr(type(watch.host), "hvac_minutes_today", broken)
+    assert watch._ran_min() is None
+    watch.check()
+    assert NO_HEAT in watch.acting and not _events(house, EVENT_ENDED)

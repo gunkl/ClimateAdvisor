@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "A aprendizagem do equilíbrio com a ventoinha está desligada.",
   "dashboard.rooms.blower.testing": "Está a decorrer um teste da ventoinha até às {time}.",
   "dashboard.rooms.blower.now": "Neste momento ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Neste momento: o arrefecimento está a funcionar, por isso a ventoinha sozinha não é necessária} other {Neste momento: o aquecimento está a funcionar, por isso a ventoinha sozinha não é necessária}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {época de arrefecimento} other {época de aquecimento}}, {windows, select, open {uma porta ou janela aberta} other {portas e janelas fechadas}}, {since, select, after_run {ventilação após o ciclo} under_30 {menos de 30 minutos depois de aquecer ou arrefecer} mid {30 minutos a 2 horas depois de aquecer ou arrefecer} other {mais de 2 horas depois de aquecer ou arrefecer}}",
   "dashboard.rooms.blower.helps": "ajuda: as divisões aproximam-se {change} em média",

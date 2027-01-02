@@ -306,7 +306,8 @@
     var b = p.blower_balance;
     if (!b) return '';
     var verdicts = b.verdicts || {};
-    var line = !b.learning ? T('blower.off') : b.context && verdicts[b.context]
+    var line = !b.learning ? T('blower.off')
+      : b.hvac_running ? T('blower.now_hvac', { mode: b.hvac_running }) : b.context && verdicts[b.context]
       ? T('blower.now', { situation: blowerSituation(b.context), verdict: blowerVerdict(verdicts[b.context], b, ctx) })
       : T('blower.none');
     var out = '<details class="car-d" id="rooms-blower"><summary>' + esc(T('blower.title')) + ' <span class="car-sum" id="rooms-blower-line">· ' + esc(line) + '</span></summary><div class="car-body">';

@@ -2788,6 +2788,8 @@ def blower_balancing_summary(view: Mapping[str, Any], signal_entity: str | None)
         )
     elif would_help:
         summary = "Running the blower on its own would even out the rooms now; Climate Advisor starts it when it can."
+    elif view.get("hvac_running"):
+        summary = f"The {view['hvac_running']} is running, so the blower is not needed on its own now."
     elif runs:
         summary = (
             "Climate Advisor runs the blower on its own while someone is home when its learning says that evens out "

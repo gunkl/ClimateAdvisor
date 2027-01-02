@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "Навчання вирівнювання кімнат вентилятором вимкнено.",
   "dashboard.rooms.blower.testing": "Тест вентилятора триває до {time}.",
   "dashboard.rooms.blower.now": "Зараз ({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {Зараз: охолодження працює, тому окремо вмикати вентилятор не потрібно} other {Зараз: опалення працює, тому окремо вмикати вентилятор не потрібно}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {сезон охолодження} other {опалювальний сезон}}, {windows, select, open {відчинені двері або вікно} other {двері та вікна зачинені}}, {since, select, after_run {вентилятор після циклу} under_30 {менше 30 хвилин після опалення чи охолодження} mid {від 30 хвилин до 2 годин після опалення чи охолодження} other {понад 2 години після опалення чи охолодження}}",
   "dashboard.rooms.blower.helps": "допомагає: кімнати в середньому зближуються на {change}",

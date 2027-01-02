@@ -1014,6 +1014,7 @@
   "dashboard.rooms.blower.off": "송풍기를 이용한 방 균형 학습이 꺼져 있습니다.",
   "dashboard.rooms.blower.testing": "{time}까지 송풍기 테스트가 진행 중입니다.",
   "dashboard.rooms.blower.now": "현재({situation}): {verdict}",
+  "dashboard.rooms.blower.now_hvac": "{mode, select, cooling {현재: 냉방이 작동 중이므로 송풍기만 따로 작동할 필요가 없습니다} other {현재: 난방이 작동 중이므로 송풍기만 따로 작동할 필요가 없습니다}}",
   "dashboard.rooms.blower.item": "{situation}: {verdict}",
   "dashboard.rooms.blower.situation": "{season, select, cooling {냉방 시즌} other {난방 시즌}}, {windows, select, open {문이나 창문 열림} other {문과 창문 닫힘}}, {since, select, after_run {운전 후 송풍 중} under_30 {난방·냉방 후 30분 미만} mid {난방·냉방 후 30분~2시간} other {난방·냉방 후 2시간 초과}}",
   "dashboard.rooms.blower.helps": "도움이 됨: 방 온도 차이가 평균 {change} 줄어듭니다",

@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Limite di comfort",
   "dashboard.debug.group.control": "Controllo",
   "dashboard.debug.group.emitter": "Modello termosifoni / riscaldamento a pavimento (in prova, non in uso)",
+  "dashboard.debug.group.heater": "Potenza del riscaldatore: cosa ha imparato",
   "dashboard.debug.group.doors": "Porte, finestre e pausa",
   "dashboard.debug.group.engines": "Motori di previsione",
   "dashboard.debug.group.fan": "Ventola",

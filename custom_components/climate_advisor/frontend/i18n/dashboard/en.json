@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Comfort edge",
   "dashboard.debug.group.control": "Control",
   "dashboard.debug.group.emitter": "Radiator / underfloor model (trial, not in use)",
+  "dashboard.debug.group.heater": "Heater power, what it learned",
   "dashboard.debug.group.doors": "Doors, windows & pause",
   "dashboard.debug.group.engines": "Prediction engines",
   "dashboard.debug.group.fan": "Fan",

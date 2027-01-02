@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Граница комфорта",
   "dashboard.debug.group.control": "Управление",
   "dashboard.debug.group.emitter": "Модель радиаторов / тёплого пола (пробная, не используется)",
+  "dashboard.debug.group.heater": "Мощность обогревателя: что изучено",
   "dashboard.debug.group.doors": "Двери, окна и пауза",
   "dashboard.debug.group.engines": "Движки прогноза",
   "dashboard.debug.group.fan": "Вентилятор",

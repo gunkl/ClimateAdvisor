@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Comfortgrens",
   "dashboard.debug.group.control": "Besturing",
   "dashboard.debug.group.emitter": "Radiator-/vloerverwarmingsmodel (proef, niet in gebruik)",
+  "dashboard.debug.group.heater": "Vermogen van de verwarming: wat is geleerd",
   "dashboard.debug.group.doors": "Deuren, ramen & pauze",
   "dashboard.debug.group.engines": "Voorspelmotoren",
   "dashboard.debug.group.fan": "Ventilator",

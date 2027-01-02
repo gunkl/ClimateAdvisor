@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "快適範囲の端",
   "dashboard.debug.group.control": "制御",
   "dashboard.debug.group.emitter": "ラジエーター／床暖房モデル（試験中・未使用）",
+  "dashboard.debug.group.heater": "ヒーターの電力:学習した内容",
   "dashboard.debug.group.doors": "ドア・窓と一時停止",
   "dashboard.debug.group.engines": "予測エンジン",
   "dashboard.debug.group.fan": "ファン",

@@ -25,12 +25,13 @@
     ['Units', ['unit', 'configured_unit', 'provider_unit', 'ha_system_unit', 'unit_mismatch', 'ha_unit_mismatch', 'sensor_unit_mismatches']],
     ['Prediction engines (v4 shadow)', ['v4_model', 'control_feed']],
     ['Plan', ['operation_timeline']],
-    ['Performance', ['performance']]
+    ['Performance', ['performance']],
+    ['Heater power', ['heater_learning']]
   ];
   // English group title -> catalog key (the English titles stay in GROUPS: tests/test_new_dashboard.py parses that block).
   var TITLE_KEY = { 'Control': 'group.control', 'Manual override & grace': 'group.manual', 'Doors, windows & pause': 'group.doors',
     'Fan': 'group.fan', 'Natural ventilation & economizer': 'group.natvent', 'Comfort edge': 'group.comfort_edge', 'Occupancy': 'group.occupancy',
-    'Units': 'group.units', 'Prediction engines (v4 shadow)': 'group.engines', 'Plan': 'group.plan', 'Performance': 'group.performance' };
+    'Units': 'group.units', 'Prediction engines (v4 shadow)': 'group.engines', 'Plan': 'group.plan', 'Performance': 'group.performance', 'Heater power': 'group.heater' };
   var NESTED = { classification: 1, thermal_pipeline: 1 };      // expanded into their own groups
   var MOVED = { promise_summary: 'Analysis' };                    // shown in Analysis, not repeated here
   // Issue #1399: keys deliberately not shown on this tab; their full data is in Download diagnostics (this tab's button
@@ -38,7 +39,7 @@
   // DebugLive.state() must be in a GROUPS list, NESTED, MOVED or here: tests/test_new_dashboard.py enforces it.
   var DOWNLOAD_ONLY = ['last_action_reason_msg', 'next_automation_action_msg', 'next_automation_time_msg', 'comfort_family_hold_msg', 'thermal_learning', 'heat_source_learning', 'source_outage'];  // #1983: source_outage (the backup takeover's outage, holds and waits; Status says the rest) is carried in Download diagnostics. #1546: heat_source_learning (each thermostat's own learning and planning) is carried in Download diagnostics. #1545: thermal_learning is shown on the Status tab and carried in Download diagnostics. #1341: the wire siblings of prose fields shown above (render by the language, not displayed raw)
   // Object-valued keys rendered as plain-language rows by their own builders below (engineRows, planRows).
-  var CUSTOM = { v4_model: 1, control_feed: 1, operation_timeline: 1, performance: 1 };
+  var CUSTOM = { v4_model: 1, control_feed: 1, operation_timeline: 1, performance: 1, heater_learning: 1 };
   var DASH = '—';
   var HINTS = {
     occupancy_mode: 'Guest > Vacation > Home/Away',
@@ -353,12 +354,41 @@
     });
   }
 
+  // Issue #2149: what was learned from the heater's power sensor and how it is used (heater_power_live.py)
+  function heaterRows(h) {
+    var w = function (x) { return ND.num(x, x < 10 ? 1 : 0) + ' W'; }, hrs = function (x) { return ND.num(x, 1) + ' h'; };
+    var speed = function (x) { return typeof x === 'number' ? fmt(x) + ' ' + h.unit + '/h' : 'heating speed not learned yet'; };
+    var r = h.recorded, rows = [], rec = '';
+    if (r) {
+      rec = hrs(r.hours) + ' of heating with a power reading, ' + tDay(r.from) + ' to ' + tDay(r.to);
+      if (r.unread_hours) rec += ' \u00b7 ' + hrs(r.unread_hours) + ' left out, the sensor could not be read';
+      if (r.idle_hours) rec += ' \u00b7 ' + hrs(r.idle_hours) + ' counted as no heat, the heater drew next to nothing';
+    }
+    if (h.state === 'not_running') return [['State', 'not in use: ' + h.engine + ' reads the power, and it is switched off in Settings']];
+    if (h.state === 'learning') {
+      return [['State', 'learning: takes at least ' + hrs(h.needs_hours) + ' of heating with a power reading, then the next nightly refit'],
+        ['Recorded so far, last 7 days', rec || 'no heating with a power reading yet']];
+    }
+    rows.push(['State', h.in_use ? 'learned and in use (' + h.engine + ')' : 'learned by ' + h.engine + ', which only compares: the main engine does not read the power']);
+    rows.push(['Last learned', h.learned_at ? tDay(h.learned_at) : DASH]);
+    rows.push(['Learned from', rec || (h.settings[0].hours == null ? 'listed after the next nightly refit' : DASH)]);
+    h.settings.forEach(function (s) {
+      rows.push(['Setting ' + w(s.watts), 'warms the home ' + speed(s.per_hour) + (s.hours == null ? '' : ' \u00b7 ' + hrs(s.hours) + ' seen')]);
+    });
+    rows.push(['Usual power', w(h.usual_w) + ' \u00b7 the heat it learned belongs to this, other settings are scaled from it']);
+    rows.push(['Forecast and pre-heating count on', w(h.counts_on.watts) + ', the setting it last held \u00b7 ' + ND.num(h.counts_on.times_usual, 2) + ' \u00d7 the usual \u00b7 ' + speed(h.counts_on.per_hour)]);
+    rows.push(['Heating demand 100%', w(h.highest_w) + ', the highest setting really used']);
+    return rows;
+  }
+
   function buildGroups() {
     var groups = [];
     function row(k, v, hintKey) { return { k: k, v: v, hint: HINTS[hintKey || k] || '' }; }
     function rowsOf(list) { return list.map(function (r) { return row(r[0], r[1]); }); }
     if (A && A.features) groups.push({ title: T('group.features'), rows: rowsOf(featureRows(A.features)) });
+    if (A && A.heater_learning) groups.push({ title: T(TITLE_KEY['Heater power']), rows: rowsOf(heaterRows(A.heater_learning)) });
     GROUPS.forEach(function (g) {
+      if (TITLE_KEY[g[0]] === 'group.heater') return;  // above, beside the features
       var rows = g[1].filter(function (k) { return A && k in A && !CUSTOM[k]; }).map(function (k) { return row(k, fmtKey(k, A[k])); });
       if (TITLE_KEY[g[0]] === 'group.engines') {
         var v4s = (E && E.v4) || (A && A.v4_model);
@@ -385,7 +415,7 @@
       // Issue #1775: the radiator / underfloor model beside v4 (a radiators / underfloor zone only; shadow, decides nothing)
       if (TITLE_KEY[g[0]] === 'group.engines' && E && E.emitter) groups.push({ title: E.emitter.primary ? CAI18N.engineName('emitter') : T('group.emitter'), rows: rowsOf(emitterRows(E.emitter)), more: true });
     });
-    if (A && A.classification) { groups.splice(A.features ? 9 : 8, 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
+    if (A && A.classification) { groups.splice(8 + (A.features ? 1 : 0) + (A.heater_learning ? 1 : 0), 0, { title: T('group.classification'), rows: classificationRows(A.classification) }); }
     if (A && A.thermal_pipeline) {
       var tp = A.thermal_pipeline;
       groups.push({ title: T('group.learning_pipeline'), more: true, rows: (tp.pending || []).map(function (p) {

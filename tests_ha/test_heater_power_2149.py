@@ -80,3 +80,21 @@ async def test_the_plan_follows_the_heater_setting(hass: HomeAssistant, tmp_path
     entry.runtime_data.config.pop("heating_output_entity")
     assert ENGINES["v4"].state_of(entry.runtime_data) is entry.runtime_data.v4.store.v4_model
     assert _heat_rate() == pytest.approx(medium)
+
+
+async def test_the_debug_page_says_what_was_learned(hass: HomeAssistant, tmp_path, freezer) -> None:
+    """Issue #2184: nothing without the setting; while learning, and once learned, the real zone's own values."""
+    entry = await _setup_zone(hass, tmp_path)
+    zone = entry.runtime_data
+    assert zone.debug.state()["heater_learning"] is None
+    zone.config["heating_output_entity"] = PLUG
+    hass.states.async_set(PLUG, "750", {"unit_of_measurement": "W", "device_class": "power"})
+    assert zone.debug.state()["heater_learning"] == {"state": "learning", "recorded": None, "needs_hours": 0.5}
+    zone.config["primary_engine"] = "v4"
+    _learned(zone, 750.0)
+    shown = zone.debug.state()["heater_learning"]
+    assert shown["state"] == "learned" and shown["in_use"] is True
+    assert shown["settings"] == [{"watts": 750.0, "hours": None, "per_hour": shown["counts_on"]["per_hour"]}]
+    assert shown["counts_on"]["per_hour"] > 0
+    zone.v4.store.v4_model["fit"]["heat_seen"] = {"settings": "broken"}
+    assert zone.debug.state()["heater_learning"] is None  # the page still opens

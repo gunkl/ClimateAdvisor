@@ -55,7 +55,10 @@ _SHADOW_MODULES = {
     "emitter_archive.py",
 }
 # The DISPLAY registry (Issue #1230): the primary/shadow engines feed the chart, the Next 24 hours path, the tiles.
-_DISPLAY_MODULES = {"prediction_engines.py"}
+_DISPLAY_MODULES = {
+    "prediction_engines.py",
+    "heater_power_live.py",  # Issue #2184: what the Debug page shows of a heater's learned power
+}
 # Issue #1987: the Heating demand sensor (a published number; nothing decides from it, checked below).
 _HEATING_DEMAND_MODULES = {"heating_demand.py", "heating_demand_live.py"}
 _ADVISORY_MODULES = {"night_strategy.py"}  # advise only (DP-7): see test_advisory_modules_command_nothing
@@ -515,6 +518,7 @@ _SELECTION_MODULES = {
     "assistant_helper.py",
     "guide_examples.py",  # Issue #2052: a guide's name as a text key, like assistant_helper.py
     "heating_demand_live.py",  # Issue #1987: a published sensor; nothing decides from it
+    "heater_power_live.py",  # Issue #2184: the Debug page's group; nothing decides from it
 }
 # The coordinator's methods that may read it: none, its predictions do (below).
 _SELECTION_COORDINATOR_METHODS: set[str] = set()

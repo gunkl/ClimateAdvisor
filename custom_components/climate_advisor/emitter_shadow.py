@@ -149,7 +149,8 @@ def run_fit(
     entries = list(chart_entries)
     if train_days:
         entries = v4_shadow.rows_in_window(entries, now, train_days)
-    watts = heater_power.levels(heater_power.timed_rows(entries))  # Issue #2149
+    timed = heater_power.timed_rows(entries)
+    watts = heater_power.levels(timed)  # Issue #2149
     samples = samples_from_chart_log(
         entries,
         tz=tz,
@@ -169,7 +170,7 @@ def run_fit(
         tau_starts=tau_starts(heating_system),
         previous_fit=previous_fit,
     )
-    out = heater_power.with_levels(predictor_emitter.to_dict(model), watts)
+    out = heater_power.with_levels(predictor_emitter.to_dict(model), watts, timed)
     v4_shadow.add_heating_demand_check(out, samples, tz)
     diag = predictor_emitter.emitter_diagnostics(model)
     line = (

@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Limite de conforto",
   "dashboard.debug.group.control": "Controlo",
   "dashboard.debug.group.emitter": "Modelo de radiadores / piso radiante (em teste, sem uso)",
+  "dashboard.debug.group.heater": "Potência do aquecedor: o que aprendeu",
   "dashboard.debug.group.doors": "Portas, janelas e pausa",
   "dashboard.debug.group.engines": "Motores de previsão",
   "dashboard.debug.group.fan": "Ventoinha",

@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from homeassistant.util.unit_conversion import TemperatureConverter
 
-from custom_components.climate_advisor import llm
+from custom_components.climate_advisor import feature_states
 from tests_ha.test_linked_zones_1986 import _link, _reload
 from tests_ha.test_peak_arrival_1984 import _COLD, _CONFIG, _PEAK, _SAFE_F, _VACATION, _at, _status
 from tests_ha.test_zone_param_1418 import _add_zone
@@ -52,7 +52,7 @@ async def test_the_room_does_what_the_main_zones_schedule_says(make_house, units
         hass.states.async_set(_VACATION, "off")
         await house.advance_to(_at(15, 42))
         assert coordinator._occupancy_mode == main.runtime_data._occupancy_mode == "home"
-        period = llm._tou_period(coordinator, coordinator.config)
+        period = feature_states._tou_period(coordinator, coordinator.config)
         text = (await _status(hass, room.entry_id))["automation_status"]
         assert period is not None
         if choice == "comfort":

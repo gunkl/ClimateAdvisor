@@ -490,6 +490,13 @@
         </div>
       </details>
 
+      <details id="an-d-week"><summary><h3 data-i18n="dashboard.core.analysis_week">What your features did, last 7 days</h3><span class="sum" id="an-week-sum"></span></summary>
+        <div class="body">
+          <div id="an-week"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+          <p class="small" id="an-week-sub"></p>
+        </div>
+      </details>
+
       <details id="an-d-prom"><summary><h3 data-i18n="dashboard.core.analysis_promises">Promises missed</h3><span class="sum" id="an-prom-sum"></span></summary>
         <div class="body"><div id="an-promises"></div></div>
       </details>
@@ -581,9 +588,13 @@
       <div class="event-box" tabindex="0" aria-label="Events" data-i18n-attr="aria-label:dashboard.core.debug_events_label"><table><thead><tr><th style="width:90px" data-i18n="dashboard.core.debug_col_time">Time</th><th style="width:200px" data-i18n="dashboard.core.debug_col_event">Event</th><th data-i18n="dashboard.core.debug_col_details">Details</th></tr></thead><tbody id="dbg-ev-rows"></tbody></table></div>
     </section>
 
-    <section class="card" aria-labelledby="dbg-bt-h">
-      <div class="card-head"><h2 id="dbg-bt-h" data-i18n="dashboard.core.debug_backtest">Backtest lab</h2><a href="prediction_accuracy.html" id="dbg-bt-link" data-i18n="dashboard.core.debug_backtest_link">Open the full accuracy view</a></div>
-      <div id="dbg-bt"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+    <section class="card more" aria-labelledby="dbg-bt-h">
+      <details id="dbg-bt-box"><summary><h2 class="more-h" id="dbg-bt-h" data-i18n="dashboard.core.debug_backtest">Backtest lab</h2></summary>
+        <div class="body">
+          <p class="small"><a href="prediction_accuracy.html" id="dbg-bt-link" data-i18n="dashboard.core.debug_backtest_link">Open the full accuracy view</a></p>
+          <div id="dbg-bt"><div class="empty" data-i18n="dashboard.core.loading">Loading...</div></div>
+        </div>
+      </details>
     </section>
     <div class="sub" data-i18n="dashboard.core.debug_foot">Every automation-state field is listed once, in its group. Download diagnostics has the full raw data. Daily records and promises moved to Analysis.</div>
   </div>

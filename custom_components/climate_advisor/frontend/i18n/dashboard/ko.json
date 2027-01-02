@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "기상 시간과 취침 시간: {schedule} 일정에서",
   "dashboard.week.source_plain": "기상 시간과 취침 시간: 매일 같음",
   "dashboard.week.source_unreadable": "기상 시간과 취침 시간: {schedule} 일정을 읽을 수 없어 직접 설정한 시간",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor는 아직 이 방의 자체 난방 기기가 어떤 효과를 내는지 모릅니다. 각 난방 기기를 따로 테스트하는 것은 집에 아무도 없을 때뿐이고 드물기 때문에, 이 방식의 학습은 매우 오래 걸릴 수 있습니다. 설정의 “재실 중에도 난방 기기를 따로 테스트”을(를) 켜면 집에 있고 깨어 있을 때도 하루 최대 {count, number}회 테스트합니다. 주로 온화한 날씨의 히트펌프에 도움이 되며, 메인 구역이 너무 서늘한 때가 조금 더 잦아질 수 있습니다."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor는 아직 이 방의 자체 난방 기기가 어떤 효과를 내는지 모릅니다. 각 난방 기기를 따로 테스트하는 것은 집에 아무도 없을 때뿐이고 드물기 때문에, 이 방식의 학습은 매우 오래 걸릴 수 있습니다. 설정의 “재실 중에도 난방 기기를 따로 테스트”을(를) 켜면 집에 있고 깨어 있을 때도 하루 최대 {count, number}회 테스트합니다. 주로 온화한 날씨의 히트펌프에 도움이 되며, 메인 구역이 너무 서늘한 때가 조금 더 잦아질 수 있습니다.",
+  "dashboard.core.analysis_week": "기능이 한 일, 최근 7일",
+  "dashboard.analysis.week.times": "{n, plural, other {#회}}",
+  "dashboard.analysis.week.total": "총 {time}",
+  "dashboard.analysis.week.ready": "제시간에 준비됨: {checked, number}회 중 {ready, number}회",
+  "dashboard.analysis.week.now": "지금 작동 중",
+  "dashboard.analysis.week.none": "아직 표시할 내용이 없습니다.",
+  "dashboard.analysis.week.since": "{date}부터 기록했습니다.",
+  "dashboard.analysis.week.sum": "{n, plural, other {기능 #개}}",
+  "dashboard.analysis.model.second_heat": "{name}: 시간당 약 {q} 난방",
+  "dashboard.analysis.model.second_cool": "{name}: 시간당 약 {q} 냉방",
+  "dashboard.analysis.model.second_learning": "{name}: 난방과 냉방 속도를 아직 학습 중",
+  "dashboard.analysis.days.row.whf_runtime": "집 전체 환기 송풍기 가동 시간",
+  "dashboard.debug.group.features": "현재 기능",
+  "dashboard.debug.group.engine_details": "예측 엔진 세부 정보"
 }

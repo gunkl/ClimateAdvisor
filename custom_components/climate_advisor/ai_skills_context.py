@@ -2406,6 +2406,37 @@ def _render_early_start(p: dict, unit: str) -> tuple[Cell, Cell]:
     return label, _m("fact_target", target=_tp(p.get("target"), unit))
 
 
+def _render_feature(p: dict, unit: str, ended: bool) -> tuple[Cell, Cell]:
+    """Issue #2179: a feature started or stopped acting on the house (``feature_watch``)."""
+    name = i18n.Msg(f"common.feature.{p['feature']}")
+    facts: list[Cell] = []
+    if p.get("until") and not ended:
+        until = dt_util.as_local(datetime.datetime.fromisoformat(p["until"]))
+        facts.append(_m("fact_feature_until", time=i18n.Time(until)))
+    if not ended:
+        return _m("feature_started", feature=name), _join(facts)
+    ran = p.get("ran_min")
+    if ran is not None:
+        facts.append(i18n.Msg("common.feature_ran", any=_yn(ran > 0), time=i18n.Duration(ran * 60)))
+    return _m("feature_ended", feature=name, time=i18n.Duration((p.get("minutes") or 0) * 60)), _join(facts)
+
+
+@_msg_renderer
+def _render_feature_started(p: dict, unit: str) -> tuple[Cell, Cell]:
+    return _render_feature(p, unit, ended=False)
+
+
+@_msg_renderer
+def _render_feature_ended(p: dict, unit: str) -> tuple[Cell, Cell]:
+    return _render_feature(p, unit, ended=True)
+
+
+@_msg_renderer
+def _render_thermostat_turned_on(p: dict, unit: str) -> tuple[Cell, Cell]:
+    """Issue #2170: a thermostat that refused the heating command from Off was turned on."""
+    return _m("thermostat_turned_on"), ""
+
+
 def _arrival_times(p: dict) -> dict[str, Any]:
     first, last = (i18n.Time(dt_util.as_local(datetime.datetime.fromisoformat(p[k]))) for k in ("earliest", "latest"))
     return {"from": first, "until": last}
@@ -4762,6 +4793,9 @@ EVENT_RENDERERS: dict[str, Callable[[dict, str], tuple[str, str]]] = {
     "tou_precondition_applied": _render_tou_precondition_applied,
     "tou_schedule_window_active": _render_tou_schedule_window_active,
     "early_start": _render_early_start,
+    "feature_started": _render_feature_started,
+    "feature_ended": _render_feature_ended,
+    "thermostat_turned_on": _render_thermostat_turned_on,
     "arrival_window_set": _render_arrival_window_set,
     "arrival_preheat_started": _render_arrival_preheat_started,
     "arrival_window_expired": _render_arrival_window_expired,

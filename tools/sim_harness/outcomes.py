@@ -589,6 +589,12 @@ def _map_event_to_outcome(
     if event_type == "early_start":
         return None
 
+    # Issue #2179: notes that a feature started or stopped acting, or that a refusing thermostat was turned on. The
+    # deciding event is mapped; unmapped, the note hit the 'unknown:<type>' catch-all and hid it. Purely additive: no
+    # earlier version emits them, and every decision still maps through its own event.
+    if event_type in ("feature_started", "feature_ended", "thermostat_turned_on"):
+        return None
+
     # Issue #1981: the arrival window's life; the band write is the outcome. Purely additive: only a window emits them.
     if event_type.startswith("arrival_"):
         return None

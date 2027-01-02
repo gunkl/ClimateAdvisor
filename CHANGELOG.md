@@ -3,6 +3,18 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.41] — 2027-01-02
+
+### Added
+- **#2179: The Analysis page says what your features did in the last 7 days.** For example, how often a high-cost period ran and whether the heating stayed off, or how many early starts were ready on time. It fills from this update on.
+- **#2179: The Debug page starts with *Features now*:** every feature you use, whether it is acting and its details. They are the same answers the assistant gives.
+- **#2179: Activity shows when a feature starts and stops.** That covers high-cost and comfort periods, off while away, waiting for a linked zone, the outdoor limits and a thermostat that refuses commands. It also shows when a thermostat was turned on again after refusing the heating command.
+- **#2179: *Your house* shows how fast a second thermostat heats and cools, and *Days* shows the whole-house fan's time.**
+
+### Changed
+- **#2179: *Download diagnostics* on the Debug page now saves the same file as Home Assistant's own diagnostics,** with your settings in it and private details removed. Like there, only an administrator can download it.
+- **#2179: Prediction engine details and the Backtest lab are now in closed rows on the Debug page.**
+
 ## [1.1.40] — 2027-01-02
 
 ### Fixed

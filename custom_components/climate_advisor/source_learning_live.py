@@ -544,6 +544,15 @@ class SourceLearningLive(ZonePart):
                 self.host.log_id,
             )
 
+    def second_view(self) -> dict[str, Any] | None:
+        """Analysis, *Your house*: the second thermostat's name and its learned rates per hour in the user's unit, sizes
+        only (no rates yet: still learning). None with one thermostat."""
+        status = self.status()
+        if status is None or "error" in status:
+            return None
+        name = self.host.friendly_name(self.host.sources.second_entity)
+        return {"name": name, "rates": {m: abs(r) for m, r in status["second_rates"].items() if r is not None}}
+
     def status(self) -> dict[str, Any] | None:
         """Debug / diagnostics view of the per-source learning (None: one thermostat). Rates in the user's unit.
         Never raises."""

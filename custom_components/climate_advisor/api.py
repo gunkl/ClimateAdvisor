@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import translation
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
@@ -46,6 +47,7 @@ from .const import (
     API_CHART_DATA,
     API_CONFIG,
     API_DELETE_REPORT,
+    API_DIAGNOSTICS,
     API_ENGINES,
     API_EVENT_LOG,
     API_FORCE_RECLASSIFY,
@@ -82,6 +84,7 @@ from .const import (
     CONF_AI_INVESTIGATOR_ENABLED,
     CONF_AI_TASK_ENTITY,
     CONF_ENERGY_RATE,
+    CONF_FAN_MODE,
     CONF_GITHUB_REPO,
     CONF_GITHUB_TOKEN,
     CONF_HEATING_SYSTEM,
@@ -91,7 +94,10 @@ from .const import (
     DEFAULT_AI_ENABLED,
     DEFAULT_AI_INVESTIGATOR_ENABLED,
     DEFAULT_HEATING_SYSTEM,
+    DOMAIN,
     EVENT_LOG_CAP,
+    FAN_MODE_BOTH,
+    FAN_MODE_WHOLE_HOUSE,
     GITHUB_API_BASE,
     HEATING_SYSTEM_ROOM_HEATER,
     TEMP_SOURCE_CLIMATE_FALLBACK,
@@ -1045,7 +1051,49 @@ class ClimateAdvisorAutomationStateView(HomeAssistantView):
             return self.json(_error_body(hass, "not_loaded"), status_code=503)
 
         with log_capture.zone_scope(coordinator.zone_label):
-            return self.json(coordinator.debug.state())
+            state = coordinator.debug.state()
+            try:
+                features = await _features_now(hass, coordinator)
+            except Exception:  # noqa: BLE001 - Debug is the page for a zone with a problem: it must still open
+                _LOGGER.warning("Debug: what the features do now is unavailable", exc_info=True)
+                features = []
+            return self.json({**state, "features": features})
+
+
+async def _features_now(hass: HomeAssistant, coordinator: Any) -> list[dict[str, Any]]:
+    """Each feature the zone uses and whether it is acting (Issue #2179)."""
+    from . import feature_states  # noqa: PLC0415 - it reads the Rooms payload's own inputs from this module
+
+    entry = hass.config_entries.async_get_entry(coordinator._entry_id)
+    if entry is None:
+        return []
+    texts = await translation.async_get_translations(hass, "en", "entity", {DOMAIN})
+    texts |= await translation.async_get_translations(hass, "en", "selector", {DOMAIN})
+    return feature_states.features_now(hass, entry, coordinator, texts)
+
+
+class ClimateAdvisorDiagnosticsView(HomeAssistantView):
+    """The Debug page's download: the same file as Home Assistant's own diagnostics, with the same private details
+    removed (Issue #2179). Admin only, like Home Assistant's: it carries the settings."""
+
+    url = API_DIAGNOSTICS
+    name = "api:climate_advisor:diagnostics"
+    requires_auth = True
+
+    async def get(self, request: web.Request) -> web.Response:
+        from .diagnostics import async_get_diagnostics_payload  # noqa: PLC0415 - only for a download
+
+        if (denied := _require_admin(self, request)) is not None:
+            return denied
+        hass = request.app["hass"]
+        coordinator, ambiguous_refused = _get_coordinator(hass, request)
+        if ambiguous_refused:
+            return self.json(_ambiguous_zone_payload(hass), status_code=400)
+        entry = hass.config_entries.async_get_entry(coordinator._entry_id) if coordinator else None
+        if coordinator is None or entry is None:
+            return self.json(_error_body(hass, "not_loaded"), status_code=503)
+        with log_capture.zone_scope(coordinator.zone_label):
+            return self.json(await async_get_diagnostics_payload(hass, entry))
 
 
 def _linked_turns_hint(coordinator: Any) -> int | None:
@@ -1118,6 +1166,11 @@ class ClimateAdvisorLearningView(HomeAssistantView):
                     "linked_turns_hint": _linked_turns_hint(coordinator),
                     # Estimated cost needs a positive energy rate (Settings > Advanced); None = not set
                     "cost_configured": bool((coordinator.config.get(CONF_ENERGY_RATE) or 0) > 0),
+                    # Issue #2179: what the features did in seven days, the second thermostat's own learning, and
+                    # whether the records' fan minutes are a whole-house fan's
+                    "features_week": coordinator.feature_watch.week(),
+                    "second_thermostat": coordinator.source_learning.second_view(),
+                    "whole_house_fan": coordinator.config.get(CONF_FAN_MODE) in (FAN_MODE_WHOLE_HOUSE, FAN_MODE_BOTH),
                 }
             )
 
@@ -2424,6 +2477,7 @@ API_VIEWS = [
     ClimateAdvisorBriefingView,
     ClimateAdvisorChartDataView,
     ClimateAdvisorAutomationStateView,
+    ClimateAdvisorDiagnosticsView,
     ClimateAdvisorLearningView,
     ClimateAdvisorForceReclassifyView,
     ClimateAdvisorSendBriefingView,

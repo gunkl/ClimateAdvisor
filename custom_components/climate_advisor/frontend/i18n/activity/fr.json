@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "Personne n’est arrivé avant {until} : retour aux températures {occupancy, select, vacation {Vacances} other {Absent}}",
   "activity.arrival_window_cleared": "Fenêtre d’arrivée terminée : {reason, select, arrived {quelqu’un est à la maison} other {elle a été effacée}}",
   "activity.arrival_band": "Températures de confort pour une arrivée prévue",
-  "activity.reason_arrival_band": "une arrivée est prévue"
+  "activity.reason_arrival_band": "une arrivée est prévue",
+  "activity.feature_started": "{feature} : début",
+  "activity.feature_ended": "{feature} : fin après {time}",
+  "activity.thermostat_turned_on": "Thermostat rallumé, car il n’acceptait pas la commande de chauffage à l’arrêt",
+  "activity.fact_feature_until": "jusqu’à {time}"
 }

@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Wektijd en bedtijd: uit {schedule}",
   "dashboard.week.source_plain": "Wektijd en bedtijd: elke dag hetzelfde",
   "dashboard.week.source_unreadable": "Wektijd en bedtijd: je eigen tijden, omdat {schedule} niet kan worden gelezen",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weet nog niet wat het eigen verwarmingstoestel van deze kamer doet. Elk toestel wordt alleen apart getest als er niemand thuis is, en dat komt zelden voor; zo leren kan heel lang duren. Met “Elk verwarmingstoestel apart testen als je thuis bent” bij Instellingen mag het ook als je thuis en wakker bent, tot {count, number} tests per dag. Dat helpt vooral warmtepompen in zacht weer, en de hoofdzone kan iets vaker te koel zijn."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weet nog niet wat het eigen verwarmingstoestel van deze kamer doet. Elk toestel wordt alleen apart getest als er niemand thuis is, en dat komt zelden voor; zo leren kan heel lang duren. Met “Elk verwarmingstoestel apart testen als je thuis bent” bij Instellingen mag het ook als je thuis en wakker bent, tot {count, number} tests per dag. Dat helpt vooral warmtepompen in zacht weer, en de hoofdzone kan iets vaker te koel zijn.",
+  "dashboard.core.analysis_week": "Wat uw functies deden, afgelopen 7 dagen",
+  "dashboard.analysis.week.times": "{n, plural, one {# keer} other {# keer}}",
+  "dashboard.analysis.week.total": "{time} in totaal",
+  "dashboard.analysis.week.ready": "op tijd klaar: {ready, number} van {checked, number}",
+  "dashboard.analysis.week.now": "nu actief",
+  "dashboard.analysis.week.none": "Nog niets te tonen.",
+  "dashboard.analysis.week.since": "Vastgelegd sinds {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# functie} other {# functies}}",
+  "dashboard.analysis.model.second_heat": "{name}: verwarmt met ongeveer {q} per uur",
+  "dashboard.analysis.model.second_cool": "{name}: koelt met ongeveer {q} per uur",
+  "dashboard.analysis.model.second_learning": "{name}: leert nog hoe snel het verwarmt en koelt",
+  "dashboard.analysis.days.row.whf_runtime": "Looptijd huisventilator",
+  "dashboard.debug.group.features": "Functies nu",
+  "dashboard.debug.group.engine_details": "Details van de voorspelmotoren"
 }

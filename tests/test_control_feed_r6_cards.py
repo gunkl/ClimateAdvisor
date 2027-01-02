@@ -134,6 +134,7 @@ def _coordinator(resolution: TOUPhaseResolution | None, now: datetime, *, thermo
     # Issue #1395: the check reads the thermostat (mode, setpoint) to tell a held bank from a lost one.
     c.config = {"climate_entity": "climate.t", "temp_unit": "fahrenheit"}
     c.hass = MagicMock()
+    c.feature_watch = MagicMock()  # Issue #2179: the check's last step only keeps notes
     state = MagicMock()
     state.state = thermostat[0]
     state.attributes = attrs if attrs is not None else {"temperature": thermostat[1]}

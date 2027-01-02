@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.climate_advisor import llm
+from custom_components.climate_advisor import feature_states
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView
 from tools.tz_unit_matrix import ha_time_zone_name
 
@@ -84,7 +84,7 @@ async def test_off_holds_heating_at_the_safe_temperature_and_returns_on_time(mak
     assert heat.attributes.get("context") == "tou_peak_off"
     body = await _status(house.hass, house.ca_entry.entry_id)
     assert "heating off down to 16" in body["automation_status"]
-    period = llm._tou_period(coord, coord.config)
+    period = feature_states._tou_period(coord, coord.config)
     assert period is not None and period["during"] == "off" and period["heating_to"] == pytest.approx(16.0, abs=0.1)
 
     # The room coasts down to the safe temperature: recorded once, and nothing else is sent.
@@ -99,4 +99,4 @@ async def test_off_holds_heating_at_the_safe_temperature_and_returns_on_time(mak
     await house.advance_to(_at(17, 1))
     assert house.thermostat.setpoint_f == pytest.approx(68.0, abs=0.5)  # on time, before the 17:30 cycle
     assert house.sensor("heat_threshold").attributes.get("context") != "tou_peak_off"
-    assert llm._tou_period(coord, coord.config) is None
+    assert feature_states._tou_period(coord, coord.config) is None

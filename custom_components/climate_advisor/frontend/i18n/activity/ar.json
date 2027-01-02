@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "لم يصل أحد بحلول {until}: العودة إلى درجات حرارة وضع {occupancy, select, vacation {الإجازة} other {خارج المنزل}}",
   "activity.arrival_window_cleared": "انتهت فترة الوصول: {reason, select, arrived {يوجد شخص في المنزل} other {تم مسحها}}",
   "activity.arrival_band": "درجات حرارة الراحة لوصول متوقع",
-  "activity.reason_arrival_band": "يوجد وصول متوقع"
+  "activity.reason_arrival_band": "يوجد وصول متوقع",
+  "activity.feature_started": "{feature}: بدأت",
+  "activity.feature_ended": "{feature}: انتهت بعد {time}",
+  "activity.thermostat_turned_on": "شُغّل منظم الحرارة من جديد لأنه لم يقبل أمر التدفئة وهو متوقف",
+  "activity.fact_feature_until": "حتى {time}"
 }

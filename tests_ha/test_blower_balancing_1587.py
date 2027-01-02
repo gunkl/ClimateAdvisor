@@ -24,6 +24,7 @@ from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
 
 from custom_components.climate_advisor import blower_learning as bl
+from custom_components.climate_advisor import feature_states
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView
 from custom_components.climate_advisor.const import OCCUPANCY_TOGGLE_CONFIRM_SECONDS
 
@@ -295,8 +296,8 @@ async def test_the_assistant_helpers_edges(make_house) -> None:
         def blower_balance_view(self) -> dict:
             raise RuntimeError("half built")
 
-    assert ca_llm._blower_balancing(hass, entry, _Broken()) is None
-    assert ca_llm._blower_balancing(hass, entry, object()) is None
+    assert feature_states.blower_balancing(hass, entry, _Broken()) is None
+    assert feature_states.blower_balancing(hass, entry, object()) is None
     attributes = dict(hass.states.get(climate).attributes)
     hass.states.async_set(climate, "unavailable", {})
     assert ca_llm._blower_problems(hass, entry) == [], "the entity health sweep reports an unavailable thermostat"

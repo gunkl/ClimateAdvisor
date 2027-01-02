@@ -1060,9 +1060,11 @@ def test_debug_tab_has_no_other_group_and_no_raw_json():
     # JSON.stringify only builds the download files and the event search haystack, never a displayed value
     for line in (ln for ln in js.splitlines() if "JSON.stringify" in ln):
         assert "ND.download(" in line or "indexOf(q)" in line, line.strip()
-    # the Debug download saves the whole automation_state payload, so every key (download-only included) is in it
+    # the Debug download is Home Assistant's own diagnostics file, which carries the whole debug state (Issue #2179)
     dl = js[js.index("async function downloadDiagnostics") : js.index("// ---------- backtest lab")]
-    assert "automation_state: A" in dl
+    assert "ND.api('diagnostics')" in dl
+    payload = (ROOT / "custom_components/climate_advisor/diagnostics.py").read_text(encoding="utf-8")
+    assert '"debug_state": coordinator.debug.state()' in payload
 
 
 def test_debug_groups_cover_a_real_automation_state():

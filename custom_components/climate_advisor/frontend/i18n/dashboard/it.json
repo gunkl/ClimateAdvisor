@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Ora della sveglia e di andare a letto: da {schedule}",
   "dashboard.week.source_plain": "Ora della sveglia e di andare a letto: uguali ogni giorno",
   "dashboard.week.source_unreadable": "Ora della sveglia e di andare a letto: le tue, perché {schedule} non è leggibile",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor non sa ancora che effetto ha il riscaldatore di questa stanza. Prova ogni riscaldatore da solo solo quando non c’è nessuno in casa, cosa rara, quindi imparare così può richiedere moltissimo tempo. “Prova ogni riscaldatore da solo in casa” nelle Impostazioni permette anche fino a {count, number} prove al giorno quando sei in casa e sveglio. Aiuta soprattutto le pompe di calore con clima mite, e la zona principale può essere troppo fresca un po’ più spesso."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor non sa ancora che effetto ha il riscaldatore di questa stanza. Prova ogni riscaldatore da solo solo quando non c’è nessuno in casa, cosa rara, quindi imparare così può richiedere moltissimo tempo. “Prova ogni riscaldatore da solo in casa” nelle Impostazioni permette anche fino a {count, number} prove al giorno quando sei in casa e sveglio. Aiuta soprattutto le pompe di calore con clima mite, e la zona principale può essere troppo fresca un po’ più spesso.",
+  "dashboard.core.analysis_week": "Cosa hanno fatto le tue funzioni, ultimi 7 giorni",
+  "dashboard.analysis.week.times": "{n, plural, one {# volta} many {# volte} other {# volte}}",
+  "dashboard.analysis.week.total": "{time} in tutto",
+  "dashboard.analysis.week.ready": "pronto in tempo: {ready, number} su {checked, number}",
+  "dashboard.analysis.week.now": "attivo ora",
+  "dashboard.analysis.week.none": "Ancora nulla da mostrare.",
+  "dashboard.analysis.week.since": "Registrato dal {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# funzione} many {# funzioni} other {# funzioni}}",
+  "dashboard.analysis.model.second_heat": "{name}: riscalda di circa {q} all’ora",
+  "dashboard.analysis.model.second_cool": "{name}: raffresca di circa {q} all’ora",
+  "dashboard.analysis.model.second_learning": "{name}: sta ancora imparando quanto velocemente riscalda e raffresca",
+  "dashboard.analysis.days.row.whf_runtime": "Funzionamento della ventola per tutta la casa",
+  "dashboard.debug.group.features": "Funzioni ora",
+  "dashboard.debug.group.engine_details": "Dettagli dei motori di previsione"
 }

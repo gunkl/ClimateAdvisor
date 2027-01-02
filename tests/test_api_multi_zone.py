@@ -115,7 +115,7 @@ class TestEntryIdResolutionAcrossZones:
             {"entry_a": zone_a, "entry_b": zone_b},
             entry_id="entry_b",
         )
-        assert resp.json_data == {"zone": "b"}
+        assert resp.json_data == {"zone": "b", "features": []}
         zone_b.debug.state.assert_called_once()
         zone_a.debug.state.assert_not_called()
 
@@ -172,7 +172,7 @@ class TestEntryIdAbsentBackwardCompat:
 
         resp = _get(ClimateAdvisorAutomationStateView, {"entry_a": zone_a}, entry_id=None)
 
-        assert resp.json_data == {"only": "zone"}
+        assert resp.json_data == {"only": "zone", "features": []}
         zone_a.debug.state.assert_called_once()
 
     def test_single_zone_no_entry_id_post_view_acts_on_the_one_zone(self):

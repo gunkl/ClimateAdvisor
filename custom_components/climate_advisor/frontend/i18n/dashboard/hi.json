@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "जागने और सोने का समय: {schedule} से",
   "dashboard.week.source_plain": "जागने और सोने का समय: हर दिन एक जैसा",
   "dashboard.week.source_unreadable": "जागने और सोने का समय: आपका अपना, क्योंकि {schedule} को पढ़ा नहीं जा सकता",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor अभी नहीं जानता कि इस कमरे के अपने हीटर का क्या असर है। वह हर हीटर को अलग से केवल तब जाँचता है जब घर पर कोई न हो, जो कम ही होता है, इसलिए इस तरह सीखने में बहुत लंबा समय लग सकता है। सेटिंग्स में “घर पर रहते हर हीटर को अलग से जाँचें” आपके घर पर और जागे होने पर भी दिन में अधिकतम {count, number} जाँच की अनुमति देता है। इससे ज़्यादातर हल्के मौसम में हीट पंप को मदद मिलती है, और मुख्य ज़ोन थोड़ा ज़्यादा बार ज़रूरत से ठंडा रह सकता है।"
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor अभी नहीं जानता कि इस कमरे के अपने हीटर का क्या असर है। वह हर हीटर को अलग से केवल तब जाँचता है जब घर पर कोई न हो, जो कम ही होता है, इसलिए इस तरह सीखने में बहुत लंबा समय लग सकता है। सेटिंग्स में “घर पर रहते हर हीटर को अलग से जाँचें” आपके घर पर और जागे होने पर भी दिन में अधिकतम {count, number} जाँच की अनुमति देता है। इससे ज़्यादातर हल्के मौसम में हीट पंप को मदद मिलती है, और मुख्य ज़ोन थोड़ा ज़्यादा बार ज़रूरत से ठंडा रह सकता है।",
+  "dashboard.core.analysis_week": "आपकी सुविधाओं ने क्या किया, पिछले 7 दिन",
+  "dashboard.analysis.week.times": "{n, plural, one {# बार} other {# बार}}",
+  "dashboard.analysis.week.total": "कुल {time}",
+  "dashboard.analysis.week.ready": "समय पर तैयार: {checked, number} में से {ready, number}",
+  "dashboard.analysis.week.now": "अभी सक्रिय",
+  "dashboard.analysis.week.none": "अभी दिखाने के लिए कुछ नहीं है।",
+  "dashboard.analysis.week.since": "{date} से दर्ज।",
+  "dashboard.analysis.week.sum": "{n, plural, one {# सुविधा} other {# सुविधाएँ}}",
+  "dashboard.analysis.model.second_heat": "{name}: प्रति घंटे लगभग {q} गर्म करता है",
+  "dashboard.analysis.model.second_cool": "{name}: प्रति घंटे लगभग {q} ठंडा करता है",
+  "dashboard.analysis.model.second_learning": "{name}: गर्म और ठंडा करने की गति अभी सीखी जा रही है",
+  "dashboard.analysis.days.row.whf_runtime": "पूरे घर का पंखा चलने का समय",
+  "dashboard.debug.group.features": "अभी की सुविधाएँ",
+  "dashboard.debug.group.engine_details": "अनुमान इंजन का विवरण"
 }

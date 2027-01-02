@@ -1793,6 +1793,10 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 note="How fast the house heats and cools is learned only from runs the thermostat reports. If yours "
                 "never says that it is heating or cooling, ask how to set up a thermostat that does not report heating."
             ),
+            GuideStep(
+                note="What each feature did in the last 7 days is on the Analysis tab, under More detail > What your "
+                "features did. What each one does right now is at the top of the Debug tab, under Features now."
+            ),
         ),
         doc="docs/configuration-options.md#learning--behavior",
         aliases=("learning", "suggestions", "thermal learning", "thermal model", "reset learning"),

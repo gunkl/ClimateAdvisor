@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Uyanma ve yatma saati: {schedule} programından",
   "dashboard.week.source_plain": "Uyanma ve yatma saati: her gün aynı",
   "dashboard.week.source_unreadable": "Uyanma ve yatma saati: kendi saatleriniz, çünkü {schedule} okunamıyor",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor bu odanın kendi ısıtıcısının etkisini henüz bilmiyor. Her ısıtıcıyı yalnızca evde kimse yokken ayrı test eder ve bu nadiren olur; bu yolla öğrenmek çok uzun sürebilir. Ayarlar''daki “Evdeyken her ısıtıcıyı ayrı test et”, siz evde ve uyanıkken de günde en fazla {count, number} teste izin verir. Bu çoğunlukla ılıman havada ısı pompalarına yarar ve ana bölge biraz daha sık fazla serin olabilir."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor bu odanın kendi ısıtıcısının etkisini henüz bilmiyor. Her ısıtıcıyı yalnızca evde kimse yokken ayrı test eder ve bu nadiren olur; bu yolla öğrenmek çok uzun sürebilir. Ayarlar''daki “Evdeyken her ısıtıcıyı ayrı test et”, siz evde ve uyanıkken de günde en fazla {count, number} teste izin verir. Bu çoğunlukla ılıman havada ısı pompalarına yarar ve ana bölge biraz daha sık fazla serin olabilir.",
+  "dashboard.core.analysis_week": "Özellikleriniz ne yaptı, son 7 gün",
+  "dashboard.analysis.week.times": "{n, plural, one {# kez} other {# kez}}",
+  "dashboard.analysis.week.total": "toplam {time}",
+  "dashboard.analysis.week.ready": "zamanında hazır: {ready, number}/{checked, number}",
+  "dashboard.analysis.week.now": "şu anda etkin",
+  "dashboard.analysis.week.none": "Henüz gösterilecek bir şey yok.",
+  "dashboard.analysis.week.since": "Kayıt başlangıcı: {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# özellik} other {# özellik}}",
+  "dashboard.analysis.model.second_heat": "{name}: saatte yaklaşık {q} ısıtıyor",
+  "dashboard.analysis.model.second_cool": "{name}: saatte yaklaşık {q} soğutuyor",
+  "dashboard.analysis.model.second_learning": "{name}: ne kadar hızlı ısıtıp soğuttuğu hâlâ öğreniliyor",
+  "dashboard.analysis.days.row.whf_runtime": "Tüm ev fanı çalışma süresi",
+  "dashboard.debug.group.features": "Şu andaki özellikler",
+  "dashboard.debug.group.engine_details": "Tahmin motoru ayrıntıları"
 }

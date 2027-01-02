@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.climate_advisor import llm
+from custom_components.climate_advisor import feature_states, llm
 
 pytestmark = pytest.mark.house
 
@@ -70,7 +70,7 @@ async def test_a_sensor_that_is_really_out_keeps_the_device_advice(make_house) -
 async def test_the_coming_periods_and_where_they_come_from(make_house) -> None:
     house = await _house(make_house, hours_entity=SENSOR)
     await _set(house, "on", _list((3, 5), (8, 9)))
-    said = llm._high_cost_hours(house.coordinator)
+    said = feature_states._high_cost_hours(house.coordinator)
     want = [
         {
             "start": dt_util.as_local(START + timedelta(hours=a)).isoformat(timespec="minutes"),
@@ -81,13 +81,13 @@ async def test_the_coming_periods_and_where_they_come_from(make_house) -> None:
     assert said == {"coming": want, "more_after_these": False, "hours_from": "the chosen helper or sensor"}
     assert "Secret name" not in str(said)
     await _set(house, "on", _list())
-    assert llm._high_cost_hours(house.coordinator)["coming"] == []
+    assert feature_states._high_cost_hours(house.coordinator)["coming"] == []
 
 
 async def test_the_typed_backup_is_named_and_a_long_weekend_is_bridged(make_house) -> None:
     house = await _house(make_house, hours_entity=SENSOR)
     await _set(house, "on", {"periods": "broken"})
-    said = llm._high_cost_hours(house.coordinator)
+    said = feature_states._high_cost_hours(house.coordinator)
     assert "backup" in said["hours_from"]
     assert len(said["coming"]) == 1  # next Monday, six days away
 
@@ -95,20 +95,20 @@ async def test_the_typed_backup_is_named_and_a_long_weekend_is_bridged(make_hous
 async def test_a_period_with_no_choice_during_it_is_listed_and_the_list_is_capped(make_house) -> None:
     house = await _house(make_house, hours_entity=SENSOR)
     await _set(house, "on", _list(*((h, h + 1) for h in range(2, 20, 2))))
-    said = llm._high_cost_hours(house.coordinator)
-    assert len(said["coming"]) == llm.HIGH_COST_PERIODS_MAX and said["more_after_these"] is True
+    said = feature_states._high_cost_hours(house.coordinator)
+    assert len(said["coming"]) == feature_states.HIGH_COST_PERIODS_MAX and said["more_after_these"] is True
 
 
 async def test_typed_hours_and_no_field_without_a_high_cost_schedule(make_house) -> None:
     house = await _house(make_house)
-    assert llm._high_cost_hours(house.coordinator)["hours_from"] == "typed days and times"
+    assert feature_states._high_cost_hours(house.coordinator)["hours_from"] == "typed days and times"
     house.coordinator.tou._schedules = ()
-    assert llm._high_cost_hours(house.coordinator) is None
+    assert feature_states._high_cost_hours(house.coordinator) is None
 
 
 async def test_describe_zone_carries_the_coming_hours(make_house) -> None:
     house = await _house(make_house)
     data = house.coordinator.data
-    said = llm._feature_states(house.hass, house.ca_entry, house.coordinator, data, {})
-    assert said["high_cost_hours"] == llm._high_cost_hours(house.coordinator)
+    said = feature_states.feature_states(house.hass, house.ca_entry, house.coordinator, data, {})
+    assert said["high_cost_hours"] == feature_states._high_cost_hours(house.coordinator)
     assert len(said["high_cost_hours"]["coming"]) == 1

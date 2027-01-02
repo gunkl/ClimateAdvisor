@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.climate_advisor import llm
+from custom_components.climate_advisor import feature_states
 from custom_components.climate_advisor.api import ClimateAdvisorStatusView
 from tools.tz_unit_matrix import ha_time_zone_name
 
@@ -83,7 +83,7 @@ async def test_coming_home_during_an_off_period(make_house, choice, held_f):
     assert coord._occupancy_mode == "home"
     assert house.thermostat.setpoint_f == pytest.approx(held_f, abs=0.3)
     text = (await _status(house.hass, house.ca_entry.entry_id))["automation_status"]
-    period = llm._tou_period(coord, coord.config)
+    period = feature_states._tou_period(coord, coord.config)
     assert period is not None
     if choice == "comfort":
         assert "because someone came home" in text

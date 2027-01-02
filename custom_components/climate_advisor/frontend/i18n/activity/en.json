@@ -631,5 +631,9 @@
   "activity.arrival_window_expired": "Nobody arrived by {until}: back to the {occupancy, select, vacation {Vacation} other {Away}} temperatures",
   "activity.arrival_window_cleared": "Arrival window ended: {reason, select, arrived {somebody is home} other {it was cleared}}",
   "activity.arrival_band": "Comfort temperatures for an expected arrival",
-  "activity.reason_arrival_band": "an arrival is expected"
+  "activity.reason_arrival_band": "an arrival is expected",
+  "activity.feature_started": "{feature}: started",
+  "activity.feature_ended": "{feature}: over after {time}",
+  "activity.thermostat_turned_on": "Turned the thermostat on again, because it did not accept the heating command while off",
+  "activity.fact_feature_until": "until {time}"
 }

@@ -114,6 +114,7 @@ from .equipment_live import EquipmentLive
 from .fan_live import FanLive
 from .fan_mode_resolver import fan_control_enabled
 from .fan_remote_live import FanRemoteLive
+from .feature_watch_live import FeatureWatchLive
 from .fireplace_live import FireplaceLive
 from .heat_sources_live import HeatSourcesLive
 from .history_fits_live import HistoryFitsLive
@@ -375,6 +376,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
         "openings",
         "pre_cool",
         "manual_changes",
+        "feature_watch",
     )
     readings = PartSlot(ReadingsLive)  # Issues #895 / #1032 / #1690: what the sensors and the thermostat read now
     sources = PartSlot(HeatSourcesLive)  # Issues #1546 / #1983: two thermostats, and the backup takeover
@@ -417,6 +419,7 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
     occupancy = PartSlot(OccupancyLive)  # who is home, and the delay after everyone left
     openings = PartSlot(OpeningsLive)  # doors and windows: what they read, the delay after opening, what follows
     pre_cool = PartSlot(PreCoolLive)  # Issue #258: the overnight pre-cool: its start, its timer, its status
+    feature_watch = PartSlot(FeatureWatchLive)  # Issue #2179: when a feature starts and stops acting, for the record
     manual_changes = PartSlot(ManualChangesLive)  # Issues #1216 / #1603: whose change at the thermostat it was
 
     runtime_today: RuntimeToday | None = None  # Issue #2066: set by the sensor platform; class default as below
@@ -3273,11 +3276,13 @@ class ClimateAdvisorCoordinator(DataUpdateCoordinator):
 
     async def _async_five_minute_check(self, _now: Any) -> None:
         """What must not wait for the next 30-minute cycle: the early bedtime setback, the overshoot limiter, the zones
-        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught)."""
+        this one is linked with, and the high-cost periods (their bank opens on time, a missed edge is caught). Last, a
+        note of which features act now (read only)."""
         await self.emitter.check_early_stop()
         await self.emitter.check_overshoot_limit()
         self.check_linked_zones("5-minute check")  # Issue #1986
         await self.tou.async_check()
+        self.feature_watch.check()
 
     def _resolve_target_band_schedule(self) -> None:
         """Resolve and cache this cycle's target-band schedule (Issue #514) — cached on

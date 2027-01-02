@@ -1246,5 +1246,19 @@
   "dashboard.week.source_schedule": "Aufstehzeit und Schlafenszeit: aus {schedule}",
   "dashboard.week.source_plain": "Aufstehzeit und Schlafenszeit: jeden Tag gleich",
   "dashboard.week.source_unreadable": "Aufstehzeit und Schlafenszeit: deine eigenen, weil {schedule} nicht gelesen werden kann",
-  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weiß noch nicht, was das eigene Heizgerät dieses Raums bewirkt. Einzeln getestet wird jedes Heizgerät nur, wenn niemand zu Hause ist, und das kommt selten vor; auf diese Weise zu lernen kann sehr lange dauern. „Heizgeräte einzeln testen, wenn jemand da ist“ in den Einstellungen erlaubt bis zu {count, number} Tests am Tag auch, wenn du zu Hause und wach bist. Das hilft vor allem Wärmepumpen bei mildem Wetter, und die Hauptzone kann etwas häufiger zu kühl sein."
+  "dashboard.analysis.model.linked_turns_hint": "Climate Advisor weiß noch nicht, was das eigene Heizgerät dieses Raums bewirkt. Einzeln getestet wird jedes Heizgerät nur, wenn niemand zu Hause ist, und das kommt selten vor; auf diese Weise zu lernen kann sehr lange dauern. „Heizgeräte einzeln testen, wenn jemand da ist“ in den Einstellungen erlaubt bis zu {count, number} Tests am Tag auch, wenn du zu Hause und wach bist. Das hilft vor allem Wärmepumpen bei mildem Wetter, und die Hauptzone kann etwas häufiger zu kühl sein.",
+  "dashboard.core.analysis_week": "Was Ihre Funktionen getan haben, letzte 7 Tage",
+  "dashboard.analysis.week.times": "{n, plural, one {#-mal} other {#-mal}}",
+  "dashboard.analysis.week.total": "insgesamt {time}",
+  "dashboard.analysis.week.ready": "rechtzeitig fertig: {ready, number} von {checked, number}",
+  "dashboard.analysis.week.now": "gerade aktiv",
+  "dashboard.analysis.week.none": "Noch nichts anzuzeigen.",
+  "dashboard.analysis.week.since": "Aufgezeichnet seit {date}.",
+  "dashboard.analysis.week.sum": "{n, plural, one {# Funktion} other {# Funktionen}}",
+  "dashboard.analysis.model.second_heat": "{name}: heizt um etwa {q} pro Stunde",
+  "dashboard.analysis.model.second_cool": "{name}: kühlt um etwa {q} pro Stunde",
+  "dashboard.analysis.model.second_learning": "{name}: lernt noch, wie schnell es heizt und kühlt",
+  "dashboard.analysis.days.row.whf_runtime": "Laufzeit Hausventilator",
+  "dashboard.debug.group.features": "Funktionen jetzt",
+  "dashboard.debug.group.engine_details": "Details der Vorhersage-Engines"
 }

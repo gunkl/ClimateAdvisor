@@ -135,8 +135,8 @@ class TestAPIViewList:
 
     def test_correct_count(self):
         # Issue #1230 R1: + PredictionAccuracyView; R3b: + TimelineView; R6: + NightStrategyView; #1336: + AILimits;
-        # #1353: + RoomsView
-        assert len(API_VIEWS) == 26
+        # #1353: + RoomsView; #2179: + DiagnosticsView
+        assert len(API_VIEWS) == 27
 
     def test_all_are_callable(self):
         for view_cls in API_VIEWS:

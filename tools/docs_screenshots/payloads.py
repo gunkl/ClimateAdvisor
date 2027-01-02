@@ -631,7 +631,15 @@ def learning():
             "since": iso(NOW - timedelta(days=46)),
             "rows": [
                 {"id": "comfort_period", "times": 8, "now": False, "minutes": 1860, "ran_min": 640},
-                {"id": "start_early", "times": 7, "now": False, "minutes": 310, "ran_min": 285, "ready": 6, "checked": 7},
+                {
+                    "id": "start_early",
+                    "times": 7,
+                    "now": False,
+                    "minutes": 310,
+                    "ran_min": 285,
+                    "ready": 6,
+                    "checked": 7,
+                },
                 {"id": "blower_balancing", "times": 9, "now": False},
             ],
         },

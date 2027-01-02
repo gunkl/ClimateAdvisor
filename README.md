@@ -21,7 +21,7 @@ Climate Advisor runs your thermostat from the weather forecast, your daily sched
 
 | 24-hour view | Analysis |
 |---|---|
-| ![24-hour temperature chart with the comfort band, the target, the indoor reading and the prediction](docs/screenshots/forecast_24h.png) | ![Analysis tab: comfort score, window advice followed, HVAC runtime, a day-by-day table and what Climate Advisor has learned about the house](docs/screenshots/ai.png) |
+| ![24-hour temperature chart with the comfort band, the target, the indoor reading and the prediction](docs/screenshots/forecast_24h.png) | ![Analysis tab: comfort score, window advice followed, HVAC runtime, a day-by-day table, what each feature did in the last 7 days and what Climate Advisor has learned about the house](docs/screenshots/ai.png) |
 
 **Rooms**
 

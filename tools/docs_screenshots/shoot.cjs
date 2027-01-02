@@ -204,11 +204,12 @@ async function shootAnalysis(browser) {
   await shootElement(page, '#analysis-rooms', 'rooms.png');
 
   // ai.png: the Analysis tab from the top: the headline numbers, the suggestion, and the More detail card with the Days
-  // table open; the closed rows below it show their one-line summaries down to "Your house" (what it has learned). The
+  // table and what the features did this week open; the closed rows below it show their one-line summaries down to "Your house" (what it has learned). The
   // Rooms section has its own picture (rooms.png), so it is hidden here.
   await page.evaluate(() => {
     document.getElementById('analysis-rooms').hidden = true;
     document.getElementById('an-d-days').open = true;
+    document.getElementById('an-d-week').open = true;
     window.scrollTo(0, 0);
   });
   await settle(page);

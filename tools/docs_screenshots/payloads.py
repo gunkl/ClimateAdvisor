@@ -626,6 +626,17 @@ def learning():
         "comfort_range_low": 68.0,
         "comfort_range_high": 74.0,
         "cost_configured": True,
+        # Issue #2179: a week of the comfort periods in the week calendar, and the blower balancing of the Rooms picture
+        "features_week": {
+            "since": iso(NOW - timedelta(days=46)),
+            "rows": [
+                {"id": "comfort_period", "times": 8, "now": False, "minutes": 1860, "ran_min": 640},
+                {"id": "start_early", "times": 7, "now": False, "minutes": 310, "ran_min": 285, "ready": 6, "checked": 7},
+                {"id": "blower_balancing", "times": 9, "now": False},
+            ],
+        },
+        "second_thermostat": None,
+        "whole_house_fan": False,
         "unit": UNIT,
     }
 

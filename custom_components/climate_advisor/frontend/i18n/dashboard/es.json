@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Límite de confort",
   "dashboard.debug.group.control": "Control",
   "dashboard.debug.group.emitter": "Modelo de radiadores / suelo radiante (de prueba, sin uso)",
+  "dashboard.debug.group.heater": "Potencia del calefactor: lo aprendido",
   "dashboard.debug.group.doors": "Puertas, ventanas y pausa",
   "dashboard.debug.group.engines": "Motores de predicción",
   "dashboard.debug.group.fan": "Ventilador",

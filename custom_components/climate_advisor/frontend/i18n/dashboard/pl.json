@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Granica komfortu",
   "dashboard.debug.group.control": "Sterowanie",
   "dashboard.debug.group.emitter": "Model grzejników / ogrzewania podłogowego (próbny, nieużywany)",
+  "dashboard.debug.group.heater": "Moc grzejnika: czego się nauczono",
   "dashboard.debug.group.doors": "Drzwi, okna i wstrzymanie",
   "dashboard.debug.group.engines": "Silniki prognoz",
   "dashboard.debug.group.fan": "Wentylator",

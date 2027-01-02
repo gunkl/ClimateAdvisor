@@ -1888,8 +1888,8 @@ FEATURE_GUIDES: Final[dict[str, FeatureGuide]] = {
                 ("heating_output_entity",),
                 "Optional, early test: for a boiler or heat pump that adjusts its power, choose the entity that reads "
                 "its output from 0 to 100, so the learning does not count every heating minute as full power. "
-                "For an electric heater with several settings: its smart plug's power sensor. "
-                "Without it the sensor may stay empty.",
+                "For an electric heater with several settings: its smart plug's power sensor; the Debug "
+                "page then shows what was learned from it. Without it the sensor may stay empty.",
             ),
             GuideStep(
                 note="Wait until the zone's Heating demand sensor shows a number; its reason attribute says what "

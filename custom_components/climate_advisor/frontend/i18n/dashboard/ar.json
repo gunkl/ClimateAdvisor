@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "حد الراحة",
   "dashboard.debug.group.control": "التحكم",
   "dashboard.debug.group.emitter": "نموذج المشعّات / التدفئة تحت الأرضية (تجريبي، غير مستخدم)",
+  "dashboard.debug.group.heater": "قدرة المدفأة: ما تم تعلّمه",
   "dashboard.debug.group.doors": "الأبواب والنوافذ والإيقاف",
   "dashboard.debug.group.engines": "محركات التنبؤ",
   "dashboard.debug.group.fan": "المروحة",

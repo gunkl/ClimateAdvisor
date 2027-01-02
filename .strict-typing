@@ -103,6 +103,7 @@ custom_components.climate_advisor.guide_examples
 custom_components.climate_advisor.heat_or_cool
 custom_components.climate_advisor.heat_sources_live
 custom_components.climate_advisor.heater_power
+custom_components.climate_advisor.heater_power_live
 custom_components.climate_advisor.heating_demand
 custom_components.climate_advisor.heating_demand_live
 custom_components.climate_advisor.heating_output

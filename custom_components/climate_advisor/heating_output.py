@@ -53,6 +53,11 @@ def _watts(state: Any) -> tuple[bool, float | None]:
     return True, round(max(0.0, PowerConverter.convert(value, unit, "W")), 1)
 
 
+def reads_power(state: Any) -> bool:
+    """Whether an entity's state is a power (W, kW) and not a 0 to 100 output."""
+    return _watts(state)[0]
+
+
 def row_column(
     get_state: Callable[[str], Any], config: Mapping[str, Any] | None, *, action: str, source: str | None
 ) -> dict[str, float | None]:

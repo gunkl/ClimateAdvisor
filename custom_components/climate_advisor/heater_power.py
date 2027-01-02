@@ -16,7 +16,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 #: The chart row column: watts while the main thermostat heats, null when they could not be read.
@@ -25,6 +25,7 @@ SHARE_COLUMN = "heat_out"  # the 0..1 share of a modulating device (Issue #1987)
 #: In a stored model's ``fit``: the watts its heating gains belong to, and the heater's highest level really used.
 REF_KEY = "heat_ref_w"
 TOP_KEY = "heat_top_w"
+SEEN_KEY = "heat_seen"  # what the fit found in the recorded heating (``seen``), for the Debug page
 
 _HEATING = "heating"
 _GAP_S = 2 * 3600.0  # a row holds at most this long (the fits' own gap limit)
@@ -42,6 +43,8 @@ SAME_LEVEL = 0.2
 #: Never read a model at more than this many times its own wattage (or less than its inverse): that is no longer the
 #: same heater, and the next nightly fit learns it.
 MAX_FACTOR = 20.0
+#: The Debug page lists at most this many settings (a heater that adjusts its power has no fixed ones).
+MAX_SETTINGS = 6
 
 Rows = Sequence[tuple[float, Mapping[str, Any]]]
 
@@ -151,6 +154,38 @@ def levels(rows: Rows) -> Levels | None:
     return None
 
 
+def seen(rows: Rows) -> dict[str, Any] | None:
+    """What the recorded heating says about the heater, for the Debug page (Issue #2149): the hours that count, the
+    hours without a reading and those it drew next to nothing, and the settings found (``[watts, hours]``, lowest
+    first). None without any heating that carries watts."""
+    spans = [s for s in _spans(rows) if not s.excluded and s.end > s.start]
+    if not spans:
+        return None
+    found = levels(rows)
+    unread = sum(s.end - s.start for s in spans if s.watts is None)
+    known = [(s.watts, s.end - s.start) for s in spans if s.watts is not None and s.settled]
+    floor = NEAR_ZERO_SHARE * (found.top_w if found is not None else max((w for w, _s in known), default=0.0))
+    used = sorted((w, seconds) for w, seconds in known if w > 0 and w >= floor)
+    total = sum(seconds for _w, seconds in used)
+    groups: list[list[tuple[float, float]]] = []
+    for watts, seconds in used:
+        if groups and watts <= groups[-1][0][0] * (1 + SAME_LEVEL):
+            groups[-1].append((watts, seconds))
+        else:
+            groups.append([(watts, seconds)])
+    least = min(MIN_LEVEL_S, MIN_LEVEL_SHARE * total)
+    settings = [(_weighted_median(g), sum(seconds for _w, seconds in g)) for g in groups]
+    kept = sorted((s for s in settings if s[1] >= least), key=lambda s: -s[1])[:MAX_SETTINGS]
+    return {
+        "hours": round(total / 3600, 1),
+        "unread_hours": round(unread / 3600, 1),
+        "idle_hours": round(sum(seconds for w, seconds in known if w <= 0 or w < floor) / 3600, 1),
+        "from": datetime.fromtimestamp(spans[0].start, UTC).isoformat(),
+        "to": datetime.fromtimestamp(spans[-1].end, UTC).isoformat(),
+        "settings": [[round(watts, 1), round(seconds / 3600, 1)] for watts, seconds in sorted(kept)],
+    }
+
+
 def shares(rows: Rows, ref_w: float) -> list[float | None]:
     """For each row, the heating it stands for as a share of ``ref_w`` (above 1 at a higher setting); None = unknown.
 
@@ -236,11 +271,16 @@ def rebased(model: Any, watts: float | None, bounds: Mapping[str, tuple[float, f
     return out
 
 
-def with_levels(model: dict[str, Any], found: Levels | None) -> dict[str, Any]:
-    """``model`` (a freshly fitted dict) with the watts it was learned at saved in it; unchanged without them."""
+def with_levels(model: dict[str, Any], found: Levels | None, rows: Rows = ()) -> dict[str, Any]:
+    """``model`` (a freshly fitted dict) with the watts it was learned at saved in it, and what ``rows`` (the fit's
+    window) showed of the heater; unchanged without them."""
     if found is None or not isinstance(model.get("fit"), Mapping):
         return model
-    return {**model, "fit": {**model["fit"], REF_KEY: round(found.ref_w, 1), TOP_KEY: round(found.top_w, 1)}}
+    fit = {**model["fit"], REF_KEY: round(found.ref_w, 1), TOP_KEY: round(found.top_w, 1)}
+    fit.pop(SEEN_KEY, None)
+    if (what := seen(rows)) is not None:
+        fit[SEEN_KEY] = what
+    return {**model, "fit": fit}
 
 
 def fit_levels(rows: Rows, previous: Any = None) -> Levels | None:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from homeassistant.util import dt as dt_util
 
-from . import prediction_engines
+from . import heater_power_live, prediction_engines
 from .const import (
     ATTR_NEXT_AUTOMATION_ACTION,
     ATTR_NEXT_AUTOMATION_TIME,
@@ -141,6 +141,10 @@ class DebugHost(ZoneHost):
         scalars: dict[str, Any] | None = prediction_engines.control_model(self._c, self._c.config, {})
         return scalars
 
+    def heater_learning(self) -> dict[str, Any] | None:
+        """What was learned from the heater's power sensor (Issue #2149); None without one."""
+        return heater_power_live.view(self._c)
+
     # ---- what it costs ----
 
     @property
@@ -157,6 +161,13 @@ class DebugLive(ZonePart):
     def __init__(self, coordinator: ClimateAdvisorCoordinator) -> None:
         super().__init__(coordinator)
         self.host = DebugHost(coordinator)
+
+    def _heater_learning(self) -> dict[str, Any] | None:
+        try:
+            return self.host.heater_learning()
+        except Exception:  # noqa: BLE001 - the Debug page opens whatever one group does
+            _LOGGER.warning("Debug: what was learned from the heater's power is unavailable", exc_info=True)
+            return None
 
     def state(self) -> dict[str, Any]:
         """Return serializable debug state for the dashboard."""
@@ -183,6 +194,7 @@ class DebugLive(ZonePart):
             "thermal_learning": self.host.learning_status(),  # Issue #1545 (diagnostics download, Debug tab)
             "heat_source_learning": self.host.source_learning.status(),  # Issue #1546 (part 2); None: one thermostat
             "source_outage": self.host.sources.outage_debug(),  # Issue #1983; None: one thermostat
+            "heater_learning": self._heater_learning(),  # Issue #2149; None: no power sensor as Heating Output
             "promise_summary": self.host.watch.summary(),
             "occupancy_mode": self.host.occupancy_mode,
             "paused_by_door": ae.is_paused_by_door,

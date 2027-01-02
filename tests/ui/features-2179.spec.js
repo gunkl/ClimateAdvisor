@@ -72,3 +72,31 @@ test('Analysis: a home where nothing happened yet says so', async ({ page }) => 
   await expect(page.locator('#an-week-sum')).toHaveText('Nothing to show yet.');
   await expect(page.locator('#an-days')).not.toContainText('Whole-house fan runtime');
 });
+
+test('Debug: what was learned from the heater power sensor, and how it is used', async ({ page }) => {
+  const seen = errors(page);
+  const learned = { state: 'learned', engine: 'Standard model (v4)', in_use: true, learned_at: ago(8), unit: '°F', usual_w: 900, highest_w: 1450,
+    settings: [{ watts: 900, hours: 12.1, per_hour: 1.8 }, { watts: 1450, hours: 2.1, per_hour: 3.1 }],
+    counts_on: { watts: 1450, times_usual: 1.61, per_hour: 3.1 },
+    recorded: { hours: 14.2, unread_hours: 1.1, idle_hours: 0, from: ago(200), to: ago(9) } };
+  const show = async (value) => {
+    await page.unrouteAll();
+    await page.route('**/api/climate_advisor/automation_state**', json(Object.assign({}, FIX.automation_state, { features: FEATURES, heater_learning: value })));
+    await page.goto('/new_dashboard.html#debug');
+    await page.reload();
+    await page.waitForSelector('#dbg-groups section');
+  };
+  const group = page.locator('#dbg-groups section', { hasText: 'Heater power, what it learned' });
+  await show(learned);
+  await expect(group).toContainText('learned and in use (Standard model (v4))');
+  await expect(group).toContainText('14.2 h of heating with a power reading');
+  await expect(group).toContainText('1.1 h left out, the sensor could not be read');
+  await expect(group).toContainText(/Setting 900 W\s*warms the home 1\.8 °F\/h · 12\.1 h seen/);
+  await expect(group).toContainText('1.61 × the usual');
+  await expect(group).toContainText(/Heating demand 100%\s*1,?450 W/);
+  await show({ state: 'learning', recorded: null, needs_hours: 0.5 });
+  await expect(group).toContainText('no heating with a power reading yet');
+  await show(null);
+  await expect(page.locator('#dbg-groups')).not.toContainText('Heater power');
+  expect(seen).toEqual([]);
+});

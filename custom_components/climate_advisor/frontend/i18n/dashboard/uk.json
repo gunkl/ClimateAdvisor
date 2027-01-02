@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Межа комфорту",
   "dashboard.debug.group.control": "Керування",
   "dashboard.debug.group.emitter": "Модель радіаторів / теплої підлоги (пробна, не використовується)",
+  "dashboard.debug.group.heater": "Потужність обігрівача: що вивчено",
   "dashboard.debug.group.doors": "Двері, вікна й пауза",
   "dashboard.debug.group.engines": "Рушії прогнозу",
   "dashboard.debug.group.fan": "Вентилятор",

@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "쾌적 범위 경계",
   "dashboard.debug.group.control": "제어",
   "dashboard.debug.group.emitter": "라디에이터 / 바닥 난방 모델(시험 중, 사용 안 함)",
+  "dashboard.debug.group.heater": "히터 전력: 학습한 내용",
   "dashboard.debug.group.doors": "문, 창문 및 일시 중지",
   "dashboard.debug.group.engines": "예측 엔진",
   "dashboard.debug.group.fan": "송풍기",

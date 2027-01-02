@@ -3,6 +3,11 @@
 All notable changes to Climate Advisor are documented here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) conventions.
 
+## [1.1.42] — 2027-01-02
+
+### Added
+- **#2184: The Debug page shows what was learned from a heater's power sensor.** With a power sensor as **Heating Output**, *Heater power, what it learned* lists the heating it learned from, the settings it found, how fast your home warms at each, and which one the forecast, pre-heating and Heating demand count on. The list of settings fills after the next nightly refit.
+
 ## [1.1.41] — 2027-01-02
 
 ### Added

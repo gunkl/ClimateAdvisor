@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "舒适范围边界",
   "dashboard.debug.group.control": "控制",
   "dashboard.debug.group.emitter": "暖气片/地暖模型（试用，未启用）",
+  "dashboard.debug.group.heater": "取暖器功率：学到的内容",
   "dashboard.debug.group.doors": "门、窗与暂停",
   "dashboard.debug.group.engines": "预测引擎",
   "dashboard.debug.group.fan": "风扇",

@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Limite de confort",
   "dashboard.debug.group.control": "Contrôle",
   "dashboard.debug.group.emitter": "Modèle radiateurs / chauffage au sol (à l’essai, non utilisé)",
+  "dashboard.debug.group.heater": "Puissance du chauffage : ce qui a été appris",
   "dashboard.debug.group.doors": "Portes, fenêtres et pause",
   "dashboard.debug.group.engines": "Moteurs de prévision",
   "dashboard.debug.group.fan": "Ventilateur",

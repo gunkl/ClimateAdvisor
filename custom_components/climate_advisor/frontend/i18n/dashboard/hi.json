@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "आराम सीमा",
   "dashboard.debug.group.control": "नियंत्रण",
   "dashboard.debug.group.emitter": "रेडिएटर / अंडरफ़्लोर मॉडल (परीक्षण, उपयोग में नहीं)",
+  "dashboard.debug.group.heater": "हीटर की बिजली: क्या सीखा",
   "dashboard.debug.group.doors": "दरवाज़े, खिड़कियां और विराम",
   "dashboard.debug.group.engines": "अनुमान इंजन",
   "dashboard.debug.group.fan": "पंखा",

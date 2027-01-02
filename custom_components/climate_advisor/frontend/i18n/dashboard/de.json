@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Komfortgrenze",
   "dashboard.debug.group.control": "Steuerung",
   "dashboard.debug.group.emitter": "Heizkörper-/Fußbodenheizungsmodell (Test, nicht im Einsatz)",
+  "dashboard.debug.group.heater": "Heizleistung: was gelernt wurde",
   "dashboard.debug.group.doors": "Türen, Fenster & Pause",
   "dashboard.debug.group.engines": "Vorhersage-Engines",
   "dashboard.debug.group.fan": "Ventilator",

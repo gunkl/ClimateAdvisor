@@ -111,6 +111,16 @@ plug measures power, choose its power sensor (in W or kW) as **Heating Output**.
 - The older v3 rates are not scaled. They describe the heater as it usually ran.
 - It applies to the main thermostat. An extra thermostat's heating counts as the usual power. Costs do not use the sensor.
 
+**To see whether it works**, open the Debug page: *Heater power, what it learned* (Issue #2184) is there once a power sensor is
+chosen. It lists:
+
+- the hours of heating it learned from, and the hours left out because the sensor could not be read;
+- each setting it found, for how long it saw it, and how fast your home warms at that setting;
+- the setting the forecast and pre-heating count on, and the one that stands for 100% of Heating demand.
+
+Before the first nightly refit it shows how much heating it has recorded instead. The plug's own sensor in Home Assistant
+shows the power at this moment.
+
 Good for heaters that turn all their electricity into heat: an electric radiator, a panel, fan, oil-filled or infrared
 heater, electric floor heating. **Not for** a heat pump or air conditioner, whose heat per watt changes with the weather,
 and not for a gas, oil or pellet heater, whose fan or pump uses about the same power however hard it burns. For those use a

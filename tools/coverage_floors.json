@@ -104,6 +104,7 @@
     "heat_or_cool.py": 95.0,
     "heat_sources_live.py": 95.0,
     "heater_power.py": 95.0,
+    "heater_power_live.py": 95.0,
     "heating_demand.py": 100.0,
     "heating_demand_live.py": 100.0,
     "heating_output.py": 100.0,

@@ -441,7 +441,8 @@ def run_fit(
         entries = rows_in_window(entries, now, train_days)
     entity_primary = primary
     # Issue #2149: a heater whose power is measured is learned at its usual watts, from where the last fit left off
-    watts = heater_power.fit_levels(heater_power.timed_rows(entries), previous_model)
+    timed = heater_power.timed_rows(entries)
+    watts = heater_power.fit_levels(timed, previous_model)
     if watts is not None:
         previous_model = heater_power.rebased(previous_model, watts.ref_w, heat_gain_bounds())
     warm = p.from_dict(dict(previous_model)) if previous_model else None
@@ -509,7 +510,7 @@ def run_fit(
             **_served_kw(p.fit, served_modes),
         )
     line = p.summary_line(model) if hasattr(p, "summary_line") else ""
-    out = heater_power.with_levels(p.to_dict(model), watts)
+    out = heater_power.with_levels(p.to_dict(model), watts, timed)
     if climate_entity and isinstance(out.get("fit"), dict):
         out["fit"]["climate_entity"] = climate_entity  # Issue #1525: which HVAC this model learned
     add_heating_demand_check(out, samples, tz)

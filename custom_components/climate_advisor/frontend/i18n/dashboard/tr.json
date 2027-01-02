@@ -670,6 +670,7 @@
   "dashboard.debug.group.comfort_edge": "Konfor sınırı",
   "dashboard.debug.group.control": "Kontrol",
   "dashboard.debug.group.emitter": "Radyatör / yerden ısıtma modeli (deneme, kullanımda değil)",
+  "dashboard.debug.group.heater": "Isıtıcı gücü: öğrenilenler",
   "dashboard.debug.group.doors": "Kapılar, pencereler ve duraklatma",
   "dashboard.debug.group.engines": "Tahmin motorları",
   "dashboard.debug.group.fan": "Fan",

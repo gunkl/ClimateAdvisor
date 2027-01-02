@@ -23,6 +23,7 @@ if "homeassistant" not in sys.modules:
 
 from custom_components.climate_advisor import emitter_shadow, heating_demand_live, prediction_engines, v4_shadow  # noqa: E402
 from custom_components.climate_advisor import heater_power as hp  # noqa: E402
+from custom_components.climate_advisor import heater_power_live as hpl  # noqa: E402
 from custom_components.climate_advisor import heating_output as ho  # noqa: E402
 from custom_components.climate_advisor import predictor_v4 as p4  # noqa: E402
 from custom_components.climate_advisor.chart_data import CHART_LOG_STATE_LOG_STRIPPED_KEYS  # noqa: E402
@@ -466,3 +467,110 @@ def test_no_wattage_is_written_down_anywhere():
         other = [{**r, "heat_w": r["heat_w"] * factor} if "heat_w" in r else r for r in rows]
         a, b = (p4.samples_from_chart_log(r, tz=UTC) for r in (rows, other))
         assert [s.heat_duty for s in a] == pytest.approx([s.heat_duty for s in b])
+
+
+# --------------------------------------------------------------------------- what the Debug page shows (Issue #2184)
+def test_what_was_seen_names_each_setting_and_what_was_left_out():
+    rows = _runs(750.0, 760.0, 1340.0, None, 0.5)
+    assert hp.seen(_timed(rows)) == {
+        "hours": 3.0,
+        "unread_hours": 1.0,
+        "idle_hours": 1.0,
+        "from": T0.isoformat(),
+        "to": (T0 + timedelta(hours=9)).isoformat(),
+        "settings": [[750.0, 2.0], [1340.0, 1.0]],
+    }
+    assert hp.seen(_timed([_row(0, "heating"), _row(60, "idle")])) is None
+    masked = [{**r, "learn_excl": ["paused"]} for r in rows]
+    assert hp.seen(_timed(masked)) is None
+
+
+def test_a_heater_without_fixed_settings_lists_only_the_most_used():
+    found = hp.seen(_timed(_runs(*(100.0 * 1.3**k for k in range(12)))))
+    assert len(found["settings"]) == hp.MAX_SETTINGS and found["settings"] == sorted(found["settings"])
+
+
+def test_the_fit_keeps_what_it_saw_and_drops_it_when_there_was_nothing():
+    kept = hp.with_levels(_model(heat_seen={"old": 1}), hp.Levels(750.0, 750.0), _timed(_runs(750.0)))
+    assert kept["fit"]["heat_seen"]["hours"] == 1.0
+    assert "heat_seen" not in hp.with_levels(kept, hp.Levels(750.0, 750.0))["fit"]
+
+
+def _zone(rows, model=None, *, now_w=None, **config):
+    log = SimpleNamespace(rows_between=lambda _lo, _hi: rows)
+    plug = SimpleNamespace(state="750", attributes={"unit_of_measurement": config.pop("unit", "W")})
+    return SimpleNamespace(
+        config={**CFG, "primary_engine": "v4", **config},
+        hass=SimpleNamespace(states=SimpleNamespace(get=lambda _e: plug)),
+        chart=SimpleNamespace(log=log, heater_watts=lambda _ref: now_w),
+        v4=SimpleNamespace(store=SimpleNamespace(v4_model=model)),
+    )
+
+
+@pytest.fixture(name="speeds")
+def _speeds(monkeypatch):
+    """The learned speed is the model's gain itself, so each number below can be checked by hand."""
+    engine = prediction_engines.ENGINES["v4"]
+    monkeypatch.setattr(engine, "control_model", lambda state, _base: {"k_active_heat": state["house"]["q_h"]})
+
+
+def test_the_debug_page_shows_each_setting_and_how_it_is_used(speeds):
+    model = hp.with_levels(_model(), hp.Levels(750.0, 1500.0), _timed(_runs(750.0, 750.0, 1500.0)))
+    usual = model["house"]["q_h"]
+    shown = hpl.view(_zone([], model, now_w=1500.0))
+    assert shown["state"] == "learned" and shown["in_use"] is True
+    assert shown["settings"] == [
+        {"watts": 750.0, "hours": 2.0, "per_hour": usual},
+        {"watts": 1500.0, "hours": 1.0, "per_hour": 2 * usual},
+    ]
+    assert shown["counts_on"] == {"watts": 1500.0, "times_usual": 2.0, "per_hour": 2 * usual}
+    assert (shown["usual_w"], shown["highest_w"]) == (750.0, 1500.0)
+    assert shown["recorded"]["hours"] == 3.0 and "settings" not in shown["recorded"]
+    celsius = hpl.view(_zone([], model, temp_unit="celsius"))
+    assert celsius["settings"][0]["per_hour"] == pytest.approx(usual * 5 / 9, abs=0.01)
+    assert celsius["counts_on"]["watts"] == 750.0  # never seen running: the usual power
+
+
+def test_a_model_from_before_lists_its_two_known_settings(speeds):
+    shown = hpl.view(_zone([], _model(heat_ref_w=750.0, heat_top_w=1500.0)))
+    assert [(s["watts"], s["hours"]) for s in shown["settings"]] == [(750.0, None), (1500.0, None)]
+    assert shown["recorded"] is None
+
+
+def test_the_older_engine_says_it_does_not_read_the_power(speeds):
+    model = _model(heat_ref_w=750.0, heat_top_w=750.0)
+    compared = hpl.view(_zone([], model, primary_engine="v3", shadow_engine="v4"))
+    assert compared["state"] == "learned" and compared["in_use"] is False
+    assert hpl.view(_zone([], model, primary_engine="v3", shadow_engine="none"))["state"] == "not_running"
+
+
+def test_before_anything_is_learned_it_shows_the_heating_recorded():
+    shown = hpl.view(_zone(_runs(750.0, on=20)))
+    assert shown["state"] == "learning" and shown["needs_hours"] == 0.5
+    assert shown["recorded"]["hours"] == 0.3
+    assert hpl.view(_zone([]))["recorded"] is None
+
+
+def test_no_group_without_a_power_sensor():
+    zone = _zone([], _model(heat_ref_w=750.0))
+    zone.config.pop(ho.CONF_HEATING_OUTPUT_ENTITY)
+    assert hpl.view(zone) is None
+    assert hpl.view(_zone([], unit="%")) is None
+
+
+def test_only_the_debug_page_reads_it():
+    from pathlib import Path
+
+    package = Path(hpl.__file__).parent
+    assert [f.name for f in package.glob("*.py") if "heater_power_live" in f.read_text(encoding="utf-8")] == [
+        "debug_live.py"
+    ]
+
+
+def test_a_real_fit_says_what_it_saw():
+    from tools.sim_harness import heater_power_sweep as sweep
+
+    found = _fit(sweep.simulate(lambda d: 1340.0 if int(d) % 3 == 0 else 750.0, 1340.0, days=8))["fit"]["heat_seen"]
+    low, high = found["settings"]
+    assert low[0] == pytest.approx(750, rel=0.05) and high[0] == pytest.approx(1340, rel=0.05)
+    assert low[1] + high[1] == pytest.approx(found["hours"], rel=0.05) and found["hours"] > 5
